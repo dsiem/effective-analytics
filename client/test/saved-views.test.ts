@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Popover } from "@foldkit/ui";
+import { Dialog, Popover } from "@foldkit/ui";
+import { Schema } from "effect";
 import { AsyncData } from "foldkit";
 import type {
   SavedView,
@@ -8,6 +9,7 @@ import type {
 } from "@dsiem/analytics-shared/saved-views";
 import {
   findingSearch,
+  findingWrite,
   Message as M,
 } from "../src/features/saved-views/messages";
 import { init as initBrowser } from "../src/features/saved-views/browser-model";
@@ -15,14 +17,14 @@ import {
   refreshBrowser,
   updateBrowser,
 } from "../src/features/saved-views/browser-update";
-import { init } from "../src/features/saved-views/model";
+import { init, Model } from "../src/features/saved-views/model";
 import {
   rememberRecent,
   visibleSavedViews,
 } from "../src/features/saved-views/picker";
 import { updateSavedViews as update } from "../src/features/saved-views/update";
 import { succeed } from "../src/lib/command-result";
-import { search } from "../src/features/saved-views/workflow";
+import { search, writes } from "../src/features/saved-views/workflow";
 
 const context = { filters: {} };
 const row = (index: number): SavedView => ({
@@ -275,4 +277,125 @@ test("a deleted recent view is removed while the browser is closed without start
   );
   assert.deepEqual(refreshed.model.recentIds, [row(2).id]);
   assert.equal(refreshed.commands?.length ?? 0, 0);
+});
+
+test("a saved-view draft accepts an empty title and freezes while saving", () => {
+  const starting = update(init(), M.NewSavedView(), context);
+  const created = update(
+    starting.model,
+    findingWrite(
+      writes.Message.DraftPrepared({
+        generation: starting.model.writes.generation,
+        draft: {
+          id: "f9ca0a62-e2bc-4bc6-b27a-8c37cdd7d784",
+          filters: {},
+          title: "",
+          body: "",
+          version: null,
+        },
+      }),
+    ),
+    context,
+  );
+  assert.equal(created.model.dialogs.savedView.isOpen, true);
+  assert.ok(Schema.is(Model)(created.model));
+  const named = update(
+    created.model,
+    findingWrite(writes.Message.Change({ field: "title", value: "My view" })),
+    context,
+  );
+  const saving = update(
+    named.model,
+    findingWrite(writes.Message.Save()),
+    context,
+  );
+  for (const message of [
+    findingWrite(
+      writes.Message.Change({ field: "title", value: "Later name" }),
+    ),
+    findingWrite(
+      writes.Message.Change({ field: "body", value: "Later finding" }),
+    ),
+    findingWrite(writes.Message.Cancel()),
+    M.GotSavedViewDialogMessage({
+      message: Dialog.Message.RequestedClose(),
+    }),
+  ]) {
+    const blocked = update(saving.model, message, context);
+    assert.deepEqual(blocked.model.writes, saving.model.writes);
+    assert.equal(blocked.model.dialogs.savedView.isOpen, true);
+  }
+  const failed = update(
+    saving.model,
+    findingWrite(
+      writes.Message.WriteFailed({
+        generation: saving.model.writes.generation,
+        error: "Try again",
+      }),
+    ),
+    context,
+  );
+  const retried = update(
+    failed.model,
+    findingWrite(
+      writes.Message.Change({ field: "body", value: "Revised finding" }),
+    ),
+    context,
+  );
+  assert.equal(retried.model.writes.panel._tag, "Editor");
+  assert.equal(retried.model.writes.panel.editor.draft.body, "Revised finding");
+  const closed = update(
+    failed.model,
+    findingWrite(writes.Message.Cancel()),
+    context,
+  );
+  assert.equal(closed.model.writes.panel._tag, "Browse");
+  assert.equal(closed.model.dialogs.savedView.isOpen, false);
+});
+
+test("saved views keep deletion open during a write and close it after success", () => {
+  const savedView = {
+    id: "8aa0cc1a-6033-4fd0-9a61-908958570382",
+    title: "View",
+    body: "",
+    filters: {},
+    version: 1,
+    pinned: false,
+    created_at: "",
+    updated_at: "",
+  };
+  const opened = update(
+    init(),
+    findingWrite(writes.Message.Delete({ row: savedView })),
+    context,
+  );
+  assert.equal(opened.model.dialogs.delete.isOpen, true);
+  const busy = update(
+    opened.model,
+    findingWrite(writes.Message.Confirm()),
+    context,
+  );
+  for (const message of [
+    findingWrite(writes.Message.Cancel()),
+    M.GotDeleteDialogMessage({
+      message: Dialog.Message.RequestedClose(),
+    }),
+  ]) {
+    const blocked = update(busy.model, message, context);
+    assert.equal(blocked.model.writes.panel._tag, "Delete");
+    assert.equal(blocked.model.writes.panel.row.id, savedView.id);
+    assert.equal(blocked.model.dialogs.delete.isOpen, true);
+  }
+  const deleted = update(
+    busy.model,
+    findingWrite(
+      writes.Message.Deleted({
+        generation: busy.model.writes.generation,
+        id: savedView.id,
+      }),
+    ),
+    context,
+  );
+  assert.equal(deleted.model.writes.panel._tag, "Browse");
+  assert.equal(deleted.model.dialogs.delete.isOpen, false);
 });

@@ -22,6 +22,18 @@ export const tripDetails: Trip["details"] = {
   total_amount: null,
 };
 
+export const trip = {
+  trip_id: "trip-1",
+  pickup_at: "2016-01-01 10:00:00",
+  dropoff_at: "2016-01-01 10:15:00",
+  pickup_zip: "10001",
+  dropoff_zip: "10019",
+  distance: 2,
+  fare: 12,
+  duration: 15,
+  details: tripDetails,
+};
+
 export const tripSummaryFor = (trip: TripSummary) =>
   Struct.pick(trip, Struct.keys(TripSummary.fields));
 
