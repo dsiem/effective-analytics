@@ -219,6 +219,65 @@ test("Chat completion reuses the completed message and retries only pending quer
   );
 });
 
+test("pending queries release the request slots for later attachment failures", async () => {
+  const operation = { conversationId: "conversation", messageId: "message" };
+  let inFlight = 0;
+  let peakInFlight = 0;
+  const client = makeGenieClient({
+    spaceId: "space",
+    request: ({ kind, path }) => {
+      if (kind === "message")
+        return Effect.succeed({
+          conversation_id: operation.conversationId,
+          message_id: operation.messageId,
+          status: "COMPLETED",
+          attachments: ["pending-a", "pending-b", "failed"].map(
+            (attachment_id) => ({
+              attachment_id,
+              query: { query: "SELECT 1" },
+            }),
+          ),
+        });
+      assert.equal(kind, "query-result");
+      return Effect.acquireUseRelease(
+        Effect.sync(() => {
+          peakInFlight = Math.max(peakInFlight, ++inFlight);
+        }),
+        () =>
+          Effect.sleep("100 millis").pipe(
+            Effect.as({
+              statement_response: {
+                status: path.endsWith("/failed/query-result")
+                  ? { state: "FAILED", sql_state: "42601" }
+                  : { state: "PENDING" },
+              },
+            }),
+          ),
+        () =>
+          Effect.sync(() => {
+            inFlight--;
+          }),
+      );
+    },
+  });
+
+  const result = await Effect.runPromise(
+    Effect.gen(function* () {
+      const completion = yield* client
+        .complete(operation)
+        .pipe(Effect.result, Effect.forkChild);
+      yield* TestClock.adjust("2 minutes");
+      return yield* Fiber.join(completion);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  assert.equal(result._tag, "Failure");
+  assert.equal(result.failure._tag, "GenieQueryFailed");
+  assert.equal(result.failure.attachmentId, "failed");
+  assert.equal(result.failure.sqlState, "42601");
+  assert.equal(peakInFlight, 2);
+});
+
 test("Chat rejects malformed statement status and missing SQL result data", async () => {
   for (const statement of [
     { status: { state: "UNKNOWN" }, manifest, result: { data_array: [["1"]] } },

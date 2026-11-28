@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Schema, Struct } from "effect";
 import { Command, Runtime, type Update } from "foldkit";
 import { defineMessageUnion } from "foldkit/message";
 import type { Html } from "foldkit/html";
@@ -42,26 +42,49 @@ function answerView<P>(h: H<P>, { question, answer }: typeof Turn.Type) {
   );
 }
 
+interface Question<C> {
+  readonly scope: C;
+  readonly question: string;
+  readonly continuation: string | null;
+}
+
+interface TurnWorkflow<C, Receipt, R> {
+  readonly receipt: Schema.Codec<Receipt>;
+  readonly submit: (input: Question<C>) => Effect.Effect<Receipt, string, R>;
+  readonly resume: (
+    receipt: Receipt,
+  ) => Effect.Effect<typeof AssistantAnswer.Type, string, R>;
+}
+
 /** A conversation bound to the parent page's current, typed scope. */
-export function createAssistant<C, R = never>(options: {
-  readonly scope: Schema.Codec<C>;
-  readonly connect: (
-    scope: C,
-  ) => Effect.Effect<
-    { readonly configured: boolean; readonly description?: string },
-    string,
-    R
-  >;
-  readonly ask: (input: {
-    readonly scope: C;
-    readonly question: string;
-    readonly continuation: string | null;
-  }) => Effect.Effect<typeof AssistantAnswer.Type, string, R>;
-  readonly suggestion: (scope: C) => string;
-  readonly setup: string;
-}) {
+export function createAssistant<C, R = never, Receipt = never>(
+  options: {
+    readonly scope: Schema.Codec<C>;
+    readonly connect: (
+      scope: C,
+    ) => Effect.Effect<
+      { readonly configured: boolean; readonly description?: string },
+      string,
+      R
+    >;
+    readonly suggestion: (scope: C) => string;
+    readonly setup: string;
+  } & (
+    | {
+        readonly ask: (
+          input: Question<C>,
+        ) => Effect.Effect<typeof AssistantAnswer.Type, string, R>;
+        readonly turn?: never;
+      }
+    | {
+        readonly turn: TurnWorkflow<NoInfer<C>, Receipt, R>;
+        readonly ask?: never;
+      }
+  ),
+) {
   const operation = Schema.Natural;
-  const scope = options.scope;
+  const { scope, turn, ask: askOnce } = options;
+  const receipt: Schema.Codec<Receipt> = turn?.receipt ?? Schema.Never;
   const sameScope = Schema.toEquivalence(scope);
   const active = { operation, scope, draft: Schema.String };
   const conversation = {
@@ -69,6 +92,8 @@ export function createAssistant<C, R = never>(options: {
     description: Schema.String,
     turns: Schema.Array(Turn),
   };
+  const asking = { ...conversation, question: Schema.String };
+  const accepted = { ...asking, receipt };
   const Model = Schema.Union([
     Schema.TaggedStruct("Inactive", { operation, scope: Schema.Null }),
     Schema.TaggedStruct("Checking", active),
@@ -78,18 +103,25 @@ export function createAssistant<C, R = never>(options: {
     }),
     Schema.TaggedStruct("Offline", { ...active, description: Schema.String }),
     Schema.TaggedStruct("Ready", { ...conversation, error: Schema.String }),
-    Schema.TaggedStruct("Asking", { ...conversation, question: Schema.String }),
+    Schema.TaggedStruct("Asking", asking),
+    Schema.TaggedStruct("ReadingAnswer", accepted),
+    Schema.TaggedStruct("AnswerReadFailed", {
+      ...accepted,
+      error: Schema.String,
+    }),
   ]);
   const Message = defineMessageUnion({
     Changed: { draft: Schema.String },
     Submit: {},
     RetryConnection: {},
+    RetryAnswer: {},
     Reset: {},
     Connected: {
       operation,
       configured: Schema.Boolean,
       description: Schema.String,
     },
+    Accepted: { operation, receipt },
     Answered: { operation, answer: AssistantAnswer },
     Failed: { operation, error: Schema.String },
   });
@@ -120,14 +152,55 @@ export function createAssistant<C, R = never>(options: {
       question: Schema.String,
       continuation: Schema.NullOr(Schema.String),
     },
-    messages: [Message.Answered, Message.Failed],
-    execute: ({ operation, ...input }) =>
-      options.ask(input).pipe(
-        Effect.match({
-          onSuccess: (answer) => Message.Answered({ operation, answer }),
-          onFailure: (error) => Message.Failed({ operation, error }),
-        }),
-      ),
+    messages: [Message.Accepted, Message.Answered, Message.Failed],
+    execute: ({ operation, ...input }) => {
+      const onFailure = (error: string) => Message.Failed({ operation, error });
+      return turn
+        ? turn.submit(input).pipe(
+            Effect.match({
+              onSuccess: (receipt) => Message.Accepted({ operation, receipt }),
+              onFailure,
+            }),
+          )
+        : askOnce(input).pipe(
+            Effect.match({
+              onSuccess: (answer) => Message.Answered({ operation, answer }),
+              onFailure,
+            }),
+          );
+    },
+  });
+
+  const readAnswer =
+    turn &&
+    Command.define("ReadReportAssistantAnswer", {
+      args: { operation, receipt },
+      messages: [Message.Answered, Message.Failed],
+      execute: ({ operation, receipt }) =>
+        turn.resume(receipt).pipe(
+          Effect.match({
+            onSuccess: (answer) => Message.Answered({ operation, answer }),
+            onFailure: (error) => Message.Failed({ operation, error }),
+          }),
+        ),
+    });
+
+  const ready = (
+    model: Pick<
+      Extract<Model, { _tag: "Ready" }>,
+      "scope" | "operation" | "description" | "turns"
+    >,
+    draft: string,
+    error: string,
+    turns = model.turns,
+  ): Model => ({
+    _tag: "Ready",
+    scope: model.scope,
+    operation: model.operation,
+    description: model.description,
+    turns,
+    draft,
+    error,
   });
 
   const checking = (scope: C, operation: number, draft: string): Result => ({
@@ -161,7 +234,9 @@ export function createAssistant<C, R = never>(options: {
       case "Changed":
         return {
           model:
-            model._tag === "Asking"
+            model._tag === "Asking" ||
+            model._tag === "ReadingAnswer" ||
+            model._tag === "AnswerReadFailed"
               ? model
               : { ...model, draft: message.draft },
         };
@@ -181,13 +256,8 @@ export function createAssistant<C, R = never>(options: {
       case "Reset":
         return {
           model:
-            model._tag === "Ready"
-              ? {
-                  ...model,
-                  turns: [],
-                  error: "",
-                  draft: options.suggestion(model.scope),
-                }
+            model._tag === "Ready" || model._tag === "AnswerReadFailed"
+              ? ready(model, options.suggestion(model.scope), "", [])
               : model,
         };
       case "Submit": {
@@ -216,41 +286,63 @@ export function createAssistant<C, R = never>(options: {
           ],
         };
       }
-      case "Answered": {
-        if (model._tag !== "Asking") return { model };
-        const { scope, operation, description, question, turns } = model;
+      case "Accepted":
+        return model._tag === "Asking" && readAnswer
+          ? {
+              model: {
+                ...model,
+                _tag: "ReadingAnswer",
+                receipt: message.receipt,
+              },
+              commands: [
+                readAnswer({
+                  operation: model.operation,
+                  receipt: message.receipt,
+                }),
+              ],
+            }
+          : { model };
+      case "RetryAnswer": {
+        if (model._tag !== "AnswerReadFailed" || !readAnswer) return { model };
+        const accepted = Struct.omit(model, ["error"]);
+        const operation = model.operation + 1;
         return {
-          model: {
-            _tag: "Ready",
-            scope,
-            operation,
-            description,
-            draft: "",
-            error: "",
-            turns: [...turns, { question, answer: message.answer }],
-          },
+          model: { ...accepted, _tag: "ReadingAnswer", operation },
+          commands: [readAnswer({ operation, receipt: model.receipt })],
         };
       }
+      case "Answered":
+        return model._tag === "Asking" || model._tag === "ReadingAnswer"
+          ? {
+              model: ready(model, "", "", [
+                ...model.turns,
+                { question: model.question, answer: message.answer },
+              ]),
+            }
+          : { model };
       case "Failed":
-        if (model._tag === "Checking")
-          return {
-            model: { ...model, _tag: "ConnectionFailed", error: message.error },
-          };
-        if (model._tag === "Asking") {
-          const { scope, operation, draft, description, turns } = model;
-          return {
-            model: {
-              _tag: "Ready",
-              scope,
-              operation,
-              draft,
-              description,
-              turns,
-              error: message.error,
-            },
-          };
+        switch (model._tag) {
+          case "Checking":
+            return {
+              model: {
+                ...model,
+                _tag: "ConnectionFailed",
+                error: message.error,
+              },
+            };
+          case "Asking":
+            return { model: ready(model, model.draft, message.error) };
+          case "ReadingAnswer":
+            return {
+              model: {
+                ...model,
+                _tag: "AnswerReadFailed",
+                error: message.error,
+              },
+            };
+          default:
+            return { model };
         }
-        return { model };
     }
   }
 
@@ -260,7 +352,8 @@ export function createAssistant<C, R = never>(options: {
     { onMessage }: { readonly onMessage: (message: Message) => P },
   ): readonly Html[] {
     if (model._tag === "Inactive") return [];
-    const pending = model._tag === "Asking";
+    const pending = model._tag === "Asking" || model._tag === "ReadingAnswer";
+    const failedRead = model._tag === "AnswerReadFailed";
     const turns = "turns" in model ? model.turns : [];
     const questionLabel = turns.length ? "Follow-up question" : "Question";
     return [
@@ -283,7 +376,7 @@ export function createAssistant<C, R = never>(options: {
                 h.Rows(3),
                 h.Maxlength(maxQuestionLength),
                 h.Value(model.draft),
-                h.Disabled(pending),
+                h.Disabled(pending || failedRead),
                 h.OnInput((draft) => onMessage(Message.Changed({ draft }))),
               ]),
             ],
@@ -297,7 +390,18 @@ export function createAssistant<C, R = never>(options: {
             ],
             ["Send to Genie"],
           ),
-          ...(turns.length
+          ...(failedRead
+            ? [
+                h.button(
+                  [
+                    h.Type("button"),
+                    h.OnClick(onMessage(Message.RetryAnswer())),
+                  ],
+                  ["Retry answer"],
+                ),
+              ]
+            : []),
+          ...(turns.length || failedRead
             ? [
                 h.button(
                   [
@@ -331,21 +435,32 @@ export function createAssistant<C, R = never>(options: {
   return { Model, Message, init, setScope, update, view };
 }
 
-export function mountAssistant(options: {
-  container: HTMLElement | null;
-  heading: <M>(h: H<M>) => readonly Html[];
-  connection: Effect.Effect<
-    boolean | { readonly configured: boolean; readonly context: string },
-    string
-  >;
-  setup: string;
-  suggestion: string;
-  ask: (
-    question: string,
-    continuation: string | null,
-  ) => Effect.Effect<typeof AssistantAnswer.Type, string>;
-}) {
-  const chat = createAssistant({
+export function mountAssistant<Receipt = never>(
+  options: {
+    container: HTMLElement | null;
+    heading: <M>(h: H<M>) => readonly Html[];
+    connection: Effect.Effect<
+      boolean | { readonly configured: boolean; readonly context: string },
+      string
+    >;
+    setup: string;
+    suggestion: string;
+  } & (
+    | {
+        readonly ask: (
+          question: string,
+          continuation: string | null,
+        ) => Effect.Effect<typeof AssistantAnswer.Type, string>;
+        readonly turn?: never;
+      }
+    | {
+        readonly turn: TurnWorkflow<"page", Receipt, never>;
+        readonly ask?: never;
+      }
+  ),
+) {
+  const { turn, ask } = options;
+  const chat = createAssistant<"page", never, Receipt>({
     scope: Schema.Literal("page"),
     connect: () =>
       options.connection.pipe(
@@ -357,7 +472,9 @@ export function mountAssistant(options: {
       ),
     setup: options.setup,
     suggestion: () => options.suggestion,
-    ask: ({ question, continuation }) => options.ask(question, continuation),
+    ...(turn
+      ? { turn }
+      : { ask: ({ question, continuation }) => ask(question, continuation) }),
   });
   return Runtime.run(
     Runtime.makeElement<typeof chat.Model.Type, typeof chat.Message.Type>({
