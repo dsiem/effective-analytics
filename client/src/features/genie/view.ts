@@ -1,8 +1,8 @@
-import { Dialog, Select, Textarea } from "@foldkit/ui";
+import { Dialog, Textarea } from "@foldkit/ui";
 import { Option } from "effect";
 import { defineView } from "foldkit/submodel";
 import type { Filters } from "@dsiem/analytics-shared/filters";
-import type { GenieContext } from "@dsiem/analytics-shared/genie";
+import { GenieMode, type GenieContext } from "@dsiem/analytics-shared/genie";
 import { filterSummary } from "../../domain/filter-summary";
 import { dialog } from "../../ui/dialog";
 import { icon } from "../../ui/icons";
@@ -18,6 +18,11 @@ type ViewInputs = {
   readonly filters: Filters | null;
   readonly context: GenieContext;
 };
+
+const modeLabels = {
+  chat: "Chat",
+  agent: "Agent",
+} satisfies Record<GenieMode, string>;
 
 function header(
   h: H,
@@ -175,28 +180,27 @@ function composer(h: H, model: Model, enabled: boolean, working: boolean) {
           h.div(
             [h.Class("flex items-center justify-between gap-2 mt-2")],
             [
-              Select.view(
-                {
-                  id: "genie-mode",
-                  value: model.genieMode,
-                  onChange: (value) =>
-                    M.SetGenieMode({
-                      mode: value === "agent" ? "agent" : "chat",
-                    }),
-                  toView: ({ select }) =>
-                    h.select(
-                      [
-                        ...select,
-                        h.AriaLabel("Genie mode"),
-                        h.Class("input text-xs"),
-                      ],
-                      [
-                        h.option([h.Value("chat")], ["Chat"]),
-                        h.option([h.Value("agent")], ["Agent mode"]),
-                      ],
-                    ),
-                },
-                h,
+              h.div(
+                [
+                  h.Class("genie-mode"),
+                  h.Role("radiogroup"),
+                  h.AriaLabel("Genie mode"),
+                ],
+                GenieMode.literals.map((mode) =>
+                  h.label(
+                    [],
+                    [
+                      h.input([
+                        h.Type("radio"),
+                        h.Name("genie-mode"),
+                        h.Value(mode),
+                        h.Checked(model.genieMode === mode),
+                        h.OnChange(() => M.SetGenieMode({ mode })),
+                      ]),
+                      h.span([], [modeLabels[mode]]),
+                    ],
+                  ),
+                ),
               ),
               working
                 ? h.span(

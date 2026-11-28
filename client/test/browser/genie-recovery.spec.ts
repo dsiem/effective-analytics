@@ -297,7 +297,7 @@ for (const { name, status, error } of [
     );
     await page.goto("/genie");
     if (name === "Agent mode unavailable")
-      await page.getByLabel("Genie mode").selectOption("agent");
+      await page.getByRole("radio", { name: "Agent", exact: true }).check();
     await send(page);
     const expectedMessage =
       name === "permission"
@@ -319,7 +319,9 @@ for (const { name, status, error } of [
       await expect(
         page.getByRole("cell", { name: "21932", exact: true }),
       ).toBeVisible();
-      await expect(page.getByLabel("Genie mode")).toHaveValue("chat");
+      await expect(
+        page.getByRole("radio", { name: "Chat", exact: true }),
+      ).toBeChecked();
       expect(submissions).toHaveLength(2);
       expect(submissions[1]).toEqual({ ...submissions[0], mode: "chat" });
       return;
@@ -416,18 +418,28 @@ test("Chat and Agent mode use separate follow-up conversations", async ({
   );
 
   await page.goto("/genie?zip=10001");
+  const modes = page.getByRole("radiogroup", { name: "Genie mode" });
+  const chatMode = modes.getByRole("radio", { name: "Chat", exact: true });
+  const agentMode = modes.getByRole("radio", { name: "Agent", exact: true });
+  const composer = page.getByLabel("Ask a question about taxi data");
+  await expect(chatMode).toBeChecked();
   await send(page);
   await expect(page.getByText("Recovered answer", { exact: true })).toHaveCount(
     1,
   );
-  await page.getByLabel("Genie mode").selectOption("agent");
-  await send(page);
+  await composer.fill("Break that down by neighborhood");
+  await chatMode.press("ArrowRight");
+  await expect(agentMode).toBeChecked();
+  await expect(agentMode).toBeFocused();
+  await expect(composer).toHaveValue("Break that down by neighborhood");
+  expect(submissions).toHaveLength(1);
+  await composer.press("Enter");
   await expect(page.getByText("Agent report", { exact: true })).toHaveCount(1);
   expect(submissions[1]).toMatchObject({ mode: "agent" });
   expect(submissions[1]).not.toHaveProperty("conversationId");
 
   await page.reload();
-  await expect(page.getByLabel("Genie mode")).toHaveValue("agent");
+  await expect(agentMode).toBeChecked();
   await send(page);
   await expect(page.getByText("Agent report", { exact: true })).toHaveCount(2);
   expect(submissions[2]).toMatchObject({
@@ -435,7 +447,7 @@ test("Chat and Agent mode use separate follow-up conversations", async ({
     conversationId: agent.conversationId,
   });
 
-  await page.getByLabel("Genie mode").selectOption("chat");
+  await chatMode.check();
   await send(page);
   await expect(page.getByText("Recovered answer", { exact: true })).toHaveCount(
     2,
@@ -478,7 +490,7 @@ test("Agent mode shows live progress and resumes with the accepted response afte
   );
 
   await page.goto("/genie");
-  await page.getByLabel("Genie mode").selectOption("agent");
+  await page.getByRole("radio", { name: "Agent", exact: true }).check();
   await send(page);
   await expect(
     page.getByRole("status").filter({ hasText: "Running SQL" }),
