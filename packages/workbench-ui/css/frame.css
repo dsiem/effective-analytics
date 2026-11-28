@@ -55,7 +55,11 @@
   .workspace-main {
     flex: 1;
     min-width: 0;
-    border: 1px solid var(--workspace-edge);
+    border: 1px solid
+      light-dark(
+        var(--workspace-edge),
+        color-mix(in srgb, var(--workspace-edge) 25%, var(--canvas))
+      );
     border-radius: var(--workspace-radius);
     background: var(--canvas);
     box-shadow:
