@@ -1,4 +1,4 @@
-import { Effect, Schedule, Schema } from "effect";
+import { Effect, Schedule, Schema, Semaphore } from "effect";
 import type { GenieAnswer, GenieAttachment } from "./answer.js";
 import {
   chatPaths,
@@ -158,15 +158,10 @@ export const makeGenieClient = <E, R>(options: {
   const poll = (operation: GenieOperation) =>
     pollMessage(operation).pipe(Effect.map(({ progress }) => progress));
 
-  const readAttachment = ({
-    operation,
-    attachment,
-    waitForQueries,
-  }: {
-    readonly operation: GenieOperation;
-    readonly attachment: WireAttachment;
-    readonly waitForQueries: boolean;
-  }) =>
+  const readAttachment = (
+    operation: GenieOperation,
+    attachment: WireAttachment,
+  ) =>
     Effect.gen(function* (): Effect.fn.Return<
       GenieAttachment,
       | E
@@ -198,25 +193,12 @@ export const makeGenieClient = <E, R>(options: {
         ...operation,
         attachmentId: attachment.attachment_id,
       };
-      const readQuery = Effect.suspend(() =>
-        request({
-          kind: "query-result",
-          method: "GET",
-          path: `${paths.attachment(reference)}/query-result`,
-        }),
-      ).pipe(
-        Effect.flatMap((response) =>
-          decodeQueryAttachment(attachment, response),
-        ),
-      );
-      if (!waitForQueries) return yield* readQuery;
-      return yield* readQuery.pipe(
-        Effect.retry({
-          while: (error) =>
-            error instanceof GenieQueryUnavailable && error.state === "pending",
-          schedule: Schedule.spaced("1 second"),
-        }),
-      );
+      const response = yield* request({
+        kind: "query-result",
+        method: "GET",
+        path: `${paths.attachment(reference)}/query-result`,
+      });
+      return yield* decodeQueryAttachment(attachment, response);
     });
 
   const assembleResult = ({
@@ -263,11 +245,29 @@ export const makeGenieClient = <E, R>(options: {
           supported.push(yield* decode<WireAttachment>(known[1], attachment));
         else unsupportedCount++;
       }
+      const concurrency = Math.max(
+        1,
+        Math.ceil(options.attachmentConcurrency ?? 2),
+      );
+      const permits = yield* Semaphore.make(concurrency);
       const attachments = yield* Effect.forEach(
         supported,
-        (attachment) =>
-          readAttachment({ operation, attachment, waitForQueries }),
-        { concurrency: options.attachmentConcurrency ?? 2 },
+        (attachment) => {
+          const attempt = permits.withPermit(
+            readAttachment(operation, attachment),
+          );
+          return waitForQueries
+            ? attempt.pipe(
+                Effect.retry({
+                  while: (error) =>
+                    error instanceof GenieQueryUnavailable &&
+                    error.state === "pending",
+                  schedule: Schedule.spaced("1 second"),
+                }),
+              )
+            : attempt;
+        },
+        { concurrency: "unbounded" },
       );
       return {
         ...operation,

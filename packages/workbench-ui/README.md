@@ -181,7 +181,7 @@ and theme modules. [Taxi integration](../../client/src/app/view.ts)
 
 ## Embed Genie chat in a Foldkit page
 
-`createAssistant` takes the schema of the selection your page wants to discuss. Both callbacks receive that selection. Your API decides which evidence and instructions to send to Genie.
+`createAssistant` takes the schema of the selection your page wants to discuss. Your API decides which evidence and instructions to send to Genie. Supply separate submission and answer callbacks for Genie turns that can be resumed.
 
 ```ts
 import { createAssistant } from "@dsiem/workbench-ui/assistant";
@@ -189,19 +189,32 @@ import { createAssistant } from "@dsiem/workbench-ui/assistant";
 const chat = createAssistant({
   scope: StationSelection,
   connect: (scope) => connectionFor(scope),
-  ask: (turn) => askAboutReadings(turn),
+  turn: {
+    receipt: ReadingTurnReceipt,
+    submit: (question) => submitReadingQuestion(question),
+    resume: (receipt) => readReadingAnswer(receipt),
+  },
   suggestion: (scope) => `What changed at ${scope.station}?`,
   setup: "Connect a Genie space to ask about these readings.",
 });
 ```
 
-Here `connectionFor` returns an Effect with `{ configured, description? }`. The optional description can identify the actual dataset and filters used. `askAboutReadings` receives `{ scope, question, continuation }` and returns an Effect with the answer text, tables and next continuation. Both operations use a string error channel and can require services supplied by the parent runtime.
+Here `connectionFor` returns an Effect with `{ configured, description? }`.
+The optional description can identify the actual dataset and filters used.
+`submitReadingQuestion` receives `{ scope, question, continuation }` and returns
+an accepted receipt. `readReadingAnswer` takes that receipt and returns the
+answer text, tables and next continuation. Both callbacks return Effects with a
+string error channel and can require services supplied by the parent runtime.
+The UI stores the receipt and offers **Retry answer** after a failed read. The
+retry uses the same receipt. **New conversation** discards it and clears the
+conversation. The one-step `ask` callback remains available for APIs that return
+an answer in a single operation.
 
 Add `chat.Model` to the parent model and wrap `chat.Message` in a parent message. Initialize it once with `chat.init(null)` for an empty selection or `chat.init(scope)` for an active one. In the parent's update, fold the results of `chat.update` and `chat.setScope` with Foldkit's `Update.foldChildInit`. Render `...chat.view(model.chat, h, { onMessage: toChat })` wherever the conversation belongs.
 
 Use `setScope(model.chat, selection)` when the user selects a row or applies filters. Schema-equivalent selections preserve the draft and follow-up token. A different selection starts a fresh conversation. Use `setScope(model.chat, null)` to deselect while outstanding commands complete. Keeping the same child model in the parent lets it recognize and discard late responses across selection changes.
 
-`mountAssistant` remains the standalone entry point for a page with a heading and a fixed context. It uses the same conversation component.
+`mountAssistant` remains the standalone entry point for a page with a heading and a fixed context. It accepts the same `turn` workflow for a fixed scope.
 
 ## Save and reopen findings
 
