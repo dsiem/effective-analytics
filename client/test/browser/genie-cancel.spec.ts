@@ -53,7 +53,7 @@ for (const scenario of [
     });
 
     await page.goto("/genie");
-    await page.getByLabel("Genie mode").selectOption("agent");
+    await page.getByRole("radio", { name: "Agent", exact: true }).check();
     const composer = page.getByLabel("Ask a question about taxi data");
     const send = page.getByRole("button", {
       name: "Send question",
