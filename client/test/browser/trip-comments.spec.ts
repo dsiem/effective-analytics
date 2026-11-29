@@ -580,6 +580,120 @@ test("failed posts keep the draft across inspection and retry the same submissio
   expect(submitted[1]).toEqual(submitted[0]);
 });
 
+test("trip drafts survive workspace navigation until the workspace reloads", async ({
+  page,
+}) => {
+  await page.route("**/api/analysis-runs", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("**/api/trip-comments**", (route) =>
+    route.fulfill({ json: { rows: [], nextCursor: null } }),
+  );
+  await page.goto("/analysis");
+  await page.getByRole("link", { name: "Trip explorer" }).click();
+  const inspect = page.getByRole("button", {
+    name: /^Details and comments for trip/,
+  });
+  const panel = page.getByRole("dialog", { name: "Record details" });
+  const field = panel.getByRole("textbox", { name: "Add a comment" });
+  await inspect.first().click();
+  await field.fill("Draft for this trip");
+  await page.keyboard.press("Escape");
+  await inspect.nth(1).click();
+  await field.fill("Draft for a different trip");
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/analysis$/);
+  await expect(panel).toHaveCount(0);
+  await page.goForward();
+  await expect(inspect).toHaveCount(2);
+  await expect(panel).toHaveCount(0);
+  await inspect.first().click();
+  await expect(field).toHaveValue("Draft for this trip");
+  await page.keyboard.press("Escape");
+  await inspect.nth(1).click();
+  await expect(field).toHaveValue("Draft for a different trip");
+
+  await page.reload();
+  await inspect.first().click();
+  await expect(field).toHaveValue("");
+});
+
+test("a post that fails off the Trips page retries the original input after returning", async ({
+  page,
+}) => {
+  await page.route("**/api/analysis-runs", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  const submitted: TripCommentInput[] = [];
+  let finishPost = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finishPost = resolve;
+  });
+  await page.route("**/api/trip-comments**", async (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: { rows: [], nextCursor: null } });
+    const input = route.request().postDataJSON() as TripCommentInput;
+    submitted.push(input);
+    if (submitted.length === 1) {
+      await pending;
+      return route.fulfill({
+        status: 503,
+        json: {
+          error: {
+            code: "lakebase_unavailable",
+            message: "Comments are temporarily unavailable.",
+          },
+        },
+      });
+    }
+    return route.fulfill({
+      json: { ...input, author, created_at: "2026-11-14T10:00:00Z" },
+    });
+  });
+  await page.goto("/analysis");
+  await page.getByRole("link", { name: "Trip explorer" }).click();
+  const inspect = page.getByRole("button", {
+    name: /^Details and comments for trip/,
+  });
+  const panel = page.getByRole("dialog", { name: "Record details" });
+  const field = panel.getByRole("textbox", { name: "Add a comment" });
+  const post = panel.getByRole("button", { name: "Post comment" });
+  await inspect.first().click();
+  await expect(panel.getByText("Payment", { exact: true })).toBeVisible();
+  await field.fill("Keep the original trip snapshot");
+  await post.click();
+  await expect.poll(() => submitted.length).toBe(1);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/analysis$/);
+  await expect(panel).toHaveCount(0);
+  const failed = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/trip-comments" &&
+      response.request().method() === "POST" &&
+      response.status() === 503,
+    { timeout: 5_000 },
+  );
+  finishPost();
+  await failed;
+  await page.route("**/api/trip-details?**", (route) =>
+    route.fulfill({ json: { ...trip, fare: 25 } }),
+  );
+  await page.goForward();
+  await expect(inspect).toHaveCount(2);
+  await expect(panel).toHaveCount(0);
+  await inspect.first().click();
+  await expect(
+    panel.getByRole("region", { name: "Selected trip" }),
+  ).toContainText("$25.00");
+  await expect(field).toHaveValue("Keep the original trip snapshot");
+  await post.click();
+  await expect(panel.getByRole("status")).toHaveText("Comment posted");
+  expect(submitted).toHaveLength(2);
+  expect(submitted[1]).toEqual(submitted[0]);
+});
+
 test("loading older comments retries the same continuation request", async ({
   page,
 }) => {
@@ -684,6 +798,84 @@ test("losing access hides earlier comments until the first page is authorized ag
   release();
   await expect(panel.getByText(restored.body, { exact: true })).toBeVisible();
   await expect(previous).toHaveCount(0);
+});
+
+test("a posted comment survives stale and failed reads until a fresh first page replaces it", async ({
+  page,
+}) => {
+  const recent = makeComment("Read from the earlier first page");
+  const older = makeComment("Read from the continuation");
+  const cursor = { id: recent.id, createdAt: "2026-11-14T10:00:00.000000Z" };
+  let firstPages = 0;
+  let olderPages = 0;
+  let finishOldRead = () => {};
+  const oldRead = new Promise<void>((resolve) => {
+    finishOldRead = resolve;
+  });
+  await page.route("**/api/trip-comments**", async (route) => {
+    if (route.request().method() === "POST") {
+      const input: TripCommentInput = route.request().postDataJSON();
+      return route.fulfill({
+        json: { ...input, author, created_at: "2026-11-14T10:30:00Z" },
+      });
+    }
+    if (new URL(route.request().url()).searchParams.has("cursor")) {
+      if (++olderPages === 1)
+        return route.fulfill({
+          status: 503,
+          json: {
+            error: {
+              code: "lakebase_unavailable",
+              message: "Try loading older comments again.",
+            },
+          },
+        });
+      return route.fulfill({ json: { rows: [older], nextCursor: null } });
+    }
+    if (++firstPages === 1) {
+      await oldRead;
+      return route.fulfill({
+        json: { rows: [recent], nextCursor: cursor },
+      });
+    }
+    return route.fulfill({ json: { rows: [], nextCursor: null } });
+  });
+  await page.goto("/trips");
+  const inspect = page
+    .getByRole("button", {
+      name: /^Details and comments for trip/,
+    })
+    .first();
+  await inspect.click();
+  await expect.poll(() => firstPages).toBe(1);
+  const panel = page.getByRole("dialog", { name: "Record details" });
+  const body = "A comment later removed on the server";
+  const posted = panel.getByText(body, { exact: true });
+  await panel.getByRole("textbox", { name: "Add a comment" }).fill(body);
+  await panel
+    .getByRole("button", { name: "Post comment", exact: true })
+    .click();
+  await expect(
+    panel.getByText("Comment posted", { exact: true }),
+  ).toBeVisible();
+  await expect(posted).toHaveCount(0);
+  finishOldRead();
+  await expect(panel.getByText(recent.body, { exact: true })).toBeVisible();
+  await expect(posted).toBeVisible();
+  await panel.getByRole("button", { name: "Load older comments" }).click();
+  await expect(panel.getByRole("alert")).toHaveText(
+    "Try loading older comments again.",
+  );
+  await expect(posted).toBeVisible();
+  await panel.getByRole("button", { name: "Retry loading comments" }).click();
+  await expect(panel.getByText(older.body, { exact: true })).toBeVisible();
+  await expect(posted).toBeVisible();
+  await page.keyboard.press("Escape");
+  await inspect.click();
+  await expect(
+    panel.getByText("Add the first comment.", { exact: true }),
+  ).toBeVisible();
+  await expect(posted).toHaveCount(0);
 });
 
 test("typing while a comment posts keeps the new draft with a distinct retry identity", async ({
@@ -795,53 +987,78 @@ test("scrolling after a count denial leaves the table steady until manual retry"
   expect(requests[1]).not.toContain("row-0");
 });
 
-test("closing the inspector cancels its pending detail and comment reads", async ({
-  page,
-}) => {
-  const started: string[] = [];
-  for (const path of ["/api/trip-details", "/api/trip-comments"]) {
-    await page.route(
-      (url) => url.pathname === path,
-      (route) => {
-        const tripId = new URL(route.request().url()).searchParams.get(
-          "tripId",
-        );
-        if (tripId === trip.trip_id) {
-          started.push(path);
-          return;
-        }
-        return route.fulfill({
-          json:
-            path === "/api/trip-details"
-              ? otherTrip
-              : { rows: [], nextCursor: null },
-        });
-      },
+for (const close of ["Escape", "Back"]) {
+  test(`${close} cancels the inspector's pending detail and comment reads`, async ({
+    page,
+  }) => {
+    const started: string[] = [];
+    const holdCounts = () => {
+      started.push("/api/trip-comment-counts");
+    };
+    for (const path of ["/api/trip-details", "/api/trip-comments"]) {
+      await page.route(
+        (url) => url.pathname === path,
+        (route) => {
+          const tripId = new URL(route.request().url()).searchParams.get(
+            "tripId",
+          );
+          if (tripId === trip.trip_id) {
+            started.push(path);
+            return;
+          }
+          return route.fulfill({
+            json:
+              path === "/api/trip-details"
+                ? otherTrip
+                : { rows: [], nextCursor: null },
+          });
+        },
+      );
+    }
+    if (close === "Back") {
+      await page.route("**/api/trip-comment-counts**", holdCounts);
+      await page.route("**/api/analysis-runs", (route) =>
+        route.fulfill({ json: [] }),
+      );
+      await page.goto("/analysis");
+      await page.getByRole("link", { name: "Trip explorer" }).click();
+    } else {
+      await page.goto("/trips");
+    }
+    const details = page.getByRole("button", {
+      name: /^Details and comments for trip/,
+    });
+    await details.first().click();
+    const panel = page.getByRole("dialog", { name: "Record details" });
+    await expect(
+      panel.getByRole("heading", { name: "Record details" }),
+    ).toBeFocused();
+    await expect
+      .poll(() => started.toSorted())
+      .toEqual([
+        ...(close === "Back" ? ["/api/trip-comment-counts"] : []),
+        "/api/trip-comments",
+        "/api/trip-details",
+      ]);
+    const failures = started.map((path) =>
+      page.waitForEvent(
+        "requestfailed",
+        (request) => new URL(request.url()).pathname === path,
+      ),
     );
-  }
-  await page.goto("/trips");
-  const details = page.getByRole("button", {
-    name: /^Details and comments for trip/,
+    if (close === "Back") await page.goBack();
+    else await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await Promise.all(failures);
+    if (close === "Back") {
+      await page.unroute("**/api/trip-comment-counts**", holdCounts);
+      await page.goForward();
+      await expect(details).toHaveCount(2);
+      await expect(panel).toHaveCount(0);
+    }
+    await details.nth(1).click();
+    await expect(
+      panel.getByText(otherTrip.pickup_at, { exact: true }),
+    ).toBeVisible();
   });
-  await details.first().click();
-  const panel = page.getByRole("dialog", { name: "Record details" });
-  await expect(
-    panel.getByRole("heading", { name: "Record details" }),
-  ).toBeFocused();
-  await expect
-    .poll(() => started.toSorted())
-    .toEqual(["/api/trip-comments", "/api/trip-details"]);
-  const failures = started.map((path) =>
-    page.waitForEvent(
-      "requestfailed",
-      (request) => new URL(request.url()).pathname === path,
-    ),
-  );
-  await page.keyboard.press("Escape");
-  await expect(panel).toBeHidden();
-  await Promise.all(failures);
-  await details.nth(1).click();
-  await expect(
-    panel.getByText(otherTrip.pickup_at, { exact: true }),
-  ).toBeVisible();
-});
+}

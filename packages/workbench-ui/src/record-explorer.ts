@@ -1,9 +1,7 @@
 import { Html } from "@effect/ui/html";
 import { Component } from "@effect/ui";
-import type { WorkflowCommand } from "./workflow-command.js";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import type { Transition as Change } from "./transition.js";
 import { UiSchema } from "@effect/ui";
 import { type Child, type H, card, panelHeader } from "./primitives.js";
 import { recordGrid } from "./record-grid.js";
@@ -56,22 +54,46 @@ const Notes = Schema.Struct({
   rows: Schema.Array(Note),
   nextCursor: Schema.NullOr(Schema.String),
 });
-type Result<A> = Effect.Effect<A, string>;
-type CommentSource<Row> = {
-  readonly list: (row: Row, cursor: string | null) => Result<typeof Notes.Type>;
+const Notice = Schema.Struct({
+  message: Schema.String,
+  denied: Schema.Boolean,
+});
+type Notice = typeof Notice.Type;
+type CommentRequests<Row, Error, ReadR, PostR> = {
+  readonly list: (
+    row: Row,
+    cursor: string | null,
+  ) => Effect.Effect<typeof Notes.Type, Error, ReadR>;
   readonly post: (
     row: Row,
     id: string,
     body: string,
-  ) => Result<typeof Note.Type>;
+  ) => Effect.Effect<typeof Note.Type, Error, PostR>;
 };
+type CommentSource<Row, Error, ReadR, PostR> =
+  | (CommentRequests<Row, string, ReadR, PostR> & {
+      readonly classifyError?: never;
+    })
+  | (CommentRequests<Row, Error, ReadR, PostR> & {
+      readonly classifyError: (error: Error) => Notice;
+    });
+const ordinaryNotice = (message: string): Notice => ({
+  message,
+  denied: false,
+});
 
 export interface RecordExplorerOptions<
   Row extends object,
   Detail extends object,
   Sort extends string,
+  Name extends string = string,
+  CommentError = string,
+  LoadR = never,
+  DetailR = LoadR,
+  ReadR = LoadR,
+  PostR = ReadR,
 > {
-  readonly name: string;
+  readonly name: Name;
   readonly row: Schema.Codec<Row>;
   readonly detail: Schema.Codec<Detail>;
   readonly sort?: Schema.Codec<Sort>;
@@ -84,16 +106,34 @@ export interface RecordExplorerOptions<
   readonly heading?: <M>(h: H<M>) => readonly Child<M>[];
   readonly inspectLabel?: (row: Row) => string;
   readonly inspector: <M>(h: H<M>, detail: Detail) => readonly Child<M>[];
-  readonly load: (sort: Sort) => Result<readonly Row[]>;
-  readonly inspect: (row: Row) => Result<Detail>;
-  readonly comments?: CommentSource<Row>;
+  readonly load: (sort: Sort) => Effect.Effect<readonly Row[], string, LoadR>;
+  readonly inspect: (row: Row) => Effect.Effect<Detail, string, DetailR>;
+  readonly comments?: CommentSource<Row, CommentError, ReadR, PostR>;
 }
 
 export function createRecordExplorer<
   Row extends object,
   Detail extends object,
   Sort extends string,
->(options: RecordExplorerOptions<Row, Detail, Sort>) {
+  const Name extends string = string,
+  CommentError = string,
+  LoadR = never,
+  DetailR = LoadR,
+  ReadR = LoadR,
+  PostR = ReadR,
+>(
+  options: RecordExplorerOptions<
+    Row,
+    Detail,
+    Sort,
+    Name,
+    CommentError,
+    LoadR,
+    DetailR,
+    ReadR,
+    PostR
+  >,
+) {
   const { fixedRowHeight } = options;
   if (
     fixedRowHeight !== undefined &&
@@ -106,26 +146,58 @@ export function createRecordExplorer<
   const inspectLabel =
     options.inspectLabel ?? ((row: Row) => `Inspect ${options.key(row)}`);
   const list = recordList({
+    name: options.name,
     row: options.row,
     query: sortCodec,
     error: Schema.String,
     load: options.load,
   });
-  const inspection = recordInspector({
+  const { comments } = options;
+  function withNotice<Error>(
+    source: CommentRequests<Row, Error, ReadR, PostR>,
+    classifyError: (error: Error) => Notice,
+  ) {
+    return {
+      note: Note,
+      cursor: Schema.String,
+      ...(comments?.classifyError
+        ? { isReadDenied: (notice: Notice) => notice.denied }
+        : {}),
+      list: (row: Row, cursor: string | null) =>
+        source.list(row, cursor).pipe(Effect.mapError(classifyError)),
+      post: (row: Row, id: string, body: string) =>
+        source.post(row, id, body).pipe(Effect.mapError(classifyError)),
+    };
+  }
+  const commentSource =
+    comments?.classifyError !== undefined
+      ? withNotice(comments, comments.classifyError)
+      : comments && withNotice(comments, ordinaryNotice);
+  const inspection = recordInspector<
+    Row,
+    Detail,
+    typeof Note.Type,
+    string,
+    Notice,
+    DetailR | ReadR | PostR,
+    Name
+  >({
     name: options.name,
     row: options.row,
     detail: options.detail,
-    error: Schema.String,
+    error: Notice,
     key: options.key,
-    inspect: options.inspect,
-    ...(options.comments
-      ? { comments: { ...options.comments, note: Note, cursor: Schema.String } }
-      : {}),
+    inspect: (row) =>
+      options.inspect(row).pipe(Effect.mapError(ordinaryNotice)),
+    ...(commentSource ? { comments: commentSource } : {}),
   });
+  const { editor } = inspection;
   const { columns } = options;
   const M = UiSchema.TaggedEnum({
     ...list.messageFields,
-    ...inspection.messageFields,
+    ...editor.messageFields,
+    Inspect: { row: options.row },
+    Close: {},
     Sort: { sort: sortCodec },
     RetryList: {},
     MoreComments: {},
@@ -133,39 +205,53 @@ export function createRecordExplorer<
     RetryDetail: {},
   });
   const Model = Schema.Struct({
-    ...list.Model.fields,
-    ...inspection.Model.fields,
+    list: list.Model,
+    editor: editor.Model,
+    selectedRow: Schema.Option(options.row),
     sort: sortCodec,
   });
   type Model = typeof Model.Type;
   type Message = typeof M.Type;
-  const load = (model: Model, sort: Sort) =>
-    list.load<Model>({ ...model, selectedRow: Option.none(), sort }, sort);
+  const load = (model: Model, sort: Sort): Model => ({
+    ...model,
+    list: list.load(model.list, sort),
+    selectedRow: Option.none(),
+    sort,
+  });
   function update(
     model: Model,
     msg: Exclude<
       Message,
       { _tag: "MoreComments" | "RetryDetail" | "RetryComments" }
     >,
-  ): Change<Model, Message, WorkflowCommand<"PostComment">> {
+  ) {
     switch (msg._tag) {
       case "Sort":
-        return Option.isSome(model.postingId)
+        return Option.isSome(model.editor.postingId)
           ? { model }
-          : load(model, msg.sort);
+          : { model: load(model, msg.sort) };
       case "RetryList":
-        return load(model, model.sort);
+        return { model: load(model, model.sort) };
       case "RecordBatch":
       case "RecordsFinished":
-        return { model: list.update(model, msg) };
+        return { model: { ...model, list: list.update(model.list, msg) } };
       case "Inspect":
       case "Close":
+        if (Option.isSome(model.editor.postingId)) return { model };
+        return {
+          model: {
+            ...model,
+            editor: editor.update(model.editor, M.ClearCommentNotice()).model,
+            selectedRow:
+              msg._tag === "Inspect" ? Option.some(msg.row) : Option.none(),
+          },
+        };
       case "Edit":
-        if (Option.isSome(model.postingId)) return { model };
+        if (Option.isSome(model.editor.postingId)) return { model };
         break;
     }
-    const changed = inspection.update(model, msg);
-    return { model: changed.model, commands: changed.commands ?? [] };
+    const next = editor.update(model.editor, msg);
+    return { model: { ...model, editor: next.model }, commands: next.commands };
   }
   type Reads = {
     detail: Parameters<typeof inspection.snapshot>[1];
@@ -183,21 +269,23 @@ export function createRecordExplorer<
     const alert = (text: string) => h.p.attr("role", "alert").children(text);
     const selected = Option.getOrUndefined(model.selectedRow);
     const draft =
-      selected && Object.hasOwn(model.commentDrafts, options.key(selected))
-        ? model.commentDrafts[options.key(selected)]
+      selected &&
+      Object.hasOwn(model.editor.commentDrafts, options.key(selected))
+        ? model.editor.commentDrafts[options.key(selected)]
         : undefined;
-    const posting = Option.isSome(model.postingId);
+    const posting = Option.isSome(model.editor.postingId);
     const page = Option.getOrUndefined(AsyncResult.value(reads.comments));
     const notes = selected
-      ? inspection.commentRows(model, selected, reads.comments)
+      ? inspection.commentRows(model.editor, selected, reads.comments)
       : [];
     const reading = reads.comments.waiting || page?.more._tag === "Loading";
-    const comments = options.comments;
+    const denial = inspection.commentDenial(reads.comments);
+    const moreFailure = !denial && page?.more._tag === "Failed";
     const readError =
-      page?.more._tag === "Failed"
-        ? page.more.error
-        : Option.getOrUndefined(AsyncResult.error(reads.comments));
-    const postError = Option.getOrUndefined(model.postError);
+      Option.getOrUndefined(AsyncResult.error(reads.comments)) ??
+      denial?.error ??
+      (moreFailure ? page.more.error : undefined);
+    const postError = Option.getOrUndefined(model.editor.postError);
     const sort = h.label.children(
       "Sort by ",
       h.select
@@ -213,7 +301,7 @@ export function createRecordExplorer<
           ),
         ),
     );
-    const records = model.preview;
+    const records = model.list.preview;
     const details = reads.detail;
     return h.main.class("record-explorer").children(
       ...(options.heading?.(h) ?? []),
@@ -243,7 +331,7 @@ export function createRecordExplorer<
                     ? {}
                     : {
                         virtual: {
-                          dataset: String(model.loadGeneration),
+                          dataset: String(model.list.loadGeneration),
                           itemSize: fixedRowHeight,
                           measure: false,
                         },
@@ -288,10 +376,8 @@ export function createRecordExplorer<
                   : details._tag === "Failure"
                     ? [
                         alert(
-                          Option.getOrElse(
-                            AsyncResult.error(details),
-                            () => "Unable to load details.",
-                          ),
+                          Option.getOrUndefined(AsyncResult.error(details))
+                            ?.message ?? "Unable to load details.",
                         ),
                         action("Retry loading details", M.RetryDetail()),
                       ]
@@ -304,10 +390,10 @@ export function createRecordExplorer<
                         ? [status("Loading comments…")]
                         : readError
                           ? [
-                              alert(readError),
+                              alert(readError.message),
                               action(
                                 "Retry loading comments",
-                                page?.more._tag === "Failed"
+                                moreFailure
                                   ? M.MoreComments()
                                   : M.RetryComments(),
                               ),
@@ -331,12 +417,15 @@ export function createRecordExplorer<
                             h.textarea
                               .value(draft?.body ?? "")
                               .on("input", ({ value: body }) =>
-                                M.Edit({ body }),
+                                M.Edit({ rowId: options.key(selected), body }),
                               )
                               .attr("maxlength", "4000")
                               .disabled(posting),
                           ),
-                          ...(!posting && postError ? [alert(postError)] : []),
+                          ...(!posting &&
+                          postError?.rowId === options.key(selected)
+                            ? [alert(postError.error.message)]
+                            : []),
                           h.button
                             .attr("type", "submit")
                             .disabled(posting || !(draft?.body ?? "").trim())
@@ -351,7 +440,7 @@ export function createRecordExplorer<
   }
 
   return Html.component({
-    name: "RecordExplorer",
+    name: options.name,
     restore: false,
     model: Model,
     message: M,
@@ -361,12 +450,13 @@ export function createRecordExplorer<
       init: () =>
         load(
           {
-            ...list.init(),
-            ...inspection.init(),
+            list: list.init(),
+            editor: editor.init(),
+            selectedRow: Option.none(),
             sort: options.sorts[0],
           },
           options.sorts[0],
-        ).model,
+        ),
       update: ($, msg) => {
         if (msg._tag === "MoreComments") return $.loadMore("comments");
         if (msg._tag === "RetryDetail" || msg._tag === "RetryComments") {
@@ -381,8 +471,8 @@ export function createRecordExplorer<
         const result = update($.model, msg);
         return $.set(result.model).run(...(result.commands ?? []));
       },
-      subscriptions: ({ model }) => list.subscriptions(model),
+      subscriptions: ({ model }) => list.subscriptions(model.list),
       view: (h, model) => view(model, h, h.queries),
     })
-    .pipe(Component.provide(inspection.layer));
+    .pipe(Component.provide(Layer.merge(inspection.layer, editor.layer)));
 }

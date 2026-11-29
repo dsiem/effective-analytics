@@ -19,6 +19,7 @@ type Source<Row, Query, E, R> =
 /** Supply a single load, or stream preview pages whose final hasMore describes matching rows beyond the preview. */
 export function recordList<Row, Query, E, R = never>(
   options: Source<Row, Query, E, R> & {
+    readonly name: string;
     readonly row: Schema.Codec<Row>;
     readonly query: Schema.Codec<Query>;
     readonly error: Schema.Codec<E>;
@@ -50,7 +51,7 @@ export function recordList<Row, Query, E, R = never>(
     if (preview._tag !== "Loading") return [];
     const query = preview.query;
     return [
-      Subscription.make("records", generation, () =>
+      Subscription.make(`${options.name}/Records`, generation, () =>
         Stream.suspend(() => {
           let hasMore = false;
           const batches = pages
@@ -86,7 +87,7 @@ export function recordList<Row, Query, E, R = never>(
       ),
     ];
   }
-  function update<P extends State>(model: P, message: Message): P {
+  function update(model: State, message: Message): State {
     const { preview } = model;
     if (
       preview._tag !== "Loading" ||
@@ -112,15 +113,10 @@ export function recordList<Row, Query, E, R = never>(
           : Preview.Failed({ rows: preview.rows, error: message.result.error }),
     };
   }
-  function load<P extends State>(model: P, query: Query) {
-    const generation = model.loadGeneration + 1;
-    const next: P = {
-      ...model,
-      preview: Preview.Loading({ query, rows: [] }),
-      loadGeneration: generation,
-    };
+  function load(model: State, query: Query): State {
     return {
-      model: next,
+      preview: Preview.Loading({ query, rows: [] }),
+      loadGeneration: model.loadGeneration + 1,
     };
   }
   return {

@@ -16,11 +16,17 @@ import {
 } from "@dsiem/taxi-contracts/trips";
 import { request } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
-import { Notice } from "../../lib/request-state";
+import {
+  AccessDenied,
+  Notice,
+  accessObservation,
+} from "../../lib/request-state";
 
-const TripQuery = Schema.Struct({ filters: Filters, sort: TripSort });
+export const TripQuery = Schema.Struct({ filters: Filters, sort: TripSort });
+const name = "Trip";
 
 export const records = recordList({
+  name,
   row: TripSummary,
   query: TripQuery,
   error: Notice,
@@ -58,9 +64,9 @@ export const records = recordList({
 });
 
 export const inspection = recordInspector({
-  name: "Trip",
+  name,
   row: TripSnapshot,
-  detail: Trip,
+  detail: Schema.Result(Trip, AccessDenied),
   error: Notice,
   key: (row) => row.trip_id,
   inspect: ({ trip_id: tripId }) =>
@@ -74,11 +80,14 @@ export const inspection = recordInspector({
           ? Effect.succeed(trip)
           : Effect.fail("Trip details did not match the selected record."),
       ),
+      accessObservation,
     ),
   comments: {
     note: TripComment,
     cursor: TripCommentCursor,
-    snapshot: (_row, detail) => detail,
+    isReadDenied: Schema.is(AccessDenied),
+    snapshot: (row, observation) =>
+      observation._tag === "Success" ? observation.success : row,
     list: ({ trip_id: tripId }, cursor) =>
       request((client) =>
         client.tripComments.list({
