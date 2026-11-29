@@ -1,12 +1,12 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
 import type { DatabricksClient } from "@dsiem/sql-warehouse";
-import { Day } from "@dsiem/analytics-shared/schema";
+import { Day } from "@dsiem/taxi-contracts/schema";
 import {
   type Trip,
   TripDetails,
   type TripSort,
   TripSummary,
-} from "@dsiem/analytics-shared/trips";
+} from "@dsiem/taxi-contracts/trips";
 import { TripNotFound } from "../errors.js";
 import type { TaxiSnapshot } from "./snapshot.js";
 import { makeTripPages } from "./trip-pages.js";

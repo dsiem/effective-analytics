@@ -3,7 +3,7 @@ import { AsyncData } from "foldkit";
 import type {
   GpsEndpoint,
   MapSummary,
-} from "@dsiem/analytics-shared/map-dataset";
+} from "@dsiem/taxi-contracts/map-dataset";
 import { compact, money, number } from "../../lib/format";
 import { button, card } from "../../ui/primitives";
 import { endpointName, type Model } from "./model";

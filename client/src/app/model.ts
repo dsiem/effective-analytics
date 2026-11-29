@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { AsyncData } from "foldkit";
-import { UserIdentity } from "@dsiem/analytics/contracts";
-import { DatasetMetadata } from "@dsiem/analytics-shared/dataset";
+import { UserIdentity } from "@dsiem/workbench-core/contracts";
+import { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
 import * as AnalysisRuns from "../features/analysis-runs/model";
 import * as Filters from "../features/filters/model";
 import * as Genie from "../features/genie/model";

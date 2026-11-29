@@ -1,4 +1,4 @@
-import { Filters } from "@dsiem/analytics-shared/filters";
+import { Filters } from "@dsiem/taxi-contracts/filters";
 import {
   createFindingSearch,
   createFindingWrites,

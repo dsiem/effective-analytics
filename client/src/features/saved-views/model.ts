@@ -1,6 +1,6 @@
 import { Dialog } from "@foldkit/ui";
 import { Option, Schema } from "effect";
-import { Filters } from "@dsiem/analytics-shared/filters";
+import { Filters } from "@dsiem/taxi-contracts/filters";
 import * as Browser from "./browser-model";
 import { writes } from "./workflow";
 

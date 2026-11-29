@@ -1,7 +1,7 @@
 import { Clock, Effect, Option, Schema } from "effect";
 import { Command, Navigation } from "foldkit";
-import { AnalysisInput, JobRunId } from "@dsiem/analytics-shared/analysis-runs";
-import { Id } from "@dsiem/analytics-shared/schema";
+import { AnalysisInput, JobRunId } from "@dsiem/taxi-contracts/analysis-runs";
+import { Id } from "@dsiem/taxi-contracts/schema";
 import { runHref } from "../../app/route";
 import { request } from "../../lib/api-client";
 import { failure, result } from "../../lib/command-result";

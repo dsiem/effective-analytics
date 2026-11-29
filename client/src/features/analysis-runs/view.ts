@@ -10,7 +10,7 @@ import type {
   JobRunSummary,
   RouteReliabilityReport,
   RouteReliabilityRow,
-} from "@dsiem/analytics-shared/analysis-runs";
+} from "@dsiem/taxi-contracts/analysis-runs";
 import { historyHref, runHref } from "../../app/route";
 import { number } from "../../lib/format";
 import { icon } from "../../ui/icons";

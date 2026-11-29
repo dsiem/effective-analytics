@@ -1,6 +1,6 @@
 import { Option } from "effect";
 import { AsyncData } from "foldkit";
-import { type Filters, sameFilters } from "@dsiem/analytics-shared/filters";
+import { type Filters, sameFilters } from "@dsiem/taxi-contracts/filters";
 import type { Model } from "./model";
 
 export function appliedView(

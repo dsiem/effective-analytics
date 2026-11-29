@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { savedViewSchemas } from "@dsiem/analytics/contracts";
+import { savedViewSchemas } from "@dsiem/workbench-core/contracts";
 
 export function findingEditor<F, N>(
   filters: Schema.Codec<F>,

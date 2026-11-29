@@ -2,7 +2,7 @@ import { Completion } from "../../lib/command-result";
 import { Dialog, Popover } from "@foldkit/ui";
 import { Schema } from "effect";
 import { defineMessageUnion } from "foldkit/message";
-import { SavedView } from "@dsiem/analytics-shared/saved-views";
+import { SavedView } from "@dsiem/taxi-contracts/saved-views";
 import { RecentIds, Shortcuts } from "./browser-model";
 import { search, writes } from "./workflow";
 

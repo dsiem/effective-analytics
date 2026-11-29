@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
-import { GenieInput } from "@dsiem/analytics-shared/genie";
-import { Summary } from "@dsiem/analytics-shared/overview";
-import { SavedView, SavedViewInput } from "@dsiem/analytics-shared/saved-views";
-import { Day } from "@dsiem/analytics-shared/schema";
-import { Filters } from "@dsiem/analytics-shared/filters";
-import { TripSearch } from "@dsiem/analytics-shared/trips";
+import { GenieInput } from "@dsiem/taxi-contracts/genie";
+import { Summary } from "@dsiem/taxi-contracts/overview";
+import { SavedView, SavedViewInput } from "@dsiem/taxi-contracts/saved-views";
+import { Day } from "@dsiem/taxi-contracts/schema";
+import { Filters } from "@dsiem/taxi-contracts/filters";
+import { TripSearch } from "@dsiem/taxi-contracts/trips";
 
 test("warehouse overview rows require finite measures and nonnegative whole counts", () => {
   const decode = Schema.decodeUnknownSync(Schema.toCodecStringTree(Summary));

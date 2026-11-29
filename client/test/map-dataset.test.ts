@@ -5,7 +5,7 @@ import {
   mapCellLimit,
   MapSummary,
   TripMap,
-} from "@dsiem/analytics-shared/map-dataset";
+} from "@dsiem/taxi-contracts/map-dataset";
 import { jsonMap, pickedIndex } from "../src/features/gps/dataset";
 import { gpsFixture } from "./gps-fixture";
 

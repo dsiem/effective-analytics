@@ -2,8 +2,8 @@ import { DatePicker } from "@foldkit/ui";
 import { Option } from "effect";
 import { Calendar } from "foldkit";
 import { modifyFields } from "foldkit/struct";
-import type { Filters } from "@dsiem/analytics-shared/filters";
-import type { DatasetMetadata } from "@dsiem/analytics-shared/dataset";
+import type { Filters } from "@dsiem/taxi-contracts/filters";
+import type { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
 import { calendarDay } from "../../lib/format";
 import { init, type Model } from "./model";
 

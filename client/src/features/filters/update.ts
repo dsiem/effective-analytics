@@ -3,7 +3,7 @@ import { Option, Schema } from "effect";
 import { Command } from "foldkit";
 import { taggedStruct } from "foldkit/schema";
 import { modifyFields } from "foldkit/struct";
-import type { Filters } from "@dsiem/analytics-shared/filters";
+import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { filterError, filtersFromQuery, queryFor } from "../../domain/filters";
 import type { FeatureUpdate } from "../../lib/feature-update";
 import { isoDay } from "../../lib/format";

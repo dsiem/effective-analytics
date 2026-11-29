@@ -2,7 +2,7 @@ import { Completion } from "../../lib/command-result";
 import { Tabs } from "@foldkit/ui";
 import { Schema } from "effect";
 import { defineMessageUnion } from "foldkit/message";
-import { Overview } from "@dsiem/analytics-shared/overview";
+import { Overview } from "@dsiem/taxi-contracts/overview";
 
 export const messages = {
   GotMetricTabsMessage: { message: Tabs.Message },

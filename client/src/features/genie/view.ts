@@ -1,8 +1,8 @@
 import { Dialog, Textarea } from "@foldkit/ui";
 import { Option } from "effect";
 import { defineView } from "foldkit/submodel";
-import type { Filters } from "@dsiem/analytics-shared/filters";
-import { GenieMode, type GenieContext } from "@dsiem/analytics-shared/genie";
+import type { Filters } from "@dsiem/taxi-contracts/filters";
+import { GenieMode, type GenieContext } from "@dsiem/taxi-contracts/genie";
 import { filterSummary } from "../../domain/filter-summary";
 import { dialog } from "../../ui/dialog";
 import { icon } from "../../ui/icons";

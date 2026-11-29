@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
 import { AsyncData } from "foldkit";
-import { GenieContext } from "@dsiem/analytics-shared/genie";
-import type { Overview } from "@dsiem/analytics-shared/overview";
+import { GenieContext } from "@dsiem/taxi-contracts/genie";
+import type { Overview } from "@dsiem/taxi-contracts/overview";
 import {
   dailyChartContext,
   hourlyChartContext,

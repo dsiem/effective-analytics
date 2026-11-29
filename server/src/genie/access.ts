@@ -5,7 +5,7 @@ import type {
   GenieInput,
   GenieOperation,
   GenieQueryPath,
-} from "@dsiem/analytics-shared/genie";
+} from "@dsiem/taxi-contracts/genie";
 import {
   type PermissionDenied,
   type ServiceUnavailable,

@@ -5,7 +5,7 @@ import { AsyncData } from "foldkit";
 import {
   JobRunId,
   type JobRunSummary,
-} from "@dsiem/analytics-shared/analysis-runs";
+} from "@dsiem/taxi-contracts/analysis-runs";
 import { LoadAnalysisHistory } from "../src/features/analysis-runs/commands";
 import { Message as M } from "../src/features/analysis-runs/messages";
 import { init } from "../src/features/analysis-runs/model";

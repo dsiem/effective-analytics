@@ -84,7 +84,7 @@
     "prepack": "pnpm run build"
   },
   "dependencies": {
-    "@dsiem/analytics": "workspace:*"
+    "@dsiem/workbench-core": "workspace:*"
   },
   "peerDependencies": {
     "effect": "~4.1.4",

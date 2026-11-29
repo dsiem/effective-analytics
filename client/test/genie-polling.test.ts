@@ -13,7 +13,7 @@ import {
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import * as TestClock from "effect/testing/TestClock";
-import { AppApi } from "@dsiem/analytics-shared/api";
+import { AppApi } from "@dsiem/taxi-contracts/api";
 import { Message as M } from "../src/features/genie/messages";
 import { init } from "../src/features/genie/model";
 import {

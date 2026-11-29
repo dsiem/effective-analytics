@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import { Command, type Update } from "foldkit";
 import { defineMessageUnion } from "foldkit/message";
-import { savedViewSchemas } from "@dsiem/analytics/contracts";
+import { savedViewSchemas } from "@dsiem/workbench-core/contracts";
 import { findingEditor } from "./editor.js";
 
 import type { FindingOperations } from "./client.js";

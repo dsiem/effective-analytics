@@ -1,7 +1,7 @@
 import { Option } from "effect";
 import { AsyncData } from "foldkit";
-import type { GenieContext } from "@dsiem/analytics-shared/genie";
-import type { Filters } from "@dsiem/analytics-shared/filters";
+import type { GenieContext } from "@dsiem/taxi-contracts/genie";
+import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { endpointName, type Model } from "./model";
 export function gpsContext(model: Model, filters: Filters): GenieContext {
   const { activity, selectedCell } = model;

@@ -4,8 +4,8 @@ import { HttpApiBuilder } from "effect/http-api";
 import {
   collaborationResponse,
   savedViewHandlers,
-} from "@dsiem/analytics/collaboration-http";
-import { AppApi } from "@dsiem/analytics-shared/api";
+} from "@dsiem/workbench-core/collaboration-http";
+import { AppApi } from "@dsiem/taxi-contracts/api";
 import { AnalysisRuns } from "./analysis-runs.js";
 import {
   ApiNoStoreLive,

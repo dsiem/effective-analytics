@@ -3,7 +3,7 @@ import {
   TripSummary,
   type Trip,
   type TripPage,
-} from "@dsiem/analytics-shared/trips";
+} from "@dsiem/taxi-contracts/trips";
 
 export const tripDetails: Trip["details"] = {
   source_file: "test.csv",

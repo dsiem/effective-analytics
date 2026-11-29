@@ -1,13 +1,13 @@
 import { Context, Effect, Layer } from "effect";
-import { Filters } from "@dsiem/analytics-shared/filters";
+import { Filters } from "@dsiem/taxi-contracts/filters";
 import type {
   SavedViewInput,
   SavedViewPin,
   SavedViewSearch,
-} from "@dsiem/analytics-shared/saved-views";
+} from "@dsiem/taxi-contracts/saved-views";
 import type { SqlClient } from "effect/sql/SqlClient";
 import { Lakebase } from "./lakebase.js";
-import { makeSavedViewStore } from "@dsiem/analytics/saved-views";
+import { makeSavedViewStore } from "@dsiem/workbench-core/saved-views";
 
 import { taxiSavedViewTable } from "./lakebase-schema.js";
 const makeSavedViews = (sql: SqlClient) =>

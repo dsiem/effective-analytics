@@ -2,7 +2,7 @@ import { DatePicker } from "@foldkit/ui";
 import { Option } from "effect";
 import { Calendar } from "foldkit";
 import { modifyFields } from "foldkit/struct";
-import type { DatasetMetadata } from "@dsiem/analytics-shared/dataset";
+import type { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
 import { calendarDay } from "../../lib/format";
 import type { Model, WeekField } from "./model";
 

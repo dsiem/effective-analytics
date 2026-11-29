@@ -1,5 +1,5 @@
 {
-  "name": "@dsiem/analytics-shared",
+  "name": "@dsiem/taxi-contracts",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,8 +15,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@dsiem/analytics": "workspace:*",
-    "@dsiem/genie-client": "workspace:*"
+    "@dsiem/genie-client": "workspace:*",
+    "@dsiem/workbench-core": "workspace:*"
   },
   "peerDependencies": {
     "effect": "~4.1.4"

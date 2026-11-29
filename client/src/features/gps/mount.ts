@@ -1,7 +1,7 @@
 import { Effect, Queue, Schema, Stream, SubscriptionRef } from "effect";
 import { Command, Mount } from "foldkit";
-import { GpsEndpoint } from "@dsiem/analytics-shared/map-dataset";
-import { Filters } from "@dsiem/analytics-shared/filters";
+import { GpsEndpoint } from "@dsiem/taxi-contracts/map-dataset";
+import { Filters } from "@dsiem/taxi-contracts/filters";
 import { ApiClient } from "../../lib/api-client";
 import { Message as M } from "./messages";
 

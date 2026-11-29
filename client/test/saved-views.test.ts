@@ -6,7 +6,7 @@ import { AsyncData } from "foldkit";
 import type {
   SavedView,
   SavedViewsPage,
-} from "@dsiem/analytics-shared/saved-views";
+} from "@dsiem/taxi-contracts/saved-views";
 import {
   findingSearch,
   findingWrite,

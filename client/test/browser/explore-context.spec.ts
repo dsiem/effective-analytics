@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type {
   SavedView,
   SavedViewInput,
-} from "@dsiem/analytics-shared/saved-views";
+} from "@dsiem/taxi-contracts/saved-views";
 
 const filters = { from: "2016-01-10", to: "2016-01-20", zip: "10001" };
 const query = new URLSearchParams(filters).toString();

@@ -1,16 +1,16 @@
 import { Context, Effect, Layer } from "effect";
-import type { UserIdentity } from "@dsiem/analytics/contracts";
+import type { UserIdentity } from "@dsiem/workbench-core/contracts";
 import type {
   TripComment,
   TripCommentInput,
   TripCommentSearch,
   TripCommentCountSearch,
-} from "@dsiem/analytics-shared/trip-comments";
-import { TripSnapshot } from "@dsiem/analytics-shared/trips";
+} from "@dsiem/taxi-contracts/trip-comments";
+import { TripSnapshot } from "@dsiem/taxi-contracts/trips";
 import { taxiCommentTable } from "./lakebase-schema.js";
 import type { SqlClient } from "effect/sql/SqlClient";
 import { Lakebase } from "./lakebase.js";
-import { makeRecordComments } from "@dsiem/analytics/record-comments";
+import { makeRecordComments } from "@dsiem/workbench-core/record-comments";
 
 const makeTripComments = (sql: SqlClient) =>
   makeRecordComments(sql, {

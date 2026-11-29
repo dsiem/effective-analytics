@@ -1,8 +1,8 @@
 import { Dialog, Menu } from "@foldkit/ui";
 import { Schema } from "effect";
 import { defineMessageUnion } from "foldkit/message";
-import { TripCommentCounts } from "@dsiem/analytics-shared/trip-comments";
-import { TripSummary } from "@dsiem/analytics-shared/trips";
+import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";
+import { TripSummary } from "@dsiem/taxi-contracts/trips";
 import { Completion } from "../../lib/command-result";
 import { inspection, records } from "./records";
 import { Sort, TripViewport } from "./model";

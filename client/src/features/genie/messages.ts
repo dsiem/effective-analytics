@@ -8,8 +8,8 @@ import {
   GenieMode,
   GenieModeQuery,
   GenieOperation,
-} from "@dsiem/analytics-shared/genie";
-import { Filters } from "@dsiem/analytics-shared/filters";
+} from "@dsiem/taxi-contracts/genie";
+import { Filters } from "@dsiem/taxi-contracts/filters";
 import { History, Turn } from "./model";
 
 export const QuestionSnapshot = Schema.Struct({

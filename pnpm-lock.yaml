@@ -17,18 +17,18 @@ importers:
       '@deck.gl/maplibre':
         specifier: 9.4.2
         version: 9.4.2(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(maplibre-gl@6.19.0)
-      '@dsiem/analytics':
-        specifier: workspace:*
-        version: link:packages/analytics
-      '@dsiem/analytics-shared':
-        specifier: workspace:*
-        version: link:packages/shared
       '@dsiem/genie-client':
         specifier: workspace:*
         version: link:packages/genie-client
       '@dsiem/sql-warehouse':
         specifier: workspace:*
         version: link:packages/sql-warehouse
+      '@dsiem/taxi-contracts':
+        specifier: workspace:*
+        version: link:packages/taxi-contracts
+      '@dsiem/workbench-core':
+        specifier: workspace:*
+        version: link:packages/workbench-core
       '@dsiem/workbench-ui':
         specifier: workspace:*
         version: link:packages/workbench-ui
@@ -103,26 +103,8 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
-  packages/analytics:
-    dependencies:
-      effect:
-        specifier: ~4.1.4
-        version: 4.1.5
-
   packages/genie-client:
     dependencies:
-      effect:
-        specifier: ~4.1.4
-        version: 4.1.5
-
-  packages/shared:
-    dependencies:
-      '@dsiem/analytics':
-        specifier: workspace:*
-        version: link:../analytics
-      '@dsiem/genie-client':
-        specifier: workspace:*
-        version: link:../genie-client
       effect:
         specifier: ~4.1.4
         version: 4.1.5
@@ -136,11 +118,29 @@ importers:
         specifier: ~4.1.4
         version: 4.1.5
 
+  packages/taxi-contracts:
+    dependencies:
+      '@dsiem/genie-client':
+        specifier: workspace:*
+        version: link:../genie-client
+      '@dsiem/workbench-core':
+        specifier: workspace:*
+        version: link:../workbench-core
+      effect:
+        specifier: ~4.1.4
+        version: 4.1.5
+
+  packages/workbench-core:
+    dependencies:
+      effect:
+        specifier: ~4.1.4
+        version: 4.1.5
+
   packages/workbench-ui:
     dependencies:
-      '@dsiem/analytics':
+      '@dsiem/workbench-core':
         specifier: workspace:*
-        version: link:../analytics
+        version: link:../workbench-core
       '@foldkit/ui':
         specifier: ^0.171.0
         version: 0.171.0(effect@4.1.5)(foldkit@0.171.0(@effect/platform-browser@4.1.5(effect@4.1.5))(effect@4.1.5))

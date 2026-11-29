@@ -1,4 +1,4 @@
-import type { Overview } from "@dsiem/analytics-shared/overview";
+import type { Overview } from "@dsiem/taxi-contracts/overview";
 import type { H, Metric, Series } from "@dsiem/workbench-ui";
 import { icon } from "../../ui/icons";
 import { compact, money, number } from "../../lib/format";

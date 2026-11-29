@@ -3,17 +3,17 @@ import {
   recordList,
 } from "@dsiem/workbench-ui/record-explorer";
 import { Effect, Option, Schema, Stream } from "effect";
-import { Filters } from "@dsiem/analytics-shared/filters";
+import { Filters } from "@dsiem/taxi-contracts/filters";
 import {
   TripComment,
   TripCommentCursor,
-} from "@dsiem/analytics-shared/trip-comments";
+} from "@dsiem/taxi-contracts/trip-comments";
 import {
   Trip,
   TripSnapshot,
   TripSort,
   TripSummary,
-} from "@dsiem/analytics-shared/trips";
+} from "@dsiem/taxi-contracts/trips";
 import { request } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import { Notice } from "../../lib/request-state";

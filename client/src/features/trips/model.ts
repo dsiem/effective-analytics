@@ -5,8 +5,8 @@ import {
 import { Dialog, Menu } from "@foldkit/ui";
 import { Option, Schema } from "effect";
 import { defineTaggedUnion } from "foldkit/schema";
-import { TripCommentCounts } from "@dsiem/analytics-shared/trip-comments";
-import { TripSort } from "@dsiem/analytics-shared/trips";
+import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";
+import { TripSort } from "@dsiem/taxi-contracts/trips";
 import { records, inspection } from "./records";
 import { Notice } from "../../lib/request-state";
 
