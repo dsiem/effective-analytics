@@ -229,25 +229,19 @@ retry uses the same receipt. **New conversation** discards it and clears the
 conversation. The one-step `ask` callback remains available for APIs that return
 an answer in a single operation.
 
-Render the assistant with a key that identifies all the evidence in its
-scope. Keeping the same key preserves the draft and follow-up token.
-Changing the key starts a new conversation and interrupts the previous
-component's work. When the selection is empty, omit the child.
+Pass the selection as the assistant's `scope`. Include every filter that
+changes the evidence. The assistant compares immutable scopes with Effect's
+`Equal.equals`. An equal scope preserves the draft, conversation and pending
+work. A changed scope interrupts pending work, checks the new connection and
+starts a fresh conversation. This also applies when updating a root assistant's
+props.
 
 ```ts
 view: (h, model) =>
   h.main.children(
-    model.selection &&
-      Chat(h, {
-        key: model.selection.station,
-        props: { scope: model.selection },
-      }),
+    model.selection && Chat(h, { props: { scope: model.selection } }),
   );
 ```
-
-This example assumes the station identifies the entire selection. Include
-the applied filters in the key if they change the evidence.
-A standalone page can render the same child beneath its own heading.
 
 ## Save and reopen findings
 

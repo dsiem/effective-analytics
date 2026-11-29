@@ -59,6 +59,7 @@ export const Message = UiSchema.TaggedEnum({
     outcome: PollOutcome,
   },
   Persisted: { error: Schema.String },
+  ClearedConversation: { error: Schema.String },
   CopiedSql: { text: Schema.String },
 });
 export type Message = typeof Message.Type;

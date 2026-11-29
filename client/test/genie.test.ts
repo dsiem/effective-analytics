@@ -98,3 +98,49 @@ test("sending freezes the chart and filters before navigation and preserves the 
     .expectExact(submit);
   assert.equal(scene.model.genieDraft, "Next question");
 });
+
+test("a new conversation waits for the saved history to clear", () => {
+  for (const error of ["", "Conversation recovery could not be saved."]) {
+    const scene = Story.start(Genie, props);
+    const turns = [
+      {
+        id: "turn-1",
+        question: "Previous question",
+        state: "complete" as const,
+        reply: {
+          conversationId: "previous-conversation",
+          messageId: "previous-message",
+          text: "Previous answer",
+          queries: [],
+        },
+      },
+    ];
+    const persist = PersistConversation.make({ turns: [] });
+    scene
+      .send(Message.RestoredConversation({ turns, persistenceError: "" }))
+      .send(Message.NewConversation())
+      .expectExact(persist);
+    assert.deepEqual(scene.model.turns, turns);
+
+    scene
+      .keepPending(persist)
+      .send(Message.SendQuestion({ question: "Next question" }))
+      .expectExact(persist)
+      .resolve(persist, Message.Persisted({ error }));
+    assert.deepEqual(scene.model.turns, []);
+    assert.equal(
+      scene.model.persistenceError,
+      error
+        ? "Genie couldn’t clear the saved conversation. Reloading this tab may restore it."
+        : "",
+    );
+
+    scene.send(Message.SendQuestion({ question: "Next question" }));
+    const turn = scene.model.turns[0];
+    assert.ok(turn);
+    scene.expectExact(
+      PersistConversation.make({ turns: [turn] }),
+      SubmitQuestion.make({ turn, conversation: null }),
+    );
+  }
+});

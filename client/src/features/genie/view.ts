@@ -167,7 +167,11 @@ function composer(
           working
             ? h.span
                 .class("muted text-[11px]")
-                .children("Working on your question…")
+                .children(
+                  model.clearingConversation
+                    ? "Clearing conversation…"
+                    : "Working on your question…",
+                )
             : null,
           button(h, {
             type: "submit",
