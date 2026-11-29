@@ -99,6 +99,7 @@ function sidebar<M, R = never>(h: H<M>, options: FrameOptions<M, R>) {
     h.button
       .attr("type", "button")
       .attr("aria-label", "Signed in as " + user.name)
+      .attr("title", collapsed ? undefined : profileLabel)
       .class("profile")
       .children(
         h.span.class("avatar").children(initials),
