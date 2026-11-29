@@ -197,14 +197,12 @@ shortcut, viewport breakpoint changes, and system theme changes.
 [Taxi component](../../client/src/app/component.ts)
 
 Include `frameCommands` in the component's dependencies and provide
-`FrameBrowser.layer` when you mount the component in the browser.
+`FrameBrowser.layer({ themeStorageKey: "inventory.theme.v1" })` when you mount
+the component in the browser. Choose a stable local storage key for your app.
+Use the same key in its pre-render script to apply the saved theme before the
+application loads.
 [Taxi browser entry point](../../client/src/main.ts)
-
-The frame stores the theme preference under
-`@dsiem/workbench-ui/WorkspaceFrame/Theme/v1`. On first use it copies a valid
-preference from `databricks-effect-app.theme.v1` if the new key is absent.
-A pre-render script can read the keys in that order to apply the saved theme
-before the application loads. [Taxi pre-render script](../../client/public/theme-init.js)
+· [Taxi pre-render script](../../client/public/theme-init.js)
 
 ## Embed Genie chat in a report
 

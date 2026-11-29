@@ -5,10 +5,10 @@ import * as Theme from "./theme.js";
 
 const compactScreen = "(max-width: 767px)";
 
-export const readFramePreferences = () => ({
+export const readFramePreferences = (themeStorageKey: string) => ({
   sidebar: !document.cookie.split("; ").includes("sidebar_state=false"),
   mobile: matchMedia(compactScreen).matches,
-  themePreference: Theme.readThemePreference(),
+  themePreference: Theme.readThemePreference(themeStorageKey),
 });
 
 export function frameSubscriptions<M>(
@@ -32,7 +32,7 @@ export function frameSubscriptions<M>(
 export class FrameBrowser extends Context.Service<
   FrameBrowser,
   {
-    readonly readPreferences: typeof readFramePreferences;
+    readonly readPreferences: () => ReturnType<typeof readFramePreferences>;
     readonly persistSidebar: (open: boolean) => void;
     readonly setTheme: (
       preference: Theme.ThemePreference,
@@ -40,16 +40,21 @@ export class FrameBrowser extends Context.Service<
     ) => void;
   }
 >()("@dsiem/workbench-ui/WorkspaceFrame/FrameBrowser") {
-  static readonly layer = Layer.succeed(FrameBrowser, {
-    readPreferences: readFramePreferences,
-    persistSidebar: (open) => {
-      document.cookie = `sidebar_state=${open}; path=/; max-age=604800; SameSite=Lax`;
-    },
-    setTheme: (preference, persist) => {
-      Theme.applyTheme(preference);
-      if (persist) Theme.persistThemePreference(preference);
-    },
-  });
+  static readonly layer = ({
+    themeStorageKey,
+  }: {
+    readonly themeStorageKey: string;
+  }) =>
+    Layer.succeed(FrameBrowser, {
+      readPreferences: () => readFramePreferences(themeStorageKey),
+      persistSidebar: (open) => {
+        document.cookie = `sidebar_state=${open}; path=/; max-age=604800; SameSite=Lax`;
+      },
+      setTheme: (preference, persist) => {
+        Theme.applyTheme(preference);
+        if (persist) Theme.persistThemePreference(themeStorageKey, preference);
+      },
+    });
 }
 export const frameCommands = Layer.merge(
   Layout.PersistSidebar.toLayer(

@@ -16,7 +16,7 @@ const props = Effect.gen(function* () {
 BrowserHost.mount(Workbench, props, root).pipe(
   Layer.provide([
     ApiClient.layer,
-    FrameBrowser.layer,
+    FrameBrowser.layer({ themeStorageKey: "databricks-effect-app.theme.v1" }),
     BrowserRouter.layer({ routes: AppRoute }),
   ]),
   Layer.launch,
