@@ -1,12 +1,16 @@
 # Effective Analytics Workbench
 
-This TypeScript example for Databricks Apps uses Effect and Foldkit. Explore
-historical NYC taxi trips with Databricks SQL, ask Genie about the current view,
-save shared work in Lakebase, and run a Databricks job.
+Effective Analytics Workbench is a TypeScript starter for building analytics
+apps on Databricks with Effect and Foldkit. Adapt it to your own data, or reuse
+its packages for analytics, SQL Warehouse access, Genie, and UI components.
+
+The included NYC taxi demo uses Databricks SQL to explore historical trips,
+Genie to answer questions about the current view, Lakebase to save shared work,
+and Databricks Jobs to run analyses.
 
 This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.
 
-[Deploy the example](DEPLOYMENT.md) ·
+[Deploy the workbench](DEPLOYMENT.md) ·
 [Use your own data](#use-your-own-data) ·
 [Integration patterns](docs/integration.md) ·
 [Reuse the SQL adapter](packages/sql-warehouse/README.md)
@@ -17,7 +21,7 @@ The walkthrough uses real January 2016 yellow taxi records with fictional
 names and a sample comment. ZIP codes are approximated from taxi zones.
 [NYC Taxi and Limousine Commission trip data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
 
-## What the example does
+## What the taxi demo does
 
 - **Databricks SQL** shows up to 10,000 sorted, filtered trips in **Trip explorer**.
   It also computes the overview charts and the busiest H3 cells on the map.
@@ -42,7 +46,7 @@ Use `@dsiem/workbench-core` to define filtered SQL datasets, bind typed Databric
 
 ## Use your own data
 
-Set up the example and run it locally with your Databricks CLI login.
+Set up the workbench and run it locally with your Databricks CLI login.
 [Set up a target](DEPLOYMENT.md#set-up-a-target) · [Develop locally](DEPLOYMENT.md#develop-locally)
 
 | Replace                       | Start here                                                                                                      |
