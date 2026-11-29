@@ -1,9 +1,36 @@
 @layer components {
   .trip-records .table-scroll {
     --trip-row-height: 2.75rem;
-    max-height: min(60vh, calc(12 * var(--trip-row-height)));
+    max-height: 60dvh;
     overflow: auto;
     overflow-anchor: none;
+  }
+  @media (min-height: 44rem) {
+    .workspace-main:has(.trip-grid-wrap) {
+      display: flex;
+      flex-direction: column;
+      height: calc(100dvh - 2 * var(--workspace-gutter));
+    }
+    .workspace-main:has(.trip-grid-wrap) > .workspace-content {
+      flex: 1;
+      width: 100%;
+    }
+    .workspace-content:has(.trip-grid-wrap),
+    .trip-records,
+    .trip-grid-wrap,
+    .trip-scroll-area {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .trip-records > :not(.trip-grid-wrap),
+    .trip-scroll-help {
+      flex-shrink: 0;
+    }
+    .trip-records .table-scroll {
+      max-height: none;
+      min-height: 5rem;
+    }
   }
   .trip-records .table-scroll table {
     border-collapse: separate;
