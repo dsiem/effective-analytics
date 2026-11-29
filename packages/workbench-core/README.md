@@ -57,10 +57,10 @@ complete `WHERE` clause.
 
 Import `* as RecordPreview` from `@dsiem/workbench-core/record-preview`.
 Call `RecordPreview.make` during service initialization. Supply a `start(search)` function that
-applies the requested order and row limit, then returns the first rows, the
-total page count, a truncation flag, and a function to read subsequent chunks
-by index and cumulative row offset. Databricks' `sql.jsonPage` provides this
-shape. `encodePage` converts each page to the representation for your client.
+applies the requested order and row limit, then returns a `SourcePage` with
+`rows`, `truncated`, and a replayable `next` Effect or `null`. Databricks'
+`sql.jsonPage` provides this shape directly. `encodePage` converts rows and
+their public continuation cursor to the representation for your client.
 The instance returns `open(search)` and `page(cursor)`.
 
 The cursor points to another chunk within the selected rows. The

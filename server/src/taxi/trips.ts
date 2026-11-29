@@ -1,5 +1,5 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
-import type { DatabricksClient } from "@dsiem/sql-warehouse";
+import { type DatabricksClient, ResultPage } from "@dsiem/sql-warehouse";
 import { Day } from "@dsiem/taxi-contracts/schema";
 import {
   type Trip,
@@ -86,9 +86,7 @@ const tripDetailsField = (sql: Sql) =>
             'total_amount', CASE WHEN abs(total_amount) < double('Infinity') THEN total_amount END
           ), map('ignoreNullFields', 'false'))`;
 
-const decodeTripRows = Schema.decodeUnknownEffect(
-  Schema.Array(WarehouseTripSummary),
-);
+const decodeTripRow = Schema.decodeUnknownEffect(WarehouseTripSummary);
 
 export const makeTrips = (taxi: TaxiSnapshot) =>
   Effect.gen(function* () {
@@ -96,32 +94,18 @@ export const makeTrips = (taxi: TaxiSnapshot) =>
       ({ limit, sort, ...filters }) =>
         Effect.gen(function* () {
           const { sql, source, run } = yield* taxi;
-          return yield* run(
-            sql
-              .jsonPage(
-                source.records({
-                  filters,
-                  fields: tripSummaryFields(sql),
-                  orderBy: tripOrder(sql, sort),
-                  limit: sql.param("INT", String(limit + 1)),
-                }),
-                { rowLimit: limit },
-              )
-              .pipe(
-                Effect.flatMap(({ rows, pageCount, truncated, readChunk }) =>
-                  Effect.map(decodeTripRows(rows), (rows) => ({
-                    rows,
-                    pageCount,
-                    truncated,
-                    readChunk: (index: number, offset: number) =>
-                      run(
-                        readChunk(index, offset).pipe(
-                          Effect.flatMap(decodeTripRows),
-                        ),
-                      ),
-                  })),
-                ),
-              ),
+          const first = sql.jsonPage(
+            source.records({
+              filters,
+              fields: tripSummaryFields(sql),
+              orderBy: tripOrder(sql, sort),
+              limit: sql.param("INT", String(limit + 1)),
+            }),
+            { rowLimit: limit },
+          );
+          return yield* ResultPage.withRead(
+            ResultPage.mapRowsEffect(first, decodeTripRow),
+            run,
           );
         }),
     );

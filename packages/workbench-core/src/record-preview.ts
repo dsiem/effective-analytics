@@ -1,13 +1,10 @@
 import { Cache, Cause, Effect, Exit, Option } from "effect";
 
-export interface PreviewChunk<Row, Error> {
-  readonly pageCount: number;
+/** A replayable page source. A continuation may be run in a later request. */
+export interface SourcePage<Row, E, R = never> {
   readonly rows: readonly Row[];
   readonly truncated: boolean;
-  readonly readChunk: (
-    index: number,
-    offset: number,
-  ) => Effect.Effect<readonly Row[], Error>;
+  readonly next: Effect.Effect<SourcePage<Row, E, R>, E, R> | null;
 }
 
 export interface PreviewPage<Row> {
@@ -15,13 +12,6 @@ export interface PreviewPage<Row> {
   readonly nextCursor: string | null;
   readonly hasMoreMatches: boolean;
 }
-
-type ChunkPosition = { readonly index: number; readonly offset: number };
-type Session<Search, Body, Error> = {
-  readonly search: Search;
-  readonly offsets: ReadonlyMap<number, number>;
-  readonly readPage: (position: ChunkPosition) => Effect.Effect<Body, Error>;
-};
 
 export const make = <
   Search,
@@ -31,6 +21,8 @@ export const make = <
   EncodingError,
   CursorError,
   ConsistencyError,
+  SourceR = never,
+  EncodingR = never,
 >({
   start,
   encodePage,
@@ -40,10 +32,14 @@ export const make = <
 }: {
   readonly start: (
     search: Search,
-  ) => Effect.Effect<PreviewChunk<Row, SourceError>, SourceError>;
+  ) => Effect.Effect<
+    SourcePage<Row, SourceError, SourceR>,
+    SourceError,
+    SourceR
+  >;
   readonly encodePage: (
     page: PreviewPage<Row>,
-  ) => Effect.Effect<Body, EncodingError>;
+  ) => Effect.Effect<Body, EncodingError, EncodingR>;
   readonly cacheable: (search: Search) => boolean;
   readonly invalidCursor: () => CursorError;
   readonly inconsistentPage: () => ConsistencyError;
@@ -51,73 +47,85 @@ export const make = <
   Effect.gen(function* () {
     type ReadError = SourceError | EncodingError | ConsistencyError;
 
-    // The registry holds statement metadata only. An active reader can continue
-    // after its preview bytes have expired or another search evicts them.
-    const sessions = yield* Cache.make<
-      string,
-      Session<Search, Body, ReadError>,
-      CursorError
-    >({
+    type Read = Effect.Effect<Body, ReadError, SourceR | EncodingR>;
+    type Page = SourcePage<Row, SourceError, SourceR>;
+    type Session = {
+      readonly search: Search;
+      readonly reads: ReadonlyMap<number, Read>;
+    };
+    const sessions = yield* Cache.make<string, Session, CursorError>({
       lookup: () => Effect.fail(invalidCursor()),
       capacity: 256,
       timeToLive: "15 minutes",
     });
     const load = (search: Search, cacheChunks: boolean) =>
       Effect.gen(function* () {
-        const {
-          pageCount,
-          rows,
-          truncated: hasMoreMatches,
-          readChunk,
-        } = yield* start(search);
-        if (pageCount <= 1)
+        const first = yield* start(search);
+        const hasMoreMatches = first.truncated;
+        if (first.next === null)
           return {
-            body: yield* encodePage({ rows, nextCursor: null, hasMoreMatches }),
+            body: yield* encodePage({
+              rows: first.rows,
+              nextCursor: null,
+              hasMoreMatches,
+            }),
           };
+
         const id = crypto.randomUUID();
-        const offsets = new Map([[1, rows.length]]);
-        const readPage = ({ index, offset }: ChunkPosition) =>
-          Effect.gen(function* () {
-            const rows = yield* readChunk(index, offset);
-            const next = index + 1;
-            const nextCursor = next < pageCount ? `${id}.${next}` : null;
+        const reads = new Map<number, Read>();
+        function encodeRead(
+          index: number,
+          read: Effect.Effect<Page, SourceError, SourceR>,
+        ): Read {
+          let observed: { size: number; hasNext: boolean } | undefined;
+          return Effect.gen(function* () {
+            const page = yield* read;
+            const hasNext = page.next !== null;
+            const nextIndex = index + 1;
             const body = yield* encodePage({
-              rows,
-              nextCursor,
+              rows: page.rows,
+              nextCursor: hasNext ? `${id}.${nextIndex}` : null,
               hasMoreMatches,
             });
-            if (nextCursor !== null) {
-              const nextOffset = offset + rows.length;
-              const previous = offsets.get(next);
-              if (previous !== undefined && previous !== nextOffset)
+            // Publish after encoding. Concurrent replays must agree with the first publication.
+            if (observed) {
+              if (
+                observed.hasNext !== hasNext ||
+                observed.size !== page.rows.length
+              )
                 return yield* Effect.fail(inconsistentPage());
-              offsets.set(next, nextOffset);
+            } else {
+              observed = { size: page.rows.length, hasNext };
+              if (page.next !== null)
+                reads.set(nextIndex, encodeRead(nextIndex, page.next));
             }
             return body;
           });
+        }
+        const body = yield* encodePage({
+          rows: first.rows,
+          nextCursor: `${id}.1`,
+          hasMoreMatches,
+        });
+        reads.set(1, encodeRead(1, first.next));
+        // Each issued page has one stable read. Cached bytes expire independently of the cursor registry.
         const chunks = cacheChunks
-          ? yield* Cache.makeWith(readPage, {
-              capacity: pageCount - 1,
+          ? yield* Cache.makeWith((read: Read) => read, {
+              capacity: Infinity,
+              requireServicesAt: "lookup",
               timeToLive: (exit) => (Exit.isSuccess(exit) ? "60 seconds" : 0),
             })
           : undefined;
         return {
-          body: yield* encodePage({
-            rows,
-            nextCursor: `${id}.1`,
-            hasMoreMatches,
-          }),
-          continuation: {
-            id,
-            session: { search, offsets, readPage },
-            chunks,
-          },
+          body,
+          continuation: { id, session: { search, reads }, chunks },
         };
       });
     const previews = yield* Cache.makeWith(
       (search: Search) => load(search, true),
       {
         capacity: 2,
+        requireServicesAt: "lookup",
         timeToLive: (exit) => (Exit.isSuccess(exit) ? "60 seconds" : 0),
       },
     );
@@ -140,17 +148,15 @@ export const make = <
         const session = Option.getOrUndefined(
           yield* Cache.getSuccess(sessions, id),
         );
-        const offset = session?.offsets.get(index);
-        if (!session || offset === undefined)
-          return yield* Effect.fail(invalidCursor());
-        const { search, readPage } = session;
+        const read = session?.reads.get(index);
+        if (!session || !read) return yield* Effect.fail(invalidCursor());
+        const { search } = session;
         const cached = yield* Cache.getSuccess(previews, search);
         const continuation = Option.getOrUndefined(cached)?.continuation;
-        const position = { index, offset };
         return yield* (
           continuation?.id === id && continuation.chunks
-            ? Cache.get(continuation.chunks, position)
-            : readPage(position)
+            ? Cache.get(continuation.chunks, read)
+            : read
         ).pipe(
           Effect.tapCause((cause) =>
             Cause.hasInterruptsOnly(cause)

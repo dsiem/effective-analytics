@@ -66,19 +66,39 @@ for named rows. For larger results, select an Arrow method on the same client.
 
 ## Read inline JSON pages
 
-Use `sql.jsonPage(statement, { rowLimit })` to submit a bounded query once. The
-result contains the first chunk as named `rows` with string or null values,
-`pageCount`, and a `truncated` flag. An empty result can have zero chunks.
+Use `sql.jsonPage(statement, { rowLimit })` to submit a bounded query once. Each
+page contains named `rows`, a `truncated` flag for the whole result, and a
+replayable `next` Effect. A terminal page has `next: null`, including when the
+row limit excluded more matches.
 
 ```ts
-const statement = sql`SELECT id FROM trips ORDER BY id`;
-const firstPage = sql.jsonPage(statement, { rowLimit: 10_000 });
+import { Effect, Schema } from "effect";
+import { DatabricksClient, ResultPage } from "@dsiem/sql-warehouse";
+
+const IdRow = Schema.Struct({ id: Schema.String });
+const consumePages = Effect.gen(function* () {
+  const sql = yield* DatabricksClient.DatabricksClient;
+  const first = sql.jsonPage(sql`SELECT id FROM trips ORDER BY id`, {
+    rowLimit: 10_000,
+  });
+  let page = yield* ResultPage.mapRowsEffect(
+    first,
+    Schema.decodeUnknownEffect(IdRow),
+  );
+  while (true) {
+    yield* Effect.log(page.rows.map((row) => row.id));
+    if (page.next === null) break;
+    page = yield* page.next;
+  }
+});
 ```
 
-To read another chunk, call `page.readChunk(index, offset)` with an index from
-1 through `page.pageCount - 1` and the number of rows received so far. The reader
-validates that chunk against the original manifest and the supplied offset.
-The first page accepts truncation when the reported row count reaches `rowLimit`.
+Each execution of a continuation fetches the same chunk under its own deadline.
+The driver carries the expected chunk index and cumulative row offset and
+validates the response on every read. `ResultPage.mapRowsEffect` decodes rows
+in order on the first page and every continuation. Wrap a mapped read with
+`ResultPage.withRead(mapped, admit)` to apply a concurrency limit or error
+translation to each fetch and its decoding.
 
 ## Arrow and Spark SQL
 
