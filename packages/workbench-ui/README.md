@@ -259,6 +259,9 @@ available. The user can save a stale edit as a new finding or cancel and
 open the current version.
 
 For a custom picker, declare the infinite query from `findingSearchQuery` and compose it with `createFindingWrites`.
+Give each writes workflow a stable `name`, such as `"PersonalFindings"` or
+`"TeamFindings"`. A parent can merge their layers and run each workflow's
+commands against its own backend.
 The first owns typed search, cursor paging, and cancellation. The second owns
 the draft, confirmed deletion, and version sent with each change. The taxi
 picker uses both and handles its own recent views, shortcuts, focus and

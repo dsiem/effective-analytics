@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { Html } from "@effect/ui/html";
 import { HtmlPlay, HtmlLocator } from "@effect/ui/html/testing";
 import { Locator, TestHost } from "@effect/ui/testing";
-import { makeFindingsFeature } from "../src/findings.js";
+import { createFindingWrites, makeFindingsFeature } from "../src/findings.js";
 const filters = Schema.Struct({ station: Schema.String });
 const row = (title: string) => ({
   id: "00000000-0000-4000-8000-000000000001",
@@ -26,6 +26,51 @@ const fixture = {
   describe: (scope: typeof filters.Type) => scope.station,
   href: () => "/stock",
 };
+
+test("findings workflows sharing an owner keep preparation and writes on the same backend", async () => {
+  const mutations: string[] = [];
+  const writes = <const Name extends string>(name: Name) =>
+    createFindingWrites({
+      ...fixture,
+      name,
+      error: Schema.String,
+      newFinding: {
+        input: Schema.Null,
+        filters: () => Effect.succeed({ station: name }),
+      },
+      pin: () =>
+        Effect.sync(() => {
+          mutations.push(name);
+        }),
+    });
+  const stations = writes("Stations"),
+    equipment = writes("Equipment");
+  const services = Layer.merge(stations.layer, equipment.layer);
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      for (const [workflow, name] of [
+        [stations, "Stations"],
+        [equipment, "Equipment"],
+      ] as const) {
+        const prepare = workflow.update(
+          workflow.init(),
+          workflow.Message.New({ input: null }),
+        ).commands?.[0];
+        assert.ok(prepare?._tag === "Effect");
+        const prepared = yield* prepare.effect;
+        assert.equal(prepared._tag, "DraftPrepared");
+        assert.equal(prepared.draft.filters.station, name);
+        const pin = workflow.update(
+          workflow.init(),
+          workflow.Message.Pin({ row: row("Shared finding") }),
+        ).commands?.[0];
+        assert.ok(pin?._tag === "Effect");
+        yield* pin.effect;
+      }
+    }).pipe(Effect.provide(services)),
+  );
+  assert.deepEqual(mutations, ["Stations", "Equipment"]);
+});
 test("independent findings panels load their own list for identical search arguments", () => {
   const stations = makeFindingsFeature({
     ...fixture,

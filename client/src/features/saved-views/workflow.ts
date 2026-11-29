@@ -13,14 +13,16 @@ const operations = findingsClient(
   Effect.map(ApiClient, (client) => client.savedViews),
   { onError: failure, timeout: "2 minutes" },
 );
+const name = "SavedViews";
 export const search = findingSearchQuery({
-  name: "SavedViews/List",
+  name: `${name}/List`,
   filters: Filters,
   error: Notice,
   list: operations.list,
 });
 export const writes = createFindingWrites({
   ...operations,
+  name,
   filters: Filters,
   error: Notice,
   newFinding: { input: Filters, filters: Effect.succeed },

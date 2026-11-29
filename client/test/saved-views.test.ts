@@ -65,10 +65,14 @@ test("applying a view promotes only its ID and invalidates pending recent hydrat
     context,
   );
   assert.deepEqual(applied.model.browser.recentIds, [row(2).id, row(1).id]);
-  assert.deepEqual(applied.outMessage, {
-    _tag: "RestoreFilters",
-    filters: row(2).filters,
-  });
+  assert.deepEqual(
+    applied.model.selection,
+    Option.some({
+      id: row(2).id,
+      title: row(2).title,
+      filters: row(2).filters,
+    }),
+  );
   const late = update(
     applied.model,
     M.LoadedSavedViewShortcuts({

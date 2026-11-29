@@ -40,12 +40,12 @@ function withBrowser(
   };
 }
 
-export function closeSavedViewsPicker(
-  model: Model,
-): Transition<Model, Message | Component.Noop, SavedViewServices> {
-  return model.browser.pickerOpen
-    ? withBrowser(model, clearBrowser(model.browser))
-    : { model };
+export function leaveExplore(model: Model): Model {
+  return {
+    ...model,
+    browser: clearBrowser(model.browser).model,
+    notice: "",
+  };
 }
 
 function updateWrites(
@@ -70,7 +70,8 @@ function updateWrites(
     {
       ...next,
       selection:
-        saved && sameFilters(saved.filters, context.filters)
+        saved &&
+        (!context.filters || sameFilters(saved.filters, context.filters))
           ? Option.some({
               id: saved.id,
               title: saved.title,
@@ -101,7 +102,7 @@ export function updateSavedViews(
   model: Model,
   message: Message,
   context: Context,
-): Transition<Model, Message | Component.Noop, SavedViewServices, Out> {
+): Transition<Model, Message | Component.Noop, SavedViewServices> {
   const browser = (message: BrowserMessage) =>
     withBrowser(model, updateBrowser(model.browser, message));
 
@@ -116,33 +117,28 @@ export function updateSavedViews(
       return updateWrites(model, writes.Message.Cancel(), context);
     },
     NewSavedView: () =>
-      updateWrites(
-        model,
-        writes.Message.New({ input: context.filters }),
-        context,
-      ),
+      context.filters
+        ? updateWrites(
+            model,
+            writes.Message.New({ input: context.filters }),
+            context,
+          )
+        : { model },
     GotFindingWriteMessage: ({ message }) =>
       updateWrites(model, message, context),
-    RestoreView: ({ savedView: { id, title, filters } }) => {
-      const changed = withBrowser(
+    RestoreView: ({ savedView: { id, title, filters } }) =>
+      withBrowser(
         UiStruct.evolve(model, {
           selection: () => Option.some({ id, title, filters }),
           notice: () => "",
         }),
         selectBrowser(model.browser, id),
-      );
-      return {
-        ...changed,
-        outMessage: { _tag: "RestoreFilters" as const, filters },
-      };
-    },
-    ClearView: () => ({
-      ...withBrowser(
+      ),
+    ClearView: () =>
+      withBrowser(
         UiStruct.evolve(model, { selection: Option.none, notice: () => "" }),
         clearBrowser(model.browser),
       ),
-      outMessage: { _tag: "RestoreFilters" as const, filters: {} },
-    }),
     SetPickerOpen: browser,
     MovedSavedViewPickerFocus: browser,
     SavedViewSearchChanged: browser,
@@ -156,12 +152,4 @@ export function updateSavedViews(
   });
 }
 
-export type Context = { readonly filters: Filters };
-
-export const clearNotice = (model: Model): Model =>
-  model.notice ? UiStruct.evolve(model, { notice: () => "" }) : model;
-
-export type Out = {
-  readonly _tag: "RestoreFilters";
-  readonly filters: Filters;
-};
+export type Context = { readonly filters: Filters | null };
