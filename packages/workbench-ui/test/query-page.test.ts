@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
 import { TestHost } from "@effect/ui/testing";
 import { Context, Effect, Schema } from "effect";
-import { createQueryPage } from "../src/query-page.js";
+import * as QueryPage from "../src/query-page.js";
 
 class Inventory extends Context.Service<
   Inventory,
@@ -11,7 +11,7 @@ class Inventory extends Context.Service<
 >()("test/Inventory") {}
 test("a failed query shows its error and can retry with the same inventory service", async () => {
   let attempts = 0;
-  const report = createQueryPage({
+  const report = QueryPage.make({
     name: "Inventory",
     result: Schema.Natural,
     load: Inventory.use((service) => service.available),

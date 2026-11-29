@@ -9,18 +9,18 @@ import {
 } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
-export type RunPhase<Details = unknown> =
+export type Phase<Details = unknown> =
   | { readonly _tag: "Ready" }
   | ({ readonly _tag: "Pending"; readonly pollAfter: Duration.Input } & Details)
   | ({ readonly _tag: "Terminal" } & Details);
 
-export interface RunVisit<Id> {
+export interface Visit<Id> {
   readonly id: Id;
   readonly visit: number;
 }
 
 /** A fresh visit checks status before it can read a report. Pending runs keep polling. */
-export function createRunLifecycle<
+export function make<
   const Name extends string,
   Id,
   Status,
@@ -38,12 +38,13 @@ export function createRunLifecycle<
   readonly reportError: Schema.Codec<ReportError, unknown>;
   readonly loadStatus: (id: Id) => Effect.Effect<Status, StatusError, StatusR>;
   readonly loadReport: (id: Id) => Effect.Effect<Report, ReportError, ReportR>;
-  readonly phase: (status: Status) => RunPhase;
+  readonly phase: (status: Status) => Phase;
 }) {
   const args = { id: options.id, visit: Schema.Int };
   const visitQuery = { args, staleTime: 0, idleTimeToLive: 0 };
-  const statusName = `${options.name}/status` as const;
-  const reportName = `${options.name}/report` as const;
+  const prefix = `@dsiem/workbench-ui/RunLifecycle/${options.name}` as const;
+  const statusName = `${prefix}/Status` as const;
+  const reportName = `${prefix}/Report` as const;
   const StatusQuery = Query.Service<{ readonly runQuery: typeof statusName }>()(
     statusName,
     {
@@ -66,10 +67,10 @@ export function createRunLifecycle<
       error: options.reportError,
     },
   );
-  const retryStatus = Command.make(`${statusName}/retry`, { args }, (visit) =>
+  const retryStatus = Command.make(`${prefix}/RetryStatus`, { args }, (visit) =>
     StatusQuery.invalidate(visit).pipe(Effect.as(Component.noop)),
   );
-  const retryReport = Command.make(`${reportName}/retry`, { args }, (visit) =>
+  const retryReport = Command.make(`${prefix}/RetryReport`, { args }, (visit) =>
     ReportQuery.invalidate(visit).pipe(Effect.as(Component.noop)),
   );
   const layer = Layer.merge(
@@ -78,9 +79,9 @@ export function createRunLifecycle<
   );
   return {
     layer,
-    retryStatus: (visit: RunVisit<Id>) => retryStatus.make(visit),
-    retryReport: (visit: RunVisit<Id>) => retryReport.make(visit),
-    queries: <Props>(selection: (props: Props) => RunVisit<Id> | undefined) =>
+    retryStatus: (visit: Visit<Id>) => retryStatus.make(visit),
+    retryReport: (visit: Visit<Id>) => retryReport.make(visit),
+    queries: <Props>(selection: (props: Props) => Visit<Id> | undefined) =>
       ({
         status: {
           query: StatusQuery,
@@ -114,7 +115,7 @@ function scopedRead<Id, A, E, R>(read: (id: Id) => Effect.Effect<A, E, R>) {
   return Effect.map(
     Effect.context<Exclude<R, Scope.Scope>>(),
     (context) =>
-      ({ id }: RunVisit<Id>) =>
+      ({ id }: Visit<Id>) =>
         read(id).pipe(Effect.scoped, Effect.provideContext(context)),
   );
 }

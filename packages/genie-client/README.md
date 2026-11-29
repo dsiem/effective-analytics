@@ -22,9 +22,9 @@ requests and returns the parsed JSON body in an Effect.
 
 ```ts
 import { Effect } from "effect";
-import { makeGenieClient } from "@dsiem/genie-client";
+import { GenieChat } from "@dsiem/genie-client";
 
-const client = makeGenieClient({ spaceId, request });
+const client = GenieChat.make({ spaceId, request });
 const operation = await Effect.runPromise(
   client.submit({ content: "What data is available?" }),
 );
@@ -36,9 +36,13 @@ const operation = await Effect.runPromise(
   deadline in your application.
 - Call `result(operation)` when the turn completes to get the message
   attachments. Inline query results can be partial. A pending or unavailable
-  SQL result fails with `GenieQueryUnavailable`.
+  SQL result fails with `GenieChat.QueryUnavailable`.
 - If Genie returns unfamiliar attachment types, `result` returns the supported
   attachments and a `warning` with the unsupported attachment count.
+
+For a Chat query attachment, `GenieDownload.make({ spaceId, request })`
+provides `download({ conversationId, messageId, attachmentId })`. Consume
+the returned CSV byte stream in the same Effect scope.
 
 A lost submission response can leave an accepted turn. Check Genie before
 resubmitting.
@@ -83,13 +87,13 @@ Filter values and snapshots come from the current view.
 
 ## Serve a report conversation
 
-For a local single-user server, `makeReportAssistant` from `@dsiem/genie-client/report-assistant` accepts HTTPS workspace settings and dataset instructions. Call the returned function with the question, filters, report snapshot and previous continuation. It submits once, polls for completion, and returns text plus up to 100 rows per inline table. A signed continuation identifies the next turn within that server process. For a recoverable workflow, call `assistant.submit(input)` and store the returned signed receipt before waiting. Call `assistant.resume(receipt)` to fetch the answer, including after a page reload. Resuming only reads the accepted operation. The receipt is valid for the lifetime of the assistant instance. Treat it as a bearer credential. The existing callable interface still submits and waits in one step. Its `AnswerUnavailable` error includes the receipt in `accepted`. An invalid follow-up token returns `ExpiredContinuation`, and an unconfirmed submission has no receipt. The taxi workspace uses the same underlying operation IDs with its own viewer-bound authorization.
+Import `* as ReportAssistant` from `@dsiem/genie-client/report-assistant` for a local single-user server. `ReportAssistant.make` accepts HTTPS workspace settings and dataset instructions. Call the returned function with the question, filters, report snapshot and previous continuation. It submits once, polls for completion, and returns text plus up to 100 rows per inline table. A signed continuation identifies the next turn within that server process. For a recoverable workflow, call `assistant.submit(input)` and store the returned signed receipt before waiting. Call `assistant.resume(receipt)` to fetch the answer, including after a page reload. Resuming only reads the accepted operation. The receipt is valid for the lifetime of the assistant instance. Treat it as a bearer credential. The existing callable interface still submits and waits in one step. Its `AnswerUnavailable` error includes the receipt in `accepted`. An invalid follow-up token returns `ExpiredContinuation`, and an unconfirmed submission has no receipt. The taxi workspace uses the same underlying operation IDs with its own viewer-bound authorization.
 
 ## Agent mode
 
 Agent mode requires workspace access to the Databricks Agent mode API. Pass the
 Genie space ID as `agentId` to
-`makeGenieAgentClient({ agentId, requestJson, requestEvents })`.
+`GenieAgent.make({ agentId, requestJson, requestEvents })`.
 `requestJson` returns the parsed body for item and cancel requests.
 `requestEvents` sends the submission body with `Accept: text/event-stream`
 and runs the supplied reader on the response byte stream within the HTTP

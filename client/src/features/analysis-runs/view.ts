@@ -14,7 +14,7 @@ import type {
 } from "@dsiem/taxi-contracts/analysis-runs";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { AppRoute } from "../../app/route";
-import { number } from "../../lib/format";
+import { formatInteger } from "../../lib/format";
 import { icon } from "../../ui/icons";
 import { alert, button, card, panelHeader, table } from "../../ui/primitives";
 import { analysisForm } from "./form-view";
@@ -275,7 +275,7 @@ function reportTable(h: H, report: typeof RouteReliabilityReport.Type) {
       h.span
         .class("font-semibold tabular-nums")
         .children(`${minutes.toFixed(1)} min`),
-      h.span.class("analysis-detail").children(`${number(trips)} trips`),
+      h.span.class("analysis-detail").children(`${formatInteger(trips)} trips`),
     );
   return h.div.class("analysis-report-table").children(
     table(h, {
@@ -400,7 +400,7 @@ function selectedRun(
                   ),
                   inputValue(
                     "Minimum trips per week",
-                    number(input.minimumTrips),
+                    formatInteger(input.minimumTrips),
                   ),
                 ),
               ...(terminal

@@ -143,7 +143,7 @@ test("decoded chunk streams reject schema changes without prefetching", async ()
       return yield* Effect.all([
         Effect.result(sql.arrow(statement)),
         Effect.result(Stream.runCollect(sql.arrowChunks(statement))),
-        Effect.result(Stream.runCollect(sql.arrowStream(statement))),
+        Effect.result(Stream.runCollect(sql.arrowBatches(statement))),
       ]);
     }),
   );

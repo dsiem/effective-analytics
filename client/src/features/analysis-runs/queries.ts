@@ -1,5 +1,5 @@
 import { Command, Component, Query } from "@effect/ui";
-import { createRunLifecycle } from "@dsiem/workbench-ui/run-lifecycle";
+import * as RunLifecycle from "@dsiem/workbench-ui/run-lifecycle";
 import { Effect, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import {
@@ -43,7 +43,7 @@ export class RunHistory extends Query.Service<RunHistory>()(
 const Status = Schema.Result(AnalysisRun, AccessDenied);
 export type RunStatusRead = AsyncResult.AsyncResult<typeof Status.Type, string>;
 
-export const runLifecycle = createRunLifecycle({
+export const runLifecycle = RunLifecycle.make({
   name: "AnalysisRun",
   id: JobRunId,
   status: Status,

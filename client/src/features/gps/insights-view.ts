@@ -4,7 +4,7 @@ import type {
   GpsEndpoint,
   MapSummary,
 } from "@dsiem/taxi-contracts/map-dataset";
-import { compact, money, number } from "../../lib/format";
+import { formatCompactNumber, money, formatInteger } from "../../lib/format";
 import { button, card } from "../../ui/primitives";
 import { dataKey, endpointName, type Model } from "./model";
 import type { Html } from "@effect/ui/html";
@@ -19,18 +19,18 @@ function tripCoverage(h: H, endpoint: GpsEndpoint, data: MapSummary | null) {
     h,
     [
       h.p.class("muted text-xs").children(`Recorded ${endpointName(endpoint)}`),
-      h.p.class("gps-total").children(compact(located)),
+      h.p.class("gps-total").children(formatCompactNumber(located)),
       h.p
         .class("muted text-xs mt-2")
         .children(
-          `${number(matching - located)} trips have no usable ${endpoint === "pickup" ? "pickup" : "drop-off"} GPS in the NYC region.`,
+          `${formatInteger(matching - located)} trips have no usable ${endpoint === "pickup" ? "pickup" : "drop-off"} GPS in the NYC region.`,
         ),
       ...(data?.truncated
         ? [
             h.p
               .class("muted text-xs mt-2")
               .children(
-                `Showing the ${number(data.loaded)} busiest of ${number(data.totalCells)} areas, covering ${number(data.shownTrips)} locations.`,
+                `Showing the ${formatInteger(data.loaded)} busiest of ${formatInteger(data.totalCells)} areas, covering ${formatInteger(data.shownTrips)} locations.`,
               ),
           ]
         : []),
@@ -68,7 +68,7 @@ function selectedArea(h: H, selection: Model["selectedCell"], key: string) {
           h.dl
             .class("gps-metrics")
             .children(
-              metric("Trips", number(selected.trips)),
+              metric("Trips", formatInteger(selected.trips)),
               metric("Average fare", money(selected.avg_fare, 2)),
               metric(
                 "Average distance",
@@ -115,7 +115,7 @@ function busiestAreas(h: H, model: Model, key: string) {
             )
             .attr(
               "aria-label",
-              `Area ${index + 1}, ${number(cell.trips)} ${endpointName(model.endpoint)}`,
+              `Area ${index + 1}, ${formatInteger(cell.trips)} ${endpointName(model.endpoint)}`,
             )
             .children(
               h.span.class("rank").children(String(index + 1)),
@@ -133,7 +133,7 @@ function busiestAreas(h: H, model: Model, key: string) {
                 ),
               h.span
                 .class("text-sm font-semibold")
-                .children(compact(cell.trips)),
+                .children(formatCompactNumber(cell.trips)),
             ),
         ),
       ),

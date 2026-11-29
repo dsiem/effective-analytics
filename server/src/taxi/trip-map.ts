@@ -55,7 +55,7 @@ export const makeTripMap = (taxi: TaxiSnapshot) =>
                   total_cells: TripMap.fields.totalCells,
                 }),
                 sql
-                  .arrowStream(
+                  .arrowBatches(
                     h3Cells(sql, source, {
                       filters: search,
                       longitude,

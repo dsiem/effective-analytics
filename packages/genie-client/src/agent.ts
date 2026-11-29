@@ -13,17 +13,18 @@ import {
   GenieResponseError,
 } from "./protocol.js";
 
-export const GenieAgentPhase = Schema.Literals([
+export const Phase = Schema.Literals([
   "analyzing",
   "running-sql",
   "preparing-report",
 ]);
-export type GenieAgentPhase = typeof GenieAgentPhase.Type;
+export type Phase = typeof Phase.Type;
 
-export interface GenieAgentOperation {
-  readonly conversationId: string;
-  readonly responseId: string;
-}
+export const Operation = Schema.Struct({
+  conversationId: GenieId,
+  responseId: GenieId,
+});
+export type Operation = typeof Operation.Type;
 
 type SubmitBody = {
   readonly input: ReadonlyArray<{
@@ -37,13 +38,13 @@ type SubmitBody = {
   readonly conversation_id?: string;
 };
 
-export type GenieAgentSubmitRequest = {
+export type SubmitRequest = {
   readonly method: "POST";
   readonly path: string;
   readonly body: SubmitBody;
 };
 
-export type GenieAgentJsonRequest =
+export type JsonRequest =
   | {
       readonly kind: "agent-cancel";
       readonly method: "POST";
@@ -165,7 +166,7 @@ const stateOf = (status: string): GenieProgress["state"] | "cancelled" => {
   }
 };
 
-const phaseOf = (items: ReadonlyArray<Item>): GenieAgentPhase => {
+const phaseOf = (items: ReadonlyArray<Item>): Phase => {
   const latest = items.at(-1);
   if (latest?.type === "message" && latest.role === "assistant")
     return "preparing-report";
@@ -177,21 +178,14 @@ const phaseOf = (items: ReadonlyArray<Item>): GenieAgentPhase => {
   return "analyzing";
 };
 
-export const makeGenieAgentClient = <
-  E,
-  R,
-  StreamError,
-  StreamRequirements,
->(options: {
+export const make = <E, R, StreamError, StreamRequirements>(options: {
   readonly agentId: string;
-  readonly requestJson: (
-    request: GenieAgentJsonRequest,
-  ) => Effect.Effect<unknown, E, R>;
+  readonly requestJson: (request: JsonRequest) => Effect.Effect<unknown, E, R>;
   readonly requestEvents: (
-    request: GenieAgentSubmitRequest,
+    request: SubmitRequest,
     read: typeof readGenieAgentAcceptance,
   ) => Effect.Effect<
-    GenieAgentOperation,
+    Operation,
     GenieResponseError | StreamError,
     StreamRequirements
   >;
@@ -225,7 +219,7 @@ export const makeGenieAgentClient = <
       );
     }).pipe(Effect.withSpan("genie.agent.submit"));
 
-  const readTurn = ({ conversationId, responseId }: GenieAgentOperation) =>
+  const readTurn = ({ conversationId, responseId }: Operation) =>
     Effect.gen(function* () {
       const path = `${agent}/conversations/${encodeURIComponent(conversationId)}/items`;
       const marker = `${responseId}_input`;
@@ -278,7 +272,7 @@ export const makeGenieAgentClient = <
       }
     });
 
-  const poll = (operation: GenieAgentOperation) =>
+  const poll = (operation: Operation) =>
     readTurn(operation).pipe(
       Effect.map((turn) => {
         if (turn.kind === "unresolved")
@@ -299,7 +293,7 @@ export const makeGenieAgentClient = <
       Effect.withSpan("genie.agent.poll"),
     );
 
-  const cancel = (operation: GenieAgentOperation) =>
+  const cancel = (operation: Operation) =>
     Effect.gen(function* () {
       const { conversationId, responseId } = operation;
       const data = yield* requestJson({
@@ -311,7 +305,7 @@ export const makeGenieAgentClient = <
       return { ...operation, status, state: stateOf(status) };
     }).pipe(Effect.withSpan("genie.agent.cancel"));
 
-  const result = (operation: GenieAgentOperation) =>
+  const result = (operation: Operation) =>
     Effect.gen(function* () {
       const turn = yield* readTurn(operation);
       if (turn.kind === "unresolved")
@@ -357,8 +351,7 @@ export const makeGenieAgentClient = <
           });
         }
       }
-      return { ...operation, attachments } satisfies GenieAgentOperation &
-        GenieAnswer;
+      return { ...operation, attachments } satisfies Operation & GenieAnswer;
     }).pipe(Effect.withSpan("genie.agent.result"));
 
   return { submit, poll, cancel, result };

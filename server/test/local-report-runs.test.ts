@@ -3,10 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
-import {
-  initializeLocalRunTable,
-  makeLocalRuns,
-} from "@dsiem/workbench-core/local-runs";
+import * as LocalRuns from "@dsiem/workbench-core/local-runs";
 import { embeddedPostgres } from "./embedded-postgres.js";
 
 test("a local calculation that fails mid-transaction rolls back before a retry", async () => {
@@ -14,11 +11,11 @@ test("a local calculation that fails mid-transaction rolls back before a retry",
     Effect.gen(function* () {
       const sql = yield* embeddedPostgres;
       const table = { schema: "lab", name: "checks" };
-      yield* initializeLocalRunTable(sql, table);
+      yield* LocalRuns.initializeLocalRunTable(sql, table);
       yield* sql`CREATE TABLE measurements (units integer)`;
       const request = { input: { units: 5 }, requestId: randomUUID() };
       let fail = true;
-      const runs = makeLocalRuns(sql, {
+      const runs = LocalRuns.make(sql, {
         table,
         input: Schema.Struct({ units: Schema.Natural }),
         report: Schema.Struct({ doubled: Schema.Natural }),

@@ -14,7 +14,7 @@ import type { RecordCommentTable } from "./record-comment-table.js";
 
 const page = pageWindow(25);
 
-export const makeRecordComments = <Snapshot, Encoded extends Schema.Json>(
+export const make = <Snapshot, Encoded extends Schema.Json>(
   sql: SqlClient,
   {
     table,

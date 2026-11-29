@@ -7,9 +7,9 @@ type H = Html.H<import("../filters/toolbar-message").ToolbarMessage>;
 
 import { AsyncResult } from "effect/reactivity";
 import { Option } from "effect";
-import type { FindingResults } from "./workflow";
+import type { SavedViewResults } from "./workflow";
 type ViewInputs = {
-  readonly results: FindingResults;
+  readonly results: SavedViewResults;
   readonly filters: Filters;
   readonly canSave: boolean;
 };

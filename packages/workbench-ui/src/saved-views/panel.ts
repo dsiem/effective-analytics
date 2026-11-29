@@ -3,14 +3,14 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import type { H as HtmlBuilder } from "../primitives.js";
-import { findingFields } from "./fields.js";
-import { findingSearchQuery } from "./search.js";
-import { createFindingWrites } from "./writes.js";
+import { fields } from "./fields.js";
+import { makeSearch } from "./search.js";
+import { makeWrites } from "./writes.js";
 
-import type { FindingOperations } from "./client.js";
+import type { Operations } from "./client.js";
 
-export function makeFindingsFeature<F, R, const Name extends string>(
-  options: FindingOperations<F, string, R> & {
+export function makePanel<F, R, const Name extends string>(
+  options: Operations<F, string, R> & {
     readonly name: Name;
     readonly filters: Schema.Codec<F>;
     readonly newFilters: Effect.Effect<F, string, R>;
@@ -18,15 +18,14 @@ export function makeFindingsFeature<F, R, const Name extends string>(
     readonly describe: (filters: F) => string;
   },
 ) {
-  const search = findingSearchQuery({
+  const search = makeSearch({
     ...options,
-    name: `${options.name}/List`,
     error: Schema.String,
   });
-  const writes = createFindingWrites({
+  const writes = makeWrites({
     ...options,
     error: Schema.String,
-    newFinding: { input: Schema.Null, filters: () => options.newFilters },
+    newDraft: { input: Schema.Null, filters: () => options.newFilters },
   });
   const Model = Schema.Struct({
     query: Schema.String,
@@ -137,7 +136,7 @@ export function makeFindingsFeature<F, R, const Name extends string>(
                       : "Edit finding",
                   ),
                   h.p.children(options.describe(editing.draft.filters)),
-                  ...findingFields(h, {
+                  ...fields(h, {
                     id: h.id("finding"),
                     title: editing.draft.title,
                     body: editing.draft.body,

@@ -9,15 +9,15 @@ import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
 import { Locator, TestHost } from "@effect/ui/testing";
 import { dataset } from "@dsiem/workbench-core";
 import { bindJob } from "@dsiem/workbench-core/jobs";
-import { makeSavedViewStore } from "@dsiem/workbench-core/saved-views";
-import { makeRecordComments } from "@dsiem/workbench-core/record-comments";
-import { makeRecordPreview } from "@dsiem/workbench-core/record-preview";
+import * as SavedViewStore from "@dsiem/workbench-core/saved-views";
+import * as RecordComments from "@dsiem/workbench-core/record-comments";
+import * as RecordPreview from "@dsiem/workbench-core/record-preview";
 import { h3Cells } from "@dsiem/workbench-core/spark";
 import { metricGrid, recordTable } from "@dsiem/workbench-ui";
 import { field, filterPanel } from "@dsiem/workbench-ui/filters";
-import { createRecordExplorer } from "@dsiem/workbench-ui/record-explorer";
-import { makeFindingsFeature } from "@dsiem/workbench-ui/findings";
-import { createQueryPage } from "@dsiem/workbench-ui/query-page";
+import * as RecordExplorer from "@dsiem/workbench-ui/record-explorer";
+import * as SavedViews from "@dsiem/workbench-ui/saved-views";
+import * as QueryPage from "@dsiem/workbench-ui/query-page";
 
 const sql = Statement.make(
   Effect.die("SQLite executes the compiled statement"),
@@ -87,7 +87,7 @@ try {
         }),
       ),
   });
-  const explorer = createRecordExplorer({
+  const explorer = RecordExplorer.make({
     name: "InventoryRecords",
     row: Stock,
     detail: Stock,
@@ -99,8 +99,8 @@ try {
     load: () => Effect.succeed([row]),
     inspect: (item) => Effect.succeed(item),
   });
-  const findings = makeFindingsFeature({
-    name: "InventoryFindings",
+  const views = SavedViews.makePanel({
+    name: "Inventory",
     filters: Schema.String,
     newFilters: Effect.succeed("bulk"),
     list: () => Effect.succeed({ rows: [], nextCursor: null }),
@@ -125,7 +125,7 @@ try {
       const records = yield* HtmlPlay.make(explorer, {});
       yield* records.click("Inspect bulk");
       yield* records.expect(Locator.text("20")).toExist();
-      const saved = yield* HtmlPlay.make(findings, {});
+      const saved = yield* HtmlPlay.make(views, {});
       yield* saved
         .expect(Locator.text("No findings match this view."))
         .toExist();
@@ -136,11 +136,11 @@ try {
     "utf8",
   );
   assert.match(css, /\.metric-grid|\.metrics/);
-  assert.equal(typeof createQueryPage, "function");
+  assert.equal(typeof QueryPage.make, "function");
   assert.equal(typeof bindJob, "function");
-  assert.equal(typeof makeSavedViewStore, "function");
-  assert.equal(typeof makeRecordComments, "function");
-  assert.equal(typeof makeRecordPreview, "function");
+  assert.equal(typeof SavedViewStore.make, "function");
+  assert.equal(typeof RecordComments.make, "function");
+  assert.equal(typeof RecordPreview.make, "function");
   assert.equal(typeof h3Cells, "function");
   process.stdout.write(JSON.stringify(row));
 } finally {

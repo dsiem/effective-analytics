@@ -82,7 +82,7 @@ const ordinaryNotice = (message: string): Notice => ({
   denied: false,
 });
 
-export interface RecordExplorerOptions<
+export interface Options<
   Row extends object,
   Detail extends object,
   Sort extends string,
@@ -111,7 +111,7 @@ export interface RecordExplorerOptions<
   readonly comments?: CommentSource<Row, CommentError, ReadR, PostR>;
 }
 
-export function createRecordExplorer<
+export function make<
   Row extends object,
   Detail extends object,
   Sort extends string,
@@ -122,7 +122,7 @@ export function createRecordExplorer<
   ReadR = LoadR,
   PostR = ReadR,
 >(
-  options: RecordExplorerOptions<
+  options: Options<
     Row,
     Detail,
     Sort,

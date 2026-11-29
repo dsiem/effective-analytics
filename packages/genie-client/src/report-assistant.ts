@@ -1,17 +1,15 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { Effect, Schema } from "effect";
 import { analysisQuestion } from "./analysis-context.js";
-import { makeGenieClient, type GenieRequest } from "./chat.js";
+import * as GenieChat from "./chat.js";
 
-import { GenieOperation } from "./protocol.js";
-
-export const AcceptedReportTurn = Schema.Struct({
-  ...GenieOperation.fields,
+export const Receipt = Schema.Struct({
+  ...GenieChat.Operation.fields,
   signature: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/)),
 });
-export type AcceptedReportTurn = typeof AcceptedReportTurn.Type;
+export type Receipt = typeof Receipt.Type;
 
-export function makeReportAssistant(
+export function make(
   { spaceId, token, host }: { spaceId: string; token: string; host: string },
   dataset: { table: string; filterInstructions: string },
   send: typeof fetch = fetch,
@@ -27,7 +25,7 @@ export function makeReportAssistant(
   )
     throw new Error("DATABRICKS_HOST must be an HTTPS workspace origin.");
 
-  const request = ({ path, method, body }: GenieRequest) =>
+  const request = ({ path, method, body }: GenieChat.Request) =>
     Effect.tryPromise({
       try: async (signal) => {
         const response = await send(new URL(path, origin), {
@@ -51,7 +49,7 @@ export function makeReportAssistant(
   const key = randomBytes(32);
   const sign = (id: string) =>
     createHmac("sha256", key).update(id).digest("base64url");
-  const client = makeGenieClient({ spaceId, request });
+  const client = GenieChat.make({ spaceId, request });
   const submit = (input: {
     question: string;
     continuation: string | null;
@@ -103,10 +101,10 @@ export function makeReportAssistant(
       };
     });
 
-  const resume = (accepted: AcceptedReportTurn) =>
+  const resume = (accepted: Receipt) =>
     Effect.gen(function* () {
       if (
-        !Schema.is(AcceptedReportTurn)(accepted) ||
+        !Schema.is(Receipt)(accepted) ||
         !timingSafeEqual(
           Buffer.from(accepted.signature),
           Buffer.from(

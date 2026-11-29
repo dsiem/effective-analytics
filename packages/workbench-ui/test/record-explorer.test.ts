@@ -5,11 +5,7 @@ import { UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
 import { Locator, TestHost } from "@effect/ui/testing";
-import {
-  createRecordExplorer,
-  recordInspector,
-  recordList,
-} from "../src/record-explorer.js";
+import * as RecordExplorer from "../src/record-explorer.js";
 
 const Repair = Schema.Struct({ ticket: Schema.String, revision: Schema.Int });
 const a = { ticket: "A17", revision: 1 },
@@ -36,7 +32,7 @@ test("inspectors sharing a layer post to their own backend", async () => {
   ) {}
   const posted: string[] = [];
   const inspector = <const Name extends string>(name: Name) =>
-    recordInspector({
+    RecordExplorer.recordInspector({
       name,
       row: Repair,
       detail: Repair,
@@ -88,7 +84,7 @@ test("inspectors sharing a layer post to their own backend", async () => {
 
 test("two record lists in one component can load their first batch together", async () => {
   const list = (name: string) =>
-    recordList({
+    RecordExplorer.recordList({
       name,
       row: Schema.String,
       query: Schema.String,
@@ -122,7 +118,7 @@ test("two record lists in one component can load their first batch together", as
 
 test("distinct explorers render as siblings without caller-supplied keys", async () => {
   const explorer = (name: string) =>
-    createRecordExplorer({
+    RecordExplorer.make({
       ...options,
       name,
       caption: name,
@@ -155,7 +151,7 @@ test("distinct explorers render as siblings without caller-supplied keys", async
 test("inspecting another record interrupts the previous read and preserves per-record drafts", async () => {
   const gate = Deferred.makeUnsafe<typeof a>();
   let aborted = false;
-  const explorer = createRecordExplorer({
+  const explorer = RecordExplorer.make({
     ...options,
     inspect: (row) =>
       row.ticket === a.ticket
@@ -192,7 +188,7 @@ test("inspecting another record interrupts the previous read and preserves per-r
 test("retrying a comment after reopening a refreshed record uses the original id, body and snapshot", async () => {
   const attempts: { row: typeof a; id: string; body: string }[] = [];
   let revision = 1;
-  const explorer = createRecordExplorer({
+  const explorer = RecordExplorer.make({
     ...options,
     load: () => Effect.succeed([{ ...a, revision }]),
     inspector: () => [],
@@ -242,7 +238,7 @@ test("a confirmed comment survives an older read until a fresh first page succee
     created_at: "2026-11-27T10:00:00Z",
   };
   let readCount = 0;
-  const explorer = createRecordExplorer({
+  const explorer = RecordExplorer.make({
     ...options,
     inspector: () => [],
     comments: {
@@ -312,7 +308,7 @@ test("arbitrary rows remain accessible and a fixed-height grid renders the measu
     revision: 1,
   }));
   for (const sizing of [{}, { fixedRowHeight: 48 }]) {
-    const explorer = createRecordExplorer({
+    const explorer = RecordExplorer.make({
       ...options,
       ...sizing,
       load: () => Effect.succeed(rows),
@@ -375,7 +371,7 @@ test("a typed access denial from an injected source hides cached comments throug
     unavailable,
     Effect.fail<CommentReadError>({ code: "denied" }),
   ];
-  const explorer = createRecordExplorer({
+  const explorer = RecordExplorer.make({
     ...options,
     load: () => Repairs.useSync((rows) => rows),
     inspect: () => RepairDetails.useSync((detail) => detail),

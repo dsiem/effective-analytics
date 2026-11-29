@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Result, Stream } from "effect";
-import { makeGenieAgentClient } from "../src/index.js";
+import { GenieAgent } from "../src/index.js";
 
 const pageSize = 4;
 const acceptanceEvent =
@@ -21,7 +21,7 @@ const assistant = (id: string, text: string) => ({
 
 const history = (items: ReadonlyArray<{ id: string; type: string }>) => {
   const cursors: Array<string | null> = [];
-  const client = makeGenieAgentClient({
+  const client = GenieAgent.make({
     agentId: "space",
     requestEvents: () => Effect.die("Unexpected event stream request"),
     requestJson: ({ path }) =>
@@ -53,7 +53,7 @@ test("Agent submission waits for acceptance on the same connection after a retry
     Stream.concat(Stream.make(encode.encode(acceptanceEvent)), Stream.never),
   );
   let submissions = 0;
-  const client = makeGenieAgentClient({
+  const client = GenieAgent.make({
     agentId: "space",
     requestJson: () => Effect.die("Unexpected JSON request"),
     requestEvents: ({ method }, read) =>
@@ -77,7 +77,7 @@ test("Agent submission stops parsing at acceptance in a shared chunk", async () 
   const bytes = new TextEncoder().encode(
     `${acceptanceEvent}data: ${"x".repeat(10 * 1024 * 1024)}`,
   );
-  const client = makeGenieAgentClient({
+  const client = GenieAgent.make({
     agentId: "space",
     requestJson: () => Effect.die("Unexpected JSON request"),
     requestEvents: (_request, read) => read(Stream.make(bytes)),

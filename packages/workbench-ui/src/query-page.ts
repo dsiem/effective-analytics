@@ -12,7 +12,7 @@ interface Report<A, R> {
   readonly content: <M>(h: H<M>, result: A) => readonly Child<M>[];
 }
 
-export function createQueryPage<A, R>(
+export function make<A, R>(
   options: Report<A, R>,
 ): Component.Component<
   string,
@@ -23,14 +23,15 @@ export function createQueryPage<A, R>(
   R,
   Html.Elements
 > {
-  class ReportData extends Query.Service<ReportData>()(options.name, {
+  const prefix = `@dsiem/workbench-ui/QueryPage/${options.name}` as const;
+  class ReportData extends Query.Service<ReportData>()(`${prefix}/Report`, {
     args: {},
     staleTime: "0 seconds",
     success: options.result,
     error: Schema.String,
   }) {}
   const Message = UiSchema.TaggedEnum({ Retry: {} });
-  const retry = Command.make("RetryReportQuery", {}, () =>
+  const retry = Command.make(`${prefix}/Retry`, {}, () =>
     ReportData.invalidate({}).pipe(Effect.as(Component.noop)),
   );
   return Html.component({

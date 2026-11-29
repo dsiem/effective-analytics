@@ -7,13 +7,13 @@ import { TestHost } from "@effect/ui/testing";
 import { Effect, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import * as TestClock from "effect/testing/TestClock";
-import { createRunLifecycle } from "../src/run-lifecycle.js";
+import * as RunLifecycle from "../src/run-lifecycle.js";
 
 test("polls through a transient failure, stops on readiness, and retries only the report", async () => {
   const status = Schema.Literals(["pending", "ready"]);
   let checks = 0;
   let reports = 0;
-  const runs = createRunLifecycle({
+  const runs = RunLifecycle.make({
     name: "InventoryRefresh",
     id: Schema.String,
     status,

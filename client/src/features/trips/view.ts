@@ -5,7 +5,7 @@ import { Html } from "@effect/ui/html";
 import { Menu, ScrollArea } from "@effect/ui-kit";
 import { Option, Schema } from "effect";
 import type { TripSummary } from "@dsiem/taxi-contracts/trips";
-import { money, number } from "../../lib/format";
+import { money, formatInteger } from "../../lib/format";
 import { icon } from "../../ui/icons";
 import {
   alert,
@@ -40,7 +40,7 @@ function tripCells(h: H, trip: TripSummary, counts: Model["commentCounts"]) {
         : AsyncResult.isFailure(counts.data)
           ? "Comment count unavailable"
           : "View comments"
-      : `${number(count)} ${count === 1 ? "comment" : "comments"}`;
+      : `${formatInteger(count)} ${count === 1 ? "comment" : "comments"}`;
   return [
     trip.pickup_at,
     `${trip.pickup_zip} → ${trip.dropoff_zip}`,
@@ -54,7 +54,7 @@ function tripCells(h: H, trip: TripSummary, counts: Model["commentCounts"]) {
           .class("trip-comment-count")
           .children(
             icon(h, "message-square"),
-            count === undefined ? "–" : number(count),
+            count === undefined ? "–" : formatInteger(count),
           ),
         onClick: M.InspectComments({ trip }),
         className: `trip-comments-button${count ? " has-comments" : ""}`,
@@ -226,10 +226,10 @@ function trips(
 ): Child<typeof M.Type>[] {
   const { preview } = model.list;
   const rows = previewRows(preview);
-  const count = number(rows.length);
+  const count = formatInteger(rows.length);
   const label =
     preview._tag === "Ready"
-      ? preview.hasMore
+      ? preview.hasMoreMatches
         ? `${count} shown · more match`
         : rows.length === 1
           ? "1 trip"

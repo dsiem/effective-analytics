@@ -60,7 +60,7 @@ test("Records completes an empty trip page", async () => {
   assert.deepEqual(loaded.list.preview, {
     _tag: "Ready",
     rows: [],
-    hasMore: false,
+    hasMoreMatches: false,
   });
 });
 

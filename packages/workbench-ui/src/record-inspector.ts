@@ -57,8 +57,9 @@ export function recordInspector<
   const DeniedPage = Schema.TaggedStruct("ReadDenied", {
     error: options.error,
   });
-  const detailName = `${options.name}/Detail` as const;
-  const commentsName = `${options.name}/Comments` as const;
+  const prefix = `@dsiem/workbench-ui/RecordInspector/${options.name}` as const;
+  const detailName = `${prefix}/Detail` as const;
+  const commentsName = `${prefix}/Comments` as const;
   const DetailQuery = Query.Service<{
     readonly recordQuery: typeof detailName;
   }>()(detailName, {
@@ -114,13 +115,13 @@ export function recordInspector<
     ),
   );
   const refreshDetail = Command.make(
-    `${options.name}/RefreshDetail`,
+    `${prefix}/RefreshDetail`,
     { args: { row: options.row } },
     ({ row }) =>
       DetailQuery.invalidate({ row }).pipe(Effect.as(Component.noop)),
   );
   const refreshComments = Command.make(
-    `${options.name}/RefreshComments`,
+    `${prefix}/RefreshComments`,
     { args: { row: options.row } },
     ({ row }) => Comments.invalidate({ row }).pipe(Effect.as(Component.noop)),
   );
@@ -163,7 +164,7 @@ export function recordInspector<
   const M = UiSchema.TaggedEnum(messageFields);
   type Message = typeof M.Type;
   const post = workflowCommand(
-    `${options.name}/PostComment`,
+    `${prefix}/PostComment`,
     {
       row: options.row,
       body: Schema.String,

@@ -16,7 +16,7 @@ import {
 import * as SavedViewsCommands from "./commands";
 import {
   type BrowserMessage,
-  findingWrite,
+  savedViewWrite,
   Message as M,
   type Message,
 } from "./messages";
@@ -59,7 +59,7 @@ function updateWrites(
       ? model
       : { ...model, writes: changed.model };
   const commands = (changed.commands ?? []).map((command) =>
-    Command.map(command, findingWrite),
+    Command.map(command, savedViewWrite),
   );
   const result = changed.outMessage;
   if (!result) return { model: next, commands };

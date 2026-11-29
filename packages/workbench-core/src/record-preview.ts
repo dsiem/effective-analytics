@@ -23,7 +23,7 @@ type Session<Search, Body, Error> = {
   readonly readPage: (position: ChunkPosition) => Effect.Effect<Body, Error>;
 };
 
-export const makeRecordPreview = <
+export const make = <
   Search,
   Row,
   Body,

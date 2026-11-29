@@ -3,8 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
-import { makeSavedViewStore } from "@dsiem/workbench-core/saved-views";
-import { initializeSavedViewTable } from "@dsiem/workbench-core/saved-views";
+import * as SavedViews from "@dsiem/workbench-core/saved-views";
 import { lakebaseFixture } from "./lakebase-fixture.js";
 
 test("custom saved views round-trip required filters, search their stored keys, and keep deletion retries independent of taxi views", async () => {
@@ -18,8 +17,8 @@ test("custom saved views round-trip required filters, search their stored keys, 
   await Effect.runPromise(
     Effect.gen(function* () {
       const { sql, savedViews: taxi } = yield* lakebaseFixture;
-      yield* initializeSavedViewTable(sql, table);
-      const views = makeSavedViewStore(sql, {
+      yield* SavedViews.initializeSavedViewTable(sql, table);
+      const views = SavedViews.make(sql, {
         table,
         filters,
         searchFields: ["depot", "min_units"],
@@ -42,7 +41,7 @@ test("custom saved views round-trip required filters, search their stored keys, 
       const saved = yield* views.save(draft);
       assert.deepEqual(saved.filters, draft.filters);
       assert.deepEqual(yield* views.save(draft), saved);
-      yield* initializeSavedViewTable(sql, table);
+      yield* SavedViews.initializeSavedViewTable(sql, table);
       assert.deepEqual((yield* views.list({ q: "SOUTH 42" })).rows, [saved]);
       assert.deepEqual((yield* views.list({ q: "glassware" })).rows, []);
       assert.deepEqual(

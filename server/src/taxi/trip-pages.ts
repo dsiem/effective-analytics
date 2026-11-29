@@ -1,8 +1,5 @@
 import { Effect, Schema } from "effect";
-import {
-  makeRecordPreview,
-  type PreviewChunk,
-} from "@dsiem/workbench-core/record-preview";
+import * as RecordPreview from "@dsiem/workbench-core/record-preview";
 import {
   defaultTripLimit,
   TripPage,
@@ -25,9 +22,11 @@ type Search = TripSearch & {
   readonly sort: typeof TripSort.Type;
 };
 export const makeTripPages = <E>(
-  start: (search: Search) => Effect.Effect<PreviewChunk<TripSummary, E>, E>,
+  start: (
+    search: Search,
+  ) => Effect.Effect<RecordPreview.PreviewChunk<TripSummary, E>, E>,
 ) =>
-  makeRecordPreview({
+  RecordPreview.make({
     start,
     encodePage,
     cacheable: (search) => search.limit <= defaultTripLimit,

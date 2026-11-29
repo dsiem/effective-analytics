@@ -48,10 +48,7 @@ export const records = recordList({
               );
             visited.add(page.nextCursor);
           }
-          return [
-            [{ rows: page.rows, hasMore: page.hasMoreMatches }],
-            Option.fromNullishOr(page.nextCursor),
-          ] as const;
+          return [[page], Option.fromNullishOr(page.nextCursor)] as const;
         }),
       );
     }).pipe(

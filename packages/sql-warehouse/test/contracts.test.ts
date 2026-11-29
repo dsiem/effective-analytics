@@ -191,7 +191,7 @@ test("all native Arrow APIs apply the statement transformer and SQL tracing", as
       yield* statement;
       yield* sql.arrow(statement);
       yield* Stream.runCollect(sql.arrowChunks(statement));
-      yield* Stream.runCollect(sql.arrowStream(statement));
+      yield* Stream.runCollect(sql.arrowBatches(statement));
       yield* Stream.runCollect(sql.ipcStream(statement));
       yield* Stream.runCollect(sql.ipcStream(statement, { maxBytes: 4096 }));
     }).pipe(
@@ -217,7 +217,7 @@ test("all native Arrow APIs apply the statement transformer and SQL tracing", as
 
 for (const shape of [
   "arrowChunks",
-  "arrowStream",
+  "arrowBatches",
   "ipcStream",
   "rows",
 ] as const) {

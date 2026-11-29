@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import { makeReportAssistant } from "../src/report-assistant.js";
+import * as ReportAssistant from "../src/report-assistant.js";
 
 test("a failed wait returns a serializable receipt and resuming never resubmits", async () => {
   const methods: string[] = [];
   let available = false;
-  const assistant = makeReportAssistant(
+  const assistant = ReportAssistant.make(
     { host: "https://workspace.example", token: "fixture", spaceId: "space" },
     { table: "repairs", filterInstructions: "" },
     async (_url, init) => {

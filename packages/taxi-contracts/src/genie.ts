@@ -1,9 +1,8 @@
 import {
-  GenieAgentPhase,
+  GenieAgent,
+  GenieChat,
   GenieAttachmentWarning,
   GenieId,
-  GenieOperation as ChatOperation,
-  GenieProgress as ChatProgress,
 } from "@dsiem/genie-client";
 import { Schema } from "effect";
 import { boundedText } from "./schema.js";
@@ -31,34 +30,35 @@ export const GenieInput = Schema.Struct({
   ...GenieModeQuery.fields,
 });
 
-export const GeniePath = ChatOperation;
-export const GenieAgentPath = Schema.Struct({
-  conversationId: GenieId,
-  responseId: GenieId,
-});
+export const GeniePath = GenieChat.Operation;
+export const GenieAgentPath = GenieAgent.Operation;
 export const GenieQueryPath = Schema.Struct({
   ...GeniePath.fields,
   attachmentId: GenieId,
 });
 export type GenieQueryPath = typeof GenieQueryPath.Type;
 export const GenieOperation = Schema.Struct({
-  ...ChatOperation.fields,
+  ...GenieChat.Operation.fields,
   ...GenieModeQuery.fields,
   grant: Schema.optionalKey(Schema.String),
 });
 export type GenieOperation = typeof GenieOperation.Type;
-export { GenieAgentPhase };
+export const GenieAgentPhase = GenieAgent.Phase;
+export type GenieAgentPhase = GenieAgent.Phase;
 export const GenieProgress = Schema.Struct({
-  ...ChatProgress.fields,
+  ...GenieChat.Progress.fields,
   phase: Schema.optionalKey(GenieAgentPhase),
-  state: Schema.Literals([...ChatProgress.fields.state.literals, "cancelled"]),
+  state: Schema.Literals([
+    ...GenieChat.Progress.fields.state.literals,
+    "cancelled",
+  ]),
   ...GenieModeQuery.fields,
 });
 export type GenieProgress = typeof GenieProgress.Type;
 export const GeniePollProgress = Schema.Union([
   GenieProgress,
   Schema.Struct({
-    ...ChatProgress.fields,
+    ...GenieChat.Progress.fields,
     mode: Schema.Literal("agent"),
     state: Schema.Literal("unresolved"),
   }),

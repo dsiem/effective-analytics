@@ -5,7 +5,7 @@ import type { Overview } from "@dsiem/taxi-contracts/overview";
 import { metricGrid, recordTable, seriesChart } from "@dsiem/workbench-ui";
 import { ask } from "../../domain/analysis";
 import { AppRoute } from "../../app/route";
-import { money, number } from "../../lib/format";
+import { money, formatInteger } from "../../lib/format";
 import { icon } from "../../ui/icons";
 import {
   button,
@@ -159,7 +159,7 @@ function overviewData(
                     ? [
                         h.span.children("Peak hour"),
                         h.strong.children(
-                          `${hourlySeries.label(busiestHour)} · ${number(busiestHour.trips)} trips`,
+                          `${hourlySeries.label(busiestHour)} · ${formatInteger(busiestHour.trips)} trips`,
                         ),
                       ]
                     : ["Hours as recorded in the source"],
@@ -201,7 +201,7 @@ function overviewData(
                       header: "Trips",
                       cell: (zone) =>
                         h.span.class("ranked-volume").children(
-                          h.span.children(number(zone.trips)),
+                          h.span.children(formatInteger(zone.trips)),
                           h.span
                             .class("ranked-track")
                             .attr("aria-hidden", "true")
@@ -256,7 +256,7 @@ function overviewData(
                   : []),
                 h.p.children(
                   leadingZones.length
-                    ? `${number(leadingTrips)} of ${number(summary.trips)} trips started in ${leadingZones.length === 1 ? "the leading pickup ZIP code" : `the top ${leadingZones.length} pickup ZIP codes`}.`
+                    ? `${formatInteger(leadingTrips)} of ${formatInteger(summary.trips)} trips started in ${leadingZones.length === 1 ? "the leading pickup ZIP code" : `the top ${leadingZones.length} pickup ZIP codes`}.`
                     : "No ranked pickup ZIP codes for this selection.",
                 ),
                 button(h, {
