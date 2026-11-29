@@ -11,7 +11,7 @@ test("a local calculation that fails mid-transaction rolls back before a retry",
     Effect.gen(function* () {
       const sql = yield* embeddedPostgres;
       const table = { schema: "lab", name: "checks" };
-      yield* LocalRuns.initializeLocalRunTable(sql, table);
+      yield* LocalRuns.initializeTable(sql, table);
       yield* sql`CREATE TABLE measurements (units integer)`;
       const request = { input: { units: 5 }, requestId: randomUUID() };
       let fail = true;

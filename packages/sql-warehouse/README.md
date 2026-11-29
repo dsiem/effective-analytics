@@ -82,7 +82,7 @@ The first page accepts truncation when the reported row count reaches `rowLimit`
 
 ## Arrow and Spark SQL
 
-- Use `sql.arrow(statement)` for a table or `sql.arrowBatches(statement)` for record batches. The adapter buffers one result chunk at a time when streaming. Each element of `sql.ipcStream(statement, { maxBytes })` is an independent IPC stream. Wrap downstream processing in `sql.withQueryTimeout` to include it in the deadline.
+- Use `sql.arrow(statement)` for a table or `sql.arrowBatches(statement)` for record batches. The adapter buffers one result chunk at a time when streaming. Each element of `sql.arrowIpcStreams(statement, { maxBytes })` is an independent IPC stream. Wrap downstream processing in `sql.withQueryTimeout` to include it in the deadline.
 - Bind values with template substitutions. For an explicit type, use `sql.param("DATE", "2026-11-19")`, including inside `sql.in([...])`.
 - Execute independent statements. Sessions, reserved connections, and transactions are unsupported. For bulk updates, `sql.updateValues` is unsupported. Write Spark SQL such as `UPDATE orders SET status = ${status} WHERE id = ${id}` inside the SQL template. Use `onDialectOrElse` to select Spark's fallback branch.
 - A lost submission response can leave a write committed. Check the warehouse outcome before resubmitting. Ambiguous timeouts are non-retryable `SqlError`s. `error.reason.operation` identifies the phase, `error.reason.cause.reason` holds `"StatementTimeoutError"`, and `error.reason.cause.statementId` holds the ID when available.

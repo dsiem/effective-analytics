@@ -7,7 +7,7 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 import { CommentCounts, commentSchemas } from "./contracts/record-comments.js";
-import { Id, Version } from "./contracts/fields.js";
+import { UUIDv4, Version } from "./contracts/fields.js";
 import {
   SavedViewPin,
   SavedViewSearch,
@@ -136,13 +136,13 @@ export function savedViewsGroup<
       error: saveErrors,
     }),
     HttpApiEndpoint.patch("pin", `${path}/:id/pin`, {
-      params: { id: Id },
+      params: { id: UUIDv4 },
       payload: SavedViewPin,
       success: SavedView,
       error: saveErrors,
     }),
     HttpApiEndpoint.delete("remove", `${path}/:id`, {
-      params: { id: Id },
+      params: { id: UUIDv4 },
       query: {
         version: Schema.NumberFromString.pipe(Schema.decodeTo(Version)),
       },

@@ -17,7 +17,7 @@ test("custom saved views round-trip required filters, search their stored keys, 
   await Effect.runPromise(
     Effect.gen(function* () {
       const { sql, savedViews: taxi } = yield* lakebaseFixture;
-      yield* SavedViews.initializeSavedViewTable(sql, table);
+      yield* SavedViews.initializeTable(sql, table);
       const views = SavedViews.make(sql, {
         table,
         filters,
@@ -41,7 +41,7 @@ test("custom saved views round-trip required filters, search their stored keys, 
       const saved = yield* views.save(draft);
       assert.deepEqual(saved.filters, draft.filters);
       assert.deepEqual(yield* views.save(draft), saved);
-      yield* SavedViews.initializeSavedViewTable(sql, table);
+      yield* SavedViews.initializeTable(sql, table);
       assert.deepEqual((yield* views.list({ q: "SOUTH 42" })).rows, [saved]);
       assert.deepEqual((yield* views.list({ q: "glassware" })).rows, []);
       assert.deepEqual(

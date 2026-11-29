@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { Id } from "./fields.js";
+import { UUIDv4 } from "./fields.js";
 
 export const JobRunId = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
@@ -32,7 +32,7 @@ export const JobRunSummary = Schema.Struct({
 export type JobRunSummary = typeof JobRunSummary.Type;
 
 export const jobSubmission = <Input extends Schema.Top>(input: Input) =>
-  Schema.Struct({ input, requestId: Id });
+  Schema.Struct({ input, requestId: UUIDv4 });
 
 export const jobRun = <Input extends Schema.Top>(input: Input) =>
   Schema.Struct({

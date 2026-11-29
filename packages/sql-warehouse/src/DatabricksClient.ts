@@ -62,7 +62,7 @@ export interface DatabricksClient extends Client.Base {
     statement: Statement.Statement<unknown>,
   ) => Stream.Stream<RecordBatch, SqlError>;
   /** Each element is an independent, complete Arrow IPC stream. Do not concatenate. */
-  readonly ipcStream: (
+  readonly arrowIpcStreams: (
     statement: Statement.Statement<unknown>,
     limits?: { readonly maxBytes: number },
   ) => Stream.Stream<Uint8Array, SqlError>;
@@ -227,7 +227,7 @@ export const make = (
         arrowChunks(statement).pipe(
           Stream.flatMap((table) => Stream.fromIterable(table.batches)),
         ),
-      ipcStream: (
+      arrowIpcStreams: (
         statement: Statement.Statement<unknown>,
         limits?: { readonly maxBytes: number },
       ) =>

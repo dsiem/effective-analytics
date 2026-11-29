@@ -3,7 +3,7 @@ import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServerResponse, HttpStaticServer } from "effect/http";
 
 /** Serve a built client at its declared page URLs and Vite asset paths. */
-export function staticPages(
+export function layer(
   root: string,
   paths: readonly `/${string}`[],
   publicFiles: readonly string[] = [],

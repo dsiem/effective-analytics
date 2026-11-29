@@ -140,7 +140,7 @@ test(
       Effect.gen(function* () {
         const sql = yield* DatabricksClient.DatabricksClient;
         const fiber = yield* sql
-          .ipcStream(sql`SELECT 1`)
+          .arrowIpcStreams(sql`SELECT 1`)
           .pipe(Stream.runDrain, Effect.result, Effect.forkChild);
         yield* started.await;
         yield* TestClock.adjust("1 second");
@@ -192,8 +192,10 @@ test("all native Arrow APIs apply the statement transformer and SQL tracing", as
       yield* sql.arrow(statement);
       yield* Stream.runCollect(sql.arrowChunks(statement));
       yield* Stream.runCollect(sql.arrowBatches(statement));
-      yield* Stream.runCollect(sql.ipcStream(statement));
-      yield* Stream.runCollect(sql.ipcStream(statement, { maxBytes: 4096 }));
+      yield* Stream.runCollect(sql.arrowIpcStreams(statement));
+      yield* Stream.runCollect(
+        sql.arrowIpcStreams(statement, { maxBytes: 4096 }),
+      );
     }).pipe(
       Effect.provideService(Statement.CurrentTransformer, transformer),
       Effect.provide(clientLayer(server.fetch)),
@@ -218,7 +220,7 @@ test("all native Arrow APIs apply the statement transformer and SQL tracing", as
 for (const shape of [
   "arrowChunks",
   "arrowBatches",
-  "ipcStream",
+  "arrowIpcStreams",
   "rows",
 ] as const) {
   test(`withQueryTimeout interrupts downstream consumption of ${shape}`, async () => {
@@ -409,7 +411,7 @@ test(
         Effect.gen(function* () {
           const sql = yield* DatabricksClient.DatabricksClient;
           return yield* Stream.runCollect(
-            sql.ipcStream(sql`SELECT 1`, { maxBytes: 32 }),
+            sql.arrowIpcStreams(sql`SELECT 1`, { maxBytes: 32 }),
           );
         }).pipe(Effect.provide(clientLayer(fetch))),
       ),

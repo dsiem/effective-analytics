@@ -264,7 +264,7 @@ test("workspace HTTP middleware applies only to Statement Execution requests", a
   const chunks = await Effect.runPromise(
     Effect.gen(function* () {
       const sql = yield* DatabricksClient.DatabricksClient;
-      return yield* Stream.runCollect(sql.ipcStream(sql`SELECT 1`));
+      return yield* Stream.runCollect(sql.arrowIpcStreams(sql`SELECT 1`));
     }).pipe(Effect.provide(DatabricksClient.layer(config))),
   );
   assert.deepEqual(chunks, [new Uint8Array([1, 2, 3])]);

@@ -29,7 +29,7 @@ test("an order annotation preserves its original snapshot on resubmission and ke
       };
       yield* sql`INSERT INTO app.trip_comments (id, trip_key, trip, body, author)
       VALUES (${id}::uuid, ${trip.trip_id}, ${JSON.stringify(trip)}::jsonb, 'Earlier note', 'null'::jsonb)`;
-      yield* RecordComments.initializeRecordCommentTable(sql, table);
+      yield* RecordComments.initializeTable(sql, table);
       const notes = RecordComments.make(sql, {
         table,
         snapshot: Schema.Struct({

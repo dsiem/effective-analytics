@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import type * as SqlClient from "effect/sql/SqlClient";
-import { initializeSavedViewTable } from "@dsiem/workbench-core/saved-views";
-import { initializeRecordCommentTable } from "@dsiem/workbench-core/record-comments";
+import * as SavedViews from "@dsiem/workbench-core/saved-views";
+import * as RecordComments from "@dsiem/workbench-core/record-comments";
 
 export const taxiSavedViewTable = { schema: "app", name: "saved_views" };
 export const taxiCommentTable = {
@@ -19,8 +19,8 @@ export const initializeAppSchema = (
   sql.withTransaction(
     Effect.gen(function* () {
       yield* sql`SELECT pg_advisory_xact_lock(58302611)`;
-      yield* initializeSavedViewTable(sql, taxiSavedViewTable);
-      yield* initializeRecordCommentTable(sql, taxiCommentTable);
+      yield* SavedViews.initializeTable(sql, taxiSavedViewTable);
+      yield* RecordComments.initializeTable(sql, taxiCommentTable);
       if (appPrincipal) {
         yield* sql`GRANT USAGE ON SCHEMA app TO ${sql(appPrincipal)}`;
         yield* sql`GRANT SELECT, INSERT, UPDATE, DELETE ON app.saved_views TO ${sql(appPrincipal)}`;
