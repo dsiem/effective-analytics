@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { CursorPage, CursorTimestamp } from "./cursor-page.js";
-import { boundedText, Id, Version } from "./fields.js";
+import { boundedText, UUIDv4, Version } from "./fields.js";
 
 export const SavedViewPin = Schema.Struct({
   version: Version,
@@ -8,7 +8,7 @@ export const SavedViewPin = Schema.Struct({
 });
 export type SavedViewPin = typeof SavedViewPin.Type;
 export const SavedViewCursor = Schema.Struct({
-  id: Id,
+  id: UUIDv4,
   pinned: Schema.Boolean,
   // Preserve PostgreSQL's microseconds when resuming the database ordering.
   updatedAt: CursorTimestamp,
@@ -18,14 +18,14 @@ export const SavedViewSearch = Schema.Struct({
   cursor: Schema.optionalKey(Schema.fromJsonString(SavedViewCursor)),
   q: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
   ids: Schema.optionalKey(
-    Schema.fromJsonString(Schema.Array(Id).check(Schema.isMaxLength(5))),
+    Schema.fromJsonString(Schema.Array(UUIDv4).check(Schema.isMaxLength(5))),
   ),
 });
 export type SavedViewSearch = typeof SavedViewSearch.Type;
 
 export const savedViewSchemas = <F extends Schema.Top>(filters: F) => {
   const SavedViewInput = Schema.Struct({
-    id: Id,
+    id: UUIDv4,
     title: boundedText(160).check(Schema.isPattern(/\S/)),
     body: Schema.String.check(Schema.isMaxLength(10000)),
     filters,

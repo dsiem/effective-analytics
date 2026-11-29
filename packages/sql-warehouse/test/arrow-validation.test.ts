@@ -88,7 +88,7 @@ test("decoded Arrow results reject junk bytes while raw IPC preserves them", asy
       const sql = yield* DatabricksClient.DatabricksClient;
       const statement = sql`SELECT 1`;
       return {
-        raw: yield* Stream.runCollect(sql.ipcStream(statement)),
+        raw: yield* Stream.runCollect(sql.arrowIpcStreams(statement)),
         rows: yield* Effect.result(sql.arrow(statement)),
       };
     }),

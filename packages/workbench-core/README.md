@@ -132,9 +132,9 @@ const notes = RecordComments.make(sql, {
 });
 ```
 
-Use `yield* SavedViews.initializeSavedViewTable(sql, viewTable)` and
-`yield* RecordComments.initializeRecordCommentTable(sql, noteTable)` before the first write.
-A saved view has an application-assigned UUID and a version. Pass `null` to
+Use `yield* SavedViews.initializeTable(sql, viewTable)` and
+`yield* RecordComments.initializeTable(sql, noteTable)` before the first write.
+A saved view has an application-assigned ID validated by the `UUIDv4` schema and a version. Pass `null` to
 create it and the returned version to edit, pin or remove it. Search uses
 the encoded filter field names. Comment retries preserve the originally stored
 snapshot and author. [Saved views with required filters](../../server/test/custom-saved-views.test.ts) ·
@@ -163,8 +163,8 @@ The shared contracts use `JobRunId`, `JobRunState`, and `JobRunSummary` for both
 Import the boundary schemas from `@dsiem/workbench-core/contracts` to build an
 HTTP API. Import the tagged errors from `@dsiem/workbench-core/errors` when mapping
 store and job failures to HTTP responses. Node servers that ship a built Vite
-client can use `staticPages` from `@dsiem/workbench-core/static-pages` to serve
-its assets and declared page routes.
+client can import `* as StaticPages` from `@dsiem/workbench-core/static-pages`
+and use `StaticPages.layer` to serve its assets and declared page routes.
 
 ## Use the package outside this workspace
 
@@ -177,7 +177,7 @@ the consuming application. The report UI has its own package and stylesheet.
 
 Import `* as LocalRuns` from `@dsiem/workbench-core/local-runs` for calculations
 that fit within one PostgreSQL transaction. Initialize the table with
-`LocalRuns.initializeLocalRunTable`, then call `LocalRuns.make`. Provide an input
+`LocalRuns.initializeTable`, then call `LocalRuns.make`. Provide an input
 codec, a report codec and a calculation that returns an Effect. It can query the
 same SQL client inside that transaction. A successful submission commits the
 input and report together. Resubmitting the same UUID and input returns the

@@ -188,7 +188,4 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
   return { list, save, pin, remove };
 };
 
-export {
-  initializeSavedViewTable,
-  type SavedViewTable,
-} from "./saved-view-table.js";
+export { initializeTable, type SavedViewTable } from "./saved-view-table.js";

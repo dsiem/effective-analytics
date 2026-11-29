@@ -10,7 +10,7 @@ interface RunTable {
   readonly name: string;
 }
 
-export const initializeLocalRunTable = (sql: SqlClient, table: RunTable) =>
+export const initializeTable = (sql: SqlClient, table: RunTable) =>
   sql.withTransaction(
     Effect.gen(function* () {
       yield* sql`CREATE SCHEMA IF NOT EXISTS ${sql(table.schema)}`;

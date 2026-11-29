@@ -6,7 +6,7 @@ export interface SavedViewTable {
   readonly name: string;
 }
 
-export const initializeSavedViewTable = (
+export const initializeTable = (
   sql: SqlClient.SqlClient,
   { schema, name }: SavedViewTable,
 ) =>

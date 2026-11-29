@@ -1,10 +1,10 @@
 import { Schema } from "effect";
 import { UserIdentity } from "./user-identity.js";
 import { CursorPage, CursorTimestamp } from "./cursor-page.js";
-import { boundedText, Id } from "./fields.js";
+import { boundedText, UUIDv4 } from "./fields.js";
 
 export const CommentCursor = Schema.Struct({
-  id: Id,
+  id: UUIDv4,
   createdAt: CursorTimestamp,
 });
 export type CommentCursor = typeof CommentCursor.Type;
@@ -15,7 +15,7 @@ export const commentSchemas = <RecordFields extends Schema.Struct.Fields>(
 ) => {
   const Input = Schema.Struct({
     ...fields,
-    id: Id,
+    id: UUIDv4,
     body: boundedText(4000).check(
       Schema.makeFilter((body) => body.trim().length > 0),
     ),

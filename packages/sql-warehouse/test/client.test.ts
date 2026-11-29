@@ -338,7 +338,7 @@ test("streams Arrow batches and independently decodable IPC chunks", async (t) =
       const sql = yield* DatabricksClient.DatabricksClient;
       return [
         yield* Stream.runCollect(sql.arrowBatches(sql`SELECT * FROM sales`)),
-        yield* Stream.runCollect(sql.ipcStream(sql`SELECT * FROM sales`)),
+        yield* Stream.runCollect(sql.arrowIpcStreams(sql`SELECT * FROM sales`)),
       ] as const;
     }),
   );
@@ -363,7 +363,7 @@ test("bounded IPC limits cumulative downloads and validates limits before submit
     Effect.gen(function* () {
       const sql = yield* DatabricksClient.DatabricksClient;
       return yield* Stream.runCollect(
-        sql.ipcStream(sql`SELECT * FROM sales`, { maxBytes: size }),
+        sql.arrowIpcStreams(sql`SELECT * FROM sales`, { maxBytes: size }),
       );
     }),
   );
@@ -373,7 +373,7 @@ test("bounded IPC limits cumulative downloads and validates limits before submit
       Effect.gen(function* () {
         const sql = yield* DatabricksClient.DatabricksClient;
         return yield* Stream.runCollect(
-          sql.ipcStream(sql`SELECT * FROM sales`, { maxBytes: size - 1 }),
+          sql.arrowIpcStreams(sql`SELECT * FROM sales`, { maxBytes: size - 1 }),
         );
       }),
     ),
@@ -389,7 +389,7 @@ test("bounded IPC limits cumulative downloads and validates limits before submit
         Effect.gen(function* () {
           const sql = yield* DatabricksClient.DatabricksClient;
           return yield* Stream.runCollect(
-            sql.ipcStream(sql`SELECT * FROM sales`, { maxBytes }),
+            sql.arrowIpcStreams(sql`SELECT * FROM sales`, { maxBytes }),
           );
         }),
       ),

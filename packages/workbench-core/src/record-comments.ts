@@ -128,6 +128,6 @@ export const make = <Snapshot, Encoded extends Schema.Json>(
 };
 
 export {
-  initializeRecordCommentTable,
+  initializeTable,
   type RecordCommentTable,
 } from "./record-comment-table.js";

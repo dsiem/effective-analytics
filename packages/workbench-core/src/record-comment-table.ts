@@ -8,7 +8,7 @@ export interface RecordCommentTable {
   readonly snapshotColumn: string;
 }
 
-export const initializeRecordCommentTable = (
+export const initializeTable = (
   sql: SqlClient,
   { schema, name, keyColumn, snapshotColumn }: RecordCommentTable,
 ) =>
