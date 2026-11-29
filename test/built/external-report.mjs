@@ -3,8 +3,10 @@ import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { Effect, Schema } from "effect";
 import * as Statement from "effect/sql/Statement";
-import { inertHtml } from "foldkit/html";
-import { expect, given, role, scene, text, textContent } from "foldkit/scene";
+import { UiSchema } from "@effect/ui";
+import { Html } from "@effect/ui/html";
+import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
+import { Locator, TestHost } from "@effect/ui/testing";
 import { dataset } from "@dsiem/workbench-core";
 import { bindJob } from "@dsiem/workbench-core/jobs";
 import { makeSavedViewStore } from "@dsiem/workbench-core/saved-views";
@@ -15,7 +17,7 @@ import { metricGrid, recordTable } from "@dsiem/workbench-ui";
 import { field, filterPanel } from "@dsiem/workbench-ui/filters";
 import { createRecordExplorer } from "@dsiem/workbench-ui/record-explorer";
 import { makeFindingsFeature } from "@dsiem/workbench-ui/findings";
-import { mountQueryPage } from "@dsiem/workbench-ui/query-page";
+import { createQueryPage } from "@dsiem/workbench-ui/query-page";
 
 const sql = Statement.make(
   Effect.die("SQLite executes the compiled statement"),
@@ -40,31 +42,36 @@ try {
     "CREATE TABLE stock(category TEXT, units INT); INSERT INTO stock VALUES ('bulk', 12), ('bulk', 8), ('boxed', 99)",
   );
   const row = db.prepare(query).get(...bindings);
-  const metrics = metricGrid(inertHtml, row, [
-    {
-      label: "Remaining",
-      value: ({ remaining }) => String(remaining),
-      detail: "Units",
-    },
-  ]);
-  assert.equal(metrics.children.length, 1);
   const Stock = Schema.Struct({
     category: Schema.String,
     remaining: Schema.Int,
   });
   const columns = [{ header: "Category", cell: (row) => row.category }];
   const key = (row) => row.category;
-  const table = recordTable(inertHtml, [row], {
-    caption: "Stock",
-    key,
-    columns,
+  const Message = UiSchema.TaggedEnum({
+    Changed: { category: Schema.String },
+    Applied: {},
   });
-  assert.equal(textContent(table), "StockCategorybulk");
-
-  scene(
-    {
-      update: (model) => ({ model }),
-      view: (model, h) =>
+  const Summary = Html.component({
+    name: "InventorySummary",
+    model: Stock,
+    message: Message,
+  }).make({
+    init: () => row,
+    update: {
+      Changed: ($, { category }) => $.evolve({ category }),
+      Applied: ($) => $.model,
+    },
+    view: (h, model) =>
+      h.main.children(
+        metricGrid(h, model, [
+          {
+            label: "Remaining",
+            value: ({ remaining }) => String(remaining),
+            detail: "Units",
+          },
+        ]),
+        recordTable(h, [model], { caption: "Stock", key, columns }),
         filterPanel(h, {
           label: "Stock filters",
           fields: [
@@ -72,40 +79,28 @@ try {
               id: "category",
               label: "Category",
               value: model.category,
-              onInput: (category) => ({ category }),
+              onInput: (category) => Message.Changed({ category }),
             }),
           ],
           hasChanges: true,
-          onApply: { apply: true },
+          onApply: Message.Applied(),
         }),
-    },
-    given(row),
-    expect(role("status")).toHaveText("Unapplied changes"),
-  );
-
+      ),
+  });
   const explorer = createRecordExplorer({
+    name: "InventoryRecords",
     row: Stock,
     detail: Stock,
     sorts: ["category"],
     key,
     columns,
     caption: "Stock on hand",
-    inspector: (h, item) => [h.p([], [String(item.remaining)])],
+    inspector: (h, item) => [h.p(String(item.remaining))],
     load: () => Effect.succeed([row]),
     inspect: (item) => Effect.succeed(item),
   });
-  const stockList = explorer.init();
-  const stocked = explorer.update(
-    stockList.model,
-    await Effect.runPromise(stockList.commands[0].effect),
-  );
-  scene(
-    explorer,
-    given(stocked.model),
-    expect(role("button", { name: "Inspect bulk" })).toExist(),
-  );
-
   const findings = makeFindingsFeature({
+    name: "InventoryFindings",
     filters: Schema.String,
     newFilters: Effect.succeed("bulk"),
     list: () => Effect.succeed({ rows: [], nextCursor: null }),
@@ -115,22 +110,33 @@ try {
     describe: (category) => category,
     href: (category) => "/stock?category=" + encodeURIComponent(category),
   });
-  const search = findings.init();
-  const found = findings.update(
-    search.model,
-    await Effect.runPromise(search.commands[0].effect),
-  );
-  scene(
-    findings,
-    given(found.model),
-    expect(text("No findings match this view.")).toExist(),
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const summary = yield* HtmlPlay.make(Summary, {});
+      yield* summary
+        .expect(HtmlLocator.role("heading", { name: "Remaining" }))
+        .toExist();
+      yield* summary
+        .expect(HtmlLocator.role("table", { name: "Stock" }))
+        .toHaveText("StockCategorybulk");
+      yield* summary
+        .expect(HtmlLocator.role("status"))
+        .toHaveText("Unapplied changes");
+      const records = yield* HtmlPlay.make(explorer, {});
+      yield* records.click("Inspect bulk");
+      yield* records.expect(Locator.text("20")).toExist();
+      const saved = yield* HtmlPlay.make(findings, {});
+      yield* saved
+        .expect(Locator.text("No findings match this view."))
+        .toExist();
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );
   const css = await readFile(
     new URL(import.meta.resolve("@dsiem/workbench-ui/styles.css")),
     "utf8",
   );
   assert.match(css, /\.metric-grid|\.metrics/);
-  assert.equal(typeof mountQueryPage, "function");
+  assert.equal(typeof createQueryPage, "function");
   assert.equal(typeof bindJob, "function");
   assert.equal(typeof makeSavedViewStore, "function");
   assert.equal(typeof makeRecordComments, "function");

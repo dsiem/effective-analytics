@@ -1,5 +1,4 @@
 import { Notice } from "../../lib/request-state";
-import { Dialog } from "@foldkit/ui";
 import { Option, Schema } from "effect";
 import {
   GenieAgentPhase,
@@ -73,16 +72,24 @@ export const turnBase = ({ id, question, filters, context, mode }: Turn) => ({
   ...(mode ? { mode } : {}),
 });
 export const History = Schema.Array(Turn);
+export const Displayed = Schema.Struct({
+  filters: Filters,
+  context: GenieContext,
+});
+export const ConversationProps = Schema.Struct({
+  mobile: Schema.Boolean,
+  filters: Schema.NullOr(Filters),
+  fallback: GenieContext,
+});
+export type ConversationProps = typeof ConversationProps.Type;
 export const Model = Schema.Struct({
-  helperDialog: Dialog.Model,
+  displayed: Schema.NullOr(Displayed),
   genieOpen: Schema.Boolean,
   genieExpanded: Schema.Boolean,
   genieDraft: Schema.String,
   genieMode: GenieMode,
   genieSelection: Schema.Option(GenieContext),
   turns: History,
-  lastPollGeneration: Schema.Int,
-  pollGenerations: Schema.Record(Schema.String, Schema.Int),
   persistenceError: Schema.String,
   clipboard: Schema.String,
 });
@@ -102,18 +109,13 @@ export const stoppableOperation = (turn: Turn) =>
     : undefined;
 
 export const init = (): Model => ({
-  helperDialog: Dialog.init({
-    id: "genie-helper",
-    focusSelector: "#genie-composer",
-  }),
+  displayed: null,
   genieOpen: false,
   genieExpanded: false,
   genieDraft: "",
   genieMode: "chat",
   genieSelection: Option.none(),
   turns: [],
-  lastPollGeneration: 0,
-  pollGenerations: {},
   persistenceError: "",
   clipboard: "",
 });

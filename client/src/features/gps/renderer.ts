@@ -8,7 +8,6 @@ import {
   Stream,
   SubscriptionRef,
 } from "effect";
-import type { Mount } from "foldkit";
 import {
   Map as LibreMap,
   NavigationControl,
@@ -17,7 +16,7 @@ import {
   setWorkerUrl,
 } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { fail, failure, succeed } from "../../lib/command-result";
+import { failure } from "../../lib/command-result";
 import { mapColors } from "../../lib/map-colors";
 import { activityBucket, pickedIndex, type MapResource } from "./dataset";
 import { mapLoads } from "./load";
@@ -32,65 +31,63 @@ const renderError =
 export function mountGpsMap(
   element: HTMLElement,
   inputs: SubscriptionRef.SubscriptionRef<MapData>,
-  viewStates: Stream.Stream<Mount.ViewState>,
   queue: Queue.Enqueue<MapEvent>,
 ) {
   return Effect.gen(function* () {
     const styled = yield* Deferred.make<void>();
     const map = yield* Effect.acquireRelease(
-      Effect.try(
-        () =>
-          new LibreMap({
-            container: element,
-            center: [-73.94, 40.735],
-            zoom: 10.3,
-            minZoom: 8,
-            maxZoom: 16,
-            dragRotate: false,
-            pitchWithRotate: false,
-            touchPitch: false,
-            style: {
-              version: 8,
-              sources: {
-                streets: {
-                  type: "raster",
-                  tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-                  tileSize: 256,
-                  maxzoom: 19,
-                  attribution:
-                    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-                },
+      Effect.try(() => {
+        const map = new LibreMap({
+          container: element,
+          center: [-73.94, 40.735],
+          zoom: 10.3,
+          minZoom: 8,
+          maxZoom: 16,
+          dragRotate: false,
+          pitchWithRotate: false,
+          touchPitch: false,
+          style: {
+            version: 8,
+            sources: {
+              streets: {
+                type: "raster",
+                tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+                tileSize: 256,
+                maxzoom: 19,
+                attribution:
+                  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
               },
-              layers: [
-                {
-                  id: "streets",
-                  type: "raster",
-                  source: "streets",
-                  paint: {
-                    "raster-saturation": -1,
-                    "raster-brightness-max-transition": {
-                      duration: 0,
-                      delay: 0,
-                    },
+            },
+            layers: [
+              {
+                id: "streets",
+                type: "raster",
+                source: "streets",
+                paint: {
+                  "raster-saturation": -1,
+                  "raster-brightness-max-transition": {
+                    duration: 0,
+                    delay: 0,
                   },
                 },
-              ],
-            },
-          }),
-      ),
+              },
+            ],
+          },
+        });
+        map.once("style.load", () => Deferred.doneUnsafe(styled, Effect.void));
+        return map;
+      }),
       (map) =>
         Effect.sync(() => {
           map.remove();
           element.inert = false;
         }),
     );
-    map.once("style.load", () => Deferred.doneUnsafe(styled, Effect.void));
     yield* Deferred.await(styled);
     let data = yield* SubscriptionRef.get(inputs);
     yield* Effect.try(() => {
       let resource: MapResource | undefined;
       let rendered: MapData | undefined;
-      let live = false;
       const popup = new Popup({
         closeButton: false,
         closeOnClick: false,
@@ -100,10 +97,8 @@ export function mountGpsMap(
       map.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
       map.touchZoomRotate.disableRotation();
       map.keyboard.disableRotation();
-      const isPending = () =>
-        data.activityTag === "Loading" || data.activityTag === "Refreshing";
       const interaction = () => {
-        const enabled = live && !!resource && !isPending() && rendered === data;
+        const enabled = !!resource && !data.waiting && rendered === data;
         element.inert = !enabled;
         for (const handler of [
           map.dragPan,
@@ -120,7 +115,7 @@ export function mountGpsMap(
       };
       const deck = new MapLibreOverlay({
         onAfterRender: () => {
-          if (!resource || isPending() || rendered === data) return;
+          if (!resource || data.waiting || rendered === data) return;
           rendered = data;
           interaction();
           Queue.offerUnsafe(
@@ -262,52 +257,39 @@ export function mountGpsMap(
           }),
         ),
       );
-      return Effect.all(
-        [
-          Stream.runForEach(mapLoads(changes), ({ key, result }) =>
-            Effect.sync(() => {
-              // A completed load can already be queued when the input changes.
-              const latest = SubscriptionRef.getUnsafe(inputs);
-              if (
-                key !== dataKey(latest.query, latest.endpoint, latest.revision)
-              )
-                return;
-              if (Result.isFailure(result)) {
-                Queue.offerUnsafe(
-                  queue,
-                  M.LoadedGps({
-                    key,
-                    result: fail(failure(result.failure)),
-                  }),
-                );
-                return;
-              }
-              resource = result.success;
-              Queue.offerUnsafe(
-                queue,
-                M.LoadedGps({
-                  key,
-                  result: succeed(resource.summary),
-                }),
-              );
-              try {
-                redraw();
-              } catch {
-                Queue.offerUnsafe(
-                  queue,
-                  M.GpsReady({ key: data.key, error: renderError }),
-                );
-              }
+      return Stream.runForEach(mapLoads(changes), ({ key, result }) =>
+        Effect.sync(() => {
+          // A completed load can already be queued when the input changes.
+          const latest = SubscriptionRef.getUnsafe(inputs);
+          if (key !== dataKey(latest.query, latest.endpoint, latest.revision))
+            return;
+          if (Result.isFailure(result)) {
+            Queue.offerUnsafe(
+              queue,
+              M.LoadedGps({
+                key,
+                result: Result.fail(failure(result.failure)),
+              }),
+            );
+            return;
+          }
+          resource = result.success;
+          Queue.offerUnsafe(
+            queue,
+            M.LoadedGps({
+              key,
+              result: Result.succeed(resource.summary),
             }),
-          ),
-          Stream.runForEach(viewStates, (state) =>
-            Effect.sync(() => {
-              live = state === "Live";
-              interaction();
-            }),
-          ),
-        ],
-        { concurrency: "unbounded", discard: true },
+          );
+          try {
+            redraw();
+          } catch {
+            Queue.offerUnsafe(
+              queue,
+              M.GpsReady({ key: data.key, error: renderError }),
+            );
+          }
+        }),
       );
     }).pipe(Effect.flatten);
   }).pipe(Effect.mapError(() => renderError));

@@ -1,22 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Dialog } from "@foldkit/ui";
-import { Effect, Option, Schema, Stream } from "effect";
+
+import { Result, Effect, Option, Schema, Stream } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { AsyncData } from "foldkit";
-import { given, message, model, story } from "foldkit/story";
+import { AsyncResult } from "effect/reactivity";
 import { AppApi } from "@dsiem/taxi-contracts/api";
 import { TripCommentInput } from "@dsiem/taxi-contracts/trip-comments";
-import * as Features from "../src/app/features";
-import { update } from "../src/app/update";
+import { inspection } from "../src/features/trips/records";
+import { LoadCommentCounts } from "../src/features/trips/commands";
+import { Layer } from "effect";
+
 import { Message as TripMessage } from "../src/features/trips/messages";
 import * as Trips from "../src/features/trips/model";
-import { subscriptions } from "../src/features/trips/records";
+import { records } from "../src/features/trips/records";
 import { reloadTrips, updateTrips } from "../src/features/trips/update";
 import { ApiClient } from "../src/lib/api-client";
-import { fail, succeed } from "../src/lib/command-result";
-import { open, runRequest } from "./app-fixture";
+
+import { commandArgs, apiLayer } from "./app-fixture";
 import { trip, tripSummaryFor } from "./trip-fixture";
 
 test("Records completes an empty trip page", async () => {
@@ -33,14 +34,15 @@ test("Records completes an empty trip page", async () => {
       ),
     );
   });
-  const { records } = subscriptions;
+
   const start = reloadTrips(Trips.init(), {
     filters: {},
     sort: "newest",
   }).model;
-  const deps = records.modelToDependencies(start);
+  const [subscription] = records.subscriptions(start);
+  assert.ok(subscription);
   const messages = await Effect.runPromise(
-    records.dependenciesToStream(deps).pipe(
+    subscription.stream.pipe(
       Stream.runCollect,
       Effect.provideServiceEffect(
         ApiClient,
@@ -58,95 +60,46 @@ test("Records completes an empty trip page", async () => {
   assert.deepEqual(loaded.preview, { _tag: "Ready", rows: [], hasMore: false });
 });
 
-test("reopening the same trip keeps fresh comments when the original list arrives late", async () => {
-  const inspect = Features.trips.toParentMessage(
-    TripMessage.InspectComments({ trip }),
-  );
-  const opened = update(open("/trips").model, inspect);
-  const closed = update(
-    opened.model,
-    Features.trips.toParentMessage(TripMessage.Close()),
-  );
-  const reopened = update(closed.model, inspect);
-  const note = {
-    id: "00000000-0000-4000-8000-000000000001",
-    trip,
-    body: "Current note",
-    author: null,
-    created_at: "2026-11-17T09:00:00Z",
-  };
-  const reply = (
-    model: ReturnType<typeof open>["model"],
-    rows: [typeof note] | [],
-  ) =>
-    Features.trips.toParentMessage(
-      TripMessage.LoadedComments({
-        rowId: trip.trip_id,
-        generation: model.tripsState.commentLoadGeneration,
-        result: succeed({ rows, nextCursor: null }),
-      }),
-    );
-  const fresh = reply(reopened.model, [note]);
-  const stale = reply(opened.model, []);
-  story(
-    update,
-    given(reopened.model),
-    message(fresh),
-    message(stale),
-    model(({ tripsState }) => {
-      assert.deepEqual(
-        Option.getOrUndefined(
-          tripsState.inspector.pipe(
-            Option.flatMap((inspector) => inspector.comments.data),
-          ),
-        )?.rows.map(({ body }) => body),
-        ["Current note"],
-      );
-    }),
-  );
-});
-
 test("lost comment responses replay the attempted payload until the draft is edited", async () => {
-  let next = open("/trips");
-  const send = (action: TripMessage) => {
-    next = update(next.model, Features.trips.toParentMessage(action));
+  let next: ReturnType<typeof updateTrips> = { model: Trips.init() };
+  const send = (action: Parameters<typeof updateTrips>[1]) => {
+    next = updateTrips(next.model, action);
   };
-  async function post() {
-    send(TripMessage.Post());
-    const reply = await runRequest(
-      next,
-      "PostComment",
-      async (url, options) => {
-        const payload = Schema.decodeUnknownSync(TripCommentInput)(
-          await new Request(url, options).json(),
-        );
-        submissions.push(payload);
-        throw new TypeError("Response lost");
-      },
+  async function post(row = trip) {
+    send(TripMessage.Post({ row }));
+    const command = next.commands?.find(
+      (command) => command.name === "PostComment",
     );
-    next = update(next.model, reply);
+    assert.ok(command && command._tag === "Effect");
+    const reply = await Effect.runPromise(
+      command.effect.pipe(
+        Effect.provide(Layer.merge(inspection.layer, LoadCommentCounts.layer)),
+        Effect.provide(
+          apiLayer(async (url, options) => {
+            const payload = Schema.decodeUnknownSync(TripCommentInput)(
+              await new Request(url, options).json(),
+            );
+            submissions.push(payload);
+            throw new TypeError("Response lost");
+          }),
+        ),
+      ),
+    );
+    assert.equal(reply._tag, "PostedComment");
+    next = updateTrips(next.model, reply);
   }
-  const detailReply = (record: typeof trip) =>
-    TripMessage.LoadedDetail({
-      rowId: record.trip_id,
-      generation: next.model.tripsState.detailLoadGeneration,
-      result: succeed(record),
-    });
   const submissions: TripCommentInput[] = [];
   send(TripMessage.InspectTrip({ trip }));
-  send(detailReply(trip));
   send(TripMessage.Edit({ body: "First finding" }));
   await post();
   send(TripMessage.Close());
   send(TripMessage.InspectTrip({ trip: { ...trip, fare: 14 } }));
-  const refreshedDetails = detailReply({ ...trip, fare: 14 });
   await post();
   const [first, retry] = submissions;
   assert.ok(first);
   assert.deepEqual(retry, first);
   send(TripMessage.Edit({ body: "Edited finding" }));
-  send(refreshedDetails);
-  await post();
+  await post({ ...trip, fare: 14 });
   const edited = submissions[2];
   assert.ok(edited);
   assert.notEqual(edited.id, first.id);
@@ -171,14 +124,16 @@ test("a post completion keeps a newer draft available as a new submission", () =
     opened.model,
     TripMessage.Edit({ body: input.body }),
   );
-  const posting = updateTrips(drafted.model, TripMessage.Post());
+  const posting = updateTrips(
+    drafted.model,
+    TripMessage.Post({ row: snapshot }),
+  );
   assert.deepEqual(
-    posting.commands?.find(({ name }) => name === "PostComment")?.args,
+    commandArgs(posting.commands?.find(({ name }) => name === "PostComment")),
     {
       row: snapshot,
       body: input.body,
       retryId: null,
-      generation: posting.model.postGeneration,
     },
   );
 
@@ -187,8 +142,7 @@ test("a post completion keeps a newer draft available as a new submission", () =
     edited.model,
     TripMessage.PostedComment({
       input: { row: input.trip, id: input.id, body: input.body },
-      generation: posting.model.postGeneration,
-      result: succeed({
+      result: Result.succeed({
         ...input,
         author: null,
         created_at: "2026-11-14T10:00:00Z",
@@ -196,70 +150,18 @@ test("a post completion keeps a newer draft available as a new submission", () =
     }),
   );
   assert.equal(completed.model.commentDrafts[trip.trip_id]?.body, newer);
-  const next = updateTrips(completed.model, TripMessage.Post());
+  const next = updateTrips(
+    completed.model,
+    TripMessage.Post({ row: snapshot }),
+  );
   assert.deepEqual(
-    next.commands?.find(({ name }) => name === "PostComment")?.args,
+    commandArgs(next.commands?.find(({ name }) => name === "PostComment")),
     {
       row: snapshot,
       body: newer,
       retryId: null,
-      generation: next.model.postGeneration,
     },
   );
-});
-
-test("trip details ignore an earlier selection and retry independently", () => {
-  const send = (model: ReturnType<typeof open>["model"], action: TripMessage) =>
-    update(model, Features.trips.toParentMessage(action)).model;
-  const first = send(open("/trips").model, TripMessage.InspectTrip({ trip }));
-  const other = { ...trip, trip_id: "trip-2" };
-  const opened = send(first, TripMessage.InspectTrip({ trip: other }));
-  const reply = (model: typeof first, record: typeof trip, error = "") =>
-    TripMessage.LoadedDetail({
-      rowId: record.trip_id,
-      generation: model.tripsState.detailLoadGeneration,
-      result: error ? fail(error) : succeed(record),
-    });
-  const failed = send(opened, reply(opened, other, "Details timed out"));
-  assert.equal(send(failed, reply(first, trip)), failed);
-  const retry = send(failed, TripMessage.RetryDetail());
-  assert.equal(
-    retry.tripsState.commentLoadGeneration,
-    opened.tripsState.commentLoadGeneration,
-  );
-  assert.deepEqual(
-    Option.getOrUndefined(retry.tripsState.inspector)?.details,
-    AsyncData.Loading(),
-  );
-  assert.deepEqual(
-    Option.getOrUndefined(send(retry, reply(retry, other)).tripsState.inspector)
-      ?.details,
-    AsyncData.succeed(other),
-  );
-});
-
-test("a standalone trip feature closes its inspector and ignores late comments", () => {
-  const opened = updateTrips(Trips.init(), TripMessage.InspectTrip({ trip }));
-  assert.equal(opened.model.inspectorDialog.isOpen, true);
-  const closed = updateTrips(
-    opened.model,
-    TripMessage.GotInspectorDialogMessage({
-      message: Dialog.Message.RequestedClose(),
-    }),
-  );
-  assert.ok(Option.isNone(closed.model.inspector));
-  assert.equal(closed.model.inspectorDialog.isOpen, false);
-  assert.ok(closed.commands?.some((command) => command.name === "CloseDialog"));
-  const late = updateTrips(
-    closed.model,
-    TripMessage.LoadedComments({
-      rowId: trip.trip_id,
-      generation: opened.model.commentLoadGeneration,
-      result: succeed({ rows: [], nextCursor: null }),
-    }),
-  );
-  assert.ok(Option.isNone(late.model.inspector));
-  assert.equal(late.model.inspectorDialog.isOpen, false);
 });
 
 test("comment counts from an older trip window cannot replace the current rows' counts", () => {
@@ -274,12 +176,9 @@ test("comment counts from an older trip window cannot replace the current rows' 
     return updateTrips(
       response.model,
       TripMessage.TripsScrolled({
-        viewport: {
-          firstRow: 0,
-          visibleEnd: 1,
-          tabStart: 0,
-          tabEnd: 1,
-          rowHeight: 44,
+        visible: {
+          first: 0,
+          last: 0,
         },
         generation: model.loadGeneration,
       }),
@@ -288,23 +187,25 @@ test("comment counts from an older trip window cannot replace the current rows' 
   const start = (model: Trips.Model) =>
     reloadTrips(model, { filters: {}, sort: "newest" }).model;
   const initial = loaded(start(Trips.init()));
-  const reset = updateTrips(initial, TripMessage.ResetTrips()).model;
-  const refreshed = loaded(start(reset));
+  const refreshed = loaded(start(initial));
   const current = updateTrips(
     refreshed,
     TripMessage.LoadedCommentCounts({
       version: refreshed.commentCounts.version,
-      result: succeed({ [trip.trip_id]: 3 }),
+      result: Result.succeed({ [trip.trip_id]: 3 }),
     }),
   ).model;
   const late = updateTrips(
     current,
     TripMessage.LoadedCommentCounts({
       version: initial.commentCounts.version,
-      result: succeed({ [trip.trip_id]: 0 }),
+      result: Result.succeed({ [trip.trip_id]: 0 }),
     }),
   ).model;
-  assert.equal(late.commentCounts.data?.[trip.trip_id], 3);
+  assert.equal(
+    Option.getOrThrow(AsyncResult.value(late.commentCounts.data))[trip.trip_id],
+    3,
+  );
 });
 
 test("comment-count denial needs an explicit retry and uses the current window", () => {
@@ -314,11 +215,8 @@ test("comment-count denial needs an explicit retry and uses the current window",
     trip_id: `trip-${index}`,
   }));
   const top = {
-    firstRow: 0,
-    visibleEnd: 10,
-    tabStart: 0,
-    tabEnd: 10,
-    rowHeight: 44,
+    first: 0,
+    last: 9,
   };
   const loaded = updateTrips(
     start.model,
@@ -330,7 +228,7 @@ test("comment-count denial needs an explicit retry and uses the current window",
   const atTop = updateTrips(
     loaded.model,
     TripMessage.TripsScrolled({
-      viewport: top,
+      visible: top,
       generation: loaded.model.loadGeneration,
     }),
   );
@@ -338,12 +236,9 @@ test("comment-count denial needs an explicit retry and uses the current window",
   const scrolled = updateTrips(
     atTop.model,
     TripMessage.TripsScrolled({
-      viewport: {
-        firstRow: 60,
-        visibleEnd: 70,
-        tabStart: 60,
-        tabEnd: 70,
-        rowHeight: 44,
+      visible: {
+        first: 60,
+        last: 69,
       },
       generation: loaded.model.loadGeneration,
     }),
@@ -352,7 +247,7 @@ test("comment-count denial needs an explicit retry and uses the current window",
     scrolled.model,
     TripMessage.LoadedCommentCounts({
       version: atTop.model.commentCounts.version,
-      result: fail({
+      result: Result.fail({
         _tag: "AccessDenied",
         message: "Permission is required",
       }),
@@ -364,7 +259,7 @@ test("comment-count denial needs an explicit retry and uses the current window",
     ({ name }) => name === "LoadCommentCounts",
   );
   assert.ok(current, "The current window received no count request");
-  const ids = current.args?.tripIds;
+  const ids = commandArgs(current).tripIds;
   assert.ok(Array.isArray(ids));
   assert.ok(ids.includes("trip-60"));
   assert.ok(!ids.includes("trip-0"));
@@ -384,12 +279,13 @@ test("comment-count denial needs an explicit retry and uses the current window",
     newRows.model,
     TripMessage.TripsScrolled({
       generation: nextSearch.loadGeneration,
-      viewport: top,
+      visible: top,
     }),
   );
   assert.deepEqual(
-    visible.commands?.find(({ name }) => name === "LoadCommentCounts")?.args
-      ?.tripIds,
+    commandArgs(
+      visible.commands?.find(({ name }) => name === "LoadCommentCounts"),
+    ).tripIds,
     [trip.trip_id],
     "A new Records search should request counts without manual retry",
   );

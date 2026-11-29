@@ -1,21 +1,10 @@
-import {
-  Clock,
-  Context,
-  Data,
-  Effect,
-  FiberMap,
-  Layer,
-  Queue,
-  Result,
-  Schema,
-  Stream,
-} from "effect";
+import { Clock, Data, Effect, Result, Stream } from "effect";
 import { genieAccessHeaders } from "@dsiem/taxi-contracts/api";
-import { Subscription } from "foldkit";
+import { Subscription } from "@effect/ui";
 import type { GenieAgentPhase } from "@dsiem/taxi-contracts/genie";
 import { type ApiClient, request } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
-import { Message as M, type Message, PollTarget } from "./messages";
+import { Message as M, PollTarget } from "./messages";
 import type { Model } from "./model";
 
 const agentVisibilityGraceMs = 30_000;
@@ -116,74 +105,16 @@ function poll(target: typeof PollTarget.Type) {
   );
 }
 
-const makeGeniePolling = Effect.gen(function* () {
-  const fibers = yield* FiberMap.make<string, void, never>();
-  const messages = yield* Queue.unbounded<PollMessage>();
-  // Keep the selection after completion until its message reaches update.
-  let active = new Map<string, number>();
-
-  const sync = Effect.fnUntraced(function* (
-    waiting: ReadonlyArray<typeof PollTarget.Type>,
-  ) {
-    const next = new Map(waiting.map(({ id, generation }) => [id, generation]));
-    for (const [id, generation] of active) {
-      if (next.get(id) !== generation) yield* FiberMap.remove(fibers, id);
-    }
-    for (const target of waiting) {
-      if (active.get(target.id) !== target.generation) {
-        yield* FiberMap.run(
-          fibers,
-          target.id,
-          poll(target).pipe(
-            Stream.runForEach((message) => Queue.offer(messages, message)),
-            Effect.interruptible,
-          ),
-        );
-      }
-    }
-    active = next;
-  }, Effect.uninterruptible);
-  return {
-    sync,
-    messages: Stream.merge(
-      Stream.fromQueue(messages),
-      Stream.fromEffect(FiberMap.join(fibers)).pipe(Stream.drain),
-    ),
-  };
-});
-
-export class GeniePolling extends Context.Service<
-  GeniePolling,
-  Effect.Success<typeof makeGeniePolling>
->()("app/GeniePolling") {
-  static readonly layer = Layer.effect(this, makeGeniePolling);
+export function subscriptions(model: Model) {
+  return model.turns.flatMap((turn) => {
+    if (turn.state !== "waiting") return [];
+    const { id, operation } = turn;
+    return [
+      Subscription.make(
+        "geniePoll",
+        [id, operation.conversationId, operation.messageId],
+        () => poll({ id, operation }),
+      ),
+    ];
+  });
 }
-
-export const subscriptions = Subscription.make<
-  Model,
-  Message,
-  ApiClient | GeniePolling
->()((entry) => ({
-  geniePoll: entry(
-    { waiting: Schema.Array(PollTarget) },
-    {
-      modelToDependencies: (model) => ({
-        waiting: model.turns.flatMap((turn) => {
-          const generation = model.pollGenerations[turn.id];
-          return turn.state === "waiting" && generation !== undefined
-            ? [{ id: turn.id, operation: turn.operation, generation }]
-            : [];
-        }),
-      }),
-      dependenciesToStream: ({ waiting }) =>
-        Stream.fromEffect(
-          GeniePolling.use((polling) => polling.sync(waiting)),
-        ).pipe(Stream.drain),
-    },
-  ),
-  geniePollMessages: Subscription.persistentEntry(
-    Stream.unwrap(
-      GeniePolling.use((polling) => Effect.succeed(polling.messages)),
-    ),
-  ),
-}));

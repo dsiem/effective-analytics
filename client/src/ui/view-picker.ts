@@ -1,119 +1,118 @@
-import { Popover } from "@foldkit/ui";
-import type { Attribute } from "foldkit/html";
+import { Popover } from "@effect/ui-kit";
+import type { Html } from "@effect/ui/html";
 import { icon } from "./icons";
 import { button, type Child, type H } from "./primitives";
 
-export function viewPicker<Message>(
-  h: H<Message>,
+export function viewPicker<M>(
+  h: H<M>,
   options: {
-    readonly model: Popover.Model;
-    readonly onMessage: (message: Popover.Message) => Message;
+    readonly open: boolean;
+    readonly onOpenChange: (open: boolean) => M;
     readonly label: string;
     readonly triggerLabel: string;
-    readonly children: Child[];
-    readonly focusSelector?: string;
+    readonly children: (
+      focus: (
+        input: Html.H<M>["input"],
+      ) => ReturnType<Html.H<M>["input"]["attr"]>,
+    ) => Child<M>[];
   },
 ) {
-  return h.submodel({
-    slotId: options.model.id,
-    model: options.model,
-    view: Popover.view,
-    toParentMessage: options.onMessage,
-    viewInputs: {
-      ariaLabel: options.label,
-      ...(options.focusSelector
-        ? { focusSelector: options.focusSelector }
-        : {}),
-      anchor: { placement: "bottom-start", gap: 8, padding: 12 },
-      toView: ({ button: trigger, panel, backdrop, isVisible }) =>
-        h.div(
-          [h.Class("view-picker")],
-          [
-            h.button(
-              [...trigger, h.Class("btn view-picker-trigger")],
-              [
-                icon(h, "book-open"),
-                h.span([h.Class("truncate")], [options.triggerLabel]),
-                icon(h, "chevron-down"),
-              ],
-            ),
-            ...(isVisible
-              ? [
-                  h.div([...backdrop, h.Class("picker-backdrop")], []),
-                  h.div(
-                    [
-                      ...panel,
-                      h.Class("view-picker-panel"),
-                      h.Role("dialog"),
-                      h.AriaLabel(options.label),
-                      h.AriaModal(options.model.isModal),
-                      h.Tabindex(-1),
-                    ],
-                    options.children,
-                  ),
-                ]
-              : []),
-          ],
-        ),
+  return Popover(h, {
+    key: "saved-views-picker",
+    props: {
+      open: options.open,
+      modal: true,
+      positionMethod: "fixed",
+      collisionAvoidance: { side: "shift" },
+      align: "start",
+      sideOffset: 8,
     },
+    onEmit: {
+      RequestedOpen: () => options.onOpenChange(true),
+      RequestedClose: () => options.onOpenChange(false),
+      Settled: () => undefined,
+    },
+    view: (popover) =>
+      h.div.class("view-picker").children(
+        popover
+          .trigger({
+            element: popover
+              .finalFocus(h.button)
+              .class("btn view-picker-trigger")
+              .attr("aria-label", options.label),
+          })
+          .children(
+            icon(h, "book-open"),
+            h.span.class("truncate").children(options.triggerLabel),
+            icon(h, "chevron-down"),
+          ),
+        popover
+          .portal(h.dialog.attr("aria-label", options.label))
+          ?.children(
+            popover
+              .positioner(h.div)
+              .children(
+                popover
+                  .popup(h.div.class("view-picker-panel"))
+                  .children(
+                    options.children((input) => popover.initialFocus(input)),
+                  ),
+              ),
+          ),
+      ),
   });
 }
 
-export function viewOption<Message>(
-  h: H<Message>,
+export function viewOption<M>(
+  h: H<M>,
   options: {
     readonly title: string;
     readonly accessibleLabel: string;
-    readonly summary: Child;
+    readonly summary: Child<M>;
     readonly description?: string;
     readonly selected: boolean;
     readonly pinned?: boolean;
-    readonly onSelect: Message;
-    readonly actions?: Child[];
-    readonly attributes?: ReadonlyArray<
-      Exclude<Attribute<Message>, { readonly _tag: "Class" }>
-    >;
+    readonly onSelect: M;
+    readonly actions?: Child<M>[];
+    readonly id?: string;
+    readonly detail?: string;
+    readonly onArrow?: (key: string) => M | undefined;
   },
 ) {
-  return h.div(
-    [h.Class(`view-option ${options.selected ? "is-selected" : ""}`)],
-    [
-      button(h, {
-        label: h.span(
-          [h.Class("view-option-content")],
-          [
-            h.span(
-              [h.Class("view-option-title")],
-              [
-                h.span([], [options.title]),
-                ...(options.pinned ? [icon(h, "pin")] : []),
-                ...(options.selected
-                  ? [h.span([h.Class("view-option-applied")], ["Applied"])]
-                  : []),
-              ],
-            ),
-            options.summary,
-            ...(options.description
-              ? [
-                  h.span(
-                    [h.Class("view-option-description")],
-                    [options.description],
-                  ),
-                ]
-              : []),
-          ],
-        ),
-        onClick: options.onSelect,
-        variant: "ghost",
-        className: "view-option-open",
-        attributes: [
-          h.AriaLabel(options.accessibleLabel),
-          ...(options.attributes ?? []),
-        ],
-      }),
-      ...(options.actions?.length
-        ? [h.div([h.Class("view-option-actions")], options.actions)]
-        : []),
-    ],
-  );
+  let control = button(h, {
+    label: h.span
+      .class("view-option-content")
+      .children(
+        h.span
+          .class("view-option-title")
+          .children(
+            h.span.children(options.title),
+            options.pinned && icon(h, "pin"),
+            options.selected &&
+              h.span.class("view-option-applied").children("Applied"),
+          ),
+        options.summary,
+        options.description &&
+          h.span.class("view-option-description").children(options.description),
+      ),
+    onClick: options.onSelect,
+    variant: "ghost",
+    className: "view-option-open",
+  }).attrs({
+    "aria-label": options.accessibleLabel,
+    id: options.id,
+    "aria-description": options.detail,
+  });
+  const onArrow = options.onArrow;
+  if (onArrow)
+    control = control.on("keydown", ({ key }) => onArrow(key), {
+      preventDefault: true,
+    });
+  return h.div
+    .class(`view-option ${options.selected ? "is-selected" : ""}`)
+    .children(
+      control,
+      options.actions &&
+        h.div.class("view-option-actions").children(options.actions),
+    );
 }

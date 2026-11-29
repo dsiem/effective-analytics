@@ -1,13 +1,14 @@
-import { Option } from "effect";
-import { AsyncData } from "foldkit";
+import { AsyncResult } from "effect/reactivity";
+import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
 import type { Model } from "./browser-model";
 
 export const searchId = "saved-view-search";
 export const resultId = (id: string) => `saved-view-result-${id}`;
 
 export function shortcutGroups(model: Model) {
-  if (!AsyncData.isSuccess(model.shortcuts)) return [];
-  const { data } = model.shortcuts;
+  if (!AsyncResult.isSuccess(model.shortcuts) || model.shortcuts.waiting)
+    return [];
+  const data = model.shortcuts.value;
   const pinned = data.rows.filter((row) => row.pinned).slice(0, 5);
   const used = new Set(pinned.map((row) => row.id));
   const recent = model.recentIds.flatMap((id) => {
@@ -31,10 +32,13 @@ export function shortcutGroups(model: Model) {
   ].filter((group) => group.rows.length);
 }
 
-export const visibleSavedViews = (model: Model) =>
+export const visibleSavedViews = (
+  model: Model,
+  matches: readonly SavedView[],
+) =>
   model.pickerMode === "Quick"
     ? shortcutGroups(model).flatMap((group) => group.rows)
-    : (Option.getOrUndefined(AsyncData.getData(model.search.data))?.rows ?? []);
+    : matches;
 
 export const rememberRecent = (ids: readonly string[], id: string) =>
   [id, ...ids.filter((entry) => entry !== id)].slice(0, 5);

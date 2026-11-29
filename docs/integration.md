@@ -1,14 +1,14 @@
-# Effect and Foldkit patterns for Databricks Apps
+# Effect and Effect UI patterns for Databricks Apps
 
 Use **Trip overview** as the example for a query and **Analysis runs** as the
 example for work that continues after an HTTP request ends. Both use the same
-Effect HTTP contract to connect the server to Foldkit.
+Effect HTTP contract to connect the server to Effect UI.
 
 ## How the workbench fits together
 
 The taxi browser and server import their feature schemas from `packages/taxi-contracts/src/`.
 Independent applications can compose the query, report, Jobs and persistence packages.
-[Workbench core package](../packages/workbench-core/README.md) · [Workbench UI package](../packages/workbench-ui/README.md)
+[Analytics package](../packages/workbench-core/README.md) · [Workbench UI package](../packages/workbench-ui/README.md)
 
 `AppApi` describes the HTTP operations, and the server supplies their handlers
 with Effect services at startup. [HTTP contract](../packages/taxi-contracts/src/api.ts) ·
@@ -22,10 +22,7 @@ with Effect services at startup. [HTTP contract](../packages/taxi-contracts/src/
   views and trip comments fetch one extra row to tell whether another page
   exists, and build the cursor from the last returned row.
   [Page schema and construction](../packages/taxi-contracts/src/cursor-page.ts)
-- **A browser feature** owns its model, messages, and update function. Its
-  binding connects that model and those messages to the app shell. The shell
-  handles actions that involve another feature, such as opening Genie from a
-  chart. [Feature bindings](../client/src/app/features.ts) · [Shell update](../client/src/app/update.ts)
+- **A route component** owns its model, messages, subscriptions and commands. It receives the active scope through props and sends a question to the conversation provider when the user asks Genie about a chart. [Overview component](../client/src/features/overview/page.ts) · [Workspace](../client/src/app/component.ts)
 - **A Genie answer** contains ordered attachments and an optional warning.
   Chat and Agent both return this shape. The server turns it into the text and
   query tables the workbench displays. [Answer type](../packages/genie-client/src/answer.ts) · [Genie service](../server/src/genie/service.ts)
@@ -102,19 +99,8 @@ the smaller assistant. See the package guide for working component signatures.
    polygons. [Overview queries](../server/src/taxi/overview.ts) · [Map queries](../server/src/taxi/trip-map.ts) ·
    [Snapshot table and filters](../server/src/taxi/snapshot.ts) ·
    [Warehouse service](../server/src/warehouse.ts) · [SQL adapter](../packages/sql-warehouse/README.md)
-3. Provide `ApiClient.layer` once in Foldkit's `Runtime.makeApplication`.
-   The Overview subscription calls the generated client and emits a
-   `LoadedOverview` message. Its scope covers response decoding, so leaving
-   Overview or changing filters interrupts the request. Keep the
-   server deadline below the browser deadline when the UI needs to display the
-   server's typed timeout. [Browser runtime](../client/src/main.ts) ·
-   [API client](../client/src/lib/api-client.ts) · [Overview subscription](../client/src/features/overview/subscription.ts) ·
-   [Deadline tests](../client/test/api-client.test.ts)
-4. Derive the subscription input from the active filters and pending load's
-   generation. Include that generation in the completion message. Apply the
-   result only if its generation matches the current model. A slow reply can
-   arrive after the user returns to the same filters.
-   [Overview update](../client/src/features/overview/update.ts) · [Feature tests](../client/test/features.test.ts)
+3. Provide `ApiClient.layer` when mounting the browser host. The Overview component provides its own query implementation. Each set of applied filters identifies a cache entry. [Browser entry](../client/src/main.ts) · [Overview query](../client/src/features/overview/query.ts)
+4. Read the query result in the page's view. Changing filters changes the query arguments. When the arguments change, Effect UI interrupts an obsolete fetch if no other consumer needs it. Unmounting releases the watcher. A fetch already in flight can still populate the cache. [Overview component](../client/src/features/overview/page.ts) · [Overview tests](../client/test/overview.test.ts)
 
 The API groups endpoints by feature. The HTTP boundary maps service failures to
 stable codes. Use those codes in a command when the next action depends on the
@@ -128,15 +114,11 @@ uncertain acceptance.
 1. **Submit.** The Analysis Runs command keeps its request ID when the user
    retries the same submission. The reusable job binding derives a Jobs idempotency token from
    the job ID, request ID, and parameters. Once Databricks accepts the run, the
-   API returns `202` with its run ID. Foldkit puts that ID in `/analysis?run=<id>`
+   API returns `202` with its run ID. The page puts that ID in `/analysis?run=<id>`
    so a reload or shared link can reopen the run.
    [Analysis commands](../client/src/features/analysis-runs/commands.ts) ·
    [Taxi job binding](../server/src/analysis-runs.ts) · [Jobs lifecycle](../packages/workbench-core/src/jobs.ts)
-2. **Poll.** Derive subscription dependencies from the model. Analysis Runs
-   polls while the page is open and the selected run needs a status check.
-   Status and report replies carry the run ID and selection generation, so
-   switching runs protects the new selection from late replies.
-   [Subscriptions](../client/src/app/browser.ts) · [Analysis update](../client/src/features/analysis-runs/update.ts)
+2. **Poll.** The status query uses the run ID as its key. Its `refetchInterval` function returns three seconds while a run is queued or running. A terminal state stops polling, and success enables the dependent report query. A permission denial hides previously displayed run details. [Queries](../client/src/features/analysis-runs/queries.ts) · [Page](../client/src/features/analysis-runs/page.ts)
 3. **Retrieve.** The SQL job merges its report by `{{job.run_id}}`. Before
    reading the report, the API checks that the run belongs to the configured job
    and has succeeded. Fetch the report by run ID so the browser can retry that
@@ -243,7 +225,7 @@ test runs the generated client through the real handlers with test Layers.
 
 ```sh
 node --conditions=development --conditions=workbench-source --import tsx --test server/test/http-api.test.ts client/test/api-client.test.ts \
-  client/test/features.test.ts server/test/analysis-runs.test.ts \
+  client/test/overview.test.ts server/test/analysis-runs.test.ts \
   server/test/current-user.test.ts server/test/lakebase.test.ts \
   server/test/admission.test.ts
 ```

@@ -64,8 +64,8 @@ test("Explore applies changes before saving, and saved views reopen on the curre
     return route.fulfill({ json: { ...savedView, ...saved, version: 1 } });
   });
   await dialog.getByRole("button", { name: "Save view", exact: true }).click();
-  await expect(dialog).not.toBeVisible();
-  expect(saved?.filters).toEqual({ ...filters, zip: "10002" });
+  await expect.poll(() => saved?.filters).toEqual({ ...filters, zip: "10002" });
+  await expect(dialog).toHaveCount(0);
   expect(saved?.body).toEqual("Review the unusually high fares.");
   await expect(page).toHaveURL(
     `/trips?${new URLSearchParams({ ...filters, zip: "10002" })}`,
@@ -89,7 +89,7 @@ test("Explore applies changes before saving, and saved views reopen on the curre
   await views
     .getByRole("button", { name: `Open saved view for ${savedView.title}` })
     .click();
-  await expect(views).not.toBeVisible();
+  await expect(views).toHaveCount(0);
   await expect(page).toHaveURL("/trips?to=2016-02-20&zip=11430");
 });
 
@@ -177,7 +177,9 @@ test("context and saved-view actions fit a narrow mobile viewport", async ({
     await expect(context).toContainText(
       path === "trips" ? "Pickup ZIP 11430" : "Pickup ZIP 10001",
     );
-    await expect(context).toBeInViewport();
+    await expect(
+      path === "trips" ? context.getByRole("searchbox") : context,
+    ).toBeInViewport();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

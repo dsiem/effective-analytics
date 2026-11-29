@@ -1,28 +1,17 @@
 import { Notice } from "../../lib/request-state";
-import { Dialog } from "@foldkit/ui";
 import { Schema } from "effect";
-import { defineMessageUnion } from "foldkit/message";
+import { UiSchema } from "@effect/ui";
 import {
   GenieAgentPhase,
   GenieContext,
   GenieMode,
-  GenieModeQuery,
   GenieOperation,
 } from "@dsiem/taxi-contracts/genie";
-import { Filters } from "@dsiem/taxi-contracts/filters";
-import { History, Turn } from "./model";
-
-export const QuestionSnapshot = Schema.Struct({
-  question: Schema.String,
-  filters: Filters,
-  context: GenieContext,
-  ...GenieModeQuery.fields,
-});
+import { Displayed, History, Turn } from "./model";
 
 export const PollTarget = Schema.Struct({
   id: Schema.String,
   operation: GenieOperation,
-  generation: Schema.Int,
 });
 
 const PollOutcome = Schema.Union([
@@ -37,11 +26,8 @@ const PollOutcome = Schema.Union([
   Schema.Struct({ state: Schema.Literal("failed"), error: Notice }),
 ]);
 
-export const messages = {
+const actions = {
   CloseGenie: {},
-  MountedPanelReturnFocus: {},
-  GotGenieDialogMessage: { message: Dialog.Message },
-  RestoredConversation: { turns: History, persistenceError: Schema.String },
   OpenGenie: {
     context: Schema.NullOr(GenieContext),
     question: Schema.NullOr(Schema.String),
@@ -52,21 +38,27 @@ export const messages = {
   SetGenieMode: { mode: GenieMode },
   SubmittedQuestion: {},
   SendQuestion: { question: Schema.String },
-  CreatedTurn: { id: Schema.String, ...QuestionSnapshot.fields },
-  ChangedTurn: { turn: Turn },
-  PolledQuestion: {
-    ...PollTarget.fields,
-    outcome: PollOutcome,
-  },
   ResumeTurn: { id: Schema.String },
   RetryInChat: { id: Schema.String },
   StopTurn: { id: Schema.String },
   EditQuestion: { question: Schema.String },
   NewConversation: {},
-  Persisted: { error: Schema.String },
   CopySql: { sql: Schema.String },
-  CopiedSql: { text: Schema.String },
 };
+export const Actions = UiSchema.TaggedEnum(actions);
+export type Action = typeof Actions.Type;
 
-export const Message = defineMessageUnion(messages);
+export const Events = UiSchema.TaggedEnum({ Opened: {} });
+export const Message = UiSchema.TaggedEnum({
+  DisplayedContext: { displayed: Schema.NullOr(Displayed) },
+  ...actions,
+  RestoredConversation: { turns: History, persistenceError: Schema.String },
+  ChangedTurn: { turn: Turn },
+  PolledQuestion: {
+    ...PollTarget.fields,
+    outcome: PollOutcome,
+  },
+  Persisted: { error: Schema.String },
+  CopiedSql: { text: Schema.String },
+});
 export type Message = typeof Message.Type;

@@ -12,7 +12,7 @@ test("an external application can compose the packed workbench modules with only
   t.after(() => rm(consumer, { recursive: true, force: true }));
   const modules = join(consumer, "node_modules");
   await mkdir(modules);
-  for (const peer of ["effect", "foldkit", "@foldkit/ui"]) {
+  for (const peer of ["effect", "@effect/ui", "@effect/ui-kit"]) {
     await mkdir(dirname(join(modules, peer)), { recursive: true });
     await symlink(resolve("node_modules", peer), join(modules, peer), "dir");
   }

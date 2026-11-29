@@ -130,17 +130,13 @@ For a standalone database, supply its connection settings in your shell or in
 
 ### Run local checks
 
-After installing dependencies, run the Foldkit Scene tests to exercise the
-app's views and update logic with fixture responses. The command builds the
-Genie client workspace before running the tests in Node.
+Run the Effect UI Play tests to exercise rendered controls, routing and commands against fixture services.
 
 ```sh
-pnpm run test:scene
+pnpm run test:play
 ```
 
-`pnpm test` and `pnpm run check` include both Story and Scene tests. Use Story for
-state transitions, Scene for rendered interactions, and Playwright for actual
-visibility, focus, browser history, and requests from the running app.
+The full check includes these tests. Run Playwright against the built app for browser focus, history, layout and network behavior.
 
 ```sh
 pnpm exec playwright install chromium webkit

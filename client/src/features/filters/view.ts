@@ -1,8 +1,8 @@
-import type { DatePicker } from "@foldkit/ui";
 import { Option } from "effect";
 import { dateField } from "../../ui/date-field";
 import { field } from "@dsiem/workbench-ui/filters";
 import type { H } from "../../ui/primitives";
+import type { dateBounds } from "./dates";
 import type { Model } from "./model";
 
 /** Taxi sample controls. Other datasets replace this composition, not the panel. */
@@ -10,11 +10,7 @@ export function filterFields<Message>(
   h: H<Message>,
   options: {
     readonly draft: Model["filterDraft"];
-    readonly datePickers: Model["datePickers"];
-    readonly onDateMessage: (
-      field: "from" | "to",
-      message: DatePicker.Message,
-    ) => Message;
+    readonly datePickers: ReturnType<typeof dateBounds>;
     readonly onChange: (
       field: keyof Model["filterDraft"],
       value: string,
@@ -31,11 +27,11 @@ export function filterFields<Message>(
       dateField(h, {
         calendarLabel: key === "from" ? "Choose start date" : "Choose end date",
         id: `pickup-${key}`,
+        preferEnd: key === "to",
         label,
         value: options.draft[key],
-        model: Option.map(options.datePickers, (pickers) => pickers[key]),
+        bounds: Option.map(options.datePickers, (pickers) => pickers[key]),
         onInput: (value) => options.onChange(key, value),
-        onMessage: (message) => options.onDateMessage(key, message),
       }),
     ),
     field(h, {
@@ -44,11 +40,11 @@ export function filterFields<Message>(
       value: options.draft.zip,
       placeholder: "All pickup areas",
       onInput: (value) => options.onChange("zip", value),
-      attributes: [
-        h.InputMode("numeric"),
-        h.Pattern("[0-9]{5}"),
-        h.Maxlength(5),
-      ],
+      control: (element) =>
+        element
+          .attr("inputmode", "numeric")
+          .attr("pattern", "[0-9]{5}")
+          .attr("maxlength", "5"),
     }),
   ];
 }

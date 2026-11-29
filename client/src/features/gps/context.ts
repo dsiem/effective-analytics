@@ -1,5 +1,5 @@
+import { AsyncResult } from "effect/reactivity";
 import { Option } from "effect";
-import { AsyncData } from "foldkit";
 import type { GenieContext } from "@dsiem/taxi-contracts/genie";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { endpointName, type Model } from "./model";
@@ -8,28 +8,28 @@ export function gpsContext(model: Model, filters: Filters): GenieContext {
   return {
     page: "map",
     title: `GPS ${endpointName(model.endpoint)}`,
-    ...(AsyncData.isSuccess(activity) && !model.mapError
+    ...(AsyncResult.isSuccess(activity) && !activity.waiting && !model.mapError
       ? {
           data: JSON.stringify({
             query: { filters, endpoint: model.endpoint },
-            scope: activity.data.truncated
+            scope: activity.value.truncated
               ? "bounded-map-subset"
               : "complete-map-aggregation",
             selectedCellId: Option.getOrNull(model.selected),
-            loadedCells: activity.data.loaded,
-            totalCells: activity.data.totalCells,
-            sampledAreas: activity.data.cells.length,
+            loadedCells: activity.value.loaded,
+            totalCells: activity.value.totalCells,
+            sampledAreas: activity.value.cells.length,
             endpoint: model.endpoint,
-            matchingTrips: activity.data.matchingTrips,
-            locatedTrips: activity.data.locatedTrips,
-            shownTrips: activity.data.shownTrips,
-            truncated: activity.data.truncated,
+            matchingTrips: activity.value.matchingTrips,
+            locatedTrips: activity.value.locatedTrips,
+            shownTrips: activity.value.shownTrips,
+            truncated: activity.value.truncated,
             resolution: 10,
             selectedArea: Option.getOrNull(selectedCell),
-            topAreas: activity.data.cells.slice(0, 5),
+            topAreas: activity.value.cells.slice(0, 5),
             geography:
               "Hexagons aggregate actual GPS endpoints at H3 resolution 10. Cell centers are not individual trip locations. Date and ZIP filters apply to pickups.",
-            queriedAt: activity.data.queriedAt,
+            queriedAt: activity.value.queriedAt,
           }),
         }
       : {}),

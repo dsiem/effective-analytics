@@ -1,5 +1,5 @@
 import { Option } from "effect";
-import { AsyncData } from "foldkit";
+import { AsyncResult } from "effect/reactivity";
 import type {
   GpsEndpoint,
   MapSummary,
@@ -7,7 +7,10 @@ import type {
 import { compact, money, number } from "../../lib/format";
 import { button, card } from "../../ui/primitives";
 import { endpointName, type Model } from "./model";
-import { type H, Message as M } from "./view-messages";
+import type { Html } from "@effect/ui/html";
+import { Message as M } from "./messages";
+
+type H = Html.H<M>;
 
 function tripCoverage(h: H, endpoint: GpsEndpoint, data: MapSummary | null) {
   const matching = data?.matchingTrips ?? 0;
@@ -15,22 +18,20 @@ function tripCoverage(h: H, endpoint: GpsEndpoint, data: MapSummary | null) {
   return card(
     h,
     [
-      h.p([h.Class("muted text-xs")], [`Recorded ${endpointName(endpoint)}`]),
-      h.p([h.Class("gps-total")], [compact(located)]),
-      h.p(
-        [h.Class("muted text-xs mt-2")],
-        [
+      h.p.class("muted text-xs").children(`Recorded ${endpointName(endpoint)}`),
+      h.p.class("gps-total").children(compact(located)),
+      h.p
+        .class("muted text-xs mt-2")
+        .children(
           `${number(matching - located)} trips have no usable ${endpoint === "pickup" ? "pickup" : "drop-off"} GPS in the NYC region.`,
-        ],
-      ),
+        ),
       ...(data?.truncated
         ? [
-            h.p(
-              [h.Class("muted text-xs mt-2")],
-              [
+            h.p
+              .class("muted text-xs mt-2")
+              .children(
                 `Showing the ${number(data.loaded)} busiest of ${number(data.totalCells)} areas, covering ${number(data.shownTrips)} locations.`,
-              ],
-            ),
+              ),
           ]
         : []),
     ],
@@ -41,39 +42,32 @@ function tripCoverage(h: H, endpoint: GpsEndpoint, data: MapSummary | null) {
 function selectedArea(h: H, selection: Model["selectedCell"]) {
   const selected = Option.getOrUndefined(selection);
   const metric = (label: string, value: string) =>
-    h.div(
-      [],
-      [
-        h.dt([h.Class("muted text-xs")], [label]),
-        h.dd([h.Class("gps-value")], [value]),
-      ],
+    h.div.children(
+      h.dt.class("muted text-xs").children(label),
+      h.dd.class("gps-value").children(value),
     );
   return card(
     h,
     selected
       ? [
-          h.div(
-            [h.Class("flex items-center justify-between gap-2 mb-4")],
-            [
-              h.h2([], ["Selected area"]),
-              button(h, {
-                label: "Clear",
-                onClick: M.GpsSelect({ id: null }),
-                variant: "ghost",
-              }),
-            ],
+          h.div.class("flex items-center justify-between gap-2 mb-4").children(
+            h.h2.children("Selected area"),
+            button(h, {
+              label: "Clear",
+              onClick: M.GpsSelect({ id: null }),
+              variant: "ghost",
+            }),
           ),
-          h.p(
-            [h.Class("muted text-xs mb-4")],
-            [
+          h.p
+            .class("muted text-xs mb-4")
+            .children(
               selected.zip
                 ? `Common ZIP area ${selected.zip}`
                 : "Outside ZIP-area coverage",
-            ],
-          ),
-          h.dl(
-            [h.Class("gps-metrics")],
-            [
+            ),
+          h.dl
+            .class("gps-metrics")
+            .children(
               metric("Trips", number(selected.trips)),
               metric("Average fare", money(selected.avg_fare, 2)),
               metric(
@@ -84,82 +78,70 @@ function selectedArea(h: H, selection: Model["selectedCell"]) {
                 "Area center",
                 `${selected.latitude.toFixed(3)}, ${selected.longitude.toFixed(3)}`,
               ),
-            ],
-          ),
-          h.p(
-            [h.Class("muted text-xs mt-4")],
-            [
+            ),
+          h.p
+            .class("muted text-xs mt-4")
+            .children(
               "Fare excludes tips and tolls. This area can span more than one ZIP code.",
-            ],
-          ),
+            ),
         ]
       : [
-          h.h2([], ["Explore an area"]),
-          h.p(
-            [h.Class("muted text-sm mt-2")],
-            [
+          h.h2.children("Explore an area"),
+          h.p
+            .class("muted text-sm mt-2")
+            .children(
               "Select a hexagon on the map, or choose one of the busiest areas below.",
-            ],
-          ),
+            ),
         ],
     "p-5",
   );
 }
 
 function busiestAreas(h: H, model: Model) {
-  const data = Option.getOrUndefined(AsyncData.getData(model.activity));
+  const data = Option.getOrUndefined(AsyncResult.value(model.activity));
   return card(
     h,
     [
-      h.h2([], ["Busiest areas"]),
-      h.div(
-        [h.Class("mt-3")],
-        (data?.cells ?? [])
-          .slice(0, 5)
-          .map((cell, index) =>
-            h.button(
-              [
-                h.Key(cell.id),
-                h.Class("gps-area"),
-                h.OnClick(M.GpsSelect({ id: cell.id })),
-                h.AriaPressed(
-                  String(cell.id === Option.getOrUndefined(model.selected)),
-                ),
-                h.AriaLabel(
-                  `Area ${index + 1}, ${number(cell.trips)} ${endpointName(model.endpoint)}`,
-                ),
-              ],
-              [
-                h.span([h.Class("rank")], [String(index + 1)]),
-                h.span(
-                  [h.Class("gps-area-label")],
-                  [
-                    h.span(
-                      [],
-                      [cell.zip ? `Near ${cell.zip}` : "Outside ZIP coverage"],
+      h.h2.children("Busiest areas"),
+      h.div.class("mt-3").children(
+        (data?.cells ?? []).slice(0, 5).map((cell, index) =>
+          h.button
+            .key(cell.id)
+            .class("gps-area")
+            .on("click", M.GpsSelect({ id: cell.id }))
+            .attr(
+              "aria-pressed",
+              String(cell.id === Option.getOrUndefined(model.selected)),
+            )
+            .attr(
+              "aria-label",
+              `Area ${index + 1}, ${number(cell.trips)} ${endpointName(model.endpoint)}`,
+            )
+            .children(
+              h.span.class("rank").children(String(index + 1)),
+              h.span
+                .class("gps-area-label")
+                .children(
+                  h.span.children(
+                    cell.zip ? `Near ${cell.zip}` : "Outside ZIP coverage",
+                  ),
+                  h.small
+                    .class("muted")
+                    .children(
+                      `${cell.latitude.toFixed(3)}, ${cell.longitude.toFixed(3)}`,
                     ),
-                    h.small(
-                      [h.Class("muted")],
-                      [
-                        `${cell.latitude.toFixed(3)}, ${cell.longitude.toFixed(3)}`,
-                      ],
-                    ),
-                  ],
                 ),
-                h.span(
-                  [h.Class("text-sm font-semibold")],
-                  [compact(cell.trips)],
-                ),
-              ],
+              h.span
+                .class("text-sm font-semibold")
+                .children(compact(cell.trips)),
             ),
-          ),
+        ),
       ),
       ...(!data?.locatedTrips
         ? [
-            h.p(
-              [h.Class("muted text-sm mt-2")],
-              ["No recorded GPS locations match these filters."],
-            ),
+            h.p
+              .class("muted text-sm mt-2")
+              .children("No recorded GPS locations match these filters."),
           ]
         : []),
     ],
@@ -168,29 +150,33 @@ function busiestAreas(h: H, model: Model) {
 }
 
 export function mapInsights(h: H, model: Model) {
-  const updating = AsyncData.isPending(model.activity);
-  return h.aside(
-    [
-      h.Class("gps-insights"),
-      h.AriaLabel("GPS map insights"),
-      h.AriaBusy(updating),
-    ],
-    updating
-      ? [card(h, [h.p([h.Class("muted text-sm")], ["Updating map…"])], "p-5")]
-      : [
-          tripCoverage(
-            h,
-            model.endpoint,
-            Option.getOrNull(AsyncData.getData(model.activity)),
-          ),
-          selectedArea(h, model.selectedCell),
-          busiestAreas(h, model),
-          h.p(
-            [h.Class("muted text-xs")],
-            [
-              "Dates and ZIP filters apply to pickups, including when viewing drop-offs. Locations are recorded endpoints, not driving routes.",
-            ],
-          ),
-        ],
-  );
+  const updating = AsyncResult.isWaiting(model.activity);
+  return h.aside
+    .class("gps-insights")
+    .attr("aria-label", "GPS map insights")
+    .attr("aria-busy", String(updating))
+    .children(
+      updating
+        ? [
+            card(
+              h,
+              [h.p.class("muted text-sm").children("Updating map…")],
+              "p-5",
+            ),
+          ]
+        : [
+            tripCoverage(
+              h,
+              model.endpoint,
+              Option.getOrNull(AsyncResult.value(model.activity)),
+            ),
+            selectedArea(h, model.selectedCell),
+            busiestAreas(h, model),
+            h.p
+              .class("muted text-xs")
+              .children(
+                "Dates and ZIP filters apply to pickups, including when viewing drop-offs. Locations are recorded endpoints, not driving routes.",
+              ),
+          ],
+    );
 }

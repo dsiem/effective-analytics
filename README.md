@@ -1,7 +1,7 @@
 # Effective Analytics Workbench
 
 Effective Analytics Workbench is a TypeScript starter for building analytics
-apps on Databricks with Effect and Foldkit. Adapt it to your own data, or reuse
+apps on Databricks with Effect and Effect UI. Adapt it to your own data, or reuse
 its packages for analytics, SQL Warehouse access, Genie, and UI components.
 
 The included NYC taxi demo uses Databricks SQL to explore historical trips,
@@ -13,6 +13,7 @@ This project is independently maintained and is not affiliated with or endorsed 
 [Deploy the workbench](DEPLOYMENT.md) ·
 [Use your own data](#use-your-own-data) ·
 [Integration patterns](docs/integration.md) ·
+[Effect UI migration notes](docs/effect-ui-migration.md) ·
 [Reuse the SQL adapter](packages/sql-warehouse/README.md)
 
 ![Walkthrough of the fare revenue chart, sorted trips, a fare breakdown with a sample comment, and a route reliability report.](.github/assets/nyc-taxi-demo.gif)
@@ -31,7 +32,7 @@ names and a sample comment. ZIP codes are approximated from taxi zones.
 - **Databricks Jobs** runs a SQL task to compare 90th-percentile trip times by
   pickup ZIP, drop-off ZIP, and time of day.
 
-Effect manages server services and their lifetimes. The server and the Foldkit
+Effect manages server services and their lifetimes. The server and the Effect UI
 client share the same HTTP contract and runtime schemas. [HTTP contract](packages/taxi-contracts/src/api.ts)
 
 ## Run an analysis
@@ -42,7 +43,7 @@ seven-day windows and set the minimum trips per route in each window. Select
 
 ## Build with the workbench packages
 
-Use `@dsiem/workbench-core` to define filtered SQL datasets, bind typed Databricks jobs, and store saved views and record comments. The Foldkit package provides the report components, record explorer, and workspace frame used by the taxi app. [Workbench core package](packages/workbench-core/README.md) · [Workbench UI package](packages/workbench-ui/README.md) · [Genie client](packages/genie-client/README.md)
+Use `@dsiem/workbench-core` to define filtered SQL datasets, bind typed Databricks jobs, and store saved views and record comments. The workbench UI package provides the report components, record explorer, and workspace frame used by the taxi app. [Workbench core package](packages/workbench-core/README.md) · [Workbench UI package](packages/workbench-ui/README.md) · [Genie client](packages/genie-client/README.md)
 
 ## Use your own data
 
@@ -53,7 +54,7 @@ Set up the workbench and run it locally with your Databricks CLI login.
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Sample data and queries       | [Seed job](jobs/seed-trip-snapshot.sql) and [analytics service](server/src/taxi/analytics.ts)                   |
 | API and data types            | [Taxi HTTP contract](packages/taxi-contracts/src/api.ts) and [schemas by feature](packages/taxi-contracts/src/) |
-| Filters and views             | [Foldkit features](client/src/features)                                                                         |
+| Filters and views             | [Effect UI features](client/src/features)                                                                       |
 | Genie tables and instructions | [Genie resource](resources/genie.yml)                                                                           |
 | Route analysis                | [Route reliability SQL](jobs/route-reliability.sql)                                                             |
 | Workspace resources           | [Databricks bundle](databricks.yml)                                                                             |

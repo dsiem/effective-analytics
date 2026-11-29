@@ -76,9 +76,9 @@ test("loads live pickup and drop-off hotspots", async ({ page }) => {
   ).toBeVisible({
     timeout: warehouseTimeout,
   });
-  const dropoffs = page.getByRole("tab", { name: "Drop-offs", exact: true });
+  const dropoffs = page.getByRole("radio", { name: "Drop-offs", exact: true });
   await dropoffs.click();
-  await expect(dropoffs).toHaveAttribute("aria-selected", "true");
+  await expect(dropoffs).toHaveAttribute("aria-checked", "true");
   await expect(
     page.getByRole("button", { name: /^Area 1, .+ drop-offs$/ }),
   ).toBeVisible({

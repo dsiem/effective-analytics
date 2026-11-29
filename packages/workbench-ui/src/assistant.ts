@@ -1,7 +1,10 @@
-import { Effect, Schema, Struct } from "effect";
-import { Command, Runtime, type Update } from "foldkit";
-import { defineMessageUnion } from "foldkit/message";
-import type { Html } from "foldkit/html";
+import { Html } from "@effect/ui/html";
+import { Component } from "@effect/ui";
+import { workflowCommand, type WorkflowCommand } from "./workflow-command.js";
+import { Layer, Effect, Schema, Struct } from "effect";
+import type { Transition as Change } from "./transition.js";
+import { UiSchema } from "@effect/ui";
+import type { Child as ViewChild } from "./primitives.js";
 import { AssistantAnswer } from "./assistant-answer.js";
 import { table, type H } from "./primitives.js";
 
@@ -17,28 +20,25 @@ const Turn = Schema.Struct({
 });
 
 function answerView<P>(h: H<P>, { question, answer }: typeof Turn.Type) {
-  return h.article(
-    [h.Class("assistant-answer")],
-    [
-      h.h2([], [question]),
-      ...answer.text.map((text) => h.p([], [text])),
-      ...answer.tables.flatMap((result, i) => [
-        table(h, {
-          caption: `Genie result ${i + 1}`,
-          headers: result.columns,
-          rows: result.rows.map((cells, index) => ({
-            key: String(index),
-            cells: cells.map((cell) => cell ?? ""),
-          })),
-        }),
-        ...(result.truncated
-          ? [h.p([], ["Showing a partial query result."])]
-          : []),
-      ]),
-      ...(!answer.text.length && !answer.tables.length
-        ? [h.p([], ["Genie returned no text or table for this turn."])]
+  return h.article.class("assistant-answer").children(
+    h.h2.children(question),
+    ...answer.text.map((text) => h.p.children(text)),
+    ...answer.tables.flatMap((result, i) => [
+      table(h, {
+        caption: `Genie result ${i + 1}`,
+        headers: result.columns,
+        rows: result.rows.map((cells, index) => ({
+          key: String(index),
+          cells: cells.map((cell) => cell ?? ""),
+        })),
+      }),
+      ...(result.truncated
+        ? [h.p.children("Showing a partial query result.")]
         : []),
-    ],
+    ]),
+    ...(!answer.text.length && !answer.tables.length
+      ? [h.p.children("Genie returned no text or table for this turn.")]
+      : []),
   );
 }
 
@@ -82,11 +82,9 @@ export function createAssistant<C, R = never, Receipt = never>(
       }
   ),
 ) {
-  const operation = Schema.Natural;
   const { scope, turn, ask: askOnce } = options;
   const receipt: Schema.Codec<Receipt> = turn?.receipt ?? Schema.Never;
-  const sameScope = Schema.toEquivalence(scope);
-  const active = { operation, scope, draft: Schema.String };
+  const active = { draft: Schema.String };
   const conversation = {
     ...active,
     description: Schema.String,
@@ -95,7 +93,6 @@ export function createAssistant<C, R = never, Receipt = never>(
   const asking = { ...conversation, question: Schema.String };
   const accepted = { ...asking, receipt };
   const Model = Schema.Union([
-    Schema.TaggedStruct("Inactive", { operation, scope: Schema.Null }),
     Schema.TaggedStruct("Checking", active),
     Schema.TaggedStruct("ConnectionFailed", {
       ...active,
@@ -110,126 +107,112 @@ export function createAssistant<C, R = never, Receipt = never>(
       error: Schema.String,
     }),
   ]);
-  const Message = defineMessageUnion({
+  const Message = UiSchema.TaggedEnum({
     Changed: { draft: Schema.String },
     Submit: {},
     RetryConnection: {},
     RetryAnswer: {},
     Reset: {},
     Connected: {
-      operation,
       configured: Schema.Boolean,
       description: Schema.String,
     },
-    Accepted: { operation, receipt },
-    Answered: { operation, answer: AssistantAnswer },
-    Failed: { operation, error: Schema.String },
+    Accepted: { receipt },
+    Answered: { answer: AssistantAnswer },
+    Failed: { error: Schema.String },
   });
   type Model = typeof Model.Type;
   type Message = typeof Message.Type;
-  type Result = Update.Return<Model, Message, R>;
+  type Result = Change<
+    Model,
+    Message,
+    WorkflowCommand<
+      | "CheckAssistantConnection"
+      | "AskReportAssistant"
+      | "ReadReportAssistantAnswer"
+    >
+  >;
 
-  const check = Command.define("CheckAssistantConnection", {
-    args: { scope, operation },
-    messages: [Message.Connected, Message.Failed],
-    execute: ({ scope, operation }) =>
+  const check = workflowCommand(
+    "CheckAssistantConnection",
+    { scope },
+    Schema.Union([Message.cases.Connected, Message.cases.Failed]),
+    ({ scope }) =>
       options.connect(scope).pipe(
         Effect.match({
           onSuccess: ({ configured, description }) =>
             Message.Connected({
-              operation,
               configured,
               description: description ?? "",
             }),
-          onFailure: (error) => Message.Failed({ operation, error }),
+          onFailure: (error) => Message.Failed({ error }),
         }),
       ),
-  });
-  const ask = Command.define("AskReportAssistant", {
-    args: {
+  );
+  const ask = workflowCommand(
+    "AskReportAssistant",
+    {
       scope,
-      operation,
       question: Schema.String,
       continuation: Schema.NullOr(Schema.String),
     },
-    messages: [Message.Accepted, Message.Answered, Message.Failed],
-    execute: ({ operation, ...input }) => {
-      const onFailure = (error: string) => Message.Failed({ operation, error });
+    Schema.Union([
+      Message.cases.Accepted,
+      Message.cases.Answered,
+      Message.cases.Failed,
+    ]),
+    ({ ...input }) => {
+      const onFailure = (error: string) => Message.Failed({ error });
       return turn
         ? turn.submit(input).pipe(
             Effect.match({
-              onSuccess: (receipt) => Message.Accepted({ operation, receipt }),
+              onSuccess: (receipt) => Message.Accepted({ receipt }),
               onFailure,
             }),
           )
         : askOnce(input).pipe(
             Effect.match({
-              onSuccess: (answer) => Message.Answered({ operation, answer }),
+              onSuccess: (answer) => Message.Answered({ answer }),
               onFailure,
             }),
           );
     },
-  });
+  );
 
   const readAnswer =
     turn &&
-    Command.define("ReadReportAssistantAnswer", {
-      args: { operation, receipt },
-      messages: [Message.Answered, Message.Failed],
-      execute: ({ operation, receipt }) =>
+    workflowCommand(
+      "ReadReportAssistantAnswer",
+      { receipt },
+      Schema.Union([Message.cases.Answered, Message.cases.Failed]),
+      ({ receipt }) =>
         turn.resume(receipt).pipe(
           Effect.match({
-            onSuccess: (answer) => Message.Answered({ operation, answer }),
-            onFailure: (error) => Message.Failed({ operation, error }),
+            onSuccess: (answer) => Message.Answered({ answer }),
+            onFailure: (error) => Message.Failed({ error }),
           }),
         ),
-    });
+    );
 
   const ready = (
-    model: Pick<
-      Extract<Model, { _tag: "Ready" }>,
-      "scope" | "operation" | "description" | "turns"
-    >,
+    model: Pick<Extract<Model, { _tag: "Ready" }>, "description" | "turns">,
     draft: string,
     error: string,
     turns = model.turns,
   ): Model => ({
     _tag: "Ready",
-    scope: model.scope,
-    operation: model.operation,
     description: model.description,
     turns,
     draft,
     error,
   });
 
-  const checking = (scope: C, operation: number, draft: string): Result => ({
-    model: { _tag: "Checking", scope, operation, draft },
-    commands: [check({ scope, operation })],
+  const checking = (scope: C, draft: string): Result => ({
+    model: { _tag: "Checking", draft },
+    commands: [check.make({ scope })],
   });
-  const inactive = (operation: number): Model => ({
-    _tag: "Inactive",
-    scope: null,
-    operation,
-  });
-  const setScope = (model: Model, next: C | null): Result => {
-    if (next === null)
-      return {
-        model:
-          model._tag === "Inactive" ? model : inactive(model.operation + 1),
-      };
-    if (model._tag !== "Inactive" && sameScope(model.scope, next))
-      return { model };
-    return checking(next, model.operation + 1, options.suggestion(next));
-  };
-  const init = (scope: C | null) => setScope(inactive(0), scope);
 
-  function update(model: Model, message: Message): Result {
-    if (
-      model._tag === "Inactive" ||
-      ("operation" in message && message.operation !== model.operation)
-    )
-      return { model };
+  function update(model: Model, message: Message, scope: C): Result {
     switch (message._tag) {
       case "Changed":
         return {
@@ -242,7 +225,7 @@ export function createAssistant<C, R = never, Receipt = never>(
         };
       case "RetryConnection":
         return model._tag === "ConnectionFailed"
-          ? checking(model.scope, model.operation + 1, model.draft)
+          ? checking(scope, model.draft)
           : { model };
       case "Connected": {
         if (model._tag !== "Checking") return { model };
@@ -257,28 +240,24 @@ export function createAssistant<C, R = never, Receipt = never>(
         return {
           model:
             model._tag === "Ready" || model._tag === "AnswerReadFailed"
-              ? ready(model, options.suggestion(model.scope), "", [])
+              ? ready(model, options.suggestion(scope), "", [])
               : model,
         };
       case "Submit": {
         if (model._tag !== "Ready") return { model };
         const question = normalizedQuestion(model.draft);
         if (!question) return { model };
-        const operation = model.operation + 1;
-        const { scope, draft, description, turns } = model;
+        const { draft, description, turns } = model;
         return {
           model: {
             _tag: "Asking",
-            operation,
-            scope,
             draft,
             description,
             turns,
             question,
           },
           commands: [
-            ask({
-              operation,
+            ask.make({
               scope,
               question,
               continuation: turns.at(-1)?.answer.continuation ?? null,
@@ -295,8 +274,7 @@ export function createAssistant<C, R = never, Receipt = never>(
                 receipt: message.receipt,
               },
               commands: [
-                readAnswer({
-                  operation: model.operation,
+                readAnswer.make({
                   receipt: message.receipt,
                 }),
               ],
@@ -305,10 +283,9 @@ export function createAssistant<C, R = never, Receipt = never>(
       case "RetryAnswer": {
         if (model._tag !== "AnswerReadFailed" || !readAnswer) return { model };
         const accepted = Struct.omit(model, ["error"]);
-        const operation = model.operation + 1;
         return {
-          model: { ...accepted, _tag: "ReadingAnswer", operation },
-          commands: [readAnswer({ operation, receipt: model.receipt })],
+          model: { ...accepted, _tag: "ReadingAnswer" },
+          commands: [readAnswer.make({ receipt: model.receipt })],
         };
       }
       case "Answered":
@@ -346,150 +323,102 @@ export function createAssistant<C, R = never, Receipt = never>(
     }
   }
 
-  function view<P>(
-    model: Model,
-    h: H<P>,
-    { onMessage }: { readonly onMessage: (message: Message) => P },
-  ): readonly Html[] {
-    if (model._tag === "Inactive") return [];
+  function view(model: Model, h: H<Message>): readonly ViewChild<Message>[] {
     const pending = model._tag === "Asking" || model._tag === "ReadingAnswer";
     const failedRead = model._tag === "AnswerReadFailed";
     const turns = "turns" in model ? model.turns : [];
     const questionLabel = turns.length ? "Follow-up question" : "Question";
     return [
       ...("description" in model && model.description
-        ? [h.p([], [model.description])]
+        ? [h.p.children(model.description)]
         : []),
       ...(model._tag === "Offline"
-        ? [h.p([h.Role("status")], [options.setup])]
+        ? [h.p.attr("role", "status").children(options.setup)]
         : []),
       ...turns.map((turn) => answerView(h, turn)),
-      h.form(
-        [h.OnSubmit(onMessage(Message.Submit())), h.Class("assistant-form")],
-        [
-          h.label(
-            [],
-            [
-              questionLabel,
-              h.textarea([
-                h.AriaLabel(questionLabel),
-                h.Rows(3),
-                h.Maxlength(maxQuestionLength),
-                h.Value(model.draft),
-                h.Disabled(pending || failedRead),
-                h.OnInput((draft) => onMessage(Message.Changed({ draft }))),
-              ]),
-            ],
+      h.form
+        .on("submit", Message.Submit(), { preventDefault: true })
+        .class("assistant-form")
+        .children(
+          h.label.children(
+            questionLabel,
+            h.textarea
+              .attr("aria-label", questionLabel)
+              .attr("rows", "3")
+              .attr("maxlength", String(maxQuestionLength))
+              .value(model.draft)
+              .disabled(pending || failedRead)
+              .on("input", ({ value: draft }) => Message.Changed({ draft })),
           ),
-          h.button(
-            [
-              h.Type("submit"),
-              h.Disabled(
-                model._tag !== "Ready" || !normalizedQuestion(model.draft),
-              ),
-            ],
-            ["Send to Genie"],
-          ),
+          h.button
+            .attr("type", "submit")
+            .disabled(
+              model._tag !== "Ready" || !normalizedQuestion(model.draft),
+            )
+            .children("Send to Genie"),
           ...(failedRead
             ? [
-                h.button(
-                  [
-                    h.Type("button"),
-                    h.OnClick(onMessage(Message.RetryAnswer())),
-                  ],
-                  ["Retry answer"],
-                ),
+                h.button
+                  .attr("type", "button")
+                  .on("click", Message.RetryAnswer())
+                  .children("Retry answer"),
               ]
             : []),
           ...(turns.length || failedRead
             ? [
-                h.button(
-                  [
-                    h.Type("button"),
-                    h.Disabled(pending),
-                    h.OnClick(onMessage(Message.Reset())),
-                  ],
-                  ["New conversation"],
-                ),
+                h.button
+                  .attr("type", "button")
+                  .disabled(pending)
+                  .on("click", Message.Reset())
+                  .children("New conversation"),
               ]
             : []),
-        ],
-      ),
-      ...(pending ? [h.p([h.Role("status")], ["Waiting for Genie…"])] : []),
+        ),
+      ...(pending
+        ? [h.p.attr("role", "status").children("Waiting for Genie…")]
+        : []),
       ...("error" in model && model.error
-        ? [h.p([h.Role("alert")], [model.error])]
+        ? [h.p.attr("role", "alert").children(model.error)]
         : []),
       ...(model._tag === "ConnectionFailed"
         ? [
-            h.button(
-              [
-                h.Type("button"),
-                h.OnClick(onMessage(Message.RetryConnection())),
-              ],
-              ["Retry connection"],
-            ),
+            h.button
+              .attr("type", "button")
+              .on("click", Message.RetryConnection())
+              .children("Retry connection"),
           ]
         : []),
     ];
   }
-  return { Model, Message, init, setScope, update, view };
-}
-
-export function mountAssistant<Receipt = never>(
-  options: {
-    container: HTMLElement | null;
-    heading: <M>(h: H<M>) => readonly Html[];
-    connection: Effect.Effect<
-      boolean | { readonly configured: boolean; readonly context: string },
-      string
-    >;
-    setup: string;
-    suggestion: string;
-  } & (
-    | {
-        readonly ask: (
-          question: string,
-          continuation: string | null,
-        ) => Effect.Effect<typeof AssistantAnswer.Type, string>;
-        readonly turn?: never;
-      }
-    | {
-        readonly turn: TurnWorkflow<"page", Receipt, never>;
-        readonly ask?: never;
-      }
-  ),
-) {
-  const { turn, ask } = options;
-  const chat = createAssistant<"page", never, Receipt>({
-    scope: Schema.Literal("page"),
-    connect: () =>
-      options.connection.pipe(
-        Effect.map((result) =>
-          typeof result === "boolean"
-            ? { configured: result }
-            : { configured: result.configured, description: result.context },
+  return Html.component({
+    name: "ReportAssistant",
+    restore: false,
+    props: Schema.Struct({ scope }),
+    model: Model,
+    message: Message,
+  })
+    .make({
+      init: ($) => {
+        const result = checking(
+          $.props.scope,
+          options.suggestion($.props.scope),
+        );
+        return $.set(result.model).run(...(result.commands ?? []));
+      },
+      update: ($, message) => {
+        const result = update($.model, message, $.props.scope);
+        return $.set(result.model).run(...(result.commands ?? []));
+      },
+      view: (h, model) =>
+        h.section.class("report-assistant").children(view(model, h)),
+    })
+    .pipe(
+      Component.provide(
+        Layer.mergeAll(
+          check.layer,
+          ask.layer,
+          readAnswer?.layer ?? Layer.empty,
         ),
       ),
-    setup: options.setup,
-    suggestion: () => options.suggestion,
-    ...(turn
-      ? { turn }
-      : { ask: ({ question, continuation }) => ask(question, continuation) }),
-  });
-  return Runtime.run(
-    Runtime.makeElement<typeof chat.Model.Type, typeof chat.Message.Type>({
-      container: options.container,
-      Model: chat.Model,
-      init: () => chat.init("page"),
-      update: chat.update,
-      view: (model, h) =>
-        h.main(
-          [],
-          [
-            ...options.heading(h),
-            ...chat.view(model, h, { onMessage: (message) => message }),
-          ],
-        ),
-    }),
-  );
+    );
 }

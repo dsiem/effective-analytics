@@ -1,69 +1,100 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Dialog } from "@foldkit/ui";
-import { Message as GenieMessage } from "../src/features/genie/messages";
-import * as Genie from "../src/features/genie/model";
-import { presentGenie, updateGenie } from "../src/features/genie/update";
+import { Html } from "@effect/ui/html";
+import { Story } from "@effect/ui/testing";
+import {
+  SubmitQuestion,
+  PersistConversation,
+  RetrieveQuestion,
+} from "../src/features/genie/commands";
+import { Events, Message } from "../src/features/genie/messages";
+import { ConversationProps, init, Model } from "../src/features/genie/model";
+import { updateConversation } from "../src/features/genie/update";
 
-test("Genie owns its modal presentation without discarding the conversation on resize", () => {
-  const context = {
-    filters: {},
-    context: { page: "trips" as const, title: "Trips" },
-  };
-  const opened = updateGenie(
-    Genie.init(),
-    GenieMessage.OpenGenie({ context: null, question: "Explain" }),
-    context,
-  );
-  const mobile = presentGenie(opened.model, true);
-  assert.equal(mobile.model.helperDialog.isOpen, true);
-  const desktop = presentGenie(mobile.model, false);
-  assert.equal(desktop.model.helperDialog.isOpen, false);
-  assert.equal(desktop.model.genieOpen, true);
-  assert.equal(desktop.model.genieDraft, "Explain");
-  const remounted = presentGenie(desktop.model, true);
-  const closed = updateGenie(
-    remounted.model,
-    GenieMessage.GotGenieDialogMessage({
-      message: Dialog.Message.RequestedClose(),
-    }),
-    context,
-  );
-  assert.equal(closed.model.genieOpen, false);
-  assert.equal(closed.model.helperDialog.isOpen, false);
+const Genie = Html.component({
+  name: "ConversationScenario",
+  model: Model,
+  props: ConversationProps,
+  message: Message,
+  events: Events,
+}).make({ init, update: updateConversation, view: (h) => h.div() });
+const props: ConversationProps = {
+  mobile: false,
+  filters: { zip: "10001" },
+  fallback: { page: "overview", title: "Trip overview" },
+};
+
+test("closing Genie retains the question draft", () => {
+  const scene = Story.start(Genie, props);
+  scene
+    .send(Message.OpenGenie({ context: null, question: "Explain" }))
+    .emitted(Events.Opened())
+    .send(Message.CloseGenie());
+  assert.equal(scene.model.genieOpen, false);
+  assert.equal(scene.model.genieDraft, "Explain");
 });
 
 test("Genie resumes restored reads without replaying conversation submissions", () => {
-  const context = {
-    filters: {},
-    context: { page: "genie" as const, title: "Analysis" },
-  };
+  const scene = Story.start(Genie, props);
   const operation = { conversationId: "conversation", messageId: "message" };
-  const restored = updateGenie(
-    Genie.init(),
-    GenieMessage.RestoredConversation({
-      turns: [
-        { id: "waiting", question: "First", state: "waiting", operation },
-        {
-          id: "retrieving",
-          question: "Second",
-          state: "retrieving",
-          operation,
-        },
-        {
-          id: "unknown",
-          question: "Third",
-          state: "submission-unknown",
-          error: "Response lost",
-        },
-      ],
-      persistenceError: "",
-    }),
+  const retrieving = {
+    id: "retrieving",
+    question: "Second",
+    state: "retrieving" as const,
+    operation,
+  };
+  scene
+    .send(
+      Message.RestoredConversation({
+        turns: [
+          { id: "waiting", question: "First", state: "waiting", operation },
+          retrieving,
+          {
+            id: "unknown",
+            question: "Third",
+            state: "submission-unknown",
+            error: "Response lost",
+          },
+        ],
+        persistenceError: "",
+      }),
+    )
+    .expectExact(RetrieveQuestion.make({ turn: retrieving }));
+  assert.equal(scene.model.turns.length, 3);
+});
+
+test("sending freezes the chart and filters before navigation and preserves the next draft", () => {
+  const scene = Story.start(Genie, props);
+  const context = {
+    page: "overview" as const,
+    title: "Pinned fare chart",
+    data: "[]",
+  };
+  const snapshot = {
+    question: "Explain these fares",
+    filters: { zip: "10001" },
     context,
-  );
-  assert.equal(restored.model.turns.length, 3);
-  assert.deepEqual(
-    restored.commands?.map((command) => command.name),
-    ["RetrieveQuestion"],
-  );
+  };
+  scene
+    .send(Message.OpenGenie({ context, question: null }))
+    .emitted(Events.Opened())
+    .send(Message.SendQuestion({ question: snapshot.question }));
+  const turn = scene.model.turns[0];
+  assert.ok(turn);
+  assert.deepEqual(turn, { ...snapshot, id: turn.id, state: "submitting" });
+  const persist = PersistConversation.make({ turns: [turn] });
+  const submit = SubmitQuestion.make({ turn, conversation: null });
+  scene
+    .expectExact(persist, submit)
+    .resolve(persist, Message.Persisted({ error: "" }))
+    .keepPending(submit)
+    .send(Message.GenieDraft({ value: "Next question" }))
+    .props({
+      ...props,
+      filters: { zip: "10002" },
+      fallback: { page: "trips", title: "Trip records" },
+    })
+    .send(Message.DisplayedContext({ displayed: null }))
+    .expectExact(submit);
+  assert.equal(scene.model.genieDraft, "Next question");
 });

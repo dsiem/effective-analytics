@@ -31,9 +31,8 @@
     background: var(--subtle);
   }
   .date-panel {
-    z-index: 30;
     width: min(19rem, calc(100vw - 1.5rem));
-    max-height: calc(100dvh - 1.5rem);
+    max-height: min(calc(100dvh - 1.5rem), var(--available-height, 100dvh));
     padding: 0.75rem;
     overflow-y: auto;
     border: 1px solid var(--border);
@@ -64,11 +63,6 @@
     font-size: 0.8125rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-  }
-  .calendar-heading .icon {
-    width: 0.75rem;
-    height: 0.75rem;
-    color: var(--muted);
   }
   .calendar-nav {
     display: inline-flex;
@@ -105,45 +99,34 @@
     justify-content: center;
     min-width: 0;
   }
-  .calendar-day,
-  .calendar-period {
+  .calendar-day {
     width: 100%;
     min-height: 2.125rem;
     border-radius: 0.375rem;
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
   }
-  .calendar-day:hover:not(:disabled),
-  .calendar-period:hover:not(:disabled) {
+  .calendar-day:hover:not(:disabled) {
     background: var(--subtle);
   }
-  .calendar-cell[data-outside-month] .calendar-day {
+  .calendar-day[data-outside-month] {
     color: var(--muted);
   }
-  .calendar-cell[data-selected] > button {
+  .calendar-day[data-selected] {
     background: var(--color-brand-600);
     color: var(--on-accent);
   }
-  .calendar-cell[data-selected] > button:hover {
+  .calendar-day[data-selected]:hover {
     background: var(--color-brand-700);
   }
-  .calendar-cell[data-focused] > button {
+  .calendar-day[data-focused] {
     outline: 2px solid var(--color-brand-500);
     outline-offset: -2px;
   }
-  .calendar-cell[data-disabled] > button {
+  .calendar-day:disabled {
     color: var(--muted);
     opacity: 0.3;
     cursor: not-allowed;
-  }
-  .calendar-periods {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.375rem;
-    outline: none;
-  }
-  .calendar-period {
-    min-height: 2.5rem;
   }
   .calendar-clear {
     width: 100%;

@@ -1,27 +1,22 @@
-import { DatePicker } from "@foldkit/ui";
-import { Option, Schema } from "effect";
-import type { Filters } from "@dsiem/taxi-contracts/filters";
+import { Schema } from "effect";
+import type { scopeSearch } from "../../app/route";
 export const FilterDraft = Schema.Struct({
   from: Schema.String,
   to: Schema.String,
   zip: Schema.String,
 });
+export const sameDraft = Schema.toEquivalence(FilterDraft);
 export const Model = Schema.Struct({
   filterDraft: FilterDraft,
   error: Schema.String,
-  datePickers: Schema.Option(
-    Schema.Struct({ from: DatePicker.Model, to: DatePicker.Model }),
-  ),
 });
-
 export type Model = typeof Model.Type;
 
-export const init = (filters: Filters = {}): Model => ({
+export const init = (filters: ReturnType<typeof scopeSearch> = {}): Model => ({
   error: "",
-  datePickers: Option.none(),
   filterDraft: {
-    from: filters.from ?? "",
-    to: filters.to ?? "",
-    zip: filters.zip ?? "",
+    from: String(filters.from ?? ""),
+    to: String(filters.to ?? ""),
+    zip: String(filters.zip ?? ""),
   },
 });

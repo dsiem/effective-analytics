@@ -1,23 +1,24 @@
-import { Effect } from "effect";
-import { Mount } from "foldkit";
-import { Message } from "./messages";
+import { Html } from "@effect/ui/html";
+export const composerRef = Html.ref("genie-composer", "textarea");
+import { Mount } from "@effect/ui";
+import { Effect, Stream } from "effect";
 
-// The desktop assistant restores focus when its panel is removed.
-export const PanelReturnFocus = Mount.define("PanelReturnFocus", {
-  messages: [Message.MountedPanelReturnFocus],
-  execute: ({ element }) => {
-    const document = element.ownerDocument;
-    return Effect.acquireRelease(
-      Effect.sync(() =>
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null,
-      ),
-      (opener) =>
-        Effect.sync(() => {
-          if (opener?.isConnected) opener.focus();
-          else document.querySelector<HTMLElement>("#genie-trigger")?.focus();
-        }),
-    ).pipe(Effect.as(Message.MountedPanelReturnFocus()));
-  },
-});
+export const PanelReturnFocus = Mount.makeStream(
+  "PanelReturnFocus",
+  {},
+  (element: HTMLElement) =>
+    Stream.callback<never>(() =>
+      Effect.gen(function* () {
+        const document = element.ownerDocument;
+        const opener = document.activeElement;
+        element.querySelector("textarea")?.focus();
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            if (opener instanceof HTMLElement && opener.isConnected)
+              opener.focus();
+            else document.querySelector<HTMLElement>("#genie-trigger")?.focus();
+          }),
+        );
+      }),
+    ),
+);

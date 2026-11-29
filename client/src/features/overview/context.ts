@@ -1,5 +1,6 @@
+import { AsyncResult } from "effect/reactivity";
+import type { OverviewResult } from "./query";
 import { recentRowsSnapshot } from "@dsiem/genie-client";
-import { AsyncData } from "foldkit";
 import {
   genieContextDataLimit,
   type GenieContext,
@@ -86,8 +87,11 @@ export const zonesChartContext = (overview: Overview) =>
     }),
   );
 
-export function overviewContext(model: Model): GenieContext {
-  return AsyncData.isSuccess(model.overview)
-    ? dailySnapshot("Trip overview", model.overview.data, model.series, "page")
+export function overviewContext(
+  model: Model,
+  overview: OverviewResult,
+): GenieContext {
+  return AsyncResult.isSuccess(overview) && !overview.waiting
+    ? dailySnapshot("Trip overview", overview.value, model.series, "page")
     : { page: "overview", title: "Trip overview" };
 }

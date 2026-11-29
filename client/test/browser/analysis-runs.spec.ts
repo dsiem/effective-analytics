@@ -1,3 +1,4 @@
+import { settledFormDialog } from "./form-dialog";
 import { expect, test } from "@playwright/test";
 
 test("a denied report still lets the user reuse the completed run’s inputs", async ({
@@ -46,6 +47,70 @@ test("a denied report still lets the user reuse the completed run’s inputs", a
     "2016-01-11",
   );
   await expect(form.getByLabel("Minimum trips per week")).toHaveValue("75");
+});
+
+test("a delayed report cannot replace a permission denial after reopening the run", async ({
+  page,
+}) => {
+  const run = {
+    id: 123,
+    state: "succeeded",
+    startedAt: null,
+    endedAt: null,
+    requestedBy: null,
+  };
+  const input = {
+    baselineWeek: "2016-01-04",
+    comparisonWeek: "2016-01-11",
+    minimumTrips: 50,
+  };
+  await page.route("**/api/analysis-runs", (route) =>
+    route.fulfill({ json: [run] }),
+  );
+  await page.route("**/api/analysis-runs/123", (route) =>
+    route.fulfill({ json: { ...run, input, reason: null } }),
+  );
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let reads = 0;
+  await page.route("**/api/analysis-runs/123/result", async (route) => {
+    if (++reads === 1) {
+      await held;
+      return route.fulfill({ json: { input, rows: [] } });
+    }
+    return route.fulfill({
+      status: 403,
+      json: {
+        error: { code: "permission_denied", message: "Report access revoked." },
+      },
+    });
+  });
+  try {
+    const pendingRequest = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === "/api/analysis-runs/123/result",
+    );
+    await page.goto("/analysis?run=123");
+    const firstRequest = await pendingRequest;
+    await expect.poll(() => reads).toBe(1);
+    await page.getByRole("link", { name: "All runs" }).click();
+    await page.getByRole("link", { name: /Run #123/ }).click();
+    const denied = page.getByText("Report access revoked.");
+    await expect(denied).toBeVisible();
+    release();
+    await (await firstRequest.response())?.finished();
+    await expect(
+      page.getByRole("button", { name: "Reuse these inputs" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Route changes" }),
+    ).toHaveCount(0);
+    await expect(denied).toBeVisible();
+  } finally {
+    release();
+  }
 });
 
 test("a status permission denial clears the stale running state", async ({
@@ -190,13 +255,13 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   });
   await calendar.getByRole("button", { name: /January 18, 2016/ }).click();
   await expect(comparison).toHaveValue(input.comparisonWeek);
-  await expect(calendar).toBeHidden();
+  await expect(calendar).toHaveCount(0);
   await minimum.fill(String(input.minimumTrips));
   await page.getByRole("button", { name: "Run analysis", exact: true }).click();
   await expect(page.getByText("Databricks request timed out.")).toBeVisible();
   await page.getByRole("button", { name: "Retry submission" }).click();
   await expect(page).toHaveURL(/\/analysis\?run=123$/);
-  await expect(form).toBeHidden();
+  await expect(form).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Recent runs" })).toBeHidden();
   await expect(
     page.getByRole("status").filter({ hasText: "Running" }),
@@ -241,6 +306,8 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
     name: "Same question, different week?",
   });
   await expect(tooltip).toBeHidden();
+  await page.getByRole("link", { name: "All runs" }).focus();
+  await page.keyboard.press("Tab");
   await reuse.focus();
   await expect(tooltip).toBeVisible();
   await expect(reuse).toHaveAccessibleDescription(
@@ -262,11 +329,11 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   await expect(comparison).toHaveValue("");
   await expect(minimum).toHaveValue("50");
   await page.keyboard.press("Escape");
-  await expect(form).toBeHidden();
+  await expect(form).toHaveCount(0);
   expect(submissions).toHaveLength(2);
 });
 
-test("a late submission refreshes the reopened history and keeps the user on it", async ({
+test("returning to analysis shows a submitted run accepted while the page was closed", async ({
   page,
 }) => {
   const run = {
@@ -293,8 +360,13 @@ test("a late submission refreshes the reopened history and keeps the user on it"
   await page.goto("/trips");
   await page.getByRole("link", { name: "Analysis runs", exact: true }).click();
   await page.getByRole("button", { name: "New run", exact: true }).click();
-  await page.getByLabel("Baseline week starts").fill("2016-01-04");
-  await page.getByLabel("Comparison week starts").fill("2016-01-11");
+  const form = await settledFormDialog(page, "New analysis run");
+  const baseline = form.getByLabel("Baseline week starts");
+  await expect(baseline).toBeFocused();
+  await baseline.fill("2016-01-04");
+  const comparison = form.getByLabel("Comparison week starts");
+  await comparison.fill("2016-01-11");
+  await expect(comparison).toHaveValue("2016-01-11");
   await Promise.all([
     page.waitForRequest(
       (request) =>
@@ -305,12 +377,13 @@ test("a late submission refreshes the reopened history and keeps the user on it"
   ]);
   await page.goBack();
   await expect(page).toHaveURL("/trips");
+  acceptSubmission();
+  await expect.poll(() => accepted).toBe(true);
   await page.goForward();
   await expect(
     page.getByRole("heading", { name: "Recent runs" }),
   ).toBeVisible();
 
-  acceptSubmission();
   await expect(page.getByRole("link", { name: /Run #123/ })).toBeVisible();
   await expect(page).toHaveURL("/analysis");
 });
@@ -381,10 +454,10 @@ test("a phone can return from the end of a long report and reopen it from histor
     name: "New analysis run",
     exact: true,
   });
-  await expect(form).toBeVisible();
+  await expect(form.getByLabel("Baseline week starts")).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL("/analysis?zip=10001");
-  await expect(form).toBeHidden();
+  await expect(form).toHaveCount(0);
   await expect(page.locator("html")).not.toHaveCSS("overflow", "hidden");
   await expect(entry).toBeVisible();
 });

@@ -1,36 +1,33 @@
-import { Completion } from "../../lib/command-result";
-import { Dialog, Popover } from "@foldkit/ui";
+import { Notice } from "../../lib/request-state";
 import { Schema } from "effect";
-import { defineMessageUnion } from "foldkit/message";
+import { UiSchema } from "@effect/ui";
 import { SavedView } from "@dsiem/taxi-contracts/saved-views";
 import { RecentIds, Shortcuts } from "./browser-model";
-import { search, writes } from "./workflow";
+import { writes } from "./workflow";
 
 const browserMessages = {
-  GotSavedViewsPickerMessage: { message: Popover.Message },
+  SetPickerOpen: { open: Schema.Boolean },
   MovedSavedViewPickerFocus: { id: Schema.String },
   CompletedPersistRecentSavedViews: {},
   CompletedRememberRecentSavedView: {},
   CompletedFocusSavedViewSearch: {},
-  GotFindingSearchMessage: { message: search.Message },
   SavedViewSearchChanged: { value: Schema.String },
   BrowseSavedViews: {},
   ShowSavedViewShortcuts: {},
   LoadSavedViewShortcuts: {},
   LoadedSavedViewShortcuts: {
     version: Schema.Number,
-    result: Completion(Shortcuts),
+    result: Schema.Result(Shortcuts, Notice),
     recentIds: RecentIds,
   },
 };
 
-export const BrowserMessage = defineMessageUnion(browserMessages);
+export const BrowserMessage = UiSchema.TaggedEnum(browserMessages);
 export type BrowserMessage = typeof BrowserMessage.Type;
 
-export const Message = defineMessageUnion({
+export const Message = UiSchema.TaggedEnum({
   ...browserMessages,
-  GotSavedViewDialogMessage: { message: Dialog.Message },
-  GotDeleteDialogMessage: { message: Dialog.Message },
+  CloseSavedViewDialog: {},
   GotFindingWriteMessage: { message: writes.Message },
   ClearView: {},
   NewSavedView: {},
@@ -38,7 +35,5 @@ export const Message = defineMessageUnion({
 });
 export type Message = typeof Message.Type;
 
-export const findingSearch = (message: typeof search.Message.Type) =>
-  Message.GotFindingSearchMessage({ message });
 export const findingWrite = (message: typeof writes.Message.Type) =>
   Message.GotFindingWriteMessage({ message });

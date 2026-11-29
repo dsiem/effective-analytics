@@ -2,20 +2,19 @@ import { chart } from "./chart.js";
 import { recordGrid } from "./record-grid.js";
 import { metric, type Child, type H } from "./primitives.js";
 
-export type Metric<Summary> = {
+export type Metric<Summary, Message = never> = {
   readonly label: string;
   readonly value: (summary: Summary) => string;
   readonly detail: string | ((summary: Summary) => string);
-  readonly icon?: Child;
+  readonly icon?: Child<Message>;
 };
 
 export function metricGrid<Message, Summary>(
   h: H<Message>,
   summary: Summary,
-  metrics: ReadonlyArray<Metric<Summary>>,
+  metrics: ReadonlyArray<Metric<Summary, Message>>,
 ) {
-  return h.div(
-    [h.Class("metrics")],
+  return h.div.class("metrics").children(
     metrics.map((spec) =>
       metric(h, {
         label: spec.label,
@@ -44,21 +43,21 @@ export function seriesChart<Message, Row>(
   });
 }
 
-export type TableColumn<Row> = {
-  readonly header: Child;
-  readonly cell: (row: Row) => Child;
+export type TableColumn<Row, Message = never> = {
+  readonly header: Child<Message>;
+  readonly cell: (row: Row) => Child<Message>;
 };
 
-export type RecordTable<Row> = {
+export type RecordTable<Row, Message = never> = {
   readonly caption: string;
   readonly key: (row: Row) => string;
-  readonly columns: ReadonlyArray<TableColumn<Row>>;
+  readonly columns: ReadonlyArray<TableColumn<Row, Message>>;
 };
 
 export function recordTable<Message, Row>(
   h: H<Message>,
   rows: ReadonlyArray<Row>,
-  spec: RecordTable<Row>,
+  spec: RecordTable<Row, Message>,
 ) {
   return recordGrid(h, rows, {
     caption: spec.caption,

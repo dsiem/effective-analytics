@@ -11,17 +11,11 @@
     width: 0.875rem;
     color: var(--muted);
   }
-  .picker-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 20;
-  }
   .view-picker-panel {
-    z-index: 30;
     display: flex;
     flex-direction: column;
     width: min(32rem, calc(100vw - 1.5rem));
-    max-height: min(38rem, calc(100dvh - 8rem));
+    max-height: min(38rem, calc(100dvh - 1.5rem));
     border: 1px solid var(--border);
     border-radius: 0.75rem;
     background: var(--surface);

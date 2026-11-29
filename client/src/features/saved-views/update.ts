@@ -1,10 +1,11 @@
+import type { SavedViewServices } from "./workflow";
+import { searchId } from "./picker";
+import { Command, type Component } from "@effect/ui";
 import { type Filters, sameFilters } from "@dsiem/taxi-contracts/filters";
-import { Dialog } from "@foldkit/ui";
 import { Option } from "effect";
-import { Command } from "foldkit";
-import { modifyFields } from "foldkit/struct";
-import { syncDialog } from "../../lib/dialog";
-import type { FeatureUpdate } from "../../lib/feature-update";
+import { UiStruct } from "@effect/ui";
+
+import type { Transition } from "@dsiem/workbench-ui/transition";
 import type * as Browser from "./browser-model";
 import {
   clearBrowser,
@@ -22,86 +23,44 @@ import {
 import type { Model } from "./model";
 import { writes } from "./workflow";
 
-type DialogId = keyof Model["dialogs"];
-
-function mapDialogCommands(
-  id: DialogId,
-  commands: readonly Command.Command<Dialog.Message>[] = [],
-): Command.Command<Message>[] {
-  return commands.map((command) =>
-    id === "savedView"
-      ? Command.mapMessage(command, (message) =>
-          M.GotSavedViewDialogMessage({ message }),
-        )
-      : Command.mapMessage(command, (message) =>
-          M.GotDeleteDialogMessage({ message }),
-        ),
-  );
-}
-
 function withBrowser(
   model: Model,
-  changed: FeatureUpdate<Browser.Model, Message>,
-): FeatureUpdate<Model, Message> {
+  changed: Transition<
+    Browser.Model,
+    Message | Component.Noop,
+    SavedViewServices
+  >,
+): Transition<Model, Message | Component.Noop, SavedViewServices> {
   return {
     model:
       changed.model === model.browser
         ? model
-        : modifyFields(model, { browser: () => changed.model }),
+        : UiStruct.evolve(model, { browser: () => changed.model }),
     commands: changed.commands ?? [],
   };
 }
 
 export function closeSavedViewsPicker(
   model: Model,
-): FeatureUpdate<Model, Message> {
-  return model.browser.picker.isOpen
+): Transition<Model, Message | Component.Noop, SavedViewServices> {
+  return model.browser.pickerOpen
     ? withBrowser(model, clearBrowser(model.browser))
     : { model };
-}
-
-function updateDialog(
-  model: Model,
-  id: DialogId,
-  message: Dialog.Message,
-): FeatureUpdate<Model, Message> {
-  const panel = model.writes.panel;
-  const busy =
-    id === "savedView"
-      ? panel._tag === "Editor" && panel.editor.saving
-      : panel._tag === "Delete" && panel.busy;
-  if (busy && message._tag === "RequestedClose") return { model };
-
-  const changed = Dialog.update(model.dialogs[id], message);
-  const commands = mapDialogCommands(id, changed.commands);
-  if (
-    id === "delete" &&
-    message._tag === "CompletedCloseDialog" &&
-    model.browser.picker.isOpen
-  ) {
-    commands.push(SavedViewsCommands.FocusSavedViewSearch());
-  }
-  const next = { ...model, dialogs: { ...model.dialogs, [id]: changed.model } };
-  if (
-    changed.outMessage?._tag !== "Closed" ||
-    panel._tag !== (id === "savedView" ? "Editor" : "Delete")
-  )
-    return { model: next, commands };
-  const canceled = writes.update(model.writes, writes.Message.Cancel());
-  return { model: { ...next, writes: canceled.model }, commands };
 }
 
 function updateWrites(
   model: Model,
   message: typeof writes.Message.Type,
   context: Context,
-): FeatureUpdate<Model, Message> {
+): Transition<Model, Message | Component.Noop, SavedViewServices> {
   const changed = writes.update(model.writes, message);
   const next =
     changed.model === model.writes
       ? model
       : { ...model, writes: changed.model };
-  const commands = Command.mapMessages(changed.commands, findingWrite);
+  const commands = (changed.commands ?? []).map((command) =>
+    Command.map(command, findingWrite),
+  );
   const result = changed.outMessage;
   if (!result) return { model: next, commands };
 
@@ -123,6 +82,7 @@ function updateWrites(
     refreshBrowser(next.browser, removedId),
   );
   const focusSearch =
+    result._tag === "Deleted" ||
     result._tag === "Pinned" ||
     (result._tag === "WriteFailed" && result.action === "Pin");
   return {
@@ -130,26 +90,31 @@ function updateWrites(
     commands: [
       ...commands,
       ...(refreshed.commands ?? []),
-      ...(focusSearch && next.browser.picker.isOpen
-        ? [SavedViewsCommands.FocusSavedViewSearch()]
+      ...(focusSearch && next.browser.pickerOpen
+        ? [SavedViewsCommands.FocusSavedView.make({ id: searchId })]
         : []),
     ],
   };
 }
 
-function updateSavedViewsState(
+export function updateSavedViews(
   model: Model,
   message: Message,
   context: Context,
-): FeatureUpdate<Model, Message, Out> {
+): Transition<Model, Message | Component.Noop, SavedViewServices, Out> {
   const browser = (message: BrowserMessage) =>
     withBrowser(model, updateBrowser(model.browser, message));
 
-  return M.match<FeatureUpdate<Model, Message, Out>>(message, {
-    GotSavedViewDialogMessage: ({ message }) =>
-      updateDialog(model, "savedView", message),
-    GotDeleteDialogMessage: ({ message }) =>
-      updateDialog(model, "delete", message),
+  return M.match(message, {
+    CloseSavedViewDialog: () => {
+      const panel = model.writes.panel;
+      if (
+        (panel._tag === "Editor" && panel.editor.saving) ||
+        (panel._tag === "Delete" && panel.busy)
+      )
+        return { model };
+      return updateWrites(model, writes.Message.Cancel(), context);
+    },
     NewSavedView: () =>
       updateWrites(
         model,
@@ -160,7 +125,7 @@ function updateSavedViewsState(
       updateWrites(model, message, context),
     RestoreView: ({ savedView: { id, title, filters } }) => {
       const changed = withBrowser(
-        modifyFields(model, {
+        UiStruct.evolve(model, {
           selection: () => Option.some({ id, title, filters }),
           notice: () => "",
         }),
@@ -168,17 +133,17 @@ function updateSavedViewsState(
       );
       return {
         ...changed,
-        outMessage: { _tag: "RestoreFilters", filters },
+        outMessage: { _tag: "RestoreFilters" as const, filters },
       };
     },
     ClearView: () => ({
       ...withBrowser(
-        modifyFields(model, { selection: Option.none, notice: () => "" }),
+        UiStruct.evolve(model, { selection: Option.none, notice: () => "" }),
         clearBrowser(model.browser),
       ),
-      outMessage: { _tag: "RestoreFilters", filters: {} },
+      outMessage: { _tag: "RestoreFilters" as const, filters: {} },
     }),
-    GotSavedViewsPickerMessage: browser,
+    SetPickerOpen: browser,
     MovedSavedViewPickerFocus: browser,
     SavedViewSearchChanged: browser,
     BrowseSavedViews: browser,
@@ -188,47 +153,15 @@ function updateSavedViewsState(
     CompletedPersistRecentSavedViews: browser,
     CompletedRememberRecentSavedView: browser,
     CompletedFocusSavedViewSearch: browser,
-    GotFindingSearchMessage: browser,
   });
 }
 
 export type Context = { readonly filters: Filters };
 
 export const clearNotice = (model: Model): Model =>
-  model.notice ? modifyFields(model, { notice: () => "" }) : model;
+  model.notice ? UiStruct.evolve(model, { notice: () => "" }) : model;
 
 export type Out = {
   readonly _tag: "RestoreFilters";
   readonly filters: Filters;
 };
-
-export function updateSavedViews(
-  model: Model,
-  message: Message,
-  context: Context,
-): FeatureUpdate<Model, Message, Out> {
-  const result = updateSavedViewsState(model, message, context);
-  const {
-    dialogs,
-    writes: { panel },
-  } = result.model;
-  const savedView = syncDialog(dialogs.savedView, panel._tag === "Editor");
-  const deletion = syncDialog(dialogs.delete, panel._tag === "Delete");
-  return {
-    ...result,
-    model:
-      savedView.model === dialogs.savedView && deletion.model === dialogs.delete
-        ? result.model
-        : modifyFields(result.model, {
-            dialogs: () => ({
-              savedView: savedView.model,
-              delete: deletion.model,
-            }),
-          }),
-    commands: [
-      ...(result.commands ?? []),
-      ...mapDialogCommands("savedView", savedView.commands),
-      ...mapDialogCommands("delete", deletion.commands),
-    ],
-  };
-}

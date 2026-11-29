@@ -6,7 +6,7 @@ import type { Model } from "./model";
 
 export const tripMetrics = <Message>(
   h: H<Message>,
-): ReadonlyArray<Metric<Overview["summary"]>> => [
+): ReadonlyArray<Metric<Overview["summary"], Message>> => [
   {
     label: "Total trips",
     value: (row) => number(row.trips),

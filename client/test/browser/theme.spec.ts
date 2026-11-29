@@ -23,16 +23,19 @@ test("theme menu supports keyboard selection, navigation, persistence and prepai
   await expect(page.locator("body")).toHaveCSS("background-color", lightCanvas);
   await system.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem")).toHaveText([
+  await expect(page.getByRole("menuitemradio")).toHaveText([
     "Dark",
     "Light",
-    "System(selected)",
+    "System",
   ]);
-  await expect(page.getByRole("menu")).toBeFocused();
+  await expect(page.getByRole("menuitemradio", { name: "Dark" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(system).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menu")).toBeFocused();
+  await expect(page.getByRole("menuitemradio", { name: "Dark" })).toBeFocused();
+  await expect(
+    page.getByRole("menuitemradio", { name: "System", checked: true }),
+  ).toBeVisible();
   await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
   const dark = page.getByRole("button", { name: "Theme: Dark", exact: true });
@@ -73,7 +76,7 @@ test("System follows appearance changes while explicit choices override them", a
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("body")).toHaveCSS("background-color", lightCanvas);
   await system.click();
-  await page.getByRole("menuitem", { name: "Light", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(
     page.getByRole("button", { name: "Theme: Light", exact: true }),
@@ -81,7 +84,9 @@ test("System follows appearance changes while explicit choices override them", a
   await expect(page.locator("body")).toHaveCSS("background-color", lightCanvas);
   await page.reload();
   await page.getByRole("button", { name: "Theme: Light", exact: true }).click();
-  await page.getByRole("menuitem", { name: "System", exact: true }).click();
+  await page
+    .getByRole("menuitemradio", { name: "System", exact: true })
+    .click();
   await expect(system).toBeFocused();
   await expect(page.locator("body")).toHaveCSS("background-color", darkCanvas);
 });
@@ -112,7 +117,9 @@ for (const storage of ["invalid", "blocked"] as const) {
       "background-color",
       darkCanvas,
     );
-    await page.getByRole("menuitem", { name: "Light", exact: true }).click();
+    await page
+      .getByRole("menuitemradio", { name: "Light", exact: true })
+      .click();
     await expect(page.locator("body")).toHaveCSS(
       "background-color",
       lightCanvas,
@@ -169,18 +176,18 @@ test("mobile Appearance menu closes before the navigation drawer and survives re
   });
   await theme.click();
   await expect(page.getByRole("menu")).toBeFocused();
-  await page.getByRole("menuitem", { name: "Dark", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
   const dark = page.getByRole("button", { name: "Theme: Dark", exact: true });
   await expect(dark).toBeFocused();
-  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("navigation")).toBeVisible();
   await dark.click();
   await expect(page.getByRole("menu")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).not.toBeVisible();
-  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("navigation")).toBeVisible();
   await expect(dark).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(drawer).not.toBeVisible();
+  await expect(drawer).toHaveCount(0);
   await expect(opener).toBeFocused();
   await opener.click();
   await expect(page.getByRole("menu")).not.toBeVisible();

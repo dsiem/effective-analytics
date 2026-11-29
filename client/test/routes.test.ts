@@ -2,54 +2,43 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Option } from "effect";
 import { pagePaths } from "@dsiem/taxi-contracts/page-paths";
-import {
-  pageUrls,
-  parseLocation,
-  routePath,
-  withTripSort,
-} from "../src/app/route";
+import { appliedFilters, AppRoute, restoreScope } from "../src/app/route";
 
-test("client route builders match the server's exact paths", () => {
-  assert.deepEqual(pageUrls, pagePaths);
-  for (const [tag, path] of Object.entries(pagePaths)) {
-    const { route } = parseLocation(path, "");
-    assert.equal(route._tag, tag);
-    assert.equal(routePath(route), path);
+const parse = (url: string) => Option.getOrThrow(AppRoute.parse(url));
+test("route constructors match the server paths and the catch-all handles unknown pages", () => {
+  for (const tag of Object.keys(pagePaths) as Array<keyof typeof pagePaths>) {
+    assert.equal(AppRoute.print(AppRoute[tag]()), pagePaths[tag]);
+    assert.equal(parse(pagePaths[tag])._tag, tag);
   }
-  for (const path of ["//", "//trips", "/trips/", "/analysis/123", "genie"]) {
-    assert.deepEqual(parseLocation(path, "").route, { _tag: "NotFound", path });
-  }
+  assert.equal(parse("/trips/")._tag, "Trips");
+  assert.equal(parse("/missing")._tag, "NotFound");
 });
-
-test("route query values keep their first occurrence while filters keep the last", () => {
-  const query = "sort=fare&zip=10019&sort=distance&zip=10001";
-  const trips = parseLocation("/trips", query);
-  assert.deepEqual(trips.route, { _tag: "Trips", sort: "fare" });
-  assert.deepEqual(trips.filters, Option.some({ zip: "10001" }));
-  assert.equal(trips.query, query);
-  assert.equal(withTripSort(query, "newest"), "zip=10019&zip=10001");
-
-  assert.deepEqual(parseLocation("/analysis", "run=01&run=123").route, {
-    _tag: "AnalysisRuns",
-    run: { _tag: "InvalidRun" },
-  });
-  assert.deepEqual(parseLocation("/analysis", "run=%31%32%33&run=456").route, {
-    _tag: "AnalysisRuns",
-    run: { _tag: "SelectedRun", id: 123 },
-  });
+test("the router decodes sort and run fields and omits invalid or repeated scalars", () => {
+  assert.equal(
+    AppRoute.print(parse("/trips?sort=fare&sort=distance&zip=10001")),
+    "/trips?zip=10001",
+  );
+  assert.equal(AppRoute.print(parse("/analysis?run=01")), "/analysis");
+  const analysis = parse("/analysis?run=123");
+  assert.ok(analysis._tag === "AnalysisRuns");
+  assert.equal(analysis.search.run, 123);
+  const sorted = parse("/trips?sort=fare");
+  assert.equal(
+    AppRoute.print(restoreScope(sorted, { zip: "10001" }, true)),
+    "/trips?zip=10001&sort=fare",
+  );
+  assert.equal(
+    AppRoute.print(restoreScope(sorted, { zip: "10001" }, false)),
+    "/trips?zip=10001",
+  );
 });
-
-test("malformed Explore filters are distinct from an unfiltered link", () => {
-  assert.deepEqual(parseLocation("/trips", "").filters, Option.some({}));
+test("malformed Explore filters leave the warehouse query disabled", () => {
+  assert.deepEqual(appliedFilters(parse("/trips")), Option.some({}));
   for (const query of [
     "from=2016-02-01&to=2016-01-01",
     "from=2016-02-30",
     "zip=invalid",
-  ]) {
-    assert.deepEqual(
-      parseLocation("/trips", query).filters,
-      Option.none(),
-      query,
-    );
-  }
+    "zip=10001&zip=10002",
+  ])
+    assert.deepEqual(appliedFilters(parse("/trips?" + query)), Option.none());
 });

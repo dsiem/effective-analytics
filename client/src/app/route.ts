@@ -1,169 +1,61 @@
-import { Effect, Option, pipe, Schema, SchemaGetter } from "effect";
-import * as Route from "foldkit/route";
-import { defineTaggedUnion } from "foldkit/schema";
-import {
-  JobRunId,
-  JobRunIdFromString,
-} from "@dsiem/taxi-contracts/analysis-runs";
+import { Route, Router, Command } from "@effect/ui";
+import { Effect, Schema, Struct } from "effect";
+import { JobRunIdFromString } from "@dsiem/taxi-contracts/analysis-runs";
 import { Filters } from "@dsiem/taxi-contracts/filters";
 import { pagePaths } from "@dsiem/taxi-contracts/page-paths";
 import { TripSort } from "@dsiem/taxi-contracts/trips";
-import { filtersFromQuery, href } from "../domain/filters";
 
-const AnalysisRunLink = defineTaggedUnion({
-  NoRun: {},
-  InvalidRun: {},
-  SelectedRun: { id: JobRunId },
-});
-export type AnalysisRunLink = typeof AnalysisRunLink.Type;
-
-export const AppRoute = Route.defineRouteUnion({
-  Overview: {},
-  Trips: { sort: TripSort },
-  TripMap: {},
-  AnalysisRuns: { run: AnalysisRunLink },
-  Genie: {},
-  NotFound: { path: Schema.String },
+const field = Schema.optionalKey(
+  Schema.Union([Schema.String, Schema.Array(Schema.String)]),
+);
+// Validate the filter set together. A reversed date range or invalid ZIP
+// must reach the correction form before the app issues a warehouse query.
+const search = { from: field, to: field, zip: field };
+export const AppRoute = Route.union({
+  Overview: Route.make(pagePaths.Overview, { search }),
+  Trips: Route.make(pagePaths.Trips, {
+    search: {
+      ...search,
+      sort: TripSort.pipe(
+        Schema.withDecodingDefaultKey(Effect.succeed("newest" as const)),
+      ),
+    },
+  }),
+  TripMap: Route.make(pagePaths.TripMap, { search }),
+  AnalysisRuns: Route.make(pagePaths.AnalysisRuns, {
+    search: { ...search, run: Schema.optionalKey(JobRunIdFromString) },
+  }),
+  Genie: Route.make(pagePaths.Genie, { search }),
+  NotFound: Route.make("/*"),
 });
 export type AppRoute = typeof AppRoute.Type;
-
-export const Location = Schema.Struct({
-  route: AppRoute,
-  query: Schema.String,
-  filters: Schema.Option(Filters),
-});
-export type Location = typeof Location.Type;
-
-const defaultSort = "newest";
-const decodeTripSort = Schema.decodeUnknownOption(TripSort);
-const TripSortQuery = Schema.Struct({
-  sort: Schema.optionalKey(Schema.String),
-}).pipe(
-  Schema.decodeTo(Schema.Struct({ sort: TripSort }), {
-    decode: SchemaGetter.transform(
-      ({ sort }): { sort: typeof TripSort.Type } => ({
-        sort: Option.getOrElse(decodeTripSort(sort), () => defaultSort),
-      }),
-    ),
-    encode: SchemaGetter.transform(({ sort }) =>
-      sort === defaultSort ? {} : { sort },
-    ),
-  }),
-);
-
-const decodeJobRunId = Schema.decodeUnknownOption(JobRunIdFromString);
-const AnalysisRunQuery = Schema.Struct({
-  run: Schema.optionalKey(Schema.String),
-}).pipe(
-  Schema.decodeTo(Schema.Struct({ run: Schema.toType(AnalysisRunLink) }), {
-    decode: SchemaGetter.transform(({ run }) => {
-      if (run === undefined) return { run: AnalysisRunLink.NoRun() };
-      const id = decodeJobRunId(run);
-      return {
-        run: Option.isSome(id)
-          ? AnalysisRunLink.SelectedRun({ id: id.value })
-          : AnalysisRunLink.InvalidRun(),
-      };
-    }),
-    encode: SchemaGetter.transform(({ run }) =>
-      AnalysisRunLink.match<{ run?: string }>(run, {
-        NoRun: () => ({}),
-        InvalidRun: () => ({ run: "" }),
-        SelectedRun: ({ id }) => ({ run: String(id) }),
-      }),
-    ),
-  }),
-);
-
-const overviewRouter = pipe(Route.root, Route.mapTo(AppRoute.Overview));
-const tripsRouter = pipe(
-  Route.literal(pagePaths.Trips.slice(1)),
-  Route.query(TripSortQuery),
-  Route.mapTo(AppRoute.Trips),
-);
-const tripMapRouter = pipe(
-  Route.literal(pagePaths.TripMap.slice(1)),
-  Route.mapTo(AppRoute.TripMap),
-);
-const analysisRunsRouter = pipe(
-  Route.literal(pagePaths.AnalysisRuns.slice(1)),
-  Route.query(AnalysisRunQuery),
-  Route.mapTo(AppRoute.AnalysisRuns),
-);
-const genieRouter = pipe(
-  Route.literal(pagePaths.Genie.slice(1)),
-  Route.mapTo(AppRoute.Genie),
-);
-const router = Route.oneOf(
-  overviewRouter,
-  tripsRouter,
-  tripMapRouter,
-  analysisRunsRouter,
-  genieRouter,
-);
-
-export const pageUrls = {
-  Overview: overviewRouter(),
-  Trips: tripsRouter({ sort: defaultSort }),
-  TripMap: tripMapRouter(),
-  AnalysisRuns: analysisRunsRouter({ run: AnalysisRunLink.NoRun() }),
-  Genie: genieRouter(),
-} satisfies Record<keyof typeof pagePaths, string>;
-
-export const routePath = (route: AppRoute) =>
-  route._tag === "NotFound" ? route.path : pageUrls[route._tag];
-
 export const showsExplore = (route: AppRoute) =>
-  route._tag !== "Genie" && route._tag !== "AnalysisRuns";
-
-const encodeTripSort = Schema.encodeSync(TripSortQuery);
-export const withTripSort = (query: string, sort: typeof TripSort.Type) => {
-  const params = new URLSearchParams(query);
-  params.delete("sort");
-  const encoded = encodeTripSort({ sort });
-  if (encoded.sort !== undefined) params.set("sort", encoded.sort);
-  return params.toString();
-};
-
-export const withoutRun = (query: string) => {
-  const params = new URLSearchParams(query);
-  if (!params.has("run")) return query;
-  params.delete("run");
-  return params.toString();
-};
-export const historyHref = (query: string) =>
-  href(pageUrls.AnalysisRuns, withoutRun(query));
-
-const encodeAnalysisRunQuery = Schema.encodeSync(AnalysisRunQuery);
-export const runHref = (id: JobRunId, query: string) => {
-  const params = new URLSearchParams(query);
-  const encoded = encodeAnalysisRunQuery({
-    run: AnalysisRunLink.SelectedRun({ id }),
-  });
-  if (encoded.run !== undefined) params.set("run", encoded.run);
-  return href(pageUrls.AnalysisRuns, params.toString());
-};
-
-function parseRoute(path: string, params: URLSearchParams): AppRoute {
-  if (!path.startsWith("/")) return AppRoute.NotFound({ path });
-  // Keep exact path matching and the first occurrence of route query keys.
-  const segments = path === "/" ? [] : path.slice(1).split("/");
-  const routeParams = new URLSearchParams();
-  for (const [key, value] of params) {
-    if (!routeParams.has(key)) routeParams.append(key, value);
-  }
-  return router.parse(segments, routeParams.toString()).pipe(
-    Effect.map(([route]) => route),
-    Effect.catch(() => Effect.succeed(AppRoute.NotFound({ path }))),
-    Effect.runSync,
+  route._tag !== "AnalysisRuns" && route._tag !== "Genie";
+export const scopeSearch = (route: AppRoute) =>
+  route._tag === "NotFound"
+    ? {}
+    : Struct.pick(route.search, ["from", "to", "zip"]);
+export const appliedFilters = (route: AppRoute) =>
+  Schema.decodeUnknownOption(Filters)(route.search);
+export const routeQuery = (route: AppRoute) =>
+  AppRoute.print(route).split("?")[1] ?? "";
+export function scopedRoute(
+  path: keyof typeof pagePaths,
+  search: ReturnType<typeof scopeSearch>,
+): AppRoute {
+  return AppRoute[path]({ search });
+}
+export const restoreScope = (
+  route: AppRoute,
+  filters: Filters,
+  keepSort: boolean,
+) => {
+  if (route._tag === "Trips" && keepSort)
+    return AppRoute.Trips({ search: { ...filters, sort: route.search.sort } });
+  return scopedRoute(
+    route._tag === "NotFound" ? "Overview" : route._tag,
+    filters,
   );
-}
-
-export function parseLocation(path: string, query: string): Location {
-  const params = new URLSearchParams(query);
-  return {
-    route: parseRoute(path, params),
-    query,
-    filters: filtersFromQuery(params),
-  };
-}
+};
+export const goTo = (route: AppRoute) =>
+  Router.push(AppRoute, route).pipe(Command.asNoop);

@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, Exit, Fiber, Schema } from "effect";
-import * as TestClock from "effect/testing/TestClock";
-import { AsyncData } from "foldkit";
-import {
-  type FindingOperations,
-  makeFindingsFeature,
-} from "../src/findings.js";
-
+import { Effect, Schema } from "effect";
+import { TestClock } from "effect/testing";
+import { Html } from "@effect/ui/html";
+import { HtmlPlay, HtmlLocator } from "@effect/ui/html/testing";
+import { Locator, TestHost } from "@effect/ui/testing";
+import { makeFindingsFeature } from "../src/findings.js";
 const filters = Schema.Struct({ station: Schema.String });
 const row = (title: string) => ({
   id: "00000000-0000-4000-8000-000000000001",
@@ -22,98 +20,84 @@ const row = (title: string) => ({
 const fixture = {
   filters,
   newFilters: Effect.succeed({ station: "Ridge" }),
-  save: () => Effect.die("unused"),
-  pin: () => Effect.die("unused"),
-  remove: () => Effect.die("unused"),
+  save: () => Effect.die("unexpected"),
+  pin: () => Effect.die("unexpected"),
+  remove: () => Effect.die("unexpected"),
   describe: (scope: typeof filters.Type) => scope.station,
-  href: (scope: typeof filters.Type) => "/?station=" + scope.station,
+  href: () => "/stock",
 };
-
-type Feature = ReturnType<typeof makeFindingsFeature<typeof filters.Type>>;
-type Transition = ReturnType<Feature["update"]>;
-function command(transition: Transition) {
-  const next = transition.commands?.[0];
-  assert.ok(next);
-  return next.effect;
-}
-
-test("replacing a debounced search does not interrupt another embedded instance", async () => {
+test("independent findings panels load their own list for identical search arguments", () => {
+  const stations = makeFindingsFeature({
+    ...fixture,
+    name: "StationList",
+    list: () =>
+      Effect.succeed({ rows: [row("Station finding")], nextCursor: null }),
+  });
+  const equipment = makeFindingsFeature({
+    ...fixture,
+    name: "EquipmentList",
+    list: () =>
+      Effect.succeed({ rows: [row("Equipment finding")], nextCursor: null }),
+  });
+  const Report = Html.component({
+    name: "TwoLists",
+    model: Schema.Null,
+    message: Schema.Never,
+  }).make({
+    init: () => null,
+    update: ($) => $.model,
+    view: (h) => h.main.children(stations(h, {}), equipment(h, {})),
+  });
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(Report, {});
+    yield* play
+      .expect(HtmlLocator.role("link", { name: "Station finding" }))
+      .toExist();
+    yield* play
+      .expect(HtmlLocator.role("link", { name: "Equipment finding" }))
+      .toExist();
+  }).pipe(Effect.scoped, Effect.provide(TestHost.layer()), Effect.runPromise);
+});
+test("replacing a debounced search does not interrupt another mounted instance", async () => {
   const queries: string[] = [];
-  const list: FindingOperations<typeof filters.Type>["list"] = ({ q }) =>
-    Effect.sync(() => {
-      queries.push(q ?? "initial");
-      return { rows: q ? [row(q)] : [], nextCursor: null };
-    });
-  const feature = makeFindingsFeature({ ...fixture, list });
+  const Findings = makeFindingsFeature({
+    name: "StationFindings",
+    ...fixture,
+    list: ({ q }) =>
+      Effect.sync(() => {
+        queries.push(q ?? "initial");
+        return { rows: q ? [row(q)] : [], nextCursor: null };
+      }),
+  });
   await Effect.runPromise(
     Effect.gen(function* () {
-      const initial = feature.init();
-      const firstReady = feature.update(initial.model, yield* command(initial));
-      const otherInitial = feature.init();
-      const secondReady = feature.update(
-        otherInitial.model,
-        yield* command(otherInitial),
-      );
-      const old = feature.update(
-        firstReady.model,
-        feature.Message.Search({ value: "old" }),
-      );
-      const other = feature.update(
-        secondReady.model,
-        feature.Message.Search({ value: "other" }),
-      );
-      const obsolete = yield* command(old).pipe(Effect.forkChild);
-      const independent = yield* command(other).pipe(Effect.forkChild);
+      const first = yield* HtmlPlay.make(Findings, {}),
+        second = yield* HtmlPlay.make(Findings, {});
+      const search = HtmlLocator.label("Search findings");
+      yield* first.type(search, "old");
+      yield* second.type(search, "other");
       yield* TestClock.adjust("100 millis");
-      const replacing = feature.update(
-        old.model,
-        feature.Message.Search({ value: "latest" }),
-      );
-      const replacement = feature.update(
-        replacing.model,
-        yield* command(replacing),
-      );
-      assert.ok(Exit.isFailure(yield* Fiber.await(obsolete)));
-      const latest = yield* command(replacement).pipe(Effect.forkChild);
-      yield* TestClock.adjust("79 millis");
-      assert.deepEqual(queries, ["initial", "initial"]);
-      yield* TestClock.adjust("1 milli");
-      const otherResult = feature.update(
-        other.model,
-        yield* Fiber.join(independent),
-      );
-      assert.deepEqual(queries, ["initial", "initial", "other"]);
+      yield* first.type(search, "latest");
+      yield* TestClock.adjust("80 millis");
+      yield* second
+        .expect(HtmlLocator.role("link", { name: "other" }))
+        .toExist();
       yield* TestClock.adjust("100 millis");
-      const result = feature.update(
-        replacement.model,
-        yield* Fiber.join(latest),
-      );
-      const stale = feature.update(
-        result.model,
-        feature.Message.ListFailed({
-          generation: old.model.search.generation,
-          error: "Old search failure",
-        }),
-      );
-      assert.equal(stale.model.search.data, result.model.search.data);
-      assert.ok(AsyncData.isSuccess(result.model.search.data));
-      assert.ok(AsyncData.isSuccess(otherResult.model.search.data));
-      assert.deepEqual(
-        result.model.search.data.data.rows.map(({ title }) => title),
-        ["latest"],
-      );
-      assert.deepEqual(
-        otherResult.model.search.data.data.rows.map(({ title }) => title),
-        ["other"],
-      );
+      yield* first
+        .expect(HtmlLocator.role("link", { name: "latest" }))
+        .toExist();
       assert.deepEqual(queries, ["initial", "initial", "other", "latest"]);
-    }).pipe(Effect.provide(TestClock.layer())),
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(TestHost.layer()),
+      Effect.provide(TestClock.layer()),
+    ),
   );
 });
-
 test("a conflict preserves the draft and saving a copy starts a new version history", async () => {
   const attempts: { id: string; title: string; version: number | null }[] = [];
-  const feature = makeFindingsFeature({
+  const Findings = makeFindingsFeature({
+    name: "StationFindings",
     ...fixture,
     list: () =>
       Effect.succeed({ rows: [row("Current finding")], nextCursor: null }),
@@ -125,51 +109,27 @@ test("a conflict preserves the draft and saving a copy starts a new version hist
           : Effect.fail("Finding changed");
       }),
   });
-  const initial = feature.init();
-  const loaded = feature.update(
-    initial.model,
-    await Effect.runPromise(command(initial)),
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Findings, {});
+      yield* play.click("Edit Current finding");
+      const title = HtmlLocator.label("Title");
+      yield* play.type(title, " Revised finding ");
+      yield* play.click("Save finding");
+      yield* play.expect(title).toHaveValue(" Revised finding ");
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("Finding changed");
+      yield* play.click("Keep draft as a new finding");
+      yield* play.click("Save finding");
+      yield* play.expect(Locator.text("Finding saved.")).toExist();
+      assert.deepEqual(attempts[0], {
+        id: row("").id,
+        title: "Revised finding",
+        version: 7,
+      });
+      assert.equal(attempts[1]?.version, null);
+      assert.notEqual(attempts[1]?.id, attempts[0]?.id);
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );
-  const selected = row("Current finding");
-  const edited = feature.update(
-    loaded.model,
-    feature.Message.Edit({ row: selected }),
-  );
-  const changed = feature.update(
-    edited.model,
-    feature.Message.Change({ field: "title", value: " Revised finding " }),
-  );
-  const pending = feature.update(changed.model, feature.Message.Save());
-  const conflicted = feature.update(
-    pending.model,
-    await Effect.runPromise(command(pending)),
-  );
-  assert.equal(conflicted.model.writes.panel._tag, "Editor");
-  assert.equal(
-    conflicted.model.writes.panel.editor.draft.title,
-    " Revised finding ",
-  );
-  assert.equal(conflicted.model.writes.panel.editor.error, "Finding changed");
-  const copying = feature.update(conflicted.model, feature.Message.Copy());
-  const copied = feature.update(
-    copying.model,
-    await Effect.runPromise(command(copying)),
-  );
-  const saving = feature.update(copied.model, feature.Message.Save());
-  const saved = feature.update(
-    saving.model,
-    await Effect.runPromise(command(saving)),
-  );
-  assert.equal(saved.model.writes.panel._tag, "Browse");
-  assert.equal(saved.model.notice, "Finding saved.");
-  const [update, insert] = attempts;
-  assert.deepEqual(update, {
-    id: selected.id,
-    title: "Revised finding",
-    version: 7,
-  });
-  assert.ok(insert);
-  assert.equal(insert.title, "Revised finding");
-  assert.equal(insert.version, null);
-  assert.notEqual(insert.id, selected.id);
 });

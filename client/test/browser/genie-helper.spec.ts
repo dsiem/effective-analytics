@@ -133,7 +133,7 @@ test("the desktop helper focuses its composer after a delayed render", async ({
   await expect(helper.getByRole("textbox")).toBeFocused();
 
   await page.keyboard.press("Escape");
-  await expect(helper).toBeHidden();
+  await expect(helper).toHaveCount(0);
   await expect(
     page
       .locator("header")
@@ -235,7 +235,7 @@ test("explains a selected chart in place with its actual data, filters, SQL, and
   await openHelper(page);
   await expect(scope).toContainText("Trips by pickup date");
   await helper.getByRole("button", { name: "Close Genie" }).click();
-  await expect(helper).toBeHidden();
+  await expect(helper).toHaveCount(0);
   await expect(
     page
       .locator("header")
@@ -297,6 +297,16 @@ test("a Records follow-up sends the applied filters after viewing a chart", asyn
     .click();
   await expect(helper).toContainText("Processing query");
   await helper.getByRole("button", { name: "Close Genie" }).click();
+  await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
+  await expect(page).toHaveURL(/\/trips\?/);
+  await page.goBack();
+  await expect(page).toHaveURL(`/?${query}`);
+  const previousEntry = await page.evaluate(() =>
+    JSON.stringify(history.state),
+  );
+  expect(previousEntry).not.toContain("Explain this view");
+  await page.goForward();
+  await expect(page).toHaveURL(/\/trips\?/);
   complete = true;
   await expect
     .poll(() =>
@@ -306,7 +316,6 @@ test("a Records follow-up sends the applied filters after viewing a chart", asyn
     )
     .toContain('"state":"complete"');
   expect(submissions).toHaveLength(1);
-  await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
   await page.getByRole("combobox", { name: "Sort trips" }).selectOption("fare");
   await expect(page).toHaveURL(/sort=fare$/);
   await expect(
@@ -404,7 +413,7 @@ for (const width of [360, 768, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(`/?${query}`);
     const helper = await openHelper(page);
-    await expect(helper).toBeInViewport();
+    await expect(helper.getByRole("textbox")).toBeInViewport();
     const expand = helper.getByRole("button", {
       name: "Expand Genie",
       exact: true,
@@ -415,7 +424,7 @@ for (const width of [360, 768, 1024]) {
     await expect(textbox).toBeFocused();
     await textbox.fill("Compare these fares");
     await page.keyboard.press("Escape");
-    await expect(helper).not.toBeVisible();
+    await expect(helper).toHaveCount(0);
     await expect(
       page
         .locator("header")

@@ -1,41 +1,27 @@
-import {
-  RecordViewport,
-  recordWindow,
-} from "@dsiem/workbench-ui/record-explorer";
-import { Dialog, Menu } from "@foldkit/ui";
 import { Option, Schema } from "effect";
-import { defineTaggedUnion } from "foldkit/schema";
+import { AsyncResult } from "effect/reactivity";
 import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";
 import { TripSort } from "@dsiem/taxi-contracts/trips";
 import { records, inspection } from "./records";
 import { Notice } from "../../lib/request-state";
 
 export const Sort = TripSort;
-export const SortMenu = Menu.create<typeof Sort.Type>();
-export const TripViewport = RecordViewport;
-export const CommentCountPhase = defineTaggedUnion({
-  Idle: {},
-  Loading: { previousError: Schema.Option(Notice) },
-  Failed: { error: Notice },
+export const VisibleTrips = Schema.Struct({
+  first: Schema.Int,
+  last: Schema.Int,
 });
 const CommentCounts = Schema.Struct({
-  data: TripCommentCounts,
+  data: AsyncResult.Schema({ success: TripCommentCounts, error: Notice }),
   version: Schema.Int,
-  phase: CommentCountPhase,
 });
 export const emptyCommentCounts = (
   version: number,
-): typeof CommentCounts.Type => ({
-  version,
-  data: {},
-  phase: CommentCountPhase.Idle(),
-});
+): typeof CommentCounts.Type => ({ version, data: AsyncResult.initial() });
 export const Model = Schema.Struct({
-  inspectorDialog: Dialog.Model,
+  inspectorFocus: Schema.Literals(["details", "comments"]),
   ...records.Model.fields,
   ...inspection.Model.fields,
-  sortMenu: Menu.Model,
-  viewport: Schema.Option(TripViewport),
+  visible: Schema.Option(VisibleTrips),
   commentCounts: CommentCounts,
 });
 
@@ -43,17 +29,10 @@ export type Model = typeof Model.Type;
 export const previewRows = (preview: Model["preview"]) =>
   preview._tag === "Idle" ? [] : preview.rows;
 
-export const tripWindow = (rowCount: number, selection: Model["viewport"]) =>
-  recordWindow(rowCount, Option.getOrUndefined(selection));
-
 export const init = (): Model => ({
-  inspectorDialog: Dialog.init({
-    id: "trip-details",
-    focusSelector: "#trip-details-dialog-title",
-  }),
+  inspectorFocus: "details",
   ...records.init(),
   ...inspection.init(),
-  sortMenu: Menu.init({ id: "trip-sort-menu" }),
-  viewport: Option.none(),
+  visible: Option.none(),
   commentCounts: emptyCommentCounts(0),
 });

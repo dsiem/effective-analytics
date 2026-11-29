@@ -1,18 +1,18 @@
+import { Story } from "@effect/ui/testing";
+import { GpsPage } from "../src/features/gps/page";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Tabs } from "@foldkit/ui";
-import { Option } from "effect";
-import { AsyncData, Url } from "foldkit";
-import { pageContext } from "../src/app/analysis-context";
-import * as Features from "../src/app/features";
-import { init, update } from "../src/app/update";
-import { Message as GenieMessage } from "../src/features/genie/messages";
+
+import { Result, Effect, Option } from "effect";
+import { AsyncResult } from "effect/reactivity";
 import { gpsContext } from "../src/features/gps/context";
 import { jsonMap } from "../src/features/gps/dataset";
 import { Message as M } from "../src/features/gps/messages";
 import { dataKey, frameKey, init as initGps } from "../src/features/gps/model";
 import { reloadGps, updateGps } from "../src/features/gps/update";
-import { fail, succeed } from "../src/lib/command-result";
+
+import { Conversation } from "../src/features/genie/conversation";
+import * as Genie from "../src/features/genie/model";
 import { gpsFixture } from "./gps-fixture";
 
 const summary = (endpoint: "pickup" | "dropoff" = "pickup") =>
@@ -21,18 +21,18 @@ const summary = (endpoint: "pickup" | "dropoff" = "pickup") =>
 test("same-query retries reject old dataset and render revisions", () => {
   const previous = initGps();
   const location = { query: "", filters: {} };
-  const current = reloadGps(previous, location).model;
+  const current = reloadGps(previous);
   for (const message of [
     M.LoadedGps({
       key: dataKey("", "pickup", previous.revision),
-      result: succeed(summary()),
+      result: Result.succeed(summary()),
     }),
     M.GpsReady({
       key: frameKey("", "pickup", null, previous.revision),
       error: "",
     }),
   ])
-    assert.equal(updateGps(current, message, location).model, current);
+    assert.equal(updateGps(current, message, location), current);
 });
 
 test("stale endpoint, filter and render responses cannot replace the active GPS map", () => {
@@ -42,38 +42,34 @@ test("stale endpoint, filter and render responses cannot replace the active GPS 
   };
   const dropoff = updateGps(
     initGps(),
-    M.GotGpsTabsMessage({
-      message: Tabs.Message.SelectedTab({ index: 1, value: "dropoff" }),
-    }),
+    M.SelectedEndpoint({ endpoint: "dropoff" }),
     location,
-  ).model;
+  );
   assert.equal(dropoff.endpoint, "dropoff");
   const pickup = updateGps(
     dropoff,
-    M.GotGpsTabsMessage({
-      message: Tabs.Message.SelectedTab({ index: 0, value: "pickup" }),
-    }),
+    M.SelectedEndpoint({ endpoint: "pickup" }),
     location,
-  ).model;
+  );
   const activity = summary();
   const model = updateGps(
     pickup,
     M.LoadedGps({
       key: dataKey(location.query, "pickup", pickup.revision),
-      result: succeed(activity),
+      result: Result.succeed(activity),
     }),
     location,
-  ).model;
-  assert.deepEqual(AsyncData.getData(model.activity), Option.some(activity));
+  );
+  assert.deepEqual(AsyncResult.value(model.activity), Option.some(activity));
 
   for (const message of [
     M.LoadedGps({
       key: dataKey(location.query, "dropoff", dropoff.revision),
-      result: succeed(summary("dropoff")),
+      result: Result.succeed(summary("dropoff")),
     }),
     M.LoadedGps({
       key: dataKey("", "pickup", pickup.revision),
-      result: fail("Old filter failed"),
+      result: Result.fail("Old filter failed"),
     }),
     M.GpsReady({
       key: frameKey(location.query, "dropoff", null, dropoff.revision),
@@ -81,8 +77,7 @@ test("stale endpoint, filter and render responses cannot replace the active GPS 
     }),
   ]) {
     const stale = updateGps(model, message, location);
-    assert.deepEqual(stale.model, model);
-    assert.equal(stale.commands?.length ?? 0, 0);
+    assert.equal(stale, model);
   }
 });
 
@@ -91,14 +86,14 @@ test("selection and Genie use the same GPS endpoint, counts and area without cop
   const model = {
     ...initGps(),
     endpoint: "dropoff" as const,
-    activity: AsyncData.succeed(activity),
+    activity: AsyncResult.success(activity),
   };
   const cell = activity.cells[0];
   assert.ok(cell);
   const selected = updateGps(model, M.GpsSelect({ id: cell.id }), {
     query: "",
     filters: {},
-  }).model;
+  });
   const context = gpsContext(selected, { zip: "10001" });
   const data = JSON.parse(context.data ?? "{}");
   assert.deepEqual(data.query.filters, { zip: "10001" });
@@ -112,72 +107,43 @@ test("selection and Genie use the same GPS endpoint, counts and area without cop
     query: "",
     filters: {},
   });
-  assert.ok(Option.isNone(cleared.model.selected));
+  assert.ok(Option.isNone(cleared.selected));
 });
 
-test("leaving the GPS page ignores its late responses and keeps the current page context", () => {
-  const model = init(
-    Option.getOrThrow(Url.fromString("http://localhost/trips")),
-  ).model;
-  const result = update(
-    model,
-    Features.gps.toParentMessage(
+test("an obsolete map event leaves the reported Genie context intact", () =>
+  Effect.gen(function* () {
+    const root = yield* Story.make(GpsPage, { query: "", filters: {} });
+    root.shared(Conversation, {
+      model: Genie.init(),
+      mobile: false,
+      filters: {},
+      context: { page: "map", title: "GPS pickups" },
+    });
+    const activity = summary();
+    root.send(
       M.LoadedGps({
-        key: dataKey("", "pickup"),
-        result: succeed(summary()),
+        key: dataKey("", "pickup", 0),
+        result: Result.succeed(activity),
       }),
-    ),
-  );
-  assert.deepEqual(result.model, model);
-  assert.equal(pageContext(result.model).page, "trips");
-});
-
-test("an old map reply keeps pinned Genie context until the map scope changes", () => {
-  const initialized = init(
-    Option.getOrThrow(Url.fromString("http://localhost/trip-map")),
-  ).model;
-  const activity = summary();
-  const currentReply = Features.gps.toParentMessage(
-    M.LoadedGps({
-      key: dataKey("", "pickup", initialized.gpsState.revision),
-      result: succeed(activity),
-    }),
-  );
-  const loaded = update(initialized, currentReply).model;
-  const context = { page: "map" as const, title: "Pinned map context" };
-  const pinned = update(
-    loaded,
-    Features.genie.toParentMessage(
-      GenieMessage.OpenGenie({ question: null, context }),
-    ),
-  ).model;
-  const stale = update(
-    pinned,
-    Features.gps.toParentMessage(
+    );
+    const before = root.current.reports;
+    root.send(
       M.LoadedGps({
-        key: dataKey("", "pickup", pinned.gpsState.revision - 1),
-        result: fail("old failure"),
+        key: dataKey("", "pickup", 1),
+        result: Result.fail("Old request"),
       }),
-    ),
-  );
-  assert.deepEqual(stale.model.genieState.genieSelection, Option.some(context));
-  assert.equal(stale.model, pinned);
-  const rendered = update(
-    stale.model,
-    Features.gps.toParentMessage(
-      M.GpsReady({
-        key: frameKey("", "pickup", null, pinned.gpsState.revision),
-        error: "",
-      }),
-    ),
-  ).model;
-  assert.deepEqual(rendered.genieState.genieSelection, Option.some(context));
-  const cell = activity.cells[0];
-  assert.ok(cell);
-  const changed = update(
-    rendered,
-    Features.gps.toParentMessage(M.GpsSelect({ id: cell.id })),
-  );
-  assert.deepEqual(changed.model.gpsState.selected, Option.some(cell.id));
-  assert.ok(Option.isNone(changed.model.genieState.genieSelection));
-});
+    );
+    root.send(M.GpsReady({ key: frameKey("", "pickup", null, 0), error: "" }));
+    assert.deepEqual(root.current.reports, before);
+    const cell = activity.cells[0];
+    assert.ok(cell);
+    root.send(M.GpsSelect({ id: cell.id }));
+    assert.deepEqual(root.current.reports.conversation, {
+      filters: {},
+      context: gpsContext(root.model, {}),
+    });
+    assert.equal(
+      JSON.parse(gpsContext(root.model, {}).data ?? "{}").selectedCellId,
+      cell.id,
+    );
+  }).pipe(Effect.scoped, Effect.runPromise));

@@ -16,14 +16,14 @@ const mapData = ({
   endpoint = "pickup",
   revision = 0,
   selected = null,
-  activityTag = "Loading",
+  waiting = true,
 }: Partial<MapData> = {}): MapData => ({
   query,
   filters,
   endpoint,
   revision,
   selected,
-  activityTag,
+  waiting,
   key: frameKey(query, endpoint, selected, revision),
 });
 
@@ -101,11 +101,11 @@ test("GPS loads only on query changes and ignores late results after switching o
 
       yield* SubscriptionRef.set(
         inputs,
-        mapData({ ...dropoff, activityTag: "Success" }),
+        mapData({ ...dropoff, waiting: false }),
       );
       yield* SubscriptionRef.set(
         inputs,
-        mapData({ ...dropoff, revision: 2, activityTag: "Refreshing" }),
+        mapData({ ...dropoff, revision: 2, waiting: true }),
       );
       const pending = yield* Queue.take(requests);
       yield* stop;

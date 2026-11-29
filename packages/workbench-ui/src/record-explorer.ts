@@ -1,24 +1,17 @@
+import { Html } from "@effect/ui/html";
+import { Component } from "@effect/ui";
+import type { WorkflowCommand } from "./workflow-command.js";
 import { Effect, Option, Schema } from "effect";
-import { Runtime, type Update } from "foldkit";
-import { defineMessageUnion } from "foldkit/message";
-import type { Html } from "foldkit/html";
+import { AsyncResult } from "effect/reactivity";
+import type { Transition as Change } from "./transition.js";
+import { UiSchema } from "@effect/ui";
 import { type Child, type H, card, panelHeader } from "./primitives.js";
 import { recordGrid } from "./record-grid.js";
-import {
-  RecordViewport,
-  recordViewportMount,
-  recordWindow,
-} from "./record-viewport.js";
 import { recordInspector } from "./record-inspector.js";
 import { recordList } from "./record-list.js";
 import type { TableColumn } from "./report.js";
 export { recordList, type RecordPage } from "./record-list.js";
 export { recordInspector } from "./record-inspector.js";
-export {
-  RecordViewport,
-  recordViewportMount,
-  recordWindow,
-} from "./record-viewport.js";
 export { recordGrid } from "./record-grid.js";
 
 const Note = Schema.Struct({
@@ -32,33 +25,32 @@ export function commentList<M>(
   rows: readonly (typeof Note.Type)[],
   anonymous = "Workspace viewer",
 ) {
-  return h.ol(
-    [h.AriaLabel("Record comments"), h.Class("space-y-3")],
-    rows.map((comment) =>
-      h.li(
-        [h.Key(comment.id), h.Class("rounded-lg border p-3")],
-        [
-          h.div(
-            [h.Class("flex flex-wrap justify-between gap-1 text-xs mb-2")],
-            [
-              h.span(
-                [h.Class("font-medium")],
-                [comment.author?.name ?? anonymous],
+  return h.ol
+    .attr("aria-label", "Record comments")
+    .class("space-y-3")
+    .children(
+      rows.map((comment) =>
+        h.li
+          .key(comment.id)
+          .class("rounded-lg border p-3")
+          .children(
+            h.div
+              .class("flex flex-wrap justify-between gap-1 text-xs mb-2")
+              .children(
+                h.span
+                  .class("font-medium")
+                  .children(comment.author?.name ?? anonymous),
+                h.time
+                  .attr("datetime", comment.created_at)
+                  .class("muted")
+                  .children(new Date(comment.created_at).toLocaleString()),
               ),
-              h.time(
-                [h.Datetime(comment.created_at), h.Class("muted")],
-                [new Date(comment.created_at).toLocaleString()],
-              ),
-            ],
+            h.p
+              .class("whitespace-pre-wrap break-words text-sm leading-5")
+              .children(comment.body),
           ),
-          h.p(
-            [h.Class("whitespace-pre-wrap break-words text-sm leading-5")],
-            [comment.body],
-          ),
-        ],
       ),
-    ),
-  );
+    );
 }
 const Notes = Schema.Struct({
   rows: Schema.Array(Note),
@@ -79,6 +71,7 @@ export interface RecordExplorerOptions<
   Detail extends object,
   Sort extends string,
 > {
+  readonly name: string;
   readonly row: Schema.Codec<Row>;
   readonly detail: Schema.Codec<Detail>;
   readonly sort?: Schema.Codec<Sort>;
@@ -87,16 +80,10 @@ export interface RecordExplorerOptions<
   readonly key: (row: Row) => string;
   readonly caption: string;
   readonly fixedRowHeight?: number;
-  readonly columns: readonly (
-    | TableColumn<Row>
-    | {
-        readonly header: string;
-        readonly value: (row: Row) => Child;
-      }
-  )[];
-  readonly heading?: <M>(h: H<M>) => readonly Html[];
+  readonly columns: readonly TableColumn<Row>[];
+  readonly heading?: <M>(h: H<M>) => readonly Child<M>[];
   readonly inspectLabel?: (row: Row) => string;
-  readonly inspector: <M>(h: H<M>, detail: Detail) => readonly Html[];
+  readonly inspector: <M>(h: H<M>, detail: Detail) => readonly Child<M>[];
   readonly load: (sort: Sort) => Result<readonly Row[]>;
   readonly inspect: (row: Row) => Result<Detail>;
   readonly comments?: CommentSource<Row>;
@@ -125,6 +112,7 @@ export function createRecordExplorer<
     load: options.load,
   });
   const inspection = recordInspector({
+    name: options.name,
     row: options.row,
     detail: options.detail,
     error: Schema.String,
@@ -134,46 +122,39 @@ export function createRecordExplorer<
       ? { comments: { ...options.comments, note: Note, cursor: Schema.String } }
       : {}),
   });
-  const columns = options.columns.map((column) =>
-    "cell" in column ? column : { header: column.header, cell: column.value },
-  );
-  const M = defineMessageUnion({
+  const { columns } = options;
+  const M = UiSchema.TaggedEnum({
     ...list.messageFields,
     ...inspection.messageFields,
     Sort: { sort: sortCodec },
     RetryList: {},
-    LoadNotes: {},
-    Scrolled: { generation: Schema.Int, viewport: RecordViewport },
+    MoreComments: {},
+    RetryComments: {},
+    RetryDetail: {},
   });
   const Model = Schema.Struct({
     ...list.Model.fields,
     ...inspection.Model.fields,
     sort: sortCodec,
-    viewport: Schema.NullOr(RecordViewport),
   });
   type Model = typeof Model.Type;
   type Message = typeof M.Type;
   const load = (model: Model, sort: Sort) =>
-    list.load<Model>(
-      { ...model, inspector: Option.none(), sort, viewport: null },
-      sort,
-    );
-  function update(model: Model, msg: Message): Update.Return<Model, Message> {
+    list.load<Model>({ ...model, selectedRow: Option.none(), sort }, sort);
+  function update(
+    model: Model,
+    msg: Exclude<
+      Message,
+      { _tag: "MoreComments" | "RetryDetail" | "RetryComments" }
+    >,
+  ): Change<Model, Message, WorkflowCommand<"PostComment">> {
     switch (msg._tag) {
-      case "Scrolled":
-        return {
-          model:
-            msg.generation === model.loadGeneration
-              ? { ...model, viewport: msg.viewport }
-              : model,
-        };
       case "Sort":
         return Option.isSome(model.postingId)
           ? { model }
           : load(model, msg.sort);
       case "RetryList":
         return load(model, model.sort);
-      case "Listed":
       case "RecordBatch":
       case "RecordsFinished":
         return { model: list.update(model, msg) };
@@ -183,255 +164,225 @@ export function createRecordExplorer<
         if (Option.isSome(model.postingId)) return { model };
         break;
     }
-    const message =
-      msg._tag === "LoadNotes"
-        ? M.LoadComments({
-            more: Option.exists(model.inspector, ({ comments }) =>
-              Option.exists(comments.data, (page) => page.nextCursor !== null),
-            ),
-          })
-        : msg;
-    const changed = inspection.update(model, message);
+    const changed = inspection.update(model, msg);
     return { model: changed.model, commands: changed.commands ?? [] };
   }
-  function view(model: Model, h: H<Message>) {
-    const action = (
-      text: string,
-      message: Message,
-      disabled = false,
-      tabbable = true,
-    ) =>
-      h.button(
-        [
-          h.Type("button"),
-          h.Disabled(disabled),
-          h.Tabindex(tabbable ? 0 : -1),
-          h.OnClick(message),
-        ],
-        [text],
-      );
-    const status = (text: string) => h.p([h.Role("status")], [text]);
-    const alert = (text: string) => h.p([h.Role("alert")], [text]);
-    const inspector = Option.getOrUndefined(model.inspector);
-    const selected = inspector?.row;
+  type Reads = {
+    detail: Parameters<typeof inspection.snapshot>[1];
+    comments: Parameters<typeof inspection.commentRows>[2];
+  };
+  function view(model: Model, h: H<Message>, reads: Reads) {
+    const action = (text: string, message: Message, disabled = false) =>
+      h.button
+        .attr("type", "button")
+        .attr("tabindex", "0")
+        .disabled(disabled)
+        .on("click", message)
+        .children(text);
+    const status = (text: string) => h.p.attr("role", "status").children(text);
+    const alert = (text: string) => h.p.attr("role", "alert").children(text);
+    const selected = Option.getOrUndefined(model.selectedRow);
     const draft =
       selected && Object.hasOwn(model.commentDrafts, options.key(selected))
         ? model.commentDrafts[options.key(selected)]
         : undefined;
     const posting = Option.isSome(model.postingId);
-    const notes = inspector && Option.getOrUndefined(inspector.comments.data);
-    const reading = inspector && Option.isSome(inspector.comments.read);
+    const page = Option.getOrUndefined(AsyncResult.value(reads.comments));
+    const notes = selected
+      ? inspection.commentRows(model, selected, reads.comments)
+      : [];
+    const reading = reads.comments.waiting || page?.more._tag === "Loading";
     const comments = options.comments;
     const readError =
-      inspector && Option.getOrUndefined(inspector.comments.error);
+      page?.more._tag === "Failed"
+        ? page.more.error
+        : Option.getOrUndefined(AsyncResult.error(reads.comments));
     const postError = Option.getOrUndefined(model.postError);
-    const sort = h.label(
-      [],
-      [
-        "Sort by ",
-        h.select(
-          [
-            h.AriaLabel("Sort records"),
-            h.Value(model.sort),
-            h.Disabled(posting),
-            h.OnChange((value) => M.Sort({ sort: decodeSort(value) })),
-          ],
+    const sort = h.label.children(
+      "Sort by ",
+      h.select
+        .attr("aria-label", "Sort records")
+        .value(model.sort)
+        .disabled(posting)
+        .on("change", ({ value }) => M.Sort({ sort: decodeSort(value) }))
+        .children(
           options.sorts.map((value) =>
-            h.option([h.Value(value)], [options.sortLabel?.(value) ?? value]),
+            h.option
+              .attr("value", value)
+              .children(options.sortLabel?.(value) ?? value),
           ),
         ),
-      ],
     );
     const records = model.preview;
-    const details = inspector?.details;
-    return h.main(
-      [h.Class("record-explorer")],
-      [
-        ...(options.heading?.(h) ?? []),
-        card(h, [
-          panelHeader(h, {
-            title: options.caption,
-            actions: options.sorts.length > 1 ? [sort] : [],
-          }),
-          ...(records._tag === "Ready"
-            ? records.rows.length
-              ? [
-                  recordGrid(h, records.rows, {
-                    caption: options.caption,
-                    headers: [
-                      ...columns.map((column) => column.header),
-                      "Inspect",
-                    ],
-                    region: [
-                      h.Key(`records-${model.loadGeneration}`),
-                      ...(fixedRowHeight === undefined
-                        ? []
-                        : [
-                            h.DataAttribute("fixed-rows", ""),
-                            h.OnMount(
-                              recordViewportMount(
-                                model.loadGeneration,
-                                M.Scrolled,
-                                fixedRowHeight,
-                              ),
-                            ),
-                          ]),
-                      h.Role("region"),
-                      h.AriaLabel(options.caption),
-                      h.Tabindex(0),
-                    ],
-                    ...(fixedRowHeight === undefined
-                      ? {}
-                      : {
-                          window: recordWindow(
-                            records.rows.length,
-                            model.viewport ?? undefined,
-                            fixedRowHeight,
-                          ),
-                        }),
-                    key: options.key,
-                    cells: (row, tabbable) => {
-                      const cells = [
-                        ...columns.map((column) => column.cell(row)),
-                        action(
-                          inspectLabel(row),
-                          M.Inspect({ row }),
-                          posting,
-                          tabbable,
-                        ),
-                      ];
-                      return fixedRowHeight === undefined
-                        ? cells
-                        : cells.map((cell) =>
-                            h.div(
-                              [
-                                h.Class("record-fixed-cell"),
-                                h.Style({ height: `${fixedRowHeight}px` }),
-                              ],
-                              [cell],
-                            ),
-                          );
-                    },
-                  }),
-                ]
-              : [status("No matching records.")]
-            : records._tag === "Failed"
-              ? [
-                  alert(records.error),
-                  action("Retry loading records", M.RetryList()),
-                ]
-              : [status("Loading records…")]),
-        ]),
-        ...(selected && inspector && details
-          ? [
-              h.section(
-                [
-                  h.Class("record-inspector card"),
-                  h.AriaLabel(inspectLabel(selected)),
-                ],
-                [
-                  panelHeader(h, {
-                    title: inspectLabel(selected),
-                    actions: [action("Close details", M.Close(), posting)],
-                  }),
-                  ...(details._tag === "Success"
-                    ? options.inspector(h, details.data)
-                    : details._tag === "Failure"
-                      ? [
-                          alert(details.error),
-                          action("Retry loading details", M.RetryDetail()),
-                        ]
-                      : [status("Loading details…")]),
-                  ...(comments
+    const details = reads.detail;
+    return h.main.class("record-explorer").children(
+      ...(options.heading?.(h) ?? []),
+      card(h, [
+        panelHeader(h, {
+          title: options.caption,
+          actions: options.sorts.length > 1 ? [sort] : [],
+        }),
+        ...(records._tag === "Ready"
+          ? records.rows.length
+            ? [
+                recordGrid(h, records.rows, {
+                  caption: options.caption,
+                  headers: [
+                    ...columns.map((column) => column.header),
+                    "Inspect",
+                  ],
+                  region: (div) =>
+                    div
+                      .attr("role", "region")
+                      .attr("aria-label", options.caption)
+                      .attr(
+                        "data-fixed-rows",
+                        fixedRowHeight === undefined ? undefined : "",
+                      ),
+                  ...(fixedRowHeight === undefined
+                    ? {}
+                    : {
+                        virtual: {
+                          dataset: String(model.loadGeneration),
+                          itemSize: fixedRowHeight,
+                          measure: false,
+                        },
+                      }),
+                  key: options.key,
+                  cells: (row) => {
+                    const cells = [
+                      ...columns.map((column) => column.cell(row)),
+                      action(inspectLabel(row), M.Inspect({ row }), posting),
+                    ];
+                    return fixedRowHeight === undefined
+                      ? cells
+                      : cells.map((cell) =>
+                          h.div
+                            .class("record-fixed-cell")
+                            .style({ height: `${fixedRowHeight}px` })
+                            .children(cell),
+                        );
+                  },
+                }),
+              ]
+            : [status("No matching records.")]
+          : records._tag === "Failed"
+            ? [
+                alert(records.error),
+                action("Retry loading records", M.RetryList()),
+              ]
+            : [status("Loading records…")]),
+      ]),
+      ...(selected
+        ? [
+            h.section
+              .class("record-inspector card")
+              .attr("aria-label", inspectLabel(selected))
+              .children(
+                panelHeader(h, {
+                  title: inspectLabel(selected),
+                  actions: [action("Close details", M.Close(), posting)],
+                }),
+                ...(details._tag === "Success"
+                  ? options.inspector(h, details.value)
+                  : details._tag === "Failure"
                     ? [
-                        h.h3([], ["Comments"]),
-                        commentList(h, notes?.rows ?? []),
-                        ...(reading
-                          ? [status("Loading comments…")]
-                          : readError
-                            ? [
-                                alert(readError),
-                                action("Retry loading comments", M.LoadNotes()),
-                              ]
-                            : notes?.nextCursor
-                              ? [action("Load older comments", M.LoadNotes())]
-                              : (notes?.rows ?? []).length
-                                ? []
-                                : [h.p([], ["No comments yet."])]),
-                        h.form(
-                          [h.OnSubmit(M.Post())],
-                          [
-                            h.label(
-                              [],
-                              [
-                                "Add a comment",
-                                h.textarea([
-                                  h.Value(draft?.body ?? ""),
-                                  h.OnInput((body) => M.Edit({ body })),
-                                  h.Maxlength(4000),
-                                  h.Disabled(posting),
-                                ]),
-                              ],
-                            ),
-                            ...(!posting && postError
-                              ? [alert(postError)]
-                              : []),
-                            h.button(
-                              [
-                                h.Type("submit"),
-                                h.Disabled(
-                                  posting || !(draft?.body ?? "").trim(),
-                                ),
-                              ],
-                              [posting ? "Posting…" : "Post comment"],
-                            ),
-                          ],
+                        alert(
+                          Option.getOrElse(
+                            AsyncResult.error(details),
+                            () => "Unable to load details.",
+                          ),
                         ),
+                        action("Retry loading details", M.RetryDetail()),
                       ]
-                    : []),
-                ],
+                    : [status("Loading details…")]),
+                ...(comments
+                  ? [
+                      h.h3.children("Comments"),
+                      commentList(h, notes),
+                      ...(reading
+                        ? [status("Loading comments…")]
+                        : readError
+                          ? [
+                              alert(readError),
+                              action(
+                                "Retry loading comments",
+                                page?.more._tag === "Failed"
+                                  ? M.MoreComments()
+                                  : M.RetryComments(),
+                              ),
+                            ]
+                          : page?.more._tag === "Available"
+                            ? [action("Load older comments", M.MoreComments())]
+                            : notes.length
+                              ? []
+                              : [h.p.children("No comments yet.")]),
+                      h.form
+                        .on(
+                          "submit",
+                          M.Post({
+                            row: inspection.snapshot(selected, details),
+                          }),
+                          { preventDefault: true },
+                        )
+                        .children(
+                          h.label.children(
+                            "Add a comment",
+                            h.textarea
+                              .value(draft?.body ?? "")
+                              .on("input", ({ value: body }) =>
+                                M.Edit({ body }),
+                              )
+                              .attr("maxlength", "4000")
+                              .disabled(posting),
+                          ),
+                          ...(!posting && postError ? [alert(postError)] : []),
+                          h.button
+                            .attr("type", "submit")
+                            .disabled(posting || !(draft?.body ?? "").trim())
+                            .children(posting ? "Posting…" : "Post comment"),
+                        ),
+                    ]
+                  : []),
               ),
-            ]
-          : []),
-      ],
+          ]
+        : []),
     );
   }
 
-  return {
-    Model,
-    Message: M,
-    init: () =>
-      load(
-        {
-          ...list.init(),
-          ...inspection.init(),
-          viewport: null,
-          sort: options.sorts[0],
-        },
-        options.sorts[0],
-      ),
-    update,
-    view,
-  };
-}
-
-export function mountRecordExplorer<
-  Row extends object,
-  Detail extends object,
-  Sort extends string,
->({
-  container,
-  ...options
-}: RecordExplorerOptions<Row, Detail, Sort> & {
-  readonly container: HTMLElement | null;
-}) {
-  const feature = createRecordExplorer(options);
-  return Runtime.run(
-    Runtime.makeElement<typeof feature.Model.Type, typeof feature.Message.Type>(
-      {
-        container,
-        ...feature,
+  return Html.component({
+    name: "RecordExplorer",
+    restore: false,
+    model: Model,
+    message: M,
+    queries: inspection.queries,
+  })
+    .make({
+      init: () =>
+        load(
+          {
+            ...list.init(),
+            ...inspection.init(),
+            sort: options.sorts[0],
+          },
+          options.sorts[0],
+        ).model,
+      update: ($, msg) => {
+        if (msg._tag === "MoreComments") return $.loadMore("comments");
+        if (msg._tag === "RetryDetail" || msg._tag === "RetryComments") {
+          const command =
+            msg._tag === "RetryDetail"
+              ? inspection.refreshDetail
+              : inspection.refreshComments;
+          return Option.isSome($.model.selectedRow)
+            ? $.run(command.make({ row: $.model.selectedRow.value }))
+            : $.model;
+        }
+        const result = update($.model, msg);
+        return $.set(result.model).run(...(result.commands ?? []));
       },
-    ),
-  );
+      subscriptions: ({ model }) => list.subscriptions(model),
+      view: (h, model) => view(model, h, h.queries),
+    })
+    .pipe(Component.provide(inspection.layer));
 }

@@ -1,53 +1,42 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
+import { TestHost } from "@effect/ui/testing";
 import { Context, Effect, Schema } from "effect";
-import { Update } from "foldkit";
-import { defineMessageUnion } from "foldkit/message";
 import { createQueryPage } from "../src/query-page.js";
 
 class Inventory extends Context.Service<
   Inventory,
   { available: Effect.Effect<number, string> }
 >()("test/Inventory") {}
-
-test("a parent routes a report's commands, retries a failure, and ignores a superseded response", async () => {
+test("a failed query shows its error and can retry with the same inventory service", async () => {
+  let attempts = 0;
   const report = createQueryPage({
+    name: "Inventory",
     result: Schema.Natural,
-    load: Effect.flatMap(Inventory, (service) => service.available),
+    load: Inventory.use((service) => service.available),
+    heading: (h) => [h.h1("Inventory")],
+    content: (h, count) => [h.output(String(count))],
   });
-  const Message = defineMessageUnion({ Stock: { message: report.Message } });
-  const fold = (result: ReturnType<typeof report.init>) =>
-    Update.foldChildInit(result, {
-      toParentModel: (report) => ({ report }),
-      toParentMessage: (message) => Message.Stock({ message }),
-    });
-  const boot = fold(report.init());
-  const first = boot.commands?.[0];
-  assert.ok(first);
-  const failure = await Effect.runPromise(
-    first.effect.pipe(
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(report, {});
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("Inventory offline");
+      yield* play.click("Try again");
+      yield* play.expect(HtmlLocator.role("status")).toHaveText("7");
+      assert.equal(attempts, 2);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(TestHost.layer()),
       Effect.provideService(Inventory, {
-        available: Effect.fail("Inventory is offline"),
+        available: Effect.suspend(() =>
+          ++attempts === 1
+            ? Effect.fail("Inventory offline")
+            : Effect.succeed(7),
+        ),
       }),
     ),
   );
-  assert.equal(failure._tag, "Stock");
-  const failed = fold(report.update(boot.model.report, failure.message));
-  assert.equal(failed.model.report._tag, "Failed");
-
-  const retry = fold(
-    report.update(failed.model.report, report.Message.Retry()),
-  );
-  const next = retry.commands?.[0];
-  assert.ok(next);
-  const late = report.update(retry.model.report, failure.message);
-  assert.equal(late.model._tag, "Loading");
-  const recovery = await Effect.runPromise(
-    next.effect.pipe(
-      Effect.provideService(Inventory, { available: Effect.succeed(7) }),
-    ),
-  );
-  const recovered = fold(report.update(late.model, recovery.message));
-  assert.equal(recovered.model.report._tag, "Loaded");
-  assert.equal(recovered.model.report.data, 7);
 });

@@ -1,8 +1,8 @@
+import type { ApiClient } from "../../lib/api-client";
 import { Effect, Queue, Schema, Stream, SubscriptionRef } from "effect";
-import { Command, Mount } from "foldkit";
+import { Mount } from "@effect/ui";
 import { GpsEndpoint } from "@dsiem/taxi-contracts/map-dataset";
 import { Filters } from "@dsiem/taxi-contracts/filters";
-import { ApiClient } from "../../lib/api-client";
 import { Message as M } from "./messages";
 
 export const gpsHostId = "gps-density-map";
@@ -12,14 +12,7 @@ const MapData = Schema.Struct({
   endpoint: GpsEndpoint,
   revision: Schema.Int,
   key: Schema.String,
-  activityTag: Schema.Literals([
-    "Idle",
-    "Loading",
-    "Refreshing",
-    "Failure",
-    "Stale",
-    "Success",
-  ]),
+  waiting: Schema.Boolean,
   selected: Schema.NullOr(Schema.String),
 });
 export type MapData = typeof MapData.Type;
@@ -27,58 +20,30 @@ export type MapEvent =
   | ReturnType<typeof M.LoadedGps>
   | ReturnType<typeof M.GpsReady>
   | ReturnType<typeof M.GpsSelect>;
-const inputsByHost = new WeakMap<
-  Element,
-  SubscriptionRef.SubscriptionRef<MapData>
->();
-export const RefreshGps = Command.define("RefreshGps", {
-  args: MapData.fields,
-  messages: [M.CompletedRefreshGps],
-  execute: (data) =>
-    Effect.gen(function* () {
-      const host = document.getElementById(gpsHostId);
-      const inputs = host && inputsByHost.get(host);
-      if (inputs) yield* SubscriptionRef.set(inputs, data);
-      return M.CompletedRefreshGps();
-    }),
-});
-export const GpsMount = Mount.defineStream("GpsMap", {
-  args: MapData.fields,
-  messages: [M.LoadedGps, M.GpsReady, M.GpsSelect],
-  execute: ({ element, viewStateChanges, ...initial }) =>
-    Stream.callback<MapEvent>((queue) =>
+export const GpsMount = Mount.makeStream(
+  "GpsMap",
+  { args: MapData.fields },
+  (element: HTMLElement, initial, changes) =>
+    Stream.callback<MapEvent, never, ApiClient>((queue) =>
       Effect.gen(function* () {
         const inputs = yield* SubscriptionRef.make<MapData>(initial);
-        yield* Effect.acquireRelease(
-          Effect.sync(() => inputsByHost.set(element, inputs)),
-          () => Effect.sync(() => inputsByHost.delete(element)),
-        );
+        yield* Stream.runForEach(changes, (data) =>
+          SubscriptionRef.set(inputs, data),
+        ).pipe(Effect.forkScoped);
         yield* Effect.gen(function* () {
-          if (!(element instanceof HTMLElement))
-            return yield* Effect.fail(
-              "GPS map container unavailable. Try again.",
-            );
           const renderer = yield* Effect.tryPromise({
             try: () => import("./renderer"),
             catch: () => "Unable to load the GPS map. Try again.",
           });
-          yield* renderer
-            .mountGpsMap(element, inputs, viewStateChanges, queue)
-            .pipe(Effect.provide(ApiClient.layer));
+          yield* renderer.mountGpsMap(element, inputs, queue);
         }).pipe(
           Effect.catch((error) =>
             Effect.gen(function* () {
               const latest = yield* SubscriptionRef.get(inputs);
-              Queue.offerUnsafe(
-                queue,
-                M.GpsReady({
-                  key: latest.key,
-                  error,
-                }),
-              );
+              Queue.offerUnsafe(queue, M.GpsReady({ key: latest.key, error }));
             }),
           ),
         );
       }),
     ),
-});
+);

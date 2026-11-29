@@ -1,15 +1,19 @@
-import { Completion } from "../../lib/command-result";
+import { AnalysisRequest } from "../../domain/explore-events";
 import { Notice } from "../../lib/request-state";
-import { Tabs } from "@foldkit/ui";
 import { Schema } from "effect";
-import { defineMessageUnion } from "foldkit/message";
-import { MapCellSummary, MapSummary } from "@dsiem/taxi-contracts/map-dataset";
-export const messages = {
-  GotGpsTabsMessage: { message: Tabs.Message },
-  CompletedRefreshGps: {},
+import { UiSchema } from "@effect/ui";
+import {
+  GpsEndpoint,
+  MapCellSummary,
+  MapSummary,
+} from "@dsiem/taxi-contracts/map-dataset";
+export const Message = UiSchema.TaggedEnum({
+  RequestedAnalysis: AnalysisRequest,
+  ClickedRetry: {},
+  SelectedEndpoint: { endpoint: GpsEndpoint },
   LoadedGps: {
     key: Schema.String,
-    result: Completion(MapSummary),
+    result: Schema.Result(MapSummary, Notice),
   },
   GpsReady: {
     key: Schema.String,
@@ -17,6 +21,5 @@ export const messages = {
     selectedCell: Schema.optionalKey(Schema.NullOr(MapCellSummary)),
   },
   GpsSelect: { id: Schema.NullOr(Schema.String) },
-};
-export const Message = defineMessageUnion(messages);
+});
 export type Message = typeof Message.Type;

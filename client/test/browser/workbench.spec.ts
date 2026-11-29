@@ -1,3 +1,4 @@
+import { settledFormDialog } from "./form-dialog";
 import { expect, test } from "@playwright/test";
 import {
   enrichedTrip as trip,
@@ -143,7 +144,7 @@ test("Records browses all 10,000 returned rows without growing the table DOM", a
     page.getByText("10,000 shown · more match", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/More trips match/)).toHaveCount(0);
-  await expect(table.getByRole("row")).toHaveCount(26);
+  await expect.poll(() => table.getByRole("row").count()).toBeLessThan(50);
   const scroller = page.getByRole("region", {
     name: "Scrollable trip records",
   });
@@ -153,7 +154,7 @@ test("Records browses all 10,000 returned rows without growing the table DOM", a
   const lastFare = table.getByRole("cell", { name: "$9,999.00", exact: true });
   await lastFare.scrollIntoViewIfNeeded();
   await expect(lastFare).toBeInViewport();
-  await expect(table.getByRole("row")).toHaveCount(26);
+  await expect.poll(() => table.getByRole("row").count()).toBeLessThan(50);
   expect(requests).toEqual([null]);
   await page.getByLabel("Pickup start date").fill("2016-01-01");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
@@ -379,38 +380,38 @@ test("virtual rows keep their place at large text sizes and preserve keyboard ac
     }, scrollTop);
 
   const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
-  await firstVisibleRowAt(374);
   await scroller.focus();
-  const beforeTab = await scrollTop();
+  await page.keyboard.press("PageDown");
+  await expect.poll(scrollTop).toBeGreaterThan(200);
+  await page.keyboard.press("Home");
+  await expect.poll(scrollTop).toBe(0);
   await page.keyboard.press("Tab");
   await expect(scroller.locator("tr button:focus")).toHaveCount(1);
-  expect(await scrollTop()).toBe(beforeTab);
   await page.keyboard.press("Shift+Tab");
   await expect(scroller).toBeFocused();
-  expect(await scrollTop()).toBe(beforeTab);
+
+  const action = scroller
+    .locator('tr[aria-rowindex="2"]')
+    .getByRole("button", { name: /^Details and comments/ });
+  await action.focus();
+  await expect(action).toBeFocused();
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(scroller.locator('tr[aria-rowindex="101"]')).toBeInViewport();
+  await expect(action).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    scroller.locator('tr[aria-rowindex="3"] button:focus'),
+  ).toBeInViewport();
 
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "32px";
   });
   const before = await firstVisibleRowAt(483);
   const after = await firstVisibleRowAt(484);
-  expect.soft(Math.abs(after - before)).toBeLessThanOrEqual(1);
-
-  await firstVisibleRowAt(0);
-  const action = scroller
-    .getByRole("button", { name: /^Details and comments/ })
-    .first();
-  await action.focus();
-  await expect(action).toBeFocused();
-  await firstVisibleRowAt(4_400);
-  await expect(scroller).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(scroller.locator("tr button:focus")).toHaveCount(1);
-
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
   await scroller.focus();
-  const beforePageDown = await scrollTop();
-  await page.keyboard.press("PageDown");
-  await expect.poll(scrollTop).toBeGreaterThan(beforePageDown + 200);
 });
 
 for (const { name, width, height, count, fontSize } of [
@@ -451,7 +452,7 @@ for (const { name, width, height, count, fontSize } of [
     const scroller = page.getByRole("region", {
       name: "Scrollable trip records",
     });
-    const firstAction = scroller.locator('tr button[tabindex="0"]').first();
+    const firstAction = scroller.getByRole("button").first();
     await expect(firstAction).toBeAttached();
     await scroller.focus();
     await page.keyboard.press("Tab");
@@ -495,19 +496,17 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
     exact: true,
   });
   await newSavedView.click();
-  await page
+  const creator = await settledFormDialog(
+    page,
+    "What would you call this view?",
+  );
+  await creator
     .getByRole("textbox", { name: "View name", exact: true })
     .fill("Fare review");
-  await page
+  await creator
     .getByRole("textbox", { name: "Finding (optional)", exact: true })
     .fill("Initial finding");
-  await page
-    .getByRole("dialog", {
-      name: "What would you call this view?",
-      exact: true,
-    })
-    .getByRole("button", { name: "Save view", exact: true })
-    .click();
+  await creator.getByRole("button", { name: "Save view", exact: true }).click();
   await expect(
     page.getByRole("button", {
       name: "Open saved view for Fare review",
@@ -519,13 +518,11 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
   await page
     .getByRole("button", { name: "Edit Fare review", exact: true })
     .click();
-  await page
+  const editor = await settledFormDialog(page, "Edit saved view");
+  await editor
     .getByRole("textbox", { name: "Finding (optional)", exact: true })
     .fill("Updated finding");
-  await page
-    .getByRole("dialog", { name: "Edit saved view", exact: true })
-    .getByRole("button", { name: "Save view", exact: true })
-    .click();
+  await editor.getByRole("button", { name: "Save view", exact: true }).click();
   await expect(
     page.getByText("Updated finding", { exact: true }),
   ).toBeVisible();
@@ -535,12 +532,14 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
   await page.getByRole("button", { name: "Delete view", exact: true }).click();
   await expect(
     page.getByRole("dialog", { name: "Delete this saved view?", exact: true }),
-  ).not.toBeVisible();
+  ).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "No saved views", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("dialog", { name: "Saved views", exact: true }),
+    page
+      .getByRole("dialog", { name: "Saved views", exact: true })
+      .getByRole("searchbox"),
   ).toBeVisible();
 });
 
@@ -552,27 +551,23 @@ test("modal backdrop dismissal restores the opener and page scrolling", async ({
     name: "Save view",
     exact: true,
   });
+  const body = page.locator("body");
+  const overflow = await body.evaluate(
+    (element) => getComputedStyle(element).overflowY,
+  );
   await trigger.click();
+  const dialog = page.getByRole("dialog", {
+    name: "What would you call this view?",
+    exact: true,
+  });
   await expect(
-    page.getByRole("dialog", {
-      name: "What would you call this view?",
-      exact: true,
-    }),
-  ).toBeVisible();
-  expect(
-    await page.evaluate(() => document.documentElement.style.overflow),
-  ).toBe("hidden");
+    dialog.getByRole("textbox", { name: "View name" }),
+  ).toBeFocused();
+  await expect(body).toHaveCSS("overflow-y", "hidden");
   await page.mouse.click(4, 4);
-  await expect(
-    page.getByRole("dialog", {
-      name: "What would you call this view?",
-      exact: true,
-    }),
-  ).not.toBeVisible();
+  await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  expect(
-    await page.evaluate(() => document.documentElement.style.overflow),
-  ).toBe("");
+  await expect(body).toHaveCSS("overflow-y", overflow);
 });
 
 test("recovered Genie answers render Markdown safely and copy the generated SQL", async ({

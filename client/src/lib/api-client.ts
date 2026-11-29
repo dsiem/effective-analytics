@@ -15,7 +15,16 @@ export class ApiClient extends Context.Service<
 >()("taxi/ApiClient") {
   static readonly layer = Layer.effect(this, makeClient);
 }
+const requestsFor =
+  (client: ApiClient["Service"]) =>
+  <A, E, R>(
+    run: (client: ApiClient["Service"]) => Effect.Effect<A, E, R>,
+    timeout: Duration.Input = "2 minutes",
+  ) =>
+    run(client).pipe(Effect.timeout(timeout));
+
+export const clientRequests = Effect.map(ApiClient, requestsFor);
 export const request = <A, E, R>(
   run: (client: ApiClient["Service"]) => Effect.Effect<A, E, R>,
-  timeout: Duration.Input = "2 minutes",
-) => Effect.flatMap(ApiClient, run).pipe(Effect.timeout(timeout));
+  timeout?: Duration.Input,
+) => Effect.flatMap(clientRequests, (request) => request(run, timeout));

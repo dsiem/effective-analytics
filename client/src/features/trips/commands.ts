@@ -1,28 +1,42 @@
-import { Effect, Schema } from "effect";
-import { Command } from "foldkit";
+import { Result, Effect, Schema } from "effect";
+import { Command } from "@effect/ui";
 import { TripSnapshot } from "@dsiem/taxi-contracts/trips";
-import { request } from "../../lib/api-client";
-import { fail, result } from "../../lib/command-result";
+import { clientRequests } from "../../lib/api-client";
+import { result } from "../../lib/command-result";
 import { Message as M } from "./messages";
-export const LoadCommentCounts = Command.define("LoadCommentCounts", {
-  args: {
-    tripIds: Schema.Array(TripSnapshot.fields.trip_id),
-    version: Schema.Int,
+export class LoadCommentCounts extends Command.Service<LoadCommentCounts>()(
+  "LoadCommentCounts",
+  {
+    args: {
+      tripIds: Schema.Array(TripSnapshot.fields.trip_id),
+      version: Schema.Int,
+    },
+    success: M.cases.LoadedCommentCounts,
   },
-  messages: [M.LoadedCommentCounts],
-  execute: ({ tripIds, version }) =>
-    result(
-      request((client) => client.tripComments.counts({ query: { tripIds } })),
-    ).pipe(
-      Effect.map((result) =>
-        M.LoadedCommentCounts({
-          version,
-          result:
-            result._tag === "Success" &&
-            !tripIds.every((id) => Object.hasOwn(result.data, id))
-              ? fail("Some comment counts were missing from the response.")
-              : result,
-        }),
-      ),
+) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      clientRequests,
+      (request) =>
+        ({ tripIds, version }) =>
+          result(
+            request((client) =>
+              client.tripComments.counts({ query: { tripIds } }),
+            ),
+          ).pipe(
+            Effect.map((result) =>
+              M.LoadedCommentCounts({
+                version,
+                result:
+                  result._tag === "Success" &&
+                  !tripIds.every((id) => Object.hasOwn(result.success, id))
+                    ? Result.fail(
+                        "Some comment counts were missing from the response.",
+                      )
+                    : result,
+              }),
+            ),
+          ),
     ),
-});
+  );
+}

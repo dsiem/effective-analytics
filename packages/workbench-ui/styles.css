@@ -299,10 +299,6 @@
   .record-explorer .table-scroll td {
     height: 2.75rem;
   }
-  .record-explorer .record-spacer td {
-    padding: 0;
-    border: 0;
-  }
   .record-explorer [data-fixed-rows] table {
     border-collapse: separate;
     border-spacing: 0;

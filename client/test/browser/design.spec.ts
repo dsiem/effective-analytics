@@ -231,7 +231,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await page.keyboard.press("Escape");
         await expect(
           page.getByRole("dialog", { name: "Sidebar", exact: true }),
-        ).not.toBeVisible();
+        ).toHaveCount(0);
       }
       await page
         .locator("header")

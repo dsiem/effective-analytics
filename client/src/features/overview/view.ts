@@ -1,10 +1,10 @@
-import { AsyncData } from "foldkit";
-import { defineView } from "foldkit/submodel";
+import { AsyncResult } from "effect/reactivity";
+import type { OverviewResult } from "./query";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import type { Overview } from "@dsiem/taxi-contracts/overview";
 import { metricGrid, recordTable, seriesChart } from "@dsiem/workbench-ui";
 import { ask } from "../../domain/analysis";
-import { href, queryFor } from "../../domain/filters";
+import { AppRoute } from "../../app/route";
 import { money, number } from "../../lib/format";
 import { icon } from "../../ui/icons";
 import {
@@ -20,14 +20,17 @@ import {
   hourlyChartContext,
   zonesChartContext,
 } from "./context";
-import { MetricTabs } from "./metric-tabs";
+import { makeTabs } from "@effect/ui-kit";
 import { dailySeries, hourlySeries, tripMetrics } from "./report";
-import type { Model } from "./model";
-import type { H } from "./view-messages";
-import { Message as M } from "./view-messages";
+import { Series, type Model } from "./model";
+import type { Html } from "@effect/ui/html";
+import { Message as M } from "./messages";
+
+const MetricTabs = makeTabs({ value: Series });
+type H = Html.H<M>;
 
 type ViewInputs = {
-  readonly query: string;
+  readonly overview: OverviewResult;
   readonly filters: Filters;
   readonly mobile: boolean;
 };
@@ -35,9 +38,9 @@ type ViewInputs = {
 function overviewData(
   h: H,
   model: Model,
-  { query, filters, mobile }: ViewInputs,
+  { filters, mobile }: ViewInputs,
   data: Overview,
-): Child[] {
+): Child<M>[] {
   const { summary, daily, hourly, zones, queriedAt } = data;
   const series = model.series;
   const dailyChart = dailySeries(series);
@@ -62,267 +65,234 @@ function overviewData(
           ),
         ]
       : [
-          h.div(
-            [h.Class("dashboard-grid")],
-            [
-              card(
-                h,
-                [
-                  h.submodel({
-                    slotId: "daily-metric",
-                    view: MetricTabs.view,
-                    model: model.metricTabs,
-                    toParentMessage: (message) =>
-                      M.GotMetricTabsMessage({ message }),
-                    viewInputs: {
-                      tabs: ["trips", "revenue"],
-                      selectedValue: series,
-                      ariaLabel: "Daily chart metric",
-                      toView: ({ tablist, tabs, activeIndex }) =>
-                        h.div(
-                          [h.DataAttribute("slot", "tabs")],
-                          [
-                            panelHeader(h, {
-                              title: dailyChart.title,
-                              description:
-                                series === "trips"
-                                  ? "Daily pickup volume"
-                                  : "Daily fare revenue in USD",
-                              actions: [
-                                ask(
-                                  h,
-                                  (context, question) =>
-                                    M.Analyze({ context, question }),
-                                  `Ask Genie about ${dailyChart.title.toLowerCase()}`,
-                                  dailyChartContext(
-                                    dailyChart.title,
-                                    data,
-                                    series,
-                                  ),
-                                  "Explain the pattern in this chart and highlight any unusual days.",
-                                ),
-                                h.div(
-                                  [...tablist, h.Class("tabs")],
-                                  tabs.map((tab) =>
-                                    h.button(
-                                      [...tab.tab, h.Class("tab")],
-                                      [
-                                        tab.value === "trips"
-                                          ? "Trips"
-                                          : "Revenue",
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            }),
-                            h.div(
-                              [...(tabs[activeIndex]?.panel ?? [])],
-                              [
-                                seriesChart(h, daily, {
-                                  ...dailyChart,
-                                  width: mobile ? 400 : 700,
-                                }),
-                              ],
+          h.div.class("dashboard-grid").children(
+            card(
+              h,
+              [
+                MetricTabs(h, {
+                  key: "daily-metric",
+                  props: {
+                    tabs: [{ value: "trips" }, { value: "revenue" }],
+                    value: series,
+                    activateOnFocus: true,
+                  },
+                  onEmit: {
+                    Selected: ({ value }) =>
+                      M.SelectedMetric({ series: value }),
+                  },
+                  view: (tabs) =>
+                    tabs.root(h.div.attr("data-slot", "tabs")).children(
+                      panelHeader(h, {
+                        title: dailyChart.title,
+                        description:
+                          series === "trips"
+                            ? "Daily pickup volume"
+                            : "Daily fare revenue in USD",
+                        actions: [
+                          ask(
+                            h,
+                            (context, question) =>
+                              M.RequestedAnalysis({ context, question }),
+                            `Ask Genie about ${dailyChart.title.toLowerCase()}`,
+                            dailyChartContext(dailyChart.title, data, series),
+                            "Explain the pattern in this chart and highlight any unusual days.",
+                          ),
+                          tabs
+                            .list(
+                              h.div
+                                .class("tabs")
+                                .attr("aria-label", "Daily chart metric"),
+                            )
+                            .children(
+                              tabs
+                                .tab({
+                                  element: h.button.class("tab"),
+                                  value: "trips",
+                                })
+                                .children("Trips"),
+                              tabs
+                                .tab({
+                                  element: h.button.class("tab"),
+                                  value: "revenue",
+                                })
+                                .children("Revenue"),
                             ),
-                          ],
-                        ),
-                    },
-                  }),
-                  h.div(
-                    [h.Class("panel-footer")],
-                    [
-                      h.span([], ["NYC yellow taxis"]),
-                      h.span([], [`${daily.length} days with recorded trips`]),
-                    ],
+                        ],
+                      }),
+                      tabs.panel({ element: h.div, value: series })?.children(
+                        seriesChart(h, daily, {
+                          ...dailyChart,
+                          width: mobile ? 400 : 700,
+                        }),
+                      ),
+                    ),
+                }),
+                h.div
+                  .class("panel-footer")
+                  .children(
+                    h.span.children("NYC yellow taxis"),
+                    h.span.children(`${daily.length} days with recorded trips`),
+                  ),
+              ],
+              "daily-chart",
+            ),
+            card(h, [
+              panelHeader(h, {
+                title: hourlySeries.title,
+                description: "Distribution across the day",
+                actions: [
+                  ask(
+                    h,
+                    (context, question) =>
+                      M.RequestedAnalysis({ context, question }),
+                    "Ask Genie about pickup hours",
+                    hourlyChartContext(data),
+                    "Explain this hourly pickup pattern. Which hours stand out?",
                   ),
                 ],
-                "daily-chart",
-              ),
-              card(h, [
-                panelHeader(h, {
-                  title: hourlySeries.title,
-                  description: "Distribution across the day",
-                  actions: [
-                    ask(
-                      h,
-                      (context, question) => M.Analyze({ context, question }),
-                      "Ask Genie about pickup hours",
-                      hourlyChartContext(data),
-                      "Explain this hourly pickup pattern. Which hours stand out?",
-                    ),
-                  ],
-                }),
-                seriesChart(h, hourly, hourlySeries),
-                h.p(
-                  [h.Class("panel-footer")],
+              }),
+              seriesChart(h, hourly, hourlySeries),
+              h.p
+                .class("panel-footer")
+                .children(
                   busiestHour
                     ? [
-                        h.span([], ["Peak hour"]),
-                        h.strong(
-                          [],
-                          [
-                            `${hourlySeries.label(busiestHour)} · ${number(busiestHour.trips)} trips`,
-                          ],
+                        h.span.children("Peak hour"),
+                        h.strong.children(
+                          `${hourlySeries.label(busiestHour)} · ${number(busiestHour.trips)} trips`,
                         ),
                       ]
                     : ["Hours as recorded in the source"],
                 ),
-              ]),
-            ],
+            ]),
           ),
-          h.div(
-            [h.Class("dashboard-grid")],
-            [
-              card(
-                h,
-                [
-                  panelHeader(h, {
-                    title: "Top pickup ZIP codes",
-                    description: "Pickup areas ranked by trip volume",
-                    actions: [
-                      ask(
-                        h,
-                        (context, question) => M.Analyze({ context, question }),
-                        "Ask Genie about top pickup ZIP codes",
-                        zonesChartContext(data),
-                        "Compare these pickup ZIP codes by trip volume and average fare.",
-                      ),
-                      h.a(
-                        [
-                          h.Href(href("/trip-map", query)),
-                          h.Class("btn btn-small"),
-                          h.AriaLabel("View pickup map"),
-                        ],
-                        [icon(h, "map"), "Map"],
-                      ),
-                    ],
-                  }),
-                  recordTable(h, leadingZones, {
-                    caption: "Top pickup ZIP codes",
-                    key: (zone) => zone.zip,
-                    columns: [
-                      { header: "Pickup ZIP", cell: (zone) => zone.zip },
-                      {
-                        header: "Trips",
-                        cell: (zone) =>
-                          h.span(
-                            [h.Class("ranked-volume")],
-                            [
-                              h.span([], [number(zone.trips)]),
-                              h.span(
-                                [h.Class("ranked-track"), h.AriaHidden(true)],
-                                [
-                                  h.span(
-                                    [
-                                      h.Style({
-                                        width: `${(100 * zone.trips) / (leadingZones[0]?.trips || 1)}%`,
-                                      }),
-                                    ],
-                                    [],
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                      },
-                      {
-                        header: "Fare revenue",
-                        cell: (zone) => money(zone.revenue),
-                      },
-                      {
-                        header: "Avg. fare",
-                        cell: (zone) => money(zone.avg_fare, 2),
-                      },
-                      {
-                        header: "Explore",
-                        cell: (zone) =>
-                          h.a(
-                            [
-                              h.Href(
-                                href(
-                                  "/trips",
-                                  queryFor({
-                                    ...filters,
-                                    zip: zone.zip,
-                                  }),
-                                ),
-                              ),
-                              h.AriaLabel(`View trips in ${zone.zip}`),
-                              h.Class("btn btn-ghost btn-icon"),
-                            ],
-                            [icon(h, "arrow-up-right")],
-                          ),
-                      },
-                    ],
-                  }),
-                ],
-                "zip-ranking",
-              ),
-              card(
-                h,
-                [
-                  h.h2([], ["Pickup concentration"]),
-                  ...(leadingZones.length
-                    ? [
-                        h.p([h.Class("concentration-value")], [leadingShare]),
-                        h.div(
-                          [h.Class("concentration-track"), h.AriaHidden(true)],
-                          [h.span([h.Style({ width: leadingShare })], [])],
-                        ),
-                      ]
-                    : []),
-                  h.p(
-                    [],
-                    [
-                      leadingZones.length
-                        ? `${number(leadingTrips)} of ${number(summary.trips)} trips started in ${leadingZones.length === 1 ? "the leading pickup ZIP code" : `the top ${leadingZones.length} pickup ZIP codes`}.`
-                        : "No ranked pickup ZIP codes for this selection.",
-                    ],
-                  ),
-                  button(h, {
-                    label: h.span(
-                      [h.Class("inline-flex items-center gap-2")],
-                      ["Explore with Genie", icon(h, "arrow-up-right")],
+          h.div.class("dashboard-grid").children(
+            card(
+              h,
+              [
+                panelHeader(h, {
+                  title: "Top pickup ZIP codes",
+                  description: "Pickup areas ranked by trip volume",
+                  actions: [
+                    ask(
+                      h,
+                      (context, question) =>
+                        M.RequestedAnalysis({ context, question }),
+                      "Ask Genie about top pickup ZIP codes",
+                      zonesChartContext(data),
+                      "Compare these pickup ZIP codes by trip volume and average fare.",
                     ),
-                    onClick: M.Analyze({
-                      context: zonesChartContext(data),
-                      question:
-                        "Compare pickup concentration across ZIP codes for this view.",
-                    }),
-                    variant: "primary",
+                    h.a
+                      .attr(
+                        "href",
+                        AppRoute.print(AppRoute.TripMap({ search: filters })),
+                      )
+                      .class("btn btn-small")
+                      .attr("aria-label", "View pickup map")
+                      .children(icon(h, "map"), "Map"),
+                  ],
+                }),
+                recordTable(h, leadingZones, {
+                  caption: "Top pickup ZIP codes",
+                  key: (zone) => zone.zip,
+                  columns: [
+                    { header: "Pickup ZIP", cell: (zone) => zone.zip },
+                    {
+                      header: "Trips",
+                      cell: (zone) =>
+                        h.span.class("ranked-volume").children(
+                          h.span.children(number(zone.trips)),
+                          h.span
+                            .class("ranked-track")
+                            .attr("aria-hidden", "true")
+                            .children(
+                              h.span.style({
+                                width: `${(100 * zone.trips) / (leadingZones[0]?.trips || 1)}%`,
+                              }),
+                            ),
+                        ),
+                    },
+                    {
+                      header: "Fare revenue",
+                      cell: (zone) => money(zone.revenue),
+                    },
+                    {
+                      header: "Avg. fare",
+                      cell: (zone) => money(zone.avg_fare, 2),
+                    },
+                    {
+                      header: "Explore",
+                      cell: (zone) =>
+                        h.a
+                          .attr(
+                            "href",
+                            AppRoute.print(
+                              AppRoute.Trips({
+                                search: { ...filters, zip: zone.zip },
+                              }),
+                            ),
+                          )
+                          .attr("aria-label", `View trips in ${zone.zip}`)
+                          .class("btn btn-ghost btn-icon")
+                          .children(icon(h, "arrow-up-right")),
+                    },
+                  ],
+                }),
+              ],
+              "zip-ranking",
+            ),
+            card(
+              h,
+              [
+                h.h2.children("Pickup concentration"),
+                ...(leadingZones.length
+                  ? [
+                      h.p.class("concentration-value").children(leadingShare),
+                      h.div
+                        .class("concentration-track")
+                        .attr("aria-hidden", "true")
+                        .children(h.span.style({ width: leadingShare })),
+                    ]
+                  : []),
+                h.p.children(
+                  leadingZones.length
+                    ? `${number(leadingTrips)} of ${number(summary.trips)} trips started in ${leadingZones.length === 1 ? "the leading pickup ZIP code" : `the top ${leadingZones.length} pickup ZIP codes`}.`
+                    : "No ranked pickup ZIP codes for this selection.",
+                ),
+                button(h, {
+                  label: h.span
+                    .class("inline-flex items-center gap-2")
+                    .children("Explore with Genie", icon(h, "arrow-up-right")),
+                  onClick: M.RequestedAnalysis({
+                    context: zonesChartContext(data),
+                    question:
+                      "Compare pickup concentration across ZIP codes for this view.",
                   }),
-                ],
-                "insight-card",
-              ),
-            ],
+                  variant: "primary",
+                }),
+              ],
+              "insight-card",
+            ),
           ),
         ]),
-    h.p(
-      [h.Class("muted text-xs text-right mt-4")],
-      [`Queried ${new Date(queriedAt).toLocaleTimeString()}`],
-    ),
+    h.p
+      .class("muted text-xs text-right mt-4")
+      .children(`Queried ${new Date(queriedAt).toLocaleTimeString()}`),
   ];
 }
 
-export const overviewView = defineView<Model, typeof M.Type, ViewInputs>(
-  (model, inputs, h) => {
-    const loadingOverview = () => [loading(h)];
-    const loadError = (notice: Parameters<typeof error>[1]) => [
-      error(h, notice, M.Reload()),
-    ];
-    return h.div(
-      [h.Class("contents")],
-      [
-        ...AsyncData.match(model.overview, {
-          onIdle: () => [],
-          onLoading: loadingOverview,
-          onRefreshing: loadingOverview,
-          onFailure: loadError,
-          onStale: ({ error }) => loadError(error),
-          onSuccess: (data) => overviewData(h, model, inputs, data),
-        }),
-      ],
-    );
-  },
-);
+export const overviewView = (h: H, model: Model, inputs: ViewInputs) => {
+  const loadingOverview = () => [loading(h)];
+  const loadError = (notice: Parameters<typeof error>[1]) => [
+    error(h, notice, M.ClickedRetry()),
+  ];
+  return h.div.class("contents").children(
+    ...AsyncResult.matchWithError(inputs.overview, {
+      onInitial: loadingOverview,
+      onError: loadError,
+      onDefect: () => loadError("Unable to load the trip overview."),
+      onSuccess: ({ value, waiting }) =>
+        waiting ? loadingOverview() : overviewData(h, model, inputs, value),
+    }),
+  );
+};

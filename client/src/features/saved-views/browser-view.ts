@@ -1,7 +1,6 @@
 import type { Notice } from "../../lib/request-state";
-import { Input, Popover } from "@foldkit/ui";
 import { Option } from "effect";
-import { AsyncData } from "foldkit";
+import { AsyncResult } from "effect/reactivity";
 import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
 import { filterSummary } from "../../domain/filter-summary";
 import { dateLabel } from "../../lib/format";
@@ -15,24 +14,26 @@ import {
   shortcutGroups,
   visibleSavedViews,
 } from "./picker";
-import type { H } from "./view-messages";
-import { Message as M } from "./view-messages";
-import { findingSearch, findingWrite } from "./messages";
-import { search, writes } from "./workflow";
+import type { Html } from "@effect/ui/html";
+type H = Html.H<import("../filters/toolbar-message").ToolbarMessage>;
+import { Message as M } from "./messages";
+import { findingWrite } from "./messages";
+import { type FindingResults, writes } from "./workflow";
+
+import {
+  LeftLoadMore,
+  LoadMoreViews,
+  RefreshViewList,
+} from "../filters/toolbar-message";
 
 type PickerModel = Model & {
+  readonly results: FindingResults;
   readonly selected: Pick<SavedView, "id" | "title"> | null;
   readonly customFilters: boolean;
   readonly canSave: boolean;
   readonly mutationBusy: boolean;
   readonly mutationError: Notice;
 };
-
-const moveFocus = (id: string) =>
-  Option.some({
-    focusSelector: `#${id}`,
-    message: M.MovedSavedViewPickerFocus({ id }),
-  });
 
 function viewRow(
   h: H,
@@ -45,73 +46,64 @@ function viewRow(
   },
 ) {
   const { savedView } = options;
-  return h.div(
-    [h.Key(savedView.id)],
-    [
-      viewOption(h, {
-        title: savedView.title,
-        accessibleLabel: `Open saved view for ${savedView.title}`,
-        summary: filterSummary(h, savedView.filters),
-        description: savedView.body,
-        selected: options.selected,
-        pinned: savedView.pinned,
-        onSelect: M.RestoreView({ savedView }),
-        attributes: [
-          h.Id(resultId(savedView.id)),
-          h.AriaDescription(
-            `${dateLabel(savedView.filters)}. Pickup ZIP ${savedView.filters.zip ?? "all areas"}. ${savedView.body}`,
-          ),
-          h.OnKeyDownFocus((key) => {
-            const target =
-              key === "ArrowDown"
-                ? options.next
-                : key === "ArrowUp"
-                  ? options.previous
-                  : undefined;
-            if (key === "ArrowUp" && !options.previous)
-              return moveFocus(searchId);
-            return target ? moveFocus(resultId(target.id)) : Option.none();
-          }),
-        ],
-        actions: [
-          button(h, {
-            label: icon(h, savedView.pinned ? "pin" : "pin-off"),
-            onClick: findingWrite(writes.Message.Pin({ row: savedView })),
-            busy: model.mutationBusy,
-            size: "icon",
-            variant: "ghost",
-            attributes: [
-              h.AriaLabel(
-                `${savedView.pinned ? "Unpin" : "Pin"} ${savedView.title}`,
-              ),
-            ],
-          }),
-          button(h, {
-            label: icon(h, "pencil"),
-            onClick: findingWrite(writes.Message.Edit({ row: savedView })),
-            busy: model.mutationBusy,
-            size: "icon",
-            variant: "ghost",
-            attributes: [h.AriaLabel(`Edit ${savedView.title}`)],
-          }),
-          button(h, {
-            label: icon(h, "trash-2"),
-            onClick: findingWrite(writes.Message.Delete({ row: savedView })),
-            busy: model.mutationBusy,
-            size: "icon",
-            variant: "ghost",
-            attributes: [h.AriaLabel(`Delete ${savedView.title}`)],
-          }),
-        ],
-      }),
-    ],
+  return h.div.key(savedView.id).children(
+    viewOption(h, {
+      title: savedView.title,
+      accessibleLabel: `Open saved view for ${savedView.title}`,
+      summary: filterSummary(h, savedView.filters),
+      description: savedView.body,
+      selected: options.selected,
+      pinned: savedView.pinned,
+      onSelect: M.RestoreView({ savedView }),
+      id: resultId(savedView.id),
+      detail: `${dateLabel(savedView.filters)}. Pickup ZIP ${savedView.filters.zip ?? "all areas"}. ${savedView.body}`,
+      onArrow: (key) => {
+        if (key === "ArrowUp")
+          return M.MovedSavedViewPickerFocus({
+            id: options.previous ? resultId(options.previous.id) : searchId,
+          });
+        if (key === "ArrowDown" && options.next)
+          return M.MovedSavedViewPickerFocus({ id: resultId(options.next.id) });
+        return undefined;
+      },
+      actions: [
+        button(h, {
+          label: icon(h, savedView.pinned ? "pin" : "pin-off"),
+          onClick: findingWrite(writes.Message.Pin({ row: savedView })),
+          busy: model.mutationBusy,
+          size: "icon",
+          variant: "ghost",
+        }).attr(
+          "aria-label",
+          `${savedView.pinned ? "Unpin" : "Pin"} ${savedView.title}`,
+        ),
+        button(h, {
+          label: icon(h, "pencil"),
+          onClick: findingWrite(writes.Message.Edit({ row: savedView })),
+          busy: model.mutationBusy,
+          size: "icon",
+          variant: "ghost",
+        }).attr("aria-label", `Edit ${savedView.title}`),
+        button(h, {
+          label: icon(h, "trash-2"),
+          onClick: findingWrite(writes.Message.Delete({ row: savedView })),
+          busy: model.mutationBusy,
+          size: "icon",
+          variant: "ghost",
+        }).attr("aria-label", `Delete ${savedView.title}`),
+      ],
+    }),
   );
 }
 
-function quickViews(h: H, model: PickerModel, renderedRows: Child[]): Child[] {
-  if (AsyncData.isPending(model.shortcuts))
+function quickViews(
+  h: H,
+  model: PickerModel,
+  renderedRows: Child<import("../filters/toolbar-message").ToolbarMessage>[],
+): Child<import("../filters/toolbar-message").ToolbarMessage>[] {
+  if (AsyncResult.isWaiting(model.shortcuts))
     return [loading(h, "Loading pinned and recent views…")];
-  const loadError = Option.getOrUndefined(AsyncData.getError(model.shortcuts));
+  const loadError = Option.getOrUndefined(AsyncResult.error(model.shortcuts));
   if (loadError) return [error(h, loadError, M.LoadSavedViewShortcuts())];
   const groups = shortcutGroups(model);
   let offset = 0;
@@ -119,70 +111,70 @@ function quickViews(h: H, model: PickerModel, renderedRows: Child[]): Child[] {
     ? groups.map((group) => {
         const start = offset;
         offset += group.rows.length;
-        return h.div(
-          [h.Key(group.title)],
-          [
-            h.h3([h.Class("view-picker-count")], [group.title]),
+        return h.div
+          .key(group.title)
+          .children(
+            h.h3.class("view-picker-count").children(group.title),
             ...renderedRows.slice(start, offset),
-          ],
-        );
+          );
       })
     : [
-        h.div(
-          [h.Class("view-picker-empty")],
-          [
-            h.h3([], ["No saved views"]),
-            h.p(
-              [h.Class("muted text-sm mt-2")],
-              ["Save a set of filters to return to it later."],
-            ),
-          ],
-        ),
+        h.div
+          .class("view-picker-empty")
+          .children(
+            h.h3.children("No saved views"),
+            h.p
+              .class("muted text-sm mt-2")
+              .children("Save a set of filters to return to it later."),
+          ),
       ];
 }
 
 function matchingViews(
   h: H,
   model: PickerModel,
-  renderedRows: Child[],
-): Child[] {
-  const data = Option.getOrUndefined(AsyncData.getData(model.search.data));
-  const busy = AsyncData.isPending(model.search.data);
-  const problem = Option.getOrUndefined(AsyncData.getError(model.search.data));
+  renderedRows: Child<import("../filters/toolbar-message").ToolbarMessage>[],
+): Child<import("../filters/toolbar-message").ToolbarMessage>[] {
+  const data = Option.getOrUndefined(AsyncResult.value(model.results));
+  const busy =
+    AsyncResult.isWaiting(model.results) || data?.more._tag === "Loading";
+  const problem =
+    data?.more._tag === "Failed"
+      ? data.more.error
+      : Option.getOrUndefined(AsyncResult.error(model.results));
+  const hasMore = data && data.more._tag !== "End";
   if (busy && !data) return [loading(h, "Searching saved views…")];
-  if (problem && !data)
-    return [error(h, problem, findingSearch(search.Message.Refresh()))];
-  const rows = data?.rows ?? [];
+  if (problem && !data) return [error(h, problem, RefreshViewList.make({}))];
+  const rows = data?.items ?? [];
   return [
-    h.p(
-      [h.Class("view-picker-count"), h.AriaLive("polite"), h.Role("status")],
-      [
-        `${rows.length} ${model.pickerMode === "Search" ? "matching " : "saved "}${rows.length === 1 ? "view" : "views"} shown${data?.nextCursor ? " · more available" : ""}`,
-      ],
-    ),
+    h.p
+      .class("view-picker-count")
+      .attr("aria-live", "polite")
+      .attr("role", "status")
+      .children(
+        `${rows.length} ${model.pickerMode === "Search" ? "matching " : "saved "}${rows.length === 1 ? "view" : "views"} shown${hasMore ? " · more available" : ""}`,
+      ),
     ...renderedRows,
     ...(!busy && !problem && !rows.length
       ? [
-          h.div(
-            [h.Class("view-picker-empty")],
-            [
-              h.h3([], ["No matching views"]),
-              h.p(
-                [h.Class("muted text-sm mt-2")],
-                ["Try a shorter name, a finding, a date, or a pickup ZIP."],
+          h.div.class("view-picker-empty").children(
+            h.h3.children("No matching views"),
+            h.p
+              .class("muted text-sm mt-2")
+              .children(
+                "Try a shorter name, a finding, a date, or a pickup ZIP.",
               ),
-              button(h, {
-                label: "Clear search",
-                onClick: M.ShowSavedViewShortcuts(),
-                size: "small",
-                className: "mt-3",
-              }),
-            ],
+            button(h, {
+              label: "Clear search",
+              onClick: M.ShowSavedViewShortcuts(),
+              size: "small",
+              className: "mt-3",
+            }),
           ),
         ]
       : []),
     ...(problem ? [alert(h, problem)] : []),
-    ...(data?.nextCursor || problem
+    ...(hasMore || problem
       ? [
           button(h, {
             label: busy
@@ -190,15 +182,14 @@ function matchingViews(
               : problem
                 ? "Retry loading views"
                 : "Load more views",
-            onClick: findingSearch(
-              data?.nextCursor
-                ? search.Message.More()
-                : search.Message.Refresh(),
-            ),
+            onClick: hasMore
+              ? LoadMoreViews.make({})
+              : RefreshViewList.make({}),
             busy,
-            attributes: [h.Key("load-saved-views")],
             className: "w-full mt-2",
-          }),
+          })
+            .key("load-saved-views")
+            .on("blur", LeftLoadMore.make({})),
         ]
       : []),
   ];
@@ -206,7 +197,10 @@ function matchingViews(
 
 export function savedViewBrowser(h: H, model: PickerModel) {
   const selected = model.selected;
-  const rows = visibleSavedViews(model);
+  const rows = visibleSavedViews(
+    model,
+    Option.getOrUndefined(AsyncResult.value(model.results))?.items ?? [],
+  );
   const renderedRows = rows.map((savedView, index) =>
     viewRow(h, model, {
       savedView,
@@ -216,146 +210,116 @@ export function savedViewBrowser(h: H, model: PickerModel) {
     }),
   );
   return viewPicker(h, {
-    model: model.picker,
-    onMessage: (message) => M.GotSavedViewsPickerMessage({ message }),
+    open: model.pickerOpen,
+    onOpenChange: (open) => M.SetPickerOpen({ open }),
     label: "Saved views",
-    focusSelector: `#${searchId}`,
     triggerLabel:
       selected?.title ?? (model.customFilters ? "Custom view" : "All trips"),
-    children: [
-      h.div(
-        [h.Class("view-picker-header")],
-        [
-          h.div(
-            [],
-            [
-              h.h2([], ["Saved views"]),
-              h.p(
-                [h.Class("muted text-xs mt-1")],
-                ["Find a view and apply its filters here."],
-              ),
-            ],
-          ),
-          button(h, {
-            label: icon(h, "x"),
-            onClick: M.GotSavedViewsPickerMessage({
-              message: Popover.Message.RequestedClose(),
-            }),
-            size: "icon",
-            variant: "ghost",
-            attributes: [h.AriaLabel("Close saved views")],
-          }),
-        ],
+    children: (focus) => [
+      h.div.class("view-picker-header").children(
+        h.div.children(
+          h.h2.children("Saved views"),
+          h.p
+            .class("muted text-xs mt-1")
+            .children("Find a view and apply its filters here."),
+        ),
+        button(h, {
+          label: icon(h, "x"),
+          onClick: M.SetPickerOpen({ open: false }),
+          size: "icon",
+          variant: "ghost",
+        }).attr("aria-label", "Close saved views"),
       ),
-      h.div(
-        [h.Class("view-picker-search")],
-        [
-          Input.view(
-            {
-              id: searchId,
+      h.div.class("view-picker-search").children(
+        h.div.class("view-picker-search-input").children(
+          icon(h, "search"),
+          focus(h.input)
+            .id(searchId)
+            .class("input")
+            .attrs({
               type: "search",
-              value: model.search.query,
               placeholder: "Search name, finding, date, or ZIP…",
-              onInput: (value) => M.SavedViewSearchChanged({ value }),
-              toView: ({ input }) =>
-                h.div(
-                  [h.Class("view-picker-search-input")],
-                  [
-                    icon(h, "search"),
-                    h.input([
-                      ...input,
-                      h.Class("input"),
-                      h.AriaLabel("Search all saved views"),
-                      h.AriaBusy(
-                        model.pickerMode === "Quick"
-                          ? AsyncData.isPending(model.shortcuts)
-                          : AsyncData.isPending(model.search.data),
-                      ),
-                      h.Maxlength(200),
-                      h.Autocomplete("off"),
-                      h.AriaDescribedBy("saved-view-search-help"),
-                      h.OnKeyDownFocus((key) =>
-                        key === "ArrowDown" && rows[0]
-                          ? moveFocus(resultId(rows[0].id))
-                          : Option.none(),
-                      ),
-                      h.OnKeyDownPreventDefault((key) =>
-                        key === "Enter" && rows[0]
-                          ? Option.some(M.RestoreView({ savedView: rows[0] }))
-                          : Option.none(),
-                      ),
-                    ]),
-                  ],
-                ),
-            },
-            h,
-          ),
-          h.p(
-            [h.Id("saved-view-search-help"), h.Class("muted text-xs mt-2")],
-            ["Search all saved views. ↓ to choose, Enter to apply."],
-          ),
-        ],
+              "aria-label": "Search all saved views",
+              "aria-busy": String(
+                model.pickerMode === "Quick"
+                  ? AsyncResult.isWaiting(model.shortcuts)
+                  : AsyncResult.isWaiting(model.results),
+              ),
+              maxlength: "200",
+              autocomplete: "off",
+              "aria-describedby": "saved-view-search-help",
+            })
+            .value(model.query)
+            .on("input", ({ value }) => M.SavedViewSearchChanged({ value }))
+            .on(
+              "keydown",
+              ({ key }) => {
+                const first = rows[0];
+                if (!first) return undefined;
+                if (key === "ArrowDown")
+                  return M.MovedSavedViewPickerFocus({
+                    id: resultId(first.id),
+                  });
+                if (key === "Enter") return M.RestoreView({ savedView: first });
+                return undefined;
+              },
+              { preventDefault: true },
+            ),
+        ),
+        h.p
+          .id("saved-view-search-help")
+          .class("muted text-xs mt-2")
+          .children("Search all saved views. ↓ to choose, Enter to apply."),
       ),
-      h.div(
-        [h.Class("view-picker-list")],
-        [
-          ...(model.pickerMode !== "Search"
-            ? [
-                viewOption(h, {
-                  title: "All trips",
-                  accessibleLabel: "Show all trips",
-                  summary: h.span(
-                    [h.Class("muted text-xs")],
-                    ["No filters applied"],
-                  ),
-                  selected: !model.customFilters && !selected,
-                  onSelect: M.ClearView(),
-                }),
-              ]
-            : []),
-          ...(model.pickerMode === "Quick"
-            ? quickViews(h, model, renderedRows)
-            : matchingViews(h, model, renderedRows)),
-          ...(model.mutationError ? [alert(h, model.mutationError)] : []),
-        ],
+      h.div.class("view-picker-list").children(
+        ...(model.pickerMode !== "Search"
+          ? [
+              viewOption(h, {
+                title: "All trips",
+                accessibleLabel: "Show all trips",
+                summary: h.span
+                  .class("muted text-xs")
+                  .children("No filters applied"),
+                selected: !model.customFilters && !selected,
+                onSelect: M.ClearView(),
+              }),
+            ]
+          : []),
+        ...(model.pickerMode === "Quick"
+          ? quickViews(h, model, renderedRows)
+          : matchingViews(h, model, renderedRows)),
+        ...(model.mutationError ? [alert(h, model.mutationError)] : []),
       ),
-      h.div(
-        [h.Class("view-picker-browse")],
-        [
-          button(h, {
-            label:
-              model.pickerMode === "Quick"
-                ? "Browse all views"
-                : "Pinned and recent views",
-            onClick:
-              model.pickerMode === "Quick"
-                ? M.BrowseSavedViews()
-                : M.ShowSavedViewShortcuts(),
-            size: "small",
-            variant: "ghost",
-          }),
-          h.span([h.Class("muted text-xs")], ["Esc to close"]),
-        ],
+      h.div.class("view-picker-browse").children(
+        button(h, {
+          label:
+            model.pickerMode === "Quick"
+              ? "Browse all views"
+              : "Pinned and recent views",
+          onClick:
+            model.pickerMode === "Quick"
+              ? M.BrowseSavedViews()
+              : M.ShowSavedViewShortcuts(),
+          size: "small",
+          variant: "ghost",
+        }),
+        h.span.class("muted text-xs").children("Esc to close"),
       ),
-      h.div(
-        [h.Class("view-picker-footer")],
-        [
-          h.p(
-            [h.Class("muted text-xs")],
-            [
-              model.canSave
-                ? "Saved views are shared with your team."
-                : "Apply your changes before saving a view.",
-            ],
+      h.div.class("view-picker-footer").children(
+        h.p
+          .class("muted text-xs")
+          .children(
+            model.canSave
+              ? "Saved views are shared with your team."
+              : "Apply your changes before saving a view.",
           ),
-          button(h, {
-            label: "Save this view",
-            onClick: M.NewSavedView(),
-            disabled: !model.canSave,
-            busy: model.mutationBusy,
-            size: "small",
-          }),
-        ],
+        button(h, {
+          label: "Save this view",
+          onClick: M.NewSavedView(),
+          disabled: !model.canSave,
+          busy: model.mutationBusy,
+          size: "small",
+        }),
       ),
     ],
   });
