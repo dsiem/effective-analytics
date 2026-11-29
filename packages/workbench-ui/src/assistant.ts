@@ -390,35 +390,44 @@ export function createAssistant<C, R = never, Receipt = never>(
         : []),
     ];
   }
-  return Html.component({
-    name: "ReportAssistant",
+  const Props = Schema.Struct({ scope });
+  const Conversation = Html.component({
+    name: "ReportAssistantConversation",
     restore: false,
-    props: Schema.Struct({ scope }),
+    props: Props,
     model: Model,
     message: Message,
-  })
-    .make({
-      init: ($) => {
-        const result = checking(
-          $.props.scope,
-          options.suggestion($.props.scope),
-        );
-        return $.set(result.model).run(...(result.commands ?? []));
-      },
-      update: ($, message) => {
-        const result = update($.model, message, $.props.scope);
-        return $.set(result.model).run(...(result.commands ?? []));
-      },
-      view: (h, model) =>
-        h.section.class("report-assistant").children(view(model, h)),
-    })
-    .pipe(
-      Component.provide(
-        Layer.mergeAll(
-          check.layer,
-          ask.layer,
-          readAnswer?.layer ?? Layer.empty,
-        ),
-      ),
-    );
+  }).make({
+    init: ($) => {
+      const result = checking($.props.scope, options.suggestion($.props.scope));
+      return $.set(result.model).run(...(result.commands ?? []));
+    },
+    update: ($, message) => {
+      const result = update($.model, message, $.props.scope);
+      return $.set(result.model).run(...(result.commands ?? []));
+    },
+    view: (h, model) =>
+      h.section.class("report-assistant").children(view(model, h)),
+  });
+
+  const commands = Layer.mergeAll(
+    check.layer,
+    ask.layer,
+    readAnswer?.layer ?? Layer.empty,
+  );
+  const Assistant = Html.component({
+    name: "ReportAssistant",
+    restore: false,
+    props: Props,
+    model: Schema.Null,
+    message: Schema.Never,
+  }).make({
+    init: () => null,
+    update: ($) => $.model,
+    view: (h) => Conversation(h, { props: h.props }),
+  });
+  return Component.provide(Assistant, {
+    key: ({ scope }) => scope,
+    layer: () => commands,
+  });
 }

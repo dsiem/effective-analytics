@@ -89,6 +89,9 @@ test("result retry survives navigation and reload, and follow-ups reuse the conv
   await expect(
     page.getByRole("heading", { name: "What caught your eye?" }),
   ).toBeVisible();
+  await send(page);
+  await expect(page.getByRole("table")).toHaveCount(1);
+  expect(submissions[2]).not.toHaveProperty("conversationId");
 });
 
 test("pending answers resume after reload without resubmission", async ({

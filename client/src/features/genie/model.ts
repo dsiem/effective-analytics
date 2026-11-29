@@ -90,6 +90,7 @@ export const Model = Schema.Struct({
   genieMode: GenieMode,
   genieSelection: Schema.Option(GenieContext),
   turns: History,
+  clearingConversation: Schema.Boolean,
   persistenceError: Schema.String,
   clipboard: Schema.String,
 });
@@ -97,6 +98,7 @@ export const Model = Schema.Struct({
 export type Model = typeof Model.Type;
 
 export const busy = (model: Model) =>
+  model.clearingConversation ||
   model.turns.some((turn) =>
     ["submitting", "waiting", "stopping", "retrieving"].includes(turn.state),
   );
@@ -116,6 +118,7 @@ export const init = (): Model => ({
   genieMode: "chat",
   genieSelection: Option.none(),
   turns: [],
+  clearingConversation: false,
   persistenceError: "",
   clipboard: "",
 });

@@ -231,7 +231,7 @@ export class RetrieveQuestion extends Command.Service<RetrieveQuestion>()(
 }
 export const PersistConversation = Command.make(
   "PersistConversation",
-  { args: { turns: History } },
+  { args: { turns: History }, mode: "queue" },
   ({ turns }) =>
     Effect.sync(() => {
       try {

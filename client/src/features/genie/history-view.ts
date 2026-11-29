@@ -248,7 +248,7 @@ function response(
 function conversationTurn(
   h: H,
   turn: Turn,
-  clipboard: string,
+  model: Pick<Model, "clipboard" | "clearingConversation">,
   working: boolean,
 ) {
   return h.div.key(turn.id).children(
@@ -272,12 +272,13 @@ function conversationTurn(
     h.p
       .class("text-xs font-semibold mb-2 flex items-center gap-2")
       .children(icon(h, "sparkles"), "Genie"),
-    ...response(h, turn, clipboard, working),
+    ...response(h, turn, model.clipboard, working),
     ...(stoppableOperation(turn)
       ? [
           button(h, {
             label: "Stop",
             onClick: M.StopTurn({ id: turn.id }),
+            disabled: model.clearingConversation,
             variant: "ghost",
             className: " mt-2",
           }),
@@ -300,9 +301,7 @@ export function history(
       .attr("aria-live", "polite")
       .class("space-y-6")
       .children(
-        model.turns.map((turn) =>
-          conversationTurn(h, turn, model.clipboard, working),
-        ),
+        model.turns.map((turn) => conversationTurn(h, turn, model, working)),
       ),
   );
 }

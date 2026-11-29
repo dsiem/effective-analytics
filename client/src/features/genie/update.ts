@@ -1,4 +1,4 @@
-import type { Component } from "@effect/ui";
+import { Command, type Component } from "@effect/ui";
 import type { GenieMode } from "@dsiem/taxi-contracts/genie";
 import { Equal, Option } from "effect";
 import * as Commands from "./commands";
@@ -131,6 +131,7 @@ export function updateConversation($: Update, message: Message) {
       });
     }
     case "StopTurn": {
+      if (model.clearingConversation) return $;
       const turn = model.turns.find((turn) => turn.id === message.id);
       const operation = turn && stoppableOperation(turn);
       if (!turn || !operation) return $;
@@ -178,9 +179,23 @@ export function updateConversation($: Update, message: Message) {
     case "NewConversation":
       return busy(model)
         ? $
-        : $.evolve({ turns: [] }).run(
-            Commands.PersistConversation.make({ turns: [] }),
+        : $.evolve({ clearingConversation: true }).run(
+            Commands.PersistConversation.make({ turns: [] }).pipe(
+              Command.map(({ error }) =>
+                Message.ClearedConversation({
+                  error: error
+                    ? "Genie couldn’t clear the saved conversation. Reloading this tab may restore it."
+                    : "",
+                }),
+              ),
+            ),
           );
+    case "ClearedConversation":
+      return $.evolve({
+        turns: [],
+        clearingConversation: false,
+        persistenceError: message.error,
+      });
     case "Persisted":
       return $.evolve({ persistenceError: message.error });
     case "CopySql":

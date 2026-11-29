@@ -18,7 +18,7 @@ const answer = (value: string): typeof AssistantAnswer.Type => ({
 const send = HtmlLocator.role("button", { name: "Send to Genie" });
 const field = (label: string) => HtmlLocator.role("textbox", { name: label });
 
-test("a keyed scope keeps a draft on equal props and interrupts the abandoned conversation", async () => {
+test("a scope change interrupts the pending question and starts a new conversation", async () => {
   const gate = Deferred.makeUnsafe<typeof AssistantAnswer.Type, string>();
   const calls: Array<{
     question: string;
@@ -56,7 +56,6 @@ test("a keyed scope keeps a draft on equal props and interrupts the abandoned co
       h.main.children(
         h.props.survey &&
           Chat(h, {
-            key: JSON.stringify(h.props.survey),
             props: { scope: h.props.survey },
           }),
       ),
@@ -68,12 +67,14 @@ test("a keyed scope keeps a draft on equal props and interrupts the abandoned co
       play.root.setProps({ survey: { ...north } });
       yield* play.expect(field("Question")).toHaveValue("Old question");
       yield* play.click(send);
+      play.root.setProps({ survey: { ...north } });
       yield* play.expect(send).toBeDisabled();
-      play.root.setProps({ survey: null });
-      yield* play.expect(send).toBeAbsent();
-      assert.equal(interrupted, true);
+      assert.equal(interrupted, false);
       play.root.setProps({ survey: south });
       yield* play.expect(field("Question")).toHaveValue("Compare South");
+      assert.equal(interrupted, true);
+      play.root.setProps({ survey: null });
+      yield* play.expect(send).toBeAbsent();
       play.root.setProps({ survey: north });
       yield* play.expect(field("Question")).toHaveValue("Compare North");
       yield* play.click(send);
@@ -121,6 +122,58 @@ test("a failed connection retries the current scope and an answer failure preser
       yield* play
         .expect(HtmlLocator.role("heading", { name: "South" }))
         .toExist();
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
+  );
+});
+
+test("changing a root assistant's scope checks the connection and clears its continuation", async () => {
+  const connections: Array<typeof Survey.Type> = [];
+  const questions: Array<{
+    scope: typeof Survey.Type;
+    continuation: string | null;
+  }> = [];
+  const Chat = createAssistant({
+    scope: Survey,
+    setup: "",
+    suggestion: ({ station, days }) => `Compare ${station} over ${days} days`,
+    connect: (scope) => {
+      connections.push(scope);
+      return Effect.succeed({ configured: true });
+    },
+    turn: {
+      receipt: Schema.String,
+      submit: ({ scope, continuation, question }) => {
+        questions.push({ scope, continuation });
+        return Effect.succeed(question);
+      },
+      resume: (question) =>
+        question === "Same survey"
+          ? Effect.fail("Read interrupted")
+          : Effect.succeed(answer("first-token")),
+    },
+  });
+  const longer = { ...north, days: 30 };
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(Chat, { scope: north });
+      yield* play.click(send);
+      yield* play.type(field("Follow-up question"), "Same survey");
+      play.root.setProps({ scope: { days: 7, station: "North" } });
+      yield* play.click(send);
+      const retry = HtmlLocator.role("button", { name: "Retry answer" });
+      yield* play.expect(retry).toExist();
+      play.root.setProps({ scope: longer });
+      yield* play.expect(retry).toBeAbsent();
+      yield* play
+        .expect(field("Question"))
+        .toHaveValue("Compare North over 30 days");
+      yield* play.click(send);
+      assert.deepEqual(connections, [north, longer]);
+      assert.deepEqual(questions, [
+        { scope: north, continuation: null },
+        { scope: north, continuation: "first-token" },
+        { scope: longer, continuation: null },
+      ]);
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );
 });
