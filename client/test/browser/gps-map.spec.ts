@@ -99,35 +99,91 @@ test("GPS map selects areas by keyboard and pointer and switches endpoints witho
   ).toHaveCount(0);
 });
 
-test("date and pickup ZIP filters refresh GPS data and clear area selection", async ({
+test("date and pickup ZIP filters refresh drop-offs while keeping the map and clearing the selection", async ({
   page,
 }) => {
-  const requests: URL[] = [];
-  page.on("request", (request) => {
-    if (request.url().includes("/api/trip-map"))
-      requests.push(new URL(request.url()));
+  let release = () => {};
+  const response = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/trip-map**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.has("zip")) await response;
+    await route.fallback();
   });
   await page.goto("/trip-map");
   await ready(page);
+  const dropoffs = page.getByRole("radio", { name: "Drop-offs", exact: true });
+  await dropoffs.click();
+  const map = await ready(page, "drop-offs");
+  const canvas = await map.locator("canvas").first().elementHandle();
+  const area = page.getByRole("button", {
+    name: "Area 1, 60 drop-offs",
+    exact: true,
+  });
+  await area.click();
+  const selected = page.getByRole("heading", {
+    name: "Selected area",
+    exact: true,
+  });
+  await expect(selected).toBeVisible();
+  const genieScope = page.getByRole("region", {
+    name: "Explore view for your next question",
+  });
   await page
-    .getByRole("button", { name: "Area 1, 60 pickups", exact: true })
+    .getByRole("button", { name: "Ask Genie about trip hotspots", exact: true })
     .click();
+  await expect(genieScope).toContainText(
+    "Displayed data and applied filters included.",
+  );
+  const closeGenie = page.getByRole("button", {
+    name: "Close Genie",
+    exact: true,
+  });
+  await closeGenie.click();
   await page
     .getByLabel("Pickup start date", { exact: true })
     .fill("2016-01-10");
   await page.getByLabel("Pickup end date", { exact: true }).fill("2016-01-10");
   await page.getByLabel("Pickup ZIP code", { exact: true }).fill("10001");
-  await page.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(page).toHaveURL(
-    "/trip-map?from=2016-01-10&to=2016-01-10&zip=10001",
-  );
-  await ready(page, "pickups", "from=2016-01-10&to=2016-01-10&zip=10001");
-  expect(requests.at(-1)?.searchParams.get("from")).toBe("2016-01-10");
-  expect(requests.at(-1)?.searchParams.get("to")).toBe("2016-01-10");
-  expect(requests.at(-1)?.searchParams.get("zip")).toBe("10001");
-  await expect(
-    page.getByRole("heading", { name: "Selected area", exact: true }),
-  ).toHaveCount(0);
+  const query = "from=2016-01-10&to=2016-01-10&zip=10001";
+  try {
+    const [request] = await Promise.all([
+      page.waitForRequest((request) => {
+        const url = new URL(request.url());
+        return url.pathname === "/api/trip-map" && url.searchParams.has("zip");
+      }),
+      page.getByRole("button", { name: "Apply", exact: true }).click(),
+    ]);
+    await expect(page).toHaveURL(`/trip-map?${query}`);
+    expect(await canvas.evaluate((element) => element.isConnected)).toBe(true);
+    await expect(dropoffs).toHaveAttribute("aria-checked", "true");
+    expect(Object.fromEntries(new URL(request.url()).searchParams)).toEqual({
+      from: "2016-01-10",
+      to: "2016-01-10",
+      zip: "10001",
+      endpoint: "dropoff",
+    });
+    const updatingMap = page.locator("#gps-density-map");
+    await expect(updatingMap).toHaveAttribute("data-gps-ready", "false");
+    await expect(updatingMap).toHaveAttribute("inert", "");
+    await expect(selected).toHaveCount(0);
+    await expect(area).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Ask Genie", exact: true }).click();
+    await expect(genieScope).toContainText("GPS drop-offs");
+    await expect(genieScope).toContainText("Pickup ZIP 10001");
+    await expect(genieScope).not.toContainText("Displayed data");
+    await expect(
+      genieScope.getByRole("button", { name: "Use whole page" }),
+    ).toHaveCount(0);
+    await closeGenie.click();
+  } finally {
+    release();
+  }
+  await ready(page, "drop-offs", query);
+  expect(await canvas.evaluate((element) => element.isConnected)).toBe(true);
+  await expect(area).toHaveAttribute("aria-pressed", "false");
 });
 
 test("GPS service failure offers retry and the empty result keeps the map usable", async ({

@@ -1,34 +1,49 @@
+import { Subscription } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { Schema } from "effect";
+import { Schema, Stream } from "effect";
 import { Filters } from "@dsiem/taxi-contracts/filters";
 import { Conversation } from "../genie/conversation";
 import { Actions } from "../genie/messages";
 import { gpsContext } from "./context";
 import { Model, init } from "./model";
 import { Message } from "./messages";
-import { updateGps } from "./update";
+import { gpsForQuery, updateGps } from "./update";
 import { gpsMapView } from "./view";
 
 export const GpsPage = Html.component({
   name: "GpsPage",
-  restore: ({ endpoint }) => ({ ...init(), endpoint }),
+  restore: ({ endpoint }, { query }) => ({ ...init(query), endpoint }),
   model: Model,
   message: Message,
   props: Schema.Struct({ query: Schema.String, filters: Filters }),
   reads: {
     conversation: {
       owner: Conversation,
-      report: (model, { filters }) => ({
+      report: (model, { query, filters }) => ({
         filters,
-        context: gpsContext(model, filters),
+        context: gpsContext(gpsForQuery(model, query), filters),
       }),
     },
   },
 }).make({
-  init,
-  update: ($, message) =>
-    message._tag === "RequestedAnalysis"
-      ? $.send(Conversation, Actions.OpenGenie(message))
-      : updateGps($.model, message, $.props),
-  view: (h, model) => gpsMapView(h, model, h.props),
+  init: ($) => init($.props.query),
+  subscriptions: ({ props }) => [
+    Subscription.make("gps-query", props.query, () =>
+      Stream.succeed(Message.ChangedQuery()),
+    ),
+  ],
+  update: ($, message) => {
+    const model = gpsForQuery($.model, $.props.query);
+    return message._tag === "RequestedAnalysis"
+      ? $.set(model).send(
+          Conversation,
+          Actions.OpenGenie({
+            context: gpsContext(model, $.props.filters),
+            question:
+              "Explain the spatial pattern and the selected area, including any limits of this map.",
+          }),
+        )
+      : updateGps(model, message);
+  },
+  view: (h, model) => gpsMapView(h, gpsForQuery(model, h.props.query), h.props),
 });

@@ -7,6 +7,7 @@ import {
 } from "@dsiem/taxi-contracts/map-dataset";
 import { Notice } from "../../lib/request-state";
 export const Model = Schema.Struct({
+  query: Schema.String,
   endpoint: GpsEndpoint,
   activity: AsyncResult.Schema({ success: MapSummary, error: Notice }),
   revision: Schema.Int,
@@ -26,7 +27,8 @@ export const frameKey = (
   selected: string | null,
   revision = 0,
 ) => JSON.stringify([query, endpoint, selected, revision]);
-export const init = (): Model => ({
+export const init = (query = ""): Model => ({
+  query,
   endpoint: "pickup",
   activity: AsyncResult.initial(true),
   revision: 0,
