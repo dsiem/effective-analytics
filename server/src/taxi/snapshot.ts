@@ -25,7 +25,8 @@ export const makeTaxiSnapshot = (
     );
 
   const { sql, queries } = warehouse.value;
-  const snapshot = sql`${sql(catalog)}.${sql(schema)}.${sql(table)}`;
+  // Databricks can parse WHERE (predicate) as a column alias list on an unaliased table.
+  const snapshot = sql`${sql(catalog)}.${sql(schema)}.${sql(table)} AS snapshot`;
   const source = dataset(sql, {
     table: snapshot,
     predicates: ({ from, to, zip }: Filters) => [
