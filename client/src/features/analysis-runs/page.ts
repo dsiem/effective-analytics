@@ -1,7 +1,6 @@
 import { Component } from "@effect/ui";
 import { Html, HtmlCommand } from "@effect/ui/html";
 import { Layer, Option, Schema } from "effect";
-import { AsyncResult } from "effect/reactivity";
 import { Filters } from "@dsiem/taxi-contracts/filters";
 import { JobRunId, AnalysisInput } from "@dsiem/taxi-contracts/analysis-runs";
 import { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
@@ -10,25 +9,24 @@ import { AppRoute, goTo } from "../../app/route";
 import { SubmitAnalysisRun } from "./commands";
 import { Message } from "./messages";
 import { Model, init, defaultDraft, Submission, readyToSubmit } from "./model";
-import {
-  RefreshHistory,
-  RetryReport,
-  RetryStatus,
-  RunHistory,
-  RunReport,
-  RunStatus,
-} from "./queries";
 import { analysisRunsView } from "./view";
+import { RefreshHistory, RunHistory, runLifecycle } from "./queries";
+
+const Props = Schema.Struct({
+  run: Schema.NullOr(JobRunId),
+  invalidLink: Schema.Boolean,
+  visit: Schema.Int,
+  filters: Filters,
+  metadata: Schema.NullOr(DatasetMetadata),
+});
+
+const selectedVisit = ({ run, visit }: typeof Props.Type) =>
+  run === null ? undefined : { id: run, visit };
 
 export const AnalysisRunsPage = Html.component({
   name: "AnalysisRunsPage",
   restore: false,
-  props: Schema.Struct({
-    run: Schema.NullOr(JobRunId),
-    visit: Schema.Int,
-    filters: Filters,
-    metadata: Schema.NullOr(DatasetMetadata),
-  }),
+  props: Props,
   model: Model,
   message: Message,
   queries: {
@@ -37,23 +35,7 @@ export const AnalysisRunsPage = Html.component({
       restore: false,
       args: ({ props }) => (props.run === null ? {} : undefined),
     },
-    status: {
-      query: RunStatus,
-      restore: false,
-      dropPrevious: true,
-      args: ({ props }) =>
-        props.run === null ? undefined : { id: props.run, visit: props.visit },
-    },
-    report: {
-      query: RunReport,
-      restore: false,
-      dropPrevious: true,
-      args: ({ queries, props }) =>
-        AsyncResult.isSuccess(queries.status) &&
-        queries.status.value.state === "succeeded"
-          ? { id: queries.status.value.id, visit: props.visit }
-          : undefined,
-    },
+    ...runLifecycle.queries(selectedVisit),
   },
 })
   .make({
@@ -93,15 +75,11 @@ export const AnalysisRunsPage = Html.component({
         if (Option.isNone(input))
           return $.evolve({
             submission: readyToSubmit(
-              Option.none(),
               "Enter two valid week starts and a positive whole number of trips.",
             ),
           });
         return $.evolve({ submission: Submission.Submitting() }).run(
-          SubmitAnalysisRun.make({
-            input: input.value,
-            retryId: submission.retryId,
-          }),
+          SubmitAnalysisRun.make({ input: input.value }),
         );
       },
       AnalysisSubmitted: ($, { id }) =>
@@ -110,17 +88,17 @@ export const AnalysisRunsPage = Html.component({
             AppRoute.AnalysisRuns({ search: { ...$.props.filters, run: id } }),
           ),
         ),
-      SubmissionFailed: ($, { requestId, error }) =>
-        $.evolve({ submission: readyToSubmit(Option.some(requestId), error) }),
+      SubmissionFailed: ($, { error }) =>
+        $.evolve({ submission: Submission.Failed({ error }) }),
       RefreshAnalysisHistory: ($) => $.run(RefreshHistory.make()),
-      RetryAnalysisStatus: ($) =>
-        $.props.run === null
-          ? $.model
-          : $.run(RetryStatus.make({ id: $.props.run, visit: $.props.visit })),
-      RetryAnalysisReport: ($) =>
-        $.props.run === null
-          ? $.model
-          : $.run(RetryReport.make({ id: $.props.run, visit: $.props.visit })),
+      RetryAnalysisStatus: ($) => {
+        const selected = selectedVisit($.props);
+        return selected ? $.run(runLifecycle.retryStatus(selected)) : $.model;
+      },
+      RetryAnalysisReport: ($) => {
+        const selected = selectedVisit($.props);
+        return selected ? $.run(runLifecycle.retryReport(selected)) : $.model;
+      },
     },
     view: (h, model) =>
       analysisRunsView(
@@ -137,13 +115,4 @@ export const AnalysisRunsPage = Html.component({
             },
       ),
   })
-  .pipe(
-    Component.provide(
-      Layer.mergeAll(
-        SubmitAnalysisRun.layer,
-        RunHistory.layer,
-        RunStatus.layer,
-        RunReport.layer,
-      ),
-    ),
-  );
+  .pipe(Component.provide(Layer.merge(RunHistory.layer, runLifecycle.layer)));

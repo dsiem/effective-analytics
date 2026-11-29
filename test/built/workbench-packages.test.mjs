@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cp, copyFile, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { cp, copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { build, preview } from "vite";
@@ -10,31 +10,26 @@ import { build, preview } from "vite";
 test("an external application can compose the packed workbench modules with only their peers", async (t) => {
   const consumer = await mkdtemp(join(tmpdir(), "workbench-consumer-"));
   t.after(() => rm(consumer, { recursive: true, force: true }));
-  const modules = join(consumer, "node_modules");
-  await mkdir(modules);
-  for (const peer of ["effect", "@effect/ui", "@effect/ui-kit"]) {
-    await mkdir(dirname(join(modules, peer)), { recursive: true });
-    await symlink(resolve("node_modules", peer), join(modules, peer), "dir");
-  }
   for (const name of ["workbench-core", "workbench-ui"]) {
-    const archive = join(consumer, name + ".tgz");
-    const target = join(modules, "@dsiem", name);
-    await mkdir(target, { recursive: true });
     execFileSync("pnpm", [
       "--filter",
       "@dsiem/" + name,
       "pack",
       "--out",
-      archive,
-    ]);
-    execFileSync("tar", [
-      "-xzf",
-      archive,
-      "-C",
-      target,
-      "--strip-components=1",
+      join(consumer, name + ".tgz"),
     ]);
   }
+  await cp(new URL("./browser/", import.meta.url), consumer, {
+    recursive: true,
+  });
+  await writeFile(
+    join(consumer, "pnpm-workspace.yaml"),
+    'overrides:\n  "@dsiem/workbench-core": file:./workbench-core.tgz\n',
+  );
+  execFileSync("pnpm", ["install", "--strict-peer-dependencies"], {
+    cwd: consumer,
+    stdio: "inherit",
+  });
   await t.test("runs the packed report in Node", async () => {
     await copyFile(
       new URL("./external-report.mjs", import.meta.url),
@@ -50,9 +45,6 @@ test("an external application can compose the packed workbench modules with only
   await t.test(
     "typechecks, bundles and submits a run in the browser",
     async (t) => {
-      await cp(new URL("./browser/", import.meta.url), consumer, {
-        recursive: true,
-      });
       execFileSync(resolve("node_modules/.bin/tsc"), ["-p", "tsconfig.json"], {
         cwd: consumer,
         stdio: "inherit",
@@ -71,6 +63,7 @@ test("an external application can compose the packed workbench modules with only
       page.setDefaultTimeout(5000);
       const url = server.resolvedUrls.local[0];
       await page.goto(url);
+      await page.getByRole("link", { name: "Warehouse stock" }).click();
       await expect(
         page.getByText("Warehouse stock: 20 units (bulk)"),
       ).toBeVisible();
@@ -91,14 +84,17 @@ test("an external application can compose the packed workbench modules with only
       const id = await failedRequestId();
 
       await submit.click();
-      const firstRun = url + "#bulk/" + id;
+      const firstRun = url + "runs/bulk-" + id;
       await expect(page).toHaveURL(firstRun);
       await expect(page.getByRole("alert")).toHaveCount(0);
       await expect(submit).toBeEnabled();
 
       await submit.click();
       await expect(page).not.toHaveURL(firstRun);
-      assert.match(new URL(page.url()).hash, /^#bulk\/[a-f0-9-]{36}$/);
+      assert.match(
+        new URL(page.url()).pathname,
+        /^\/runs\/bulk-[a-f0-9-]{36}$/,
+      );
 
       const previousRun = page.url();
       await category.fill("boxed");
@@ -108,9 +104,15 @@ test("an external application can compose the packed workbench modules with only
       await expect(page.getByRole("alert")).toHaveCount(0);
       await submit.click();
       await expect(page).not.toHaveURL(previousRun);
-      const edited = new URL(page.url()).hash;
-      assert.match(edited, /^#bulk\/[a-f0-9-]{36}$/);
-      assert.notEqual(edited, "#bulk/" + boxedId);
+      const edited = new URL(page.url()).pathname;
+      assert.match(edited, /^\/runs\/bulk-[a-f0-9-]{36}$/);
+      assert.notEqual(edited, "/runs/bulk-" + boxedId);
+      await category.fill("boxed");
+      await submit.click();
+      await expect(page).toHaveURL(url + "runs/boxed-" + boxedId);
+      await expect(
+        page.getByText(`boxed-${boxedId}: 20 units (bulk)`),
+      ).toBeVisible();
     },
   );
 });

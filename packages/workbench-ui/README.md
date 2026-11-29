@@ -314,13 +314,106 @@ and submission IDs belong to the editing workflow, so a failed post can be
 retried on the same row. Give each explorer a unique name for its cache entries.
 [Taxi record integration](../../client/src/features/trips/page.ts)
 
-## Submit an analysis and open its history
+## Submit a run and open its history
 
-`createRunPage` from `@dsiem/workbench-ui/run-page` returns a component with a typed form, recent
-run links and a selected report. Give each run page a unique `name`. Supply the draft, history row and report
-schemas, plus functions for loading the list, opening the selected run and
-submitting a draft. A submission returns the URL of its report. Retrying an
-unchanged draft after a failed response uses the same request ID. On success,
-the form clears that ID before opening the report URL. A fragment URL keeps
-the form on screen, ready to submit another run. Field labels and report
-contents belong to the consuming application.
+Create the page once. Pass the run ID as `selected`, or `null` for history
+alone. Keep a counter in the workspace and pass it as `visit`. Increment it
+when entering a run, including when returning to the same run after leaving.
+Each new visit triggers a fresh status check. Keep the counter stable when
+only the filters change. Handle the page's `Accepted` event in the workspace
+to open the new run.
+
+```ts
+const inventory = createRunPage({
+  ...inventoryOptions,
+  name: "InventoryAnalysis",
+  id: Schema.String,
+  loadStatus: (id) => inventoryApi.run(id),
+  phase: (run) => {
+    switch (run.state) {
+      case "queued":
+      case "running":
+        return { _tag: "Pending", pollAfter: "3 seconds", text: run.state };
+      case "succeeded":
+        return { _tag: "Ready" };
+      case "failed":
+        return { _tag: "Terminal", text: run.reason };
+    }
+  },
+  loadReport: (id) => inventoryApi.report(id),
+  submit: (draft, requestId) => inventoryApi.start(draft, requestId),
+  idempotency: {
+    key: (category) => category,
+    retainIdOnFailure: (error) => error.kind === "uncertain",
+  },
+  submitError: (error) => error.message,
+});
+
+inventory.Page(h, {
+  props: {
+    selected: route._tag === "Run" ? route.params.id : null,
+    visit: runAccessVisit,
+  },
+  onEmit: { Accepted: ({ id }) => Message.Open({ id }) },
+});
+```
+
+Provide `inventory.submissionLayer` on the workspace or at its browser mount.
+The page's read Effects and the submission Layer can use services supplied by
+the host. The workspace handles `Open` by pushing its run route. Its
+submission Layer refreshes history when a submission settles, even if the
+original form has closed. [Packed routed application](../../test/built/browser/app.mts)
+
+Give each run page a unique name and choose a key that identifies the input.
+The backend must honor the request ID supplied to `submit`. Forms in the
+same workspace share a pending request for the same key. The failure policy
+receives the original typed error. Return `true` when the server may have
+accepted the request and a retry should reuse its ID. Success releases the
+key for a deliberate rerun. The workspace retains IDs until it is destroyed.
+
+For a custom form, acquire `makeRunSubmission` from
+`@dsiem/workbench-ui/run-submission` in a layer above the routes. Supply
+`submit`, `idempotency` and an optional `onSettled` Effect. The returned
+operation accepts the input and preserves the submission's typed success
+and failure. Its owner keeps the request running if a form stops waiting.
+[Taxi analysis integration](../../client/src/features/analysis-runs/commands.ts)
+
+### Use run queries in a custom screen
+
+Import `createRunLifecycle` from `@dsiem/workbench-ui/run-lifecycle` when
+your page has its own form or layout. Supply the run ID, status, report and
+error schemas, two read Effects, and a phase function.
+The factory returns a Layer, component query declarations, and two commands
+for retrying reads. Use a distinct name for each workflow.
+
+```ts
+const Props = Schema.Struct({
+  id: Schema.NullOr(Schema.String),
+  visit: Schema.Int,
+});
+const selection = ({ id, visit }: typeof Props.Type) =>
+  id === null ? undefined : { id, visit };
+
+const Page = Html.component({
+  name: "RunDetails",
+  props: Props,
+  model: Model,
+  message: Message,
+  queries: lifecycle.queries(selection),
+})
+  .make({ init, update, view })
+  .pipe(Component.provide(lifecycle.layer));
+```
+
+A pending observation schedules another status read. A successful ready
+observation enables the report. A terminal observation stops polling and
+leaves the report closed. Each read can be retried independently for the
+current visit. The caller maps transport failures to its own errors. For
+example, the taxi client represents an access denial as a status observation
+so a later timeout cannot restore previously visible data.
+
+Render `h.queries.status` and `h.queries.report` in your view. For a
+selected visit, `lifecycle.retryStatus(visit)` and `lifecycle.retryReport(visit)`
+return commands that can be passed directly to `$.run`.
+[Taxi queries](../../client/src/features/analysis-runs/queries.ts) ·
+[Taxi page](../../client/src/features/analysis-runs/page.ts)

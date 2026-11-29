@@ -45,6 +45,16 @@
       "workbench-source": "./src/run-page.ts",
       "import": "./dist/run-page.js"
     },
+    "./run-lifecycle": {
+      "types": "./dist/run-lifecycle.d.ts",
+      "workbench-source": "./src/run-lifecycle.ts",
+      "import": "./dist/run-lifecycle.js"
+    },
+    "./run-submission": {
+      "types": "./dist/run-submission.d.ts",
+      "workbench-source": "./src/run-submission.ts",
+      "import": "./dist/run-submission.js"
+    },
     "./assistant-answer": {
       "types": "./dist/assistant-answer.d.ts",
       "workbench-source": "./src/assistant-answer.ts",

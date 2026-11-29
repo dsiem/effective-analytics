@@ -8,11 +8,12 @@ import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
+import { SubmitAnalysisRun } from "../features/analysis-runs/commands";
 import { conversationCommands } from "../features/genie/conversation";
 import { Message } from "./message";
 import { Model } from "./model";
 import { Metadata, Viewer } from "./queries";
-import { AppRoute } from "./route";
+import { AppRoute, nextRunAccessVisit } from "./route";
 import { pageTitle, view } from "./view";
 
 const layoutMessage = (message: Layout.Message) =>
@@ -41,6 +42,7 @@ export const Workbench = Html.component({
       return $.set({
         route: $.props.route,
         navigationSequence: 0,
+        runAccessVisit: 0,
         layout: Layout.restore(Layout.init(), $.props),
         theme: theme.model,
       }).run(...(theme.commands ?? []));
@@ -53,6 +55,11 @@ export const Workbench = Html.component({
           return $.evolve({
             route: message.route,
             navigationSequence: message.navigationSequence,
+            runAccessVisit: nextRunAccessVisit(
+              model.runAccessVisit,
+              model.route,
+              message.route,
+            ),
             layout,
           });
         }
@@ -90,6 +97,7 @@ export const Workbench = Html.component({
         Viewer.layer,
         frameCommands,
         conversationCommands,
+        SubmitAnalysisRun.layer,
       ),
     ),
   );

@@ -1,6 +1,5 @@
 import { UiSchema } from "@effect/ui";
-import { Option, Schema } from "effect";
-import { Id } from "@dsiem/taxi-contracts/schema";
+import { Schema } from "effect";
 import { Notice } from "../../lib/request-state";
 export const Draft = Schema.Struct({
   baselineWeek: Schema.String,
@@ -11,14 +10,13 @@ export const WeekField = Schema.Literals(["baselineWeek", "comparisonWeek"]);
 export type WeekField = typeof WeekField.Type;
 
 export const Submission = UiSchema.TaggedEnum({
-  Ready: { retryId: Schema.Option(Id), error: Notice },
+  Ready: { error: Notice },
+  Failed: { error: Notice },
   Submitting: {},
 });
 
-export const readyToSubmit = (
-  retryId: Option.Option<typeof Id.Type> = Option.none(),
-  error: Notice = "",
-) => Submission.Ready({ retryId, error });
+export const readyToSubmit = (error: Notice = "") =>
+  Submission.Ready({ error });
 
 export const Model = Schema.Struct({
   formTrigger: Schema.NullOr(Schema.Literals(["new", "reuse"])),

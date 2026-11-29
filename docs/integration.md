@@ -118,7 +118,7 @@ uncertain acceptance.
    so a reload or shared link can reopen the run.
    [Analysis commands](../client/src/features/analysis-runs/commands.ts) ·
    [Taxi job binding](../server/src/analysis-runs.ts) · [Jobs lifecycle](../packages/workbench-core/src/jobs.ts)
-2. **Poll.** The status query uses the run ID as its key. Its `refetchInterval` function returns three seconds while a run is queued or running. A terminal state stops polling, and success enables the dependent report query. A permission denial hides previously displayed run details. [Queries](../client/src/features/analysis-runs/queries.ts) · [Page](../client/src/features/analysis-runs/page.ts)
+2. **Poll.** The taxi app and the packaged run page use `createRunLifecycle`. Its status and report queries use the run ID and a run-visit token as their key. The token stays stable across filter-only navigation and advances when entering a run again, which starts a fresh access check. Its `refetchInterval` function returns three seconds while a run is queued or running. A terminal state stops polling, and success enables the dependent report query. A permission denial hides previously displayed run details. [Queries](../client/src/features/analysis-runs/queries.ts) · [Page](../client/src/features/analysis-runs/page.ts)
 3. **Retrieve.** The SQL job merges its report by `{{job.run_id}}`. Before
    reading the report, the API checks that the run belongs to the configured job
    and has succeeded. Fetch the report by run ID so the browser can retry that

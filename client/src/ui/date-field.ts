@@ -6,16 +6,17 @@ import { calendarDay } from "../lib/format";
 import { icon } from "./icons";
 import { button, type H } from "./primitives";
 
-const Bounds = Schema.Struct({
-  minDate: Schema.String,
-  maxDate: Schema.String,
+export const CalendarRange = UiSchema.TaggedEnum({
+  Unavailable: {},
+  Unbounded: {},
+  Bounded: { minDate: Schema.String, maxDate: Schema.String },
 });
 const Props = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
   calendarLabel: Schema.String,
   value: Schema.String,
-  bounds: Schema.Option(Bounds),
+  bounds: CalendarRange,
   preferEnd: Schema.Boolean,
   autoFocus: Schema.Boolean,
 });
@@ -28,14 +29,26 @@ const Message = UiSchema.TaggedEnum({
   ChangedMonth: { month: Schema.DateTimeUtc },
 });
 const startDay = (props: typeof Props.Type) => {
-  if (Option.isNone(props.bounds)) return null;
-  const { minDate, maxDate } = props.bounds.value;
-  const value = Option.getOrElse(calendarDay(props.value), () =>
-    props.preferEnd ? maxDate : minDate,
-  );
-  return DateTime.makeUnsafe(
-    value < minDate ? minDate : value > maxDate ? maxDate : value,
-  );
+  const { bounds } = props;
+  const entered = calendarDay(props.value);
+  switch (bounds._tag) {
+    case "Unavailable":
+      return null;
+    case "Unbounded":
+      return Option.match(entered, {
+        onNone: DateTime.nowUnsafe,
+        onSome: (day) => DateTime.makeUnsafe(day),
+      });
+    case "Bounded": {
+      const { minDate, maxDate } = bounds;
+      const day = Option.getOrElse(entered, () =>
+        props.preferEnd ? maxDate : minDate,
+      );
+      return DateTime.makeUnsafe(
+        day < minDate ? minDate : day > maxDate ? maxDate : day,
+      );
+    }
+  }
 };
 const iso = (date: DateTime.Utc) => DateTime.formatIsoDateUtc(date);
 
@@ -87,13 +100,14 @@ function dayGrid(
 function calendarBody(
   h: Builder,
   calendar: CalendarParts,
-  bounds: typeof Bounds.Type,
+  bounds: typeof CalendarRange.Type,
   initial: DateTime.Utc | null,
   popover: PopoverParts,
 ) {
   const month = calendar.months[0];
-  const min = bounds.minDate.slice(0, 7),
-    max = bounds.maxDate.slice(0, 7);
+  const min =
+      bounds._tag === "Bounded" ? bounds.minDate.slice(0, 7) : undefined,
+    max = bounds._tag === "Bounded" ? bounds.maxDate.slice(0, 7) : undefined;
   const previous = calendar
     .previous(h.button.class("calendar-nav"))
     .children(icon(h, "chevron-left"));
@@ -105,7 +119,7 @@ function calendarBody(
     .attrs({ type: "month", "aria-label": "Calendar month", min, max })
     .value(iso(month.month).slice(0, 7))
     .on("change", ({ value }) => {
-      if (value < min || value > max) return undefined;
+      if ((min && value < min) || (max && value > max)) return undefined;
       return Option.match(calendarDay(value + "-01"), {
         onNone: () => undefined,
         onSome: (day) =>
@@ -157,13 +171,13 @@ const DateControl = Html.component({
       .class("date-trigger")
       .attr("aria-label", props.calendarLabel)
       .attr("type", "button");
-    const bounds = Option.getOrNull(props.bounds);
+    const bounds = props.bounds;
     return h.div.class("field").children(
       h.label.attr("for", props.id).class("field-label").children(props.label),
       h.div.class("date-control").children(
         input,
         h.div.class("date-picker-anchor").children(
-          !bounds
+          bounds._tag === "Unavailable"
             ? trigger.disabled(true).children(icon(h, "calendar-days"))
             : Popover(h, {
                 props: {
@@ -202,8 +216,14 @@ const DateControl = Html.component({
                                   ),
                                   month,
                                   today: DateTime.nowUnsafe(),
-                                  min: DateTime.makeUnsafe(bounds.minDate),
-                                  max: DateTime.makeUnsafe(bounds.maxDate),
+                                  min:
+                                    bounds._tag === "Bounded"
+                                      ? DateTime.makeUnsafe(bounds.minDate)
+                                      : undefined,
+                                  max:
+                                    bounds._tag === "Bounded"
+                                      ? DateTime.makeUnsafe(bounds.maxDate)
+                                      : undefined,
                                   locale: "en-US",
                                 },
                                 onEmit: {
@@ -247,7 +267,7 @@ export function dateField<M>(
     readonly label: string;
     readonly calendarLabel: string;
     readonly value: string;
-    readonly bounds: Option.Option<typeof Bounds.Type>;
+    readonly bounds: typeof CalendarRange.Type;
     readonly onInput: (value: string) => M;
     readonly autoFocus?: boolean;
     readonly preferEnd?: boolean;

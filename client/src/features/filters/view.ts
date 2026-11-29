@@ -1,5 +1,5 @@
 import { Option } from "effect";
-import { dateField } from "../../ui/date-field";
+import { CalendarRange, dateField } from "../../ui/date-field";
 import { field } from "@dsiem/workbench-ui/filters";
 import type { H } from "../../ui/primitives";
 import type { dateBounds } from "./dates";
@@ -30,7 +30,10 @@ export function filterFields<Message>(
         preferEnd: key === "to",
         label,
         value: options.draft[key],
-        bounds: Option.map(options.datePickers, (pickers) => pickers[key]),
+        bounds: Option.match(options.datePickers, {
+          onNone: CalendarRange.Unavailable,
+          onSome: (pickers) => CalendarRange.Bounded(pickers[key]),
+        }),
         onInput: (value) => options.onChange(key, value),
       }),
     ),

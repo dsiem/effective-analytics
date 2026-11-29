@@ -1,46 +1,48 @@
 import { Html } from "@effect/ui/html";
-import type { WorkflowCommand } from "./workflow-command.js";
-import { Cause, Effect, Option, Schema } from "effect";
+import { Cause, Effect, Layer, Option, Schema, type Scope } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Query, UiSchema } from "@effect/ui";
 import type { Child as ViewChild } from "./primitives.js";
 import { card, panelHeader, type H } from "./primitives.js";
+import { createRunLifecycle, type RunPhase } from "./run-lifecycle.js";
+import { makeRunSubmission, type RunIdempotency } from "./run-submission.js";
 
-type Request<A> = Effect.Effect<A, string>;
+interface RunSubmission<Name extends string> {
+  readonly runSubmission: Name;
+}
 
 const Submission = UiSchema.TaggedEnum({
   Idle: {},
   Submitting: {},
-  Failed: { id: Schema.String, message: Schema.String },
+  Failed: { message: Schema.String },
 });
-const runMessages = <Draft>(draft: Schema.Codec<Draft>) =>
-  UiSchema.TaggedEnum({
-    Refresh: {},
-    RetryReport: {},
-    Changed: { draft },
-    Submit: {},
-    Submitted: { href: Schema.String },
-    SubmitFailed: { id: Schema.String, message: Schema.String },
-  });
-type RunModel<Draft> = {
-  readonly draft: Draft;
-  readonly submission: typeof Submission.Type;
-};
-type RunMessage<Draft> = ReturnType<typeof runMessages<Draft>>["Type"];
-
 /** Compose a submission form, recent run links, and an independently reloadable report. */
-export function createRunPage<Draft, Run, Report>(options: {
-  readonly name: string;
-  readonly draft: Schema.Codec<Draft>;
+export function createRunPage<
+  Draft,
+  Run,
+  Report,
+  Id extends NonNullable<unknown>,
+  E,
+  const Name extends string,
+  ReadR = never,
+  SubmitR = never,
+>(options: {
+  readonly name: Name;
+  readonly draft: Schema.Codec<Draft, unknown>;
   readonly initial: Draft;
-  readonly run: Schema.Codec<Run>;
-  readonly report: Schema.Codec<Report>;
-  readonly list: Request<readonly Run[]>;
-  readonly selection: Request<{
-    readonly run: Run;
-    readonly report: Report;
-  }> | null;
-  readonly submit: (draft: Draft, requestId: string) => Request<string>;
+  readonly id: Schema.Codec<Id, unknown>;
+  readonly run: Schema.Codec<Run, unknown>;
+  readonly report: Schema.Codec<Report, unknown>;
+  readonly list: Effect.Effect<readonly Run[], string, ReadR>;
+  readonly loadStatus: (id: Id) => Effect.Effect<Run, string, ReadR>;
+  readonly phase: (run: Run) => RunPhase<{ readonly text: string }>;
+  readonly loadReport: (id: Id) => Effect.Effect<Report, string, ReadR>;
+  readonly idempotency: RunIdempotency<Draft, NoInfer<E>>;
+  readonly submit: (
+    draft: Draft,
+    requestId: string,
+  ) => Effect.Effect<Id, E, SubmitR>;
+  readonly submitError: (error: NoInfer<E>) => string;
   readonly heading: <M>(h: H<M>) => readonly ViewChild<M>[];
   readonly form: <M>(
     h: H<M>,
@@ -58,83 +60,107 @@ export function createRunPage<Draft, Run, Report>(options: {
     run: Run,
     report: Report,
   ) => readonly ViewChild<M>[];
-}): Component.Component<
-  string,
-  {},
-  RunModel<Draft>,
-  RunMessage<Draft>,
-  never,
-  never,
-  Html.Elements
-> {
+}) {
   const runs = Schema.Array(options.run);
-  const report = Schema.Struct({ run: options.run, report: options.report });
   class History extends Query.Service<History>()(options.name + "/history", {
     success: runs,
     error: Schema.String,
     staleTime: 0,
   }) {}
-  class ReportData extends Query.Service<ReportData>()(
-    options.name + "/report",
-    {
-      success: report,
-      error: Schema.String,
-      staleTime: 0,
-    },
-  ) {}
-  const M = runMessages(options.draft);
+  const lifecycle = createRunLifecycle({
+    name: options.name,
+    id: options.id,
+    status: options.run,
+    statusError: Schema.String,
+    report: options.report,
+    reportError: Schema.String,
+    loadStatus: options.loadStatus,
+    loadReport: options.loadReport,
+    phase: options.phase,
+  });
+  const Props = Schema.Struct({
+    selected: Schema.NullOr(options.id),
+    visit: Schema.Int,
+  });
+  const selection = ({ selected, visit }: typeof Props.Type) =>
+    selected === null ? undefined : { id: selected, visit };
+  const M = UiSchema.TaggedEnum({
+    Refresh: {},
+    RetryStatus: {},
+    RetryReport: {},
+    Changed: { draft: options.draft },
+    Submit: {},
+    Submitted: { id: options.id },
+    SubmitFailed: { message: Schema.String },
+  });
+  const Accepted = Schema.TaggedStruct("Accepted", { id: options.id });
   const Model = Schema.Struct({ draft: options.draft, submission: Submission });
-  const SubmitAnalysis = Command.Service<WorkflowCommand<"SubmitAnalysis">>()(
-    "SubmitAnalysis",
+  const SubmitRun = Command.Service<RunSubmission<Name>>()(
+    options.name + "/SubmitRun",
     {
-      args: { draft: options.draft, retryId: Schema.NullOr(Schema.String) },
+      args: { draft: options.draft },
       success: Schema.Union([M.cases.Submitted, M.cases.SubmitFailed]),
     },
   );
-  const submitLayer = SubmitAnalysis.toLayer(({ draft, retryId }) =>
+  const submissionLayer: Layer.Layer<
+    RunSubmission<Name>,
+    never,
+    Exclude<SubmitR, Scope.Scope>
+  > = SubmitRun.toLayer(
     Effect.gen(function* () {
-      const id = retryId ?? crypto.randomUUID();
-      return yield* options.submit(draft, id).pipe(
-        Effect.match({
-          onSuccess: (href) => M.Submitted({ href }),
-          onFailure: (message) => M.SubmitFailed({ id, message }),
-        }),
-      );
+      const context = yield* Effect.context<Exclude<SubmitR, Scope.Scope>>();
+      const submit = yield* makeRunSubmission({
+        submit: options.submit,
+        idempotency: options.idempotency,
+        onSettled: History.invalidate({}),
+      });
+      return ({ draft }) =>
+        submit(draft).pipe(
+          Effect.provideContext(context),
+          Effect.match({
+            onSuccess: (id) => M.Submitted({ id }),
+            onFailure: (error) =>
+              M.SubmitFailed({ message: options.submitError(error) }),
+          }),
+        );
     }),
   );
   const Refresh = Command.make("RefreshRunHistory", {}, () =>
     History.invalidate().pipe(Effect.as(Component.noop)),
   );
-  const Retry = Command.make("RetrySelectedReport", {}, () =>
-    ReportData.invalidate().pipe(Effect.as(Component.noop)),
-  );
-  const Navigate = Command.make(
-    "OpenReport",
-    { args: { href: Schema.String } },
-    ({ href }) =>
-      Effect.sync(() => window.location.assign(href)).pipe(
-        Effect.as(Component.noop),
-      ),
-  );
   const sameDraft = Schema.toEquivalence(options.draft);
-  return Html.component({
+  const Page: Component.Component<
+    Name,
+    typeof Props.Type,
+    typeof Model.Type,
+    typeof M.Type,
+    typeof Accepted.Type,
+    RunSubmission<Name> | Exclude<ReadR, Scope.Scope>,
+    Html.Elements
+  > = Html.component({
     restore: false,
     name: options.name,
+    props: Props,
+    events: Accepted,
     model: Model,
     message: M,
     queries: {
       history: { query: History, args: () => ({}) },
-      report: {
-        query: ReportData,
-        args: () => (options.selection ? {} : undefined),
-      },
+      ...lifecycle.queries(selection),
     },
   })
     .make({
       init: () => ({ draft: options.initial, submission: Submission.Idle() }),
       update: {
         Refresh: ($) => $.run(Refresh.make()),
-        RetryReport: ($) => $.run(Retry.make()),
+        RetryStatus: ($) => {
+          const current = selection($.props);
+          return current ? $.run(lifecycle.retryStatus(current)) : $.model;
+        },
+        RetryReport: ($) => {
+          const current = selection($.props);
+          return current ? $.run(lifecycle.retryReport(current)) : $.model;
+        },
         Changed: ($, { draft }) =>
           $.model.submission._tag === "Submitting" ||
           sameDraft($.model.draft, draft)
@@ -144,20 +170,14 @@ export function createRunPage<Draft, Run, Report>(options: {
           $.model.submission._tag === "Submitting"
             ? $.model
             : $.evolve({ submission: Submission.Submitting() }).run(
-                SubmitAnalysis.make({
-                  draft: $.model.draft,
-                  retryId:
-                    $.model.submission._tag === "Failed"
-                      ? $.model.submission.id
-                      : null,
-                }),
+                SubmitRun.make({ draft: $.model.draft }),
               ),
-        Submitted: ($, { href }) =>
-          $.evolve({ submission: Submission.Idle() }).run(
-            Navigate.make({ href }),
+        Submitted: ($, { id }) =>
+          $.evolve({ submission: Submission.Idle() }).emit(
+            Accepted.make({ id }),
           ),
-        SubmitFailed: ($, { id, message }) =>
-          $.evolve({ submission: Submission.Failed({ id, message }) }),
+        SubmitFailed: ($, { message }) =>
+          $.evolve({ submission: Submission.Failed({ message }) }),
       },
       view: (h, model) => {
         const busy = model.submission._tag === "Submitting";
@@ -192,23 +212,41 @@ export function createRunPage<Draft, Run, Report>(options: {
                   h.p.attr("role", "alert").children(model.submission.message),
               ),
           ]),
-          options.selection &&
-            AsyncResult.match(h.queries.report, {
+          h.props.selected !== null &&
+            AsyncResult.match(h.queries.status, {
               onInitial: () =>
-                h.p.attr("role", "status").children("Loading report…"),
+                h.p.attr("role", "status").children("Loading run…"),
               onFailure: ({ cause }) =>
                 h.div
                   .class("contents")
                   .children(
                     failure(cause),
                     h.button
-                      .on("click", M.RetryReport())
-                      .children("Retry report"),
+                      .on("click", M.RetryStatus())
+                      .children("Retry status"),
                   ),
-              onSuccess: ({ value }) =>
-                h.div
-                  .class("contents")
-                  .children(options.result(h, value.run, value.report)),
+              onSuccess: ({ value: run }) => {
+                const phase = options.phase(run);
+                if (phase._tag !== "Ready")
+                  return h.p.attr("role", "status").children(phase.text);
+                return AsyncResult.match(h.queries.report, {
+                  onInitial: () =>
+                    h.p.attr("role", "status").children("Loading report…"),
+                  onFailure: ({ cause }) =>
+                    h.div
+                      .class("contents")
+                      .children(
+                        failure(cause),
+                        h.button
+                          .on("click", M.RetryReport())
+                          .children("Retry report"),
+                      ),
+                  onSuccess: ({ value }) =>
+                    h.div
+                      .class("contents")
+                      .children(options.result(h, run, value)),
+                });
+              },
             }),
           card(h, [
             panelHeader(h, {
@@ -245,9 +283,15 @@ export function createRunPage<Draft, Run, Report>(options: {
     })
     .pipe(
       Component.provide([
-        History.toLayer(() => options.list),
-        ReportData.toLayer(() => options.selection ?? Effect.never),
-        submitLayer,
+        History.toLayer(
+          Effect.map(
+            Effect.context<Exclude<ReadR, Scope.Scope>>(),
+            (context) => () =>
+              options.list.pipe(Effect.scoped, Effect.provideContext(context)),
+          ),
+        ),
+        lifecycle.layer,
       ]),
     );
+  return { Page, submissionLayer };
 }
