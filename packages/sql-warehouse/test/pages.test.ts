@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Redacted } from "effect";
-import { DatabricksClient } from "../src/index.js";
+import { Effect, Fiber, Latch, Redacted } from "effect";
+import * as TestClock from "effect/testing/TestClock";
+import { DatabricksClient, ResultPage } from "../src/index.js";
 
 const path = "/api/2.0/sql/statements";
 const id = "page-test";
@@ -77,22 +78,77 @@ test("page queries return named rows with a single bound submission", async () =
     Effect.gen(function* () {
       const sql = yield* DatabricksClient.DatabricksClient;
       const page = yield* sql.jsonPage(sql`SELECT ${123}`, { rowLimit: 2 });
-      yield* Effect.flip(page.readChunk(page.pageCount, 1));
+      assert.ok(page.next);
       assert.deepEqual(requests, [path, statusPath]);
-      const continuation = yield* page.readChunk(1, 1);
+      const continuation = yield* page.next;
+      assert.deepEqual(yield* page.next, continuation);
       return { page, continuation };
     }).pipe(Effect.provide(layer)),
   );
-  assert.equal(page.pageCount, 2);
   assert.equal(page.truncated, true);
   assert.deepEqual(page.rows, [{ id: "é" }]);
-  assert.deepEqual(continuation, [{ id: "a" }]);
+  assert.deepEqual(continuation, {
+    rows: [{ id: "a" }],
+    next: null,
+    truncated: true,
+  });
   assert.deepEqual(requests, [
     path,
     statusPath,
     `${statusPath}/result/chunks/1`,
+    `${statusPath}/result/chunks/1`,
   ]);
 });
+
+test(
+  "a continuation gets a fresh deadline and can be replayed after timeout",
+  { timeout: 5000 },
+  async () => {
+    const started = Latch.makeUnsafe();
+    let reads = 0;
+    const layer = DatabricksClient.layer({
+      host: "https://workspace.example",
+      warehouseId: "warehouse",
+      accessToken: Effect.succeed(Redacted.make("test")),
+      queryTimeout: "1 second",
+      requestTimeout: "10 seconds",
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        if (request.method === "POST")
+          return Response.json(complete(manifest, { data_array: [["first"]] }));
+        if (++reads === 1) {
+          started.openUnsafe();
+          return new Promise((_resolve, reject) =>
+            request.signal.addEventListener(
+              "abort",
+              () => reject(request.signal.reason),
+              { once: true },
+            ),
+          );
+        }
+        return Response.json({ data_array: [["second"]] });
+      },
+    });
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const sql = yield* DatabricksClient.DatabricksClient;
+        const first = yield* sql.jsonPage(sql`SELECT id`, { rowLimit: 2 });
+        assert.ok(first.next);
+        yield* TestClock.adjust("1 hour");
+        const fiber = yield* first.next.pipe(Effect.flip, Effect.forkChild);
+        yield* started.await;
+        yield* TestClock.adjust("1 second");
+        const error = yield* Fiber.join(fiber);
+        assert.equal(error.reason.operation, "query");
+        assert.partialDeepStrictEqual(error.reason.cause, {
+          statementId: id,
+          reason: "StatementTimeoutError",
+        });
+        assert.deepEqual((yield* first.next).rows, [{ id: "second" }]);
+      }).pipe(Effect.provide(layer), Effect.provide(TestClock.layer())),
+    );
+  },
+);
 
 test("an empty page returns no rows or chunks", async () => {
   const raw = JSON.stringify(
@@ -110,7 +166,7 @@ test("an empty page returns no rows or chunks", async () => {
       return yield* sql.jsonPage(sql`SELECT 1 WHERE false`, { rowLimit: 1 });
     }).pipe(Effect.provide(makeLayer(async () => new Response(raw)))),
   );
-  assert.equal(page.pageCount, 0);
+  assert.equal(page.next, null);
   assert.deepEqual(page.rows, []);
   assert.equal(page.truncated, false);
 });
@@ -138,7 +194,8 @@ test("pages reject failures, external links and byte-limit truncation", async ()
         const query = sql.jsonPage(sql`SELECT 1`, { rowLimit: 2 });
         if (method === "first") return yield* Effect.flip(query);
         const page = yield* query;
-        return yield* Effect.flip(page.readChunk(1, 1));
+        assert.ok(page.next);
+        return yield* Effect.flip(page.next);
       }).pipe(
         Effect.provide(
           makeLayer(async (input, init) => {
@@ -182,4 +239,56 @@ test("a denied poll cancels the known page statement and preserves its identity"
   assert.deepEqual(requests, [path, statusPath, statusPath + "/cancel"]);
   assert.equal(error.reason._tag, "AuthorizationError");
   assert.deepEqual(error.reason.cause, { statementId: id });
+});
+
+test("a page policy encloses retrieval and row mapping on every replay", async () => {
+  let admitted = false;
+  let permits = 0;
+  const mapped: string[] = [];
+  const read = Effect.sync(() => {
+    assert.ok(admitted);
+    return { rows: ["third"], truncated: false, next: null };
+  });
+  const first = Effect.sync(() => {
+    assert.ok(admitted);
+    return { rows: ["first", "second"], truncated: false, next: read };
+  });
+  const pages = ResultPage.mapRowsEffect(first, (row) =>
+    Effect.sync(() => {
+      assert.ok(admitted);
+      mapped.push(row);
+      return row.length;
+    }),
+  );
+  const result = ResultPage.withRead(pages, (operation) =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        assert.equal(admitted, false);
+        admitted = true;
+        permits++;
+      }),
+      () => operation,
+      () =>
+        Effect.sync(() => {
+          admitted = false;
+        }),
+    ),
+  );
+  const page = await Effect.runPromise(result);
+  assert.deepEqual(page.rows, [5, 6]);
+  assert.deepEqual(mapped, ["first", "second"]);
+  const replay = page.next;
+  assert.ok(replay);
+  assert.deepEqual(await Effect.runPromise(replay), {
+    rows: [5],
+    truncated: false,
+    next: null,
+  });
+  assert.deepEqual(await Effect.runPromise(replay), {
+    rows: [5],
+    truncated: false,
+    next: null,
+  });
+  assert.deepEqual(mapped, ["first", "second", "third", "third"]);
+  assert.equal(permits, 3);
 });

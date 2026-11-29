@@ -63,11 +63,17 @@ test("a trip chunk that fails encoding leaves its successor unavailable", async 
     Effect.gen(function* () {
       const pages = yield* makeTripPages(() =>
         Effect.succeed({
-          pageCount: 3,
           rows: [tripRow("first")],
           truncated: false,
-          readChunk: (index) =>
-            Effect.succeed([tripRow(index === 1 ? "" : "third")]),
+          next: Effect.succeed({
+            rows: [tripRow("")],
+            truncated: false,
+            next: Effect.succeed({
+              rows: [tripRow("third")],
+              truncated: false,
+              next: null,
+            }),
+          }),
         }),
       );
       const first = Schema.decodeUnknownSync(Schema.fromJsonString(TripPage))(

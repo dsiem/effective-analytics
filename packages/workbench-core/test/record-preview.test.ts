@@ -19,13 +19,18 @@ test("a repair list follows cursors within the requested limit and reuses small 
             const selected = repairs.slice(0, limit);
             return {
               rows: selected.slice(0, 2),
-              pageCount: Math.ceil(selected.length / 2),
               truncated: selected.length < repairs.length,
-              readChunk: (_index: number, offset: number) =>
-                Effect.sync(() => {
-                  reads++;
-                  return selected.slice(offset, offset + 2);
-                }),
+              next:
+                selected.length > 2
+                  ? Effect.sync(() => {
+                      reads++;
+                      return {
+                        rows: selected.slice(2),
+                        truncated: selected.length < repairs.length,
+                        next: null,
+                      };
+                    })
+                  : null,
             };
           }),
         encodePage: ({ rows, nextCursor, hasMoreMatches }) =>
@@ -64,5 +69,46 @@ test("a repair list follows cursors within the requested limit and reuses small 
       yield* TestClock.adjust("16 minutes");
       assert.equal(yield* Effect.flip(previews.page(first.after)), "expired");
     }).pipe(Effect.provide(TestClock.layer())),
+  );
+});
+
+test("a replay cannot replace an issued cursor with a different page boundary", async () => {
+  let middle = ["b"];
+  let tail = "original";
+  const previews = await Effect.runPromise(
+    RecordPreview.make({
+      start: () =>
+        Effect.succeed({
+          rows: ["a"],
+          truncated: false,
+          next: Effect.sync(() => ({
+            rows: middle,
+            truncated: false,
+            next: Effect.succeed({
+              rows: [tail],
+              truncated: false,
+              next: null,
+            }),
+          })),
+        }),
+      encodePage: (page) => Effect.succeed(page),
+      cacheable: () => false,
+      invalidCursor: () => "expired",
+      inconsistentPage: () => "inconsistent",
+    }),
+  );
+  const first = await Effect.runPromise(previews.open(undefined));
+  assert.ok(first.nextCursor);
+  const second = await Effect.runPromise(previews.page(first.nextCursor));
+  assert.ok(second.nextCursor);
+  middle = ["b", "extra"];
+  tail = "replacement";
+  assert.equal(
+    await Effect.runPromise(Effect.flip(previews.page(first.nextCursor))),
+    "inconsistent",
+  );
+  assert.deepEqual(
+    (await Effect.runPromise(previews.page(second.nextCursor))).rows,
+    ["original"],
   );
 });

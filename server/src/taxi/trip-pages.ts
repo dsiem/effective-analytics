@@ -24,7 +24,7 @@ type Search = TripSearch & {
 export const makeTripPages = <E>(
   start: (
     search: Search,
-  ) => Effect.Effect<RecordPreview.PreviewChunk<TripSummary, E>, E>,
+  ) => Effect.Effect<RecordPreview.SourcePage<TripSummary, E>, E>,
 ) =>
   RecordPreview.make({
     start,

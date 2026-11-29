@@ -14,6 +14,7 @@ import * as Reactivity from "effect/reactivity/Reactivity";
 import * as Client from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
 import * as Statement from "effect/sql/Statement";
+import type * as ResultPage from "./ResultPage.js";
 import { makeExecution } from "./internal/execution.js";
 import {
   failure,
@@ -29,26 +30,11 @@ export interface DatabricksClient extends Client.Base {
   readonly jsonStream: (
     statement: Statement.Statement<unknown>,
   ) => Stream.Stream<Record<string, string | null>, SqlError>;
-  /** Reads the first inline JSON chunk as named rows and exposes a paged reader. */
+  /** Reads a bounded inline result. Follow the replayable next Effect for subsequent rows. */
   readonly jsonPage: (
     statement: Statement.Statement<unknown>,
     options: { readonly rowLimit: number },
-  ) => Effect.Effect<
-    {
-      readonly rows: ReadonlyArray<Record<string, string | null>>;
-      readonly pageCount: number;
-      readonly truncated: boolean;
-      /** Fetches a continuation using the row count accumulated through earlier chunks. */
-      readonly readChunk: (
-        index: number,
-        offset: number,
-      ) => Effect.Effect<
-        ReadonlyArray<Record<string, string | null>>,
-        SqlError
-      >;
-    },
-    SqlError
-  >;
+  ) => ResultPage.Read<Record<string, string | null>, SqlError>;
   /** Materializes all result chunks as one columnar Arrow table. */
   readonly arrow: (
     statement: Statement.Statement<unknown>,

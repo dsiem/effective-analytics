@@ -7,6 +7,7 @@ import {
 import { Effect, Schema, Stream } from "effect";
 import type { Connection } from "effect/sql/SqlConnection";
 import type { SqlError } from "effect/sql/SqlError";
+import type { ResultPage } from "../ResultPage.js";
 import type { DatabricksClientConfig } from "../DatabricksClient.js";
 import {
   afterSubmission,
@@ -324,18 +325,13 @@ export const makeExecution = (options: DatabricksClientConfig) =>
               const project = yield* namedRows(
                 columns.map((column) => column.name),
               );
-              const readChunk = (index: number, offset: number) => {
-                if (
-                  statementId === "." ||
-                  statementId === ".." ||
-                  !Number.isSafeInteger(index) ||
-                  index < 1 ||
-                  index >= manifest.total_chunk_count ||
-                  !Number.isSafeInteger(offset) ||
-                  offset < 0
-                )
+              const truncated = manifest.truncated ?? false;
+              type Page = ResultPage<Record<string, string | null>, SqlError>;
+              function nextPage(index: number, offset: number): Page["next"] {
+                if (index >= manifest.total_chunk_count) return null;
+                if (statementId === "." || statementId === "..")
                   return Effect.fail(
-                    failure("Invalid statement or chunk position", "metadata"),
+                    failure("Invalid statement ID", "metadata"),
                   );
                 return fetchChunk(index).pipe(
                   Effect.flatMap((value) =>
@@ -351,18 +347,21 @@ export const makeExecution = (options: DatabricksClientConfig) =>
                       last: index + 1 === manifest.total_chunk_count,
                     }),
                   ),
-                  Effect.map(project),
+                  Effect.map((rows): Page => ({
+                    rows: project(rows),
+                    truncated,
+                    next: nextPage(index + 1, offset + rows.length),
+                  })),
                   withQueryTimeout,
                   Effect.mapError((error) =>
                     afterSubmission(error, statementId),
                   ),
                 );
-              };
+              }
               return {
                 rows: project(rows),
-                pageCount: manifest.total_chunk_count,
-                truncated: manifest.truncated ?? false,
-                readChunk,
+                truncated,
+                next: nextPage(1, rows.length),
               };
             }),
           ),

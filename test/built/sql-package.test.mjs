@@ -57,13 +57,17 @@ try {
           },
     });
   };
-  const { table, rows, streamed } = await Effect.runPromise(
+  const { table, rows, streamed, page } = await Effect.runPromise(
     Effect.gen(function* () {
       const sql = yield* exports.DatabricksClient.DatabricksClient;
       const statement = sql`SELECT ${9007199254740993n} AS id`;
       return {
         rows: yield* statement,
         streamed: yield* Stream.runCollect(sql.jsonStream(statement)),
+        page: yield* exports.ResultPage.mapRowsEffect(
+          sql.jsonPage(statement, { rowLimit: 1 }),
+          ({ id }) => Effect.succeed(BigInt(id)),
+        ),
         table: yield* sql.arrow(statement),
       };
     }).pipe(
@@ -93,10 +97,16 @@ try {
   assert.deepEqual(submissions, [
     ["JSON_ARRAY", "INLINE"],
     ["JSON_ARRAY", "INLINE"],
+    ["JSON_ARRAY", "INLINE"],
     ["ARROW_STREAM", "EXTERNAL_LINKS"],
   ]);
   assert.deepEqual(rows, [{ id: "9007199254740993" }]);
   assert.deepEqual(streamed, rows);
+  assert.deepEqual(page, {
+    rows: [9007199254740993n],
+    next: null,
+    truncated: false,
+  });
   assert.equal(table.getChild("id").get(0), 9007199254740993n);
   console.log(
     "Packed Databricks SQL adapter imported and executed Arrow and inline JSON queries",
