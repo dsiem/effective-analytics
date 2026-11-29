@@ -2,7 +2,7 @@ import { AsyncResult } from "effect/reactivity";
 import { recordGrid } from "@dsiem/workbench-ui/record-explorer";
 import { UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { Menu, ScrollArea } from "@effect/ui-kit";
+import { makeSelect, Menu, ScrollArea } from "@effect/ui-kit";
 import { Option, Schema } from "effect";
 import type { TripSummary } from "@dsiem/taxi-contracts/trips";
 import { money, formatInteger } from "../../lib/format";
@@ -26,6 +26,7 @@ const sortLabels = {
   distance: "Longest distance",
 } satisfies Record<typeof Sort.Type, string>;
 const decodeSort = Schema.decodeUnknownSync(Sort);
+const SortSelect = makeSelect({ value: Sort });
 
 function tripCells(h: H, trip: TripSummary, counts: Model["commentCounts"]) {
   const loaded = Option.getOrUndefined(AsyncResult.value(counts.data));
@@ -129,7 +130,7 @@ const MenuEvent = UiSchema.TaggedEnum({ Selected: { sort: Sort } });
 const SortControl = Html.component({
   name: "TripSort",
   restore: false,
-  props: Schema.Struct({ sort: Sort }),
+  props: Schema.Struct({ sort: Sort, mobile: Schema.Boolean }),
   model: Schema.Boolean,
   message: MenuMessage,
   events: MenuEvent,
@@ -140,14 +141,69 @@ const SortControl = Html.component({
     Closed: () => false,
     Picked: ($, { sort }) => $.set(false).emit(MenuEvent.Selected({ sort })),
   },
-  view: (h, open) =>
-    Menu(h, {
+  view: (h, open) => {
+    const items = Sort.literals.map((value) => ({
+      value,
+      label: sortLabels[value],
+    }));
+    if (!h.props.mobile) {
+      return SortSelect(h, {
+        props: {
+          open,
+          items,
+          value: h.props.sort,
+          alignItemWithTrigger: false,
+          side: "bottom",
+          align: "end",
+          sideOffset: 8,
+          modal: false,
+        },
+        onEmit: {
+          RequestedOpen: () => MenuMessage.Opened(),
+          RequestedClose: () => MenuMessage.Closed(),
+          Picked: ({ value }) =>
+            typeof value === "string"
+              ? MenuMessage.Picked({ sort: value })
+              : undefined,
+          Settled: () => undefined,
+        },
+        view: (select) =>
+          h.div.class("sort-control").children(
+            select.label(h.div.class("muted text-sm")).children("Sort by"),
+            select
+              .trigger(h.button.class("input sort-select"))
+              .children(
+                select.value(h.span),
+                select
+                  .icon(h.span.class("sort-select-icon"))
+                  .children(icon(h, "chevron-down")),
+              ),
+            select.positioner(h.div).children(
+              select.popup(h.div.class("action-menu")).children(
+                items.map(({ value, label }) =>
+                  select
+                    .item({
+                      element: h.div.class("action-menu-option"),
+                      value,
+                    })
+                    .children(
+                      select.itemText(h.div).children(label),
+                      select
+                        .itemIndicator({ element: h.span, value })
+                        ?.children(icon(h, "check")),
+                    ),
+                ),
+              ),
+            ),
+          ),
+      });
+    }
+    return Menu(h, {
       props: {
         open,
-        items: Sort.literals.map((value) => ({
-          value,
-          label: sortLabels[value],
-          checked: value === h.props.sort,
+        items: items.map((item) => ({
+          ...item,
+          checked: item.value === h.props.sort,
         })),
         align: "end",
         sideOffset: 8,
@@ -193,31 +249,9 @@ const SortControl = Html.component({
             ),
           ),
         ),
-    }),
-});
-function sortControl(h: H, sort: typeof Sort.Type, mobile: boolean) {
-  if (mobile)
-    return SortControl(h, {
-      props: { sort },
-      onEmit: {
-        Selected: ({ sort }) => M.SortTrips({ sort }),
-      },
     });
-  return h.div.class("sort-control").children(
-    h.label.attr("for", "trip-sort").class("muted text-sm").children("Sort by"),
-    h.select
-      .id("trip-sort")
-      .value(sort)
-      .attr("aria-label", "Sort trips")
-      .class("input sort-select")
-      .on("change", ({ value }) => M.SortTrips({ sort: decodeSort(value) }))
-      .children(
-        Sort.literals.map((value) =>
-          h.option.attr("value", value).children(sortLabels[value]),
-        ),
-      ),
-  );
-}
+  },
+});
 function trips(
   h: H,
   model: Model,
@@ -245,17 +279,20 @@ function trips(
     card(
       h,
       [
-        h.div
-          .class("panel-header trip-records-header border-b")
-          .children(
-            h.div
-              .class("flex items-center gap-3")
-              .children(
-                h.h2.children("Matching trips"),
-                ...(label ? [badge(h, label)] : []),
-              ),
-            sortControl(h, sort, mobile),
-          ),
+        h.div.class("panel-header trip-records-header border-b").children(
+          h.div
+            .class("flex items-center gap-3")
+            .children(
+              h.h2.children("Matching trips"),
+              ...(label ? [badge(h, label)] : []),
+            ),
+          SortControl(h, {
+            props: { sort, mobile },
+            onEmit: {
+              Selected: ({ sort }) => M.SortTrips({ sort }),
+            },
+          }),
+        ),
         ...(rows.length
           ? [
               h.div

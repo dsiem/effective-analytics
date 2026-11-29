@@ -510,7 +510,8 @@ test("drafts follow the trip ID when refreshed record details change", async ({
   await page.route("**/api/trip-details?**", (route) =>
     route.fulfill({ json: { ...trip, fare: 25 } }),
   );
-  await page.getByRole("combobox", { name: "Sort trips" }).selectOption("fare");
+  await page.getByRole("combobox", { name: "Sort by" }).click();
+  await page.getByRole("option", { name: "Highest fare" }).click();
   await expect(
     page.getByRole("cell", { name: "$25.00", exact: true }),
   ).toBeVisible();

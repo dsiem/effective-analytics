@@ -316,7 +316,8 @@ test("a Records follow-up sends the applied filters after viewing a chart", asyn
     )
     .toContain('"state":"complete"');
   expect(submissions).toHaveLength(1);
-  await page.getByRole("combobox", { name: "Sort trips" }).selectOption("fare");
+  await page.getByRole("combobox", { name: "Sort by" }).click();
+  await page.getByRole("option", { name: "Highest fare" }).click();
   await expect(page).toHaveURL(/sort=fare$/);
   await expect(
     page.getByText("1 shown · more match", { exact: true }),

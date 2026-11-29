@@ -639,23 +639,44 @@ test("changing the trip sort starts a fresh query and keeps the filters", async 
     return route.fulfill(tripPreviewResponse([trip], true));
   });
   await page.goto("/trips?zip=10001");
-  const sort = page.getByRole("combobox", { name: "Sort trips" });
-  await expect(sort).toHaveValue("newest");
-  expect(
-    await sort.evaluate((element) => getComputedStyle(element).appearance),
-  ).toBe("auto");
-  await expect(sort.getByRole("option")).toHaveText([
+  const sort = page.getByRole("combobox", { name: "Sort by" });
+  const options = page.getByRole("listbox", { name: "Sort by" });
+  await expect(sort).toHaveText("Latest pickup");
+  await expect(
+    page.getByText("1 shown · more match", { exact: true }),
+  ).toBeVisible();
+  await sort.press("ArrowDown");
+  await expect(options.getByRole("option")).toHaveText([
     "Latest pickup",
     "Highest fare",
     "Longest distance",
   ]);
-  await expect(
-    page.getByText("1 shown · more match", { exact: true }),
-  ).toBeVisible();
-  await sort.focus();
-  for (const value of ["fare", "distance", "newest"]) {
-    await sort.selectOption(value);
-    await expect(sort).toHaveValue(value);
+  await expect(options).toHaveAttribute("data-side", "bottom");
+  const triggerBounds = await sort.boundingBox();
+  const optionsBounds = await options.boundingBox();
+  const chevronBounds = await sort.locator("svg").boundingBox();
+  if (!triggerBounds || !optionsBounds || !chevronBounds)
+    throw new Error("Sort control is hidden");
+  expect(optionsBounds.y).toBeGreaterThan(
+    triggerBounds.y + triggerBounds.height,
+  );
+  expect(
+    triggerBounds.x +
+      triggerBounds.width -
+      chevronBounds.x -
+      chevronBounds.width,
+  ).toBeGreaterThanOrEqual(10);
+  await page.keyboard.press("Escape");
+  await expect(options).toBeHidden();
+  await expect(sort).toBeFocused();
+  for (const [value, label] of [
+    ["fare", "Highest fare"],
+    ["distance", "Longest distance"],
+    ["newest", "Latest pickup"],
+  ]) {
+    await sort.click();
+    await options.getByRole("option", { name: label }).click();
+    await expect(sort).toHaveText(label);
     await expect(
       page.getByText("1 shown · more match", { exact: true }),
     ).toBeVisible();
@@ -664,10 +685,8 @@ test("changing the trip sort starts a fresh query and keeps the filters", async 
     expect(searches.at(-1)?.has("cursor")).toBe(false);
     expect(searches.at(-1)?.get("zip")).toBe("10001");
   }
-  await sort.focus();
-  await page.keyboard.press("h");
-  await page.keyboard.press("Tab");
-  await expect(sort).toHaveValue("fare");
+  await sort.press("h");
+  await expect(sort).toHaveText("Highest fare");
   await expect.poll(() => searches.at(-1)?.get("sort")).toBe("fare");
 });
 
