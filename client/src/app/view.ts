@@ -89,7 +89,6 @@ export function view(
         });
       case "TripMap":
         return GpsPage(h, {
-          key: query,
           props: { filters: filters ?? {}, query },
         });
       case "Trips":

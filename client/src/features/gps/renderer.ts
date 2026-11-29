@@ -223,7 +223,14 @@ export function mountGpsMap(
       map.on("click", (event) => {
         if (element.inert) return;
         const cell = pick(event.point.x, event.point.y);
-        if (cell) Queue.offerUnsafe(queue, M.GpsSelect({ id: cell.id }));
+        if (cell)
+          Queue.offerUnsafe(
+            queue,
+            M.GpsSelect({
+              key: dataKey(data.query, data.endpoint, data.revision),
+              id: cell.id,
+            }),
+          );
       });
       const theme = new MutationObserver(redraw);
       theme.observe(document.documentElement, {
@@ -240,6 +247,11 @@ export function mountGpsMap(
         Stream.tap((next) =>
           Effect.try(() => {
             if (next === data) return;
+            if (
+              dataKey(next.query, next.endpoint, next.revision) !==
+              dataKey(data.query, data.endpoint, data.revision)
+            )
+              resource = undefined;
             const focus =
               next.selected !== data.selected
                 ? resource?.cell(resource.index(next.selected ?? ""))

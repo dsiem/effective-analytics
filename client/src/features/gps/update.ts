@@ -3,9 +3,6 @@ import { Result, Option } from "effect";
 import { UiStruct } from "@effect/ui";
 import type { Message } from "./messages";
 import { dataKey, frameKey, type Model } from "./model";
-import type { MapData } from "./mount";
-
-type MapLocation = Pick<MapData, "query" | "filters">;
 
 export function reloadGps(model: Model): Model {
   return UiStruct.evolve(model, {
@@ -17,12 +14,17 @@ export function reloadGps(model: Model): Model {
     activity: AsyncResult.initial(true),
   });
 }
+
+export const gpsForQuery = (model: Model, query: string): Model =>
+  model.query === query ? model : reloadGps({ ...model, query });
+
 export function updateGps(
   model: Model,
   message: Exclude<Message, { _tag: "RequestedAnalysis" }>,
-  location: MapLocation,
 ): Model {
   switch (message._tag) {
+    case "ChangedQuery":
+      return model;
     case "ClickedRetry":
       return reloadGps(model);
     case "SelectedEndpoint":
@@ -30,9 +32,7 @@ export function updateGps(
         ? model
         : reloadGps({ ...model, endpoint: message.endpoint });
     case "LoadedGps": {
-      if (
-        message.key !== dataKey(location.query, model.endpoint, model.revision)
-      )
+      if (message.key !== dataKey(model.query, model.endpoint, model.revision))
         return model;
       return UiStruct.evolve(model, {
         activity: Result.match(message.result, {
@@ -48,7 +48,7 @@ export function updateGps(
     case "GpsReady":
       return message.key !==
         frameKey(
-          location.query,
+          model.query,
           model.endpoint,
           Option.getOrNull(model.selected),
           model.revision,
@@ -64,15 +64,16 @@ export function updateGps(
           });
     case "GpsSelect": {
       if (
+        message.key !== dataKey(model.query, model.endpoint, model.revision) ||
+        !AsyncResult.isSuccess(model.activity) ||
         AsyncResult.isWaiting(model.activity) ||
         Option.getOrNull(model.selected) === message.id
       )
         return model;
-      const summary = Option.getOrUndefined(AsyncResult.value(model.activity));
       return UiStruct.evolve(model, {
         selected: Option.fromNullishOr(message.id),
         selectedCell: Option.fromNullishOr(
-          summary?.cells.find((cell) => cell.id === message.id),
+          model.activity.value.cells.find((cell) => cell.id === message.id),
         ),
       });
     }

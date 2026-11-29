@@ -6,7 +6,7 @@ import type {
 } from "@dsiem/taxi-contracts/map-dataset";
 import { compact, money, number } from "../../lib/format";
 import { button, card } from "../../ui/primitives";
-import { endpointName, type Model } from "./model";
+import { dataKey, endpointName, type Model } from "./model";
 import type { Html } from "@effect/ui/html";
 import { Message as M } from "./messages";
 
@@ -39,7 +39,7 @@ function tripCoverage(h: H, endpoint: GpsEndpoint, data: MapSummary | null) {
   );
 }
 
-function selectedArea(h: H, selection: Model["selectedCell"]) {
+function selectedArea(h: H, selection: Model["selectedCell"], key: string) {
   const selected = Option.getOrUndefined(selection);
   const metric = (label: string, value: string) =>
     h.div.children(
@@ -54,7 +54,7 @@ function selectedArea(h: H, selection: Model["selectedCell"]) {
             h.h2.children("Selected area"),
             button(h, {
               label: "Clear",
-              onClick: M.GpsSelect({ id: null }),
+              onClick: M.GpsSelect({ key, id: null }),
               variant: "ghost",
             }),
           ),
@@ -97,7 +97,7 @@ function selectedArea(h: H, selection: Model["selectedCell"]) {
   );
 }
 
-function busiestAreas(h: H, model: Model) {
+function busiestAreas(h: H, model: Model, key: string) {
   const data = Option.getOrUndefined(AsyncResult.value(model.activity));
   return card(
     h,
@@ -108,7 +108,7 @@ function busiestAreas(h: H, model: Model) {
           h.button
             .key(cell.id)
             .class("gps-area")
-            .on("click", M.GpsSelect({ id: cell.id }))
+            .on("click", M.GpsSelect({ key, id: cell.id }))
             .attr(
               "aria-pressed",
               String(cell.id === Option.getOrUndefined(model.selected)),
@@ -151,6 +151,7 @@ function busiestAreas(h: H, model: Model) {
 
 export function mapInsights(h: H, model: Model) {
   const updating = AsyncResult.isWaiting(model.activity);
+  const key = dataKey(model.query, model.endpoint, model.revision);
   return h.aside
     .class("gps-insights")
     .attr("aria-label", "GPS map insights")
@@ -170,8 +171,8 @@ export function mapInsights(h: H, model: Model) {
               model.endpoint,
               Option.getOrNull(AsyncResult.value(model.activity)),
             ),
-            selectedArea(h, model.selectedCell),
-            busiestAreas(h, model),
+            selectedArea(h, model.selectedCell, key),
+            busiestAreas(h, model, key),
             h.p
               .class("muted text-xs")
               .children(

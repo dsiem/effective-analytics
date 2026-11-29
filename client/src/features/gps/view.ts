@@ -5,7 +5,6 @@ import { AsyncResult } from "effect/reactivity";
 import { ask } from "../../domain/analysis";
 import { activityColors } from "../../lib/map-colors";
 import { card, error } from "../../ui/primitives";
-import { gpsContext } from "./context";
 import { mapInsights } from "./insights-view";
 import { dataKey, endpointName, frameKey, type Model } from "./model";
 import { GpsMount, gpsHostId, type MapData } from "./mount";
@@ -58,7 +57,6 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
 }
 
 function mapCard(h: H, model: Model, inputs: ViewInputs) {
-  const analysis = gpsContext(model, inputs.filters);
   return card(
     h,
     [
@@ -94,13 +92,7 @@ function mapCard(h: H, model: Model, inputs: ViewInputs) {
                     .children("Drop-offs"),
                 ),
           }),
-          ask(
-            h,
-            (context, question) => M.RequestedAnalysis({ context, question }),
-            "Ask Genie about trip hotspots",
-            analysis,
-            "Explain the spatial pattern and the selected area, including any limits of this map.",
-          ),
+          ask(h, () => M.RequestedAnalysis(), "Ask Genie about trip hotspots"),
         ),
       ),
       mapPanel(h, model, inputs),
@@ -124,15 +116,17 @@ function mapCard(h: H, model: Model, inputs: ViewInputs) {
 }
 
 function gpsMap(h: H, model: Model, inputs: ViewInputs) {
-  const loadError = Option.getOrElse(
-    AsyncResult.error(model.activity),
-    () => model.mapError,
-  );
-  if (loadError) return [error(h, loadError, M.ClickedRetry())];
+  if (model.mapError) return [error(h, model.mapError, M.ClickedRetry())];
+  const loadError = Option.getOrUndefined(AsyncResult.error(model.activity));
   return [
     h.div
       .class("gps-layout")
-      .children(mapCard(h, model, inputs), mapInsights(h, model)),
+      .children(
+        mapCard(h, model, inputs),
+        loadError
+          ? error(h, loadError, M.ClickedRetry())
+          : mapInsights(h, model),
+      ),
   ];
 }
 export const gpsMapView = (h: H, model: Model, inputs: ViewInputs) =>
