@@ -3,14 +3,14 @@ import { Schema } from "effect";
 import { UiSchema } from "@effect/ui";
 import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";
 import { TripSummary } from "@dsiem/taxi-contracts/trips";
-import { inspection, records } from "./records";
+import { records, tripComments } from "./records";
 import { Sort, VisibleTrips } from "./model";
 
 const pageActions = {
   ReloadRecords: {},
-  Edit: inspection.editor.messageFields.Edit,
-  Post: inspection.editor.messageFields.Post,
-  CommentReadChanged: inspection.editor.messageFields.CommentReadChanged,
+  Edit: tripComments.editor.messageFields.Edit,
+  Post: tripComments.editor.messageFields.Post,
+  CommentReadChanged: tripComments.editor.messageFields.CommentReadChanged,
   MoreComments: {},
   RetryComments: {},
   RetryDetail: {},

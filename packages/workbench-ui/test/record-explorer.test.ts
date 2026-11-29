@@ -26,32 +26,28 @@ const options = {
 const comment = HtmlLocator.label("Add a comment");
 const list = () => Effect.succeed({ rows: [], nextCursor: null });
 
-test("inspectors sharing a layer post to their own backend", async () => {
+test("standalone threads sharing a layer post to their own backend", async () => {
   class Notes extends Context.Service<Notes, (body: string) => void>()(
     "test/Notes",
   ) {}
   const posted: string[] = [];
-  const inspector = <const Name extends string>(name: Name) =>
-    RecordExplorer.recordInspector({
+  const thread = <const Name extends string>(name: Name) =>
+    RecordExplorer.commentThread({
       name,
       row: Repair,
-      detail: Repair,
       error: Schema.String,
       key: options.key,
-      inspect: options.inspect,
-      comments: {
-        note: Schema.Struct({ id: Schema.String }),
-        cursor: Schema.String,
-        list,
-        post: (_row, id, body) =>
-          Notes.useSync((save) => {
-            save(body);
-            return { id };
-          }),
-      },
+      note: Schema.Struct({ id: Schema.String }),
+      cursor: Schema.String,
+      list,
+      post: (_row, id, body) =>
+        Notes.useSync((save) => {
+          save(body);
+          return { id };
+        }),
     });
-  const orders = inspector("Orders"),
-    inventory = inspector("Inventory");
+  const orders = thread("Orders"),
+    inventory = thread("Inventory");
   const backend = (name: string) =>
     Layer.succeed(Notes, (body) => {
       posted.push(name + ": " + body);
@@ -148,10 +144,52 @@ test("distinct explorers render as siblings without caller-supplied keys", async
   );
 });
 
+test("detail-only explorer retries without a comment source", async () => {
+  let attempts = 0;
+  const explorer = RecordExplorer.make({
+    ...options,
+    inspect: (row) =>
+      Effect.suspend(() =>
+        ++attempts === 1
+          ? Effect.fail("Detail unavailable")
+          : Effect.succeed(row),
+      ),
+    inspector: (h, detail) => [h.output(detail.ticket)],
+  });
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(explorer, {});
+      const model = play.root.model();
+      assert.ok(model);
+      assert.equal(Object.hasOwn(model, "editor"), false);
+      assert.equal(
+        Schema.is(explorer.message)({ _tag: "Edit", rowId: "A17", body: "x" }),
+        false,
+      );
+      assert.equal(
+        Schema.is(explorer.message)({ _tag: "Post", row: a }),
+        false,
+      );
+      assert.deepEqual(Object.keys(explorer.definition.queries ?? {}), [
+        "detail",
+      ]);
+      yield* play.click("Inspect A17");
+      yield* play
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText("Detail unavailable");
+      yield* play.expect(comment).toBeAbsent();
+      yield* play.expect(Locator.text("Comments")).toBeAbsent();
+      yield* play.click("Retry loading details");
+      yield* play.expect(Locator.tag("output")).toHaveText("A17");
+      assert.equal(attempts, 2);
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
+  );
+});
+
 test("inspecting another record interrupts the previous read and preserves per-record drafts", async () => {
   const gate = Deferred.makeUnsafe<typeof a>();
   let aborted = false;
-  const explorer = RecordExplorer.make({
+  const explorer = RecordExplorer.makeWithComments({
     ...options,
     inspect: (row) =>
       row.ticket === a.ticket
@@ -188,7 +226,7 @@ test("inspecting another record interrupts the previous read and preserves per-r
 test("retrying a comment after reopening a refreshed record uses the original id, body and snapshot", async () => {
   const attempts: { row: typeof a; id: string; body: string }[] = [];
   let revision = 1;
-  const explorer = RecordExplorer.make({
+  const explorer = RecordExplorer.makeWithComments({
     ...options,
     load: () => Effect.succeed([{ ...a, revision }]),
     inspector: () => [],
@@ -238,7 +276,7 @@ test("a confirmed comment survives an older read until a fresh first page succee
     created_at: "2026-11-27T10:00:00Z",
   };
   let readCount = 0;
-  const explorer = RecordExplorer.make({
+  const explorer = RecordExplorer.makeWithComments({
     ...options,
     inspector: () => [],
     comments: {
@@ -371,7 +409,7 @@ test("a typed access denial from an injected source hides cached comments throug
     unavailable,
     Effect.fail<CommentReadError>({ code: "denied" }),
   ];
-  const explorer = RecordExplorer.make({
+  const explorer = RecordExplorer.makeWithComments({
     ...options,
     load: () => Repairs.useSync((rows) => rows),
     inspect: () => RepairDetails.useSync((detail) => detail),

@@ -1,48 +1,44 @@
+import { selectedRecord } from "./selected-record.js";
 import { workflowCommand } from "./workflow-command.js";
 import { Effect, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { Transition as Change } from "./transition.js";
 import { Command, Component, Query, UiSchema } from "@effect/ui";
 
-export function recordInspector<
+export function commentThread<
+  const Name extends string,
   Row,
-  Detail,
   Note extends { readonly id: string },
   Cursor,
   E,
-  R = never,
-  const Name extends string = string,
+  ReadR,
+  PostR,
 >(options: {
   readonly name: Name;
   readonly row: Schema.Codec<Row>;
-  readonly detail: Schema.Codec<Detail>;
-  readonly error: Schema.Codec<E>;
   readonly key: (row: Row) => string;
-  readonly inspect: (row: Row) => Effect.Effect<Detail, E, R>;
-  readonly comments?: {
-    readonly note: Schema.Codec<Note>;
-    readonly cursor: Schema.Codec<Cursor>;
-    readonly isReadDenied?: (error: E) => boolean;
-    readonly list: (
-      row: Row,
-      cursor: Cursor | null,
-    ) => Effect.Effect<
-      { readonly rows: readonly Note[]; readonly nextCursor: Cursor | null },
-      E,
-      R
-    >;
-    readonly post: (
-      row: Row,
-      id: string,
-      body: string,
-    ) => Effect.Effect<Note, E, R>;
-    readonly snapshot?: (row: Row, detail: Detail) => Row;
-  };
+  readonly note: Schema.Codec<Note>;
+  readonly cursor: Schema.Codec<Cursor>;
+  readonly error: Schema.Codec<E>;
+  readonly isReadDenied?: (error: E) => boolean;
+  readonly list: (
+    row: Row,
+    cursor: Cursor | null,
+  ) => Effect.Effect<
+    {
+      readonly rows: readonly Note[];
+      readonly nextCursor: Cursor | null;
+    },
+    E,
+    ReadR
+  >;
+  readonly post: (
+    row: Row,
+    id: string,
+    body: string,
+  ) => Effect.Effect<Note, E, PostR>;
 }) {
-  const { comments, key } = options;
-  const note: Schema.Codec<Note> = comments?.note ?? Schema.Never;
-  const cursor: Schema.Codec<Cursor> = comments?.cursor ?? Schema.Never;
-  const isReadDenied = comments?.isReadDenied;
+  const { key, note, cursor, isReadDenied } = options;
   // Cached pages can outlive the instances using this query.
   let commentSequence = 0;
   const CommentRead = Schema.Struct({
@@ -57,17 +53,8 @@ export function recordInspector<
   const DeniedPage = Schema.TaggedStruct("ReadDenied", {
     error: options.error,
   });
-  const prefix = `@dsiem/workbench-ui/RecordInspector/${options.name}` as const;
-  const detailName = `${prefix}/Detail` as const;
+  const prefix = `@dsiem/workbench-ui/CommentThread/${options.name}` as const;
   const commentsName = `${prefix}/Comments` as const;
-  const DetailQuery = Query.Service<{
-    readonly recordQuery: typeof detailName;
-  }>()(detailName, {
-    args: { row: options.row },
-    success: options.detail,
-    error: options.error,
-    staleTime: 0,
-  });
   const Comments = Query.InfiniteService<{
     readonly recordQuery: typeof commentsName;
   }>()(commentsName, {
@@ -84,41 +71,25 @@ export function recordInspector<
     staleTime: 0,
     idleTimeToLive: isReadDenied ? 0 : undefined,
   });
-  const detailLayer = DetailQuery.toLayer(
-    Effect.map(
-      Effect.context<R>(),
-      (context) =>
-        ({ row }) =>
-          options.inspect(row).pipe(Effect.provideContext(context)),
-    ),
-  );
   const commentLayer = Comments.toLayer(
     Effect.map(
-      Effect.context<R>(),
+      Effect.context<ReadR>(),
       (context) =>
         ({ row }, cursor) =>
-          comments
-            ? Effect.suspend(() => {
-                const read = { rowId: key(row), sequence: ++commentSequence };
-                return comments.list(row, Option.getOrNull(cursor)).pipe(
-                  Effect.map((page) => ({ ...page, read })),
-                  Effect.provideContext(context),
-                  // A load-more failure is temporary in the cache. A terminal page
-                  // keeps the denial visible through every failed refresh.
-                  Effect.catchIf(
-                    (error) => isReadDenied?.(error) ?? false,
-                    (error) => Effect.succeed(DeniedPage.make({ error })),
-                  ),
-                );
-              })
-            : Effect.never,
+          Effect.suspend(() => {
+            const read = { rowId: key(row), sequence: ++commentSequence };
+            return options.list(row, Option.getOrNull(cursor)).pipe(
+              Effect.map((page) => ({ ...page, read })),
+              Effect.provideContext(context),
+              // A load-more failure is temporary in the cache. A terminal page
+              // keeps the denial visible through every failed refresh.
+              Effect.catchIf(
+                (error) => isReadDenied?.(error) ?? false,
+                (error) => Effect.succeed(DeniedPage.make({ error })),
+              ),
+            );
+          }),
     ),
-  );
-  const refreshDetail = Command.make(
-    `${prefix}/RefreshDetail`,
-    { args: { row: options.row } },
-    ({ row }) =>
-      DetailQuery.invalidate({ row }).pipe(Effect.as(Component.noop)),
   );
   const refreshComments = Command.make(
     `${prefix}/RefreshComments`,
@@ -173,13 +144,9 @@ export function recordInspector<
     M.cases.PostedComment,
     ({ row, body, retryId }) =>
       Effect.gen(function* () {
-        if (!comments)
-          return yield* Effect.die(
-            "Posting requires a configured comment source",
-          );
         const id = retryId ?? crypto.randomUUID();
         const input = { row, body, id };
-        const result = yield* Effect.result(comments.post(row, id, body));
+        const result = yield* Effect.result(options.post(row, id, body));
         return M.PostedComment({ input, result, sequence: ++commentSequence });
       }),
   );
@@ -233,7 +200,7 @@ export function recordInspector<
       case "Post": {
         const rowId = key(msg.row);
         const draft = draftFor(rowId);
-        if (!comments || Option.isSome(model.postingId) || !draft?.body.trim())
+        if (Option.isSome(model.postingId) || !draft?.body.trim())
           return { model };
         const row = draft.state === "retry" ? draft.row : msg.row;
         return {
@@ -307,12 +274,6 @@ export function recordInspector<
     }
   }
 
-  type Selection = { readonly selectedRow: Option.Option<Row> };
-  const args = ({ model }: { model: Selection }) =>
-    Option.match(model.selectedRow, {
-      onNone: () => undefined,
-      onSome: (row) => ({ row }),
-    });
   type Thread = AsyncResult.AsyncResult<
     Component.InfiniteData<typeof Comments>,
     E
@@ -324,11 +285,10 @@ export function recordInspector<
     const firstPage = data?.pages[0];
     return firstPage && "read" in firstPage ? firstPage.read : undefined;
   };
-  const queries = {
-    detail: { query: DetailQuery, args, restore: false, dropPrevious: true },
-    comments: {
+  const query = <Context>(select: (ctx: Context) => Row | undefined) =>
+    ({
       query: Comments,
-      args: (ctx: { model: Selection }) => (comments ? args(ctx) : undefined),
+      ...selectedRecord(select),
       onChange: (thread: Thread) =>
         M.CommentReadChanged({
           read: Option.fromNullishOr(
@@ -339,14 +299,7 @@ export function recordInspector<
               : undefined,
           ),
         }),
-      restore: false,
-      dropPrevious: true,
-    },
-  } as const;
-  type Reads = {
-    readonly detail: AsyncResult.AsyncResult<Detail, E>;
-    readonly comments: Thread;
-  };
+    }) as const;
   const commentDenial = (read: Thread) =>
     deniedPage(Option.getOrUndefined(AsyncResult.value(read)));
 
@@ -377,15 +330,10 @@ export function recordInspector<
       update,
       layer: post.layer,
     },
-    queries,
-    refreshDetail,
-    refreshComments,
-    commentDenial,
-    commentRows,
-    layer: Layer.merge(detailLayer, commentLayer),
-    snapshot: (row: Row, detail: Reads["detail"]) =>
-      comments?.snapshot && AsyncResult.isSuccess(detail)
-        ? comments.snapshot(row, detail.value)
-        : row,
+    query,
+    refresh: (row: Row) => refreshComments.make({ row }),
+    denial: commentDenial,
+    rows: commentRows,
+    layer: commentLayer,
   };
 }

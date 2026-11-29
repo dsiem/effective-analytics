@@ -1,8 +1,8 @@
 import { Html } from "@effect/ui/html";
 import { Schema } from "effect";
-import { inspection } from "./records";
+import { tripComments } from "./records";
 
-const { editor } = inspection;
+const { editor } = tripComments;
 
 export const TripCommentEditor = Html.component({
   name: "TripCommentEditor",

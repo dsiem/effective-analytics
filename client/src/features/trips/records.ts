@@ -1,5 +1,7 @@
+import type { AsyncResult } from "effect/reactivity";
 import {
-  recordInspector,
+  commentThread,
+  recordDetail,
   recordList,
 } from "@dsiem/workbench-ui/record-explorer";
 import { Effect, Option, Schema, Stream } from "effect";
@@ -60,12 +62,17 @@ export const records = recordList({
     ),
 });
 
-export const inspection = recordInspector({
+const DetailObservation = Schema.Result(Trip, AccessDenied);
+export type TripDetailRead = AsyncResult.AsyncResult<
+  typeof DetailObservation.Type,
+  Notice
+>;
+
+export const tripDetail = recordDetail({
   name,
   row: TripSnapshot,
-  detail: Schema.Result(Trip, AccessDenied),
+  detail: DetailObservation,
   error: Notice,
-  key: (row) => row.trip_id,
   inspect: ({ trip_id: tripId }) =>
     request((client) =>
       client.analytics.tripDetails({ query: { tripId } }),
@@ -79,21 +86,24 @@ export const inspection = recordInspector({
       ),
       accessObservation,
     ),
-  comments: {
-    note: TripComment,
-    cursor: TripCommentCursor,
-    isReadDenied: Schema.is(AccessDenied),
-    snapshot: (row, observation) =>
-      observation._tag === "Success" ? observation.success : row,
-    list: ({ trip_id: tripId }, cursor) =>
-      request((client) =>
-        client.tripComments.list({
-          query: cursor ? { tripId, cursor } : { tripId },
-        }),
-      ).pipe(Effect.scoped, Effect.mapError(failure)),
-    post: (trip, id, body) =>
-      request((client) =>
-        client.tripComments.add({ payload: { trip, id, body } }),
-      ).pipe(Effect.scoped, Effect.mapError(failure)),
-  },
+});
+
+export const tripComments = commentThread({
+  name,
+  row: TripSnapshot,
+  key: (row) => row.trip_id,
+  note: TripComment,
+  cursor: TripCommentCursor,
+  error: Notice,
+  isReadDenied: Schema.is(AccessDenied),
+  list: ({ trip_id: tripId }, cursor) =>
+    request((client) =>
+      client.tripComments.list({
+        query: cursor ? { tripId, cursor } : { tripId },
+      }),
+    ).pipe(Effect.scoped, Effect.mapError(failure)),
+  post: (trip, id, body) =>
+    request((client) =>
+      client.tripComments.add({ payload: { trip, id, body } }),
+    ).pipe(Effect.scoped, Effect.mapError(failure)),
 });

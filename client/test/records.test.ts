@@ -7,18 +7,17 @@ import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
 import { AppApi } from "@dsiem/taxi-contracts/api";
 import { TripCommentInput } from "@dsiem/taxi-contracts/trip-comments";
-import { inspection } from "../src/features/trips/records";
 
 import { Message as TripMessage } from "../src/features/trips/messages";
 import * as Trips from "../src/features/trips/model";
-import { records } from "../src/features/trips/records";
+import { records, tripComments } from "../src/features/trips/records";
 import { reloadTrips, updateTrips } from "../src/features/trips/update";
 import { ApiClient } from "../src/lib/api-client";
 
 import { commandArgs, apiLayer } from "./app-fixture";
 import { trip, tripSummaryFor } from "./trip-fixture";
 
-const { editor } = inspection;
+const { editor } = tripComments;
 
 test("Records completes an empty trip page", async () => {
   const httpClient = HttpClient.make((request, url) => {

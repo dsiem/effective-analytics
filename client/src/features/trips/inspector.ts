@@ -1,5 +1,5 @@
 import { observedRead } from "../../lib/request-state";
-import { inspection } from "./records";
+import { tripComments, type TripDetailRead } from "./records";
 import { commentList } from "@dsiem/workbench-ui/record-explorer";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -29,13 +29,13 @@ const close = (h: H, label = "Close") =>
     variant: "ghost",
   }).attr("aria-label", label);
 type Reads = {
-  detail: Parameters<typeof inspection.snapshot>[1];
-  comments: Parameters<typeof inspection.commentRows>[2];
+  detail: TripDetailRead;
+  comments: Parameters<typeof tripComments.rows>[2];
 };
 export function inspectorView(
   h: H,
   model: Model,
-  editor: typeof inspection.editor.Model.Type,
+  editor: typeof tripComments.editor.Model.Type,
   reads: Reads,
 ) {
   const selected = Option.getOrUndefined(model.selectedRow);
@@ -43,6 +43,10 @@ export function inspectorView(
   const { detail: tripDetails, comments: thread } = reads;
   const { value: loadedTrip, error: loadError } = observedRead(tripDetails);
   const trip = loadedTrip ?? selected;
+  const commentSnapshot =
+    AsyncResult.isSuccess(tripDetails) && tripDetails.value._tag === "Success"
+      ? tripDetails.value.success
+      : selected;
   const details = loadedTrip?.details;
   const location = (point: typeof Coordinates.Type | null) =>
     point
@@ -61,7 +65,7 @@ export function inspectorView(
   ];
   const draft = editor.commentDrafts[trip.trip_id];
   const threadData = Option.getOrUndefined(AsyncResult.value(thread));
-  const denial = inspection.commentDenial(thread);
+  const denial = tripComments.denial(thread);
   const readError =
     Option.getOrUndefined(AsyncResult.error(thread)) ??
     denial?.error ??
@@ -76,7 +80,7 @@ export function inspectorView(
   const rows =
     thread.waiting && threadData
       ? []
-      : inspection.commentRows(editor, selected, thread);
+      : tripComments.rows(editor, selected, thread);
   const more =
     !denial &&
     (threadData?.more._tag === "Available" ||
@@ -258,11 +262,9 @@ export function inspectorView(
         .class(
           `comment-composer${draft?.body.length || postError ? " is-expanded" : ""}`,
         )
-        .on(
-          "submit",
-          M.Post({ row: inspection.snapshot(selected, tripDetails) }),
-          { preventDefault: true },
-        )
+        .on("submit", M.Post({ row: commentSnapshot }), {
+          preventDefault: true,
+        })
         .children(
           h.label
             .attr("for", "trip-comment")
