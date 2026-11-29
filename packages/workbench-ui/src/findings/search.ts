@@ -1,7 +1,10 @@
 import { Effect, Result, Schema } from "effect";
 import { AsyncData, Command, type Update } from "foldkit";
 import { defineMessageUnion } from "foldkit/message";
-import { SavedViewCursor, savedViewSchemas } from "@dsiem/analytics/contracts";
+import {
+  SavedViewCursor,
+  savedViewSchemas,
+} from "@dsiem/workbench-core/contracts";
 import type { FindingOperations } from "./client.js";
 import { mergeFindingPages, readFindingPages } from "./pages.js";
 

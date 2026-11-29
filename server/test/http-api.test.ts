@@ -15,12 +15,12 @@ import {
   HttpServer,
 } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { ApiError, AppApi } from "@dsiem/analytics-shared/api";
+import { ApiError, AppApi } from "@dsiem/taxi-contracts/api";
 import type {
   SavedView,
   SavedViewInput,
-} from "@dsiem/analytics-shared/saved-views";
-import { type Trip } from "@dsiem/analytics-shared/trips";
+} from "@dsiem/taxi-contracts/saved-views";
+import { type Trip } from "@dsiem/taxi-contracts/trips";
 import { AnalysisRuns } from "../src/analysis-runs.js";
 import { Analytics } from "../src/taxi/analytics.js";
 import { TripNotFound } from "../src/errors.js";

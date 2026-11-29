@@ -15,7 +15,7 @@ import {
   defaultTripLimit,
   TripPage,
   type TripSearch,
-} from "@dsiem/analytics-shared/trips";
+} from "@dsiem/taxi-contracts/trips";
 import { Analytics } from "../src/taxi/analytics.js";
 import {
   InvalidRequest,

@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
-import { makeRecordComments } from "@dsiem/analytics/record-comments";
-import { initializeRecordCommentTable } from "@dsiem/analytics/record-comments";
+import { makeRecordComments } from "@dsiem/workbench-core/record-comments";
+import { initializeRecordCommentTable } from "@dsiem/workbench-core/record-comments";
 import { lakebaseFixture } from "./lakebase-fixture.js";
 
 test("an order annotation preserves its original snapshot on resubmission and keeps taxi rows readable", async () => {

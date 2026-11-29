@@ -2,7 +2,7 @@ import { DatePicker, Dialog, Tooltip } from "@foldkit/ui";
 import { Option, Result, Schema } from "effect";
 import { AsyncData, Command, type Update } from "foldkit";
 import { modifyFields } from "foldkit/struct";
-import { AnalysisInput } from "@dsiem/analytics-shared/analysis-runs";
+import { AnalysisInput } from "@dsiem/taxi-contracts/analysis-runs";
 import type { AnalysisRunLink } from "../../app/route";
 import type { ApiClient } from "../../lib/api-client";
 import { isoDay } from "../../lib/format";

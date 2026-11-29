@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   JobRunId,
   type AnalysisRun,
-} from "@dsiem/analytics-shared/analysis-runs";
+} from "@dsiem/taxi-contracts/analysis-runs";
 import { Option, Result, Schema } from "effect";
 import { AsyncData } from "foldkit";
 import { Command, given, message, model, story } from "foldkit/story";

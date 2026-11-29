@@ -8,7 +8,7 @@ import {
   RequestValidationErrors,
   serviceErrorSuffixes,
   UpstreamFailureStatus,
-} from "@dsiem/analytics-shared/api";
+} from "@dsiem/taxi-contracts/api";
 import type { ServiceError } from "./errors.js";
 
 const isUpstreamFailureStatus = Schema.is(UpstreamFailureStatus);

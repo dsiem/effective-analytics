@@ -1,9 +1,9 @@
 import { Context, Effect, Layer } from "effect";
-import type { DatasetMetadata } from "@dsiem/analytics-shared/dataset";
-import type { Filters } from "@dsiem/analytics-shared/filters";
-import type { GpsSearch, TripMap } from "@dsiem/analytics-shared/map-dataset";
-import type { Overview } from "@dsiem/analytics-shared/overview";
-import type { Trip, TripSearch } from "@dsiem/analytics-shared/trips";
+import type { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
+import type { Filters } from "@dsiem/taxi-contracts/filters";
+import type { GpsSearch, TripMap } from "@dsiem/taxi-contracts/map-dataset";
+import type { Overview } from "@dsiem/taxi-contracts/overview";
+import type { Trip, TripSearch } from "@dsiem/taxi-contracts/trips";
 import type {
   InvalidRequest,
   ServiceUnavailable,

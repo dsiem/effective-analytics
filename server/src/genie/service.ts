@@ -23,7 +23,7 @@ import {
   type GenieQueryPath,
   type GenieReply,
   genieResultTimeoutMs,
-} from "@dsiem/analytics-shared/genie";
+} from "@dsiem/taxi-contracts/genie";
 import { makeAdmission } from "../admission.js";
 import {
   GenieAgentModeUnavailable,

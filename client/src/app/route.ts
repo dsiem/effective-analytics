@@ -4,10 +4,10 @@ import { defineTaggedUnion } from "foldkit/schema";
 import {
   JobRunId,
   JobRunIdFromString,
-} from "@dsiem/analytics-shared/analysis-runs";
-import { Filters } from "@dsiem/analytics-shared/filters";
-import { pagePaths } from "@dsiem/analytics-shared/page-paths";
-import { TripSort } from "@dsiem/analytics-shared/trips";
+} from "@dsiem/taxi-contracts/analysis-runs";
+import { Filters } from "@dsiem/taxi-contracts/filters";
+import { pagePaths } from "@dsiem/taxi-contracts/page-paths";
+import { TripSort } from "@dsiem/taxi-contracts/trips";
 import { filtersFromQuery, href } from "../domain/filters";
 
 const AnalysisRunLink = defineTaggedUnion({

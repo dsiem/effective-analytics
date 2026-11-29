@@ -3,8 +3,8 @@ import { AsyncData } from "foldkit";
 import {
   genieContextDataLimit,
   type GenieContext,
-} from "@dsiem/analytics-shared/genie";
-import type { Overview } from "@dsiem/analytics-shared/overview";
+} from "@dsiem/taxi-contracts/genie";
+import type { Overview } from "@dsiem/taxi-contracts/overview";
 import type { Model } from "./model";
 
 function snapshot(

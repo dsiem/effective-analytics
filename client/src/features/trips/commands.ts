@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { Command } from "foldkit";
-import { TripSnapshot } from "@dsiem/analytics-shared/trips";
+import { TripSnapshot } from "@dsiem/taxi-contracts/trips";
 import { request } from "../../lib/api-client";
 import { fail, result } from "../../lib/command-result";
 import { Message as M } from "./messages";

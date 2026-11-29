@@ -16,7 +16,7 @@ test("an external application can compose the packed workbench modules with only
     await mkdir(dirname(join(modules, peer)), { recursive: true });
     await symlink(resolve("node_modules", peer), join(modules, peer), "dir");
   }
-  for (const name of ["analytics", "workbench-ui"]) {
+  for (const name of ["workbench-core", "workbench-ui"]) {
     const archive = join(consumer, name + ".tgz");
     const target = join(modules, "@dsiem", name);
     await mkdir(target, { recursive: true });

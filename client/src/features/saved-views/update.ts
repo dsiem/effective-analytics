@@ -1,4 +1,4 @@
-import { type Filters, sameFilters } from "@dsiem/analytics-shared/filters";
+import { type Filters, sameFilters } from "@dsiem/taxi-contracts/filters";
 import { Dialog } from "@foldkit/ui";
 import { Option } from "effect";
 import { Command } from "foldkit";

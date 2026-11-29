@@ -1,6 +1,6 @@
 import { Effect, Option, Schema, Stream } from "effect";
 import { AsyncData, Subscription } from "foldkit";
-import { Filters } from "@dsiem/analytics-shared/filters";
+import { Filters } from "@dsiem/taxi-contracts/filters";
 import { type ApiClient, request } from "../../lib/api-client";
 import { result } from "../../lib/command-result";
 import { Message as M, type Message } from "./messages";

@@ -1,10 +1,10 @@
 import { Filters } from "./filters.js";
-import { savedViewSchemas } from "@dsiem/analytics/contracts";
+import { savedViewSchemas } from "@dsiem/workbench-core/contracts";
 export {
   SavedViewCursor,
   SavedViewPin,
   SavedViewSearch,
-} from "@dsiem/analytics/contracts";
+} from "@dsiem/workbench-core/contracts";
 
 export const { SavedViewInput, SavedView, SavedViewsPage } =
   savedViewSchemas(Filters);

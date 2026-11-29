@@ -1,4 +1,4 @@
-# @dsiem/analytics
+# @dsiem/workbench-core
 
 Define a relation and its filters once, then compose record and aggregate queries
 with an Effect SQL client. The taxi explorer uses this API for its records,
@@ -6,7 +6,7 @@ inspector, overview and map totals. The same functions work with a local SQL
 database.
 
 ```ts
-import { dataset } from "@dsiem/analytics";
+import { dataset } from "@dsiem/workbench-core";
 import type { Constructor } from "effect/sql/Statement";
 
 export function repairs(sql: Constructor) {
@@ -55,7 +55,7 @@ complete `WHERE` clause.
 
 ## Page through a warehouse preview
 
-Import `makeRecordPreview` from `@dsiem/analytics/record-preview` and create an
+Import `makeRecordPreview` from `@dsiem/workbench-core/record-preview` and create an
 instance during service initialization. Supply a `start(search)` function that
 applies the requested order and row limit, then returns the first rows, the
 total page count, a truncation flag, and a function to read subsequent chunks
@@ -73,7 +73,7 @@ cursor and for a chunk whose size changes on retry.
 
 ## Rank locations by a measure
 
-Databricks SQL datasets can use `h3Cells` from `@dsiem/analytics/spark` to
+Databricks SQL datasets can use `h3Cells` from `@dsiem/workbench-core/spark` to
 group coordinate pairs into H3 cells. Choose the resolution (0 through 15),
 measures, sort direction and maximum cells. Supply the dataset filters and a
 predicate that selects usable coordinates.
@@ -107,11 +107,11 @@ import { Schema } from "effect";
 import {
   initializeSavedViewTable,
   makeSavedViewStore,
-} from "@dsiem/analytics/saved-views";
+} from "@dsiem/workbench-core/saved-views";
 import {
   initializeRecordCommentTable,
   makeRecordComments,
-} from "@dsiem/analytics/record-comments";
+} from "@dsiem/workbench-core/record-comments";
 
 const filters = Schema.Struct({ depot: Schema.String });
 const viewTable = { schema: "operations", name: "saved_views" };
@@ -150,7 +150,7 @@ A comment author and the signed-in viewer both use `UserIdentity`. Versioned sav
 
 ## Bind a Databricks job
 
-Import `bindJob` and `sqlJsonReport` from `@dsiem/analytics/jobs`.
+Import `bindJob` and `sqlJsonReport` from `@dsiem/workbench-core/jobs`.
 Pass a transport with an authenticated `request` and a `statusOf(error)` function. Return the HTTP status for response failures and `undefined` for failures without a response. A run lookup maps 404 to `JobRunNotFound`. A 403 on any Jobs operation maps to `PermissionDenied`. Other transport failures propagate to the caller.
 
 Supply a `JobDefinition` containing the job ID,
@@ -166,22 +166,22 @@ reader for reports stored elsewhere. [Taxi job binding](../../server/src/analysi
 
 The shared contracts use `JobRunId`, `JobRunState`, and `JobRunSummary` for both remote and local runs where applicable. A report requested before a run succeeds returns `JobReportPending`. The taxi HTTP API maps these failures to its existing analysis error codes.
 
-Import the boundary schemas from `@dsiem/analytics/contracts` to build an
-HTTP API. Import the tagged errors from `@dsiem/analytics/errors` when mapping
+Import the boundary schemas from `@dsiem/workbench-core/contracts` to build an
+HTTP API. Import the tagged errors from `@dsiem/workbench-core/errors` when mapping
 store and job failures to HTTP responses. Node servers that ship a built Vite
-client can use `staticPages` from `@dsiem/analytics/static-pages` to serve
+client can use `staticPages` from `@dsiem/workbench-core/static-pages` to serve
 its assets and declared page routes.
 
 ## Use the package outside this workspace
 
-Run `pnpm --filter @dsiem/analytics pack --pack-destination /tmp` from the
+Run `pnpm --filter @dsiem/workbench-core pack --pack-destination /tmp` from the
 workspace root. Install the resulting tarball and a compatible Effect peer in
 the consuming application. The report UI has its own package and stylesheet.
 [Report UI package](../workbench-ui/README.md)
 
 ## Submit a local SQL analysis
 
-Use `initializeLocalRunTable` and `makeLocalRuns` from `@dsiem/analytics/local-runs`
+Use `initializeLocalRunTable` and `makeLocalRuns` from `@dsiem/workbench-core/local-runs`
 for calculations that fit within one PostgreSQL transaction. Provide an input
 codec, a report codec and a calculation that returns an Effect. It can query the
 same SQL client inside that transaction. A successful submission commits the
@@ -193,6 +193,6 @@ ten most recently completed runs. Each run link can reopen its stored result
 after it leaves the list. [Transaction and retry test](../../server/test/local-report-runs.test.ts)
 
 Use `savedViewsGroup`, `savedViewHandlers`, and `recordCommentsGroup` from
-`@dsiem/analytics/collaboration-http` to attach versioned findings and record
+`@dsiem/workbench-core/collaboration-http` to attach versioned findings and record
 comments to an Effect HTTP API. The group factories accept your public paths,
-filters and record schema. [Taxi API](../shared/src/api.ts) · [Handlers](../../server/src/routes.ts)
+filters and record schema. [Taxi API](../taxi-contracts/src/api.ts) · [Handlers](../../server/src/routes.ts)

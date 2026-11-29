@@ -1,7 +1,7 @@
 import { AsyncData } from "foldkit";
 import { defineView } from "foldkit/submodel";
-import type { Filters } from "@dsiem/analytics-shared/filters";
-import type { Overview } from "@dsiem/analytics-shared/overview";
+import type { Filters } from "@dsiem/taxi-contracts/filters";
+import type { Overview } from "@dsiem/taxi-contracts/overview";
 import { metricGrid, recordTable, seriesChart } from "@dsiem/workbench-ui";
 import { ask } from "../../domain/analysis";
 import { href, queryFor } from "../../domain/filters";

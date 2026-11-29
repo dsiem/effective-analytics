@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import type { TripComment } from "@dsiem/analytics-shared/trip-comments";
+import type { TripComment } from "@dsiem/taxi-contracts/trip-comments";
 import { Dialog } from "@foldkit/ui";
 import {
   click,

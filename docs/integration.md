@@ -6,22 +6,22 @@ Effect HTTP contract to connect the server to Foldkit.
 
 ## How the workbench fits together
 
-The taxi browser and server import their feature schemas from `packages/shared/src/`.
+The taxi browser and server import their feature schemas from `packages/taxi-contracts/src/`.
 Independent applications can compose the query, report, Jobs and persistence packages.
-[Analytics package](../packages/analytics/README.md) · [Workbench UI package](../packages/workbench-ui/README.md)
+[Workbench core package](../packages/workbench-core/README.md) · [Workbench UI package](../packages/workbench-ui/README.md)
 
 `AppApi` describes the HTTP operations, and the server supplies their handlers
-with Effect services at startup. [HTTP contract](../packages/shared/src/api.ts) ·
+with Effect services at startup. [HTTP contract](../packages/taxi-contracts/src/api.ts) ·
 [Server layers](../server/src/main.ts)
 
 - **Filters** select the records included in an exploration. **Trip explorer**
   and **Trip map** share pickup dates and ZIP, and saved views use the same
   filter comparison.
-  [Filter schema](../packages/shared/src/filters.ts)
+  [Filter schema](../packages/taxi-contracts/src/filters.ts)
 - **A cursor page** contains rows and an optional continuation cursor. Saved
   views and trip comments fetch one extra row to tell whether another page
   exists, and build the cursor from the last returned row.
-  [Page schema and construction](../packages/shared/src/cursor-page.ts)
+  [Page schema and construction](../packages/taxi-contracts/src/cursor-page.ts)
 - **A browser feature** owns its model, messages, and update function. Its
   binding connects that model and those messages to the app shell. The shell
   handles actions that involve another feature, such as opening Genie from a
@@ -38,7 +38,7 @@ before sending them to the browser.
 When `nextCursor` is present, pass it to `GET /api/trips/pages/:cursor` to read
 the next page. Continue until `nextCursor` is `null`. The browser can render
 each page as it arrives. Responses use gzip when the client accepts it and the
-body is at least 1 KiB. [Trip page schema](../packages/shared/src/trips.ts)
+body is at least 1 KiB. [Trip page schema](../packages/taxi-contracts/src/trips.ts)
 
 The optional positive integer `limit` defaults to 10,000. For example,
 `/api/trips?limit=500` requests at most 500 rows in the selected sort order.
@@ -94,7 +94,7 @@ the smaller assistant. See the package guide for working component signatures.
 1. Define the endpoint's input, response, and error schemas in `AppApi`. The
    `overview` endpoint takes `Filters` and returns `Overview`. `HttpApiBuilder`
    decodes the input and passes it to the handler, which calls `Analytics.overview`.
-   [HTTP contract](../packages/shared/src/api.ts) · [Server handlers](../server/src/routes.ts)
+   [HTTP contract](../packages/taxi-contracts/src/api.ts) · [Server handlers](../server/src/routes.ts)
 2. Bind user values as SQL parameters and quote table identifiers through the
    adapter. Ordinary warehouse queries return inline JSON. Overview uses
    `SqlSchema.findAll` to decode numeric text into numbers for the browser.
@@ -131,7 +131,7 @@ uncertain acceptance.
    API returns `202` with its run ID. Foldkit puts that ID in `/analysis?run=<id>`
    so a reload or shared link can reopen the run.
    [Analysis commands](../client/src/features/analysis-runs/commands.ts) ·
-   [Taxi job binding](../server/src/analysis-runs.ts) · [Jobs lifecycle](../packages/analytics/src/jobs.ts)
+   [Taxi job binding](../server/src/analysis-runs.ts) · [Jobs lifecycle](../packages/workbench-core/src/jobs.ts)
 2. **Poll.** Derive subscription dependencies from the model. Analysis Runs
    polls while the page is open and the selected run needs a status check.
    Status and report replies carry the run ID and selection generation, so
@@ -142,7 +142,7 @@ uncertain acceptance.
    and has succeeded. Fetch the report by run ID so the browser can retry that
    read independently of submission.
    [Job configuration](../resources/jobs.yml) · [Report SQL](../jobs/route-reliability.sql) ·
-   [Taxi job binding](../server/src/analysis-runs.ts) · [Jobs lifecycle](../packages/analytics/src/jobs.ts)
+   [Taxi job binding](../server/src/analysis-runs.ts) · [Jobs lifecycle](../packages/workbench-core/src/jobs.ts)
 
 The Genie composer offers Chat and Agent mode. Both use `GENIE_SPACE_ID`
 and keep their follow-up conversations separate. Agent mode needs workspace

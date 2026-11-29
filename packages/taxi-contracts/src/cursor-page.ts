@@ -2,4 +2,4 @@ export {
   CursorPage,
   CursorTimestamp,
   pageWindow,
-} from "@dsiem/analytics/contracts";
+} from "@dsiem/workbench-core/contracts";

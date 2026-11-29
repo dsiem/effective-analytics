@@ -1,13 +1,13 @@
 import { Schema } from "effect";
 import { Day, Zip } from "./schema.js";
-import { jobRun, jobSubmission } from "@dsiem/analytics/contracts";
+import { jobRun, jobSubmission } from "@dsiem/workbench-core/contracts";
 export {
   JobRunId,
   JobRunIdFromString,
   JobRunReference,
   JobRunState,
   JobRunSummary,
-} from "@dsiem/analytics/contracts";
+} from "@dsiem/workbench-core/contracts";
 
 export const AnalysisInput = Schema.Struct({
   baselineWeek: Day,

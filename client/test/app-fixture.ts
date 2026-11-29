@@ -3,7 +3,7 @@ import { Effect, Option } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Url } from "foldkit";
-import { AppApi } from "@dsiem/analytics-shared/api";
+import { AppApi } from "@dsiem/taxi-contracts/api";
 import { init } from "../src/app/update";
 import { ApiClient } from "../src/lib/api-client";
 

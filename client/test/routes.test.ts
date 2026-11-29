@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Option } from "effect";
-import { pagePaths } from "@dsiem/analytics-shared/page-paths";
+import { pagePaths } from "@dsiem/taxi-contracts/page-paths";
 import {
   pageUrls,
   parseLocation,

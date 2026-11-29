@@ -4,7 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import type {
   SavedView,
   SavedViewCursor,
-} from "@dsiem/analytics-shared/saved-views";
+} from "@dsiem/taxi-contracts/saved-views";
 
 const storageKey = "taxi.recent-saved-views";
 const makeViews = (): SavedView[] =>

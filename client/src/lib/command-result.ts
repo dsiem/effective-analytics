@@ -1,5 +1,5 @@
 import { Effect, Schema, type Scope } from "effect";
-import { ApiError } from "@dsiem/analytics-shared/api";
+import { ApiError } from "@dsiem/taxi-contracts/api";
 import { AccessDenied, Notice } from "./request-state";
 
 const successTag = "Success";

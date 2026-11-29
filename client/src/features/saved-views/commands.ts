@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import { Command } from "foldkit";
 import * as Dom from "foldkit/dom";
-import { SavedView } from "@dsiem/analytics-shared/saved-views";
+import { SavedView } from "@dsiem/taxi-contracts/saved-views";
 import { request } from "../../lib/api-client";
 import { result } from "../../lib/command-result";
 import { Message as M } from "./messages";

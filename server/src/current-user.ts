@@ -1,5 +1,5 @@
 import { Context, Effect, Exit, Layer, Schema } from "effect";
-import type { UserIdentity } from "@dsiem/analytics/contracts";
+import type { UserIdentity } from "@dsiem/workbench-core/contracts";
 import { Settings } from "./settings.js";
 import { Workspace } from "./workspace.js";
 

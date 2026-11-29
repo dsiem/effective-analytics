@@ -3,7 +3,7 @@ import type {
   MapCellSummary,
   MapSummary,
   TripMap,
-} from "@dsiem/analytics-shared/map-dataset";
+} from "@dsiem/taxi-contracts/map-dataset";
 
 export const activityBucket = (trips: number, maximum: number) =>
   Math.min(4, Math.floor((trips / maximum) ** 0.32 * 5));

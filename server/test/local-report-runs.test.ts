@@ -6,7 +6,7 @@ import * as Reactivity from "effect/reactivity/Reactivity";
 import {
   initializeLocalRunTable,
   makeLocalRuns,
-} from "@dsiem/analytics/local-runs";
+} from "@dsiem/workbench-core/local-runs";
 import { embeddedPostgres } from "./embedded-postgres.js";
 
 test("a local calculation that fails mid-transaction rolls back before a retry", async () => {

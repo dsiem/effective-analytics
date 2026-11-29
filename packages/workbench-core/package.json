@@ -1,5 +1,5 @@
 {
-  "name": "@dsiem/analytics",
+  "name": "@dsiem/workbench-core",
   "version": "0.1.0",
   "description": "Composable Effect SQL analytics, Databricks jobs, and PostgreSQL collaboration features",
   "license": "MIT",

@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import type * as SqlClient from "effect/sql/SqlClient";
-import { initializeSavedViewTable } from "@dsiem/analytics/saved-views";
-import { initializeRecordCommentTable } from "@dsiem/analytics/record-comments";
+import { initializeSavedViewTable } from "@dsiem/workbench-core/saved-views";
+import { initializeRecordCommentTable } from "@dsiem/workbench-core/record-comments";
 
 export const taxiSavedViewTable = { schema: "app", name: "saved_views" };
 export const taxiCommentTable = {

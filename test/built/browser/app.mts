@@ -1,4 +1,4 @@
-import { CursorPage } from "@dsiem/analytics/contracts";
+import { CursorPage } from "@dsiem/workbench-core/contracts";
 import { mountRunPage } from "@dsiem/workbench-ui/run-page";
 import { Effect, Schema } from "effect";
 

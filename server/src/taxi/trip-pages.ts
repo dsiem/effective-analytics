@@ -2,14 +2,14 @@ import { Effect, Schema } from "effect";
 import {
   makeRecordPreview,
   type PreviewChunk,
-} from "@dsiem/analytics/record-preview";
+} from "@dsiem/workbench-core/record-preview";
 import {
   defaultTripLimit,
   TripPage,
   type TripSearch,
   type TripSort,
   type TripSummary,
-} from "@dsiem/analytics-shared/trips";
+} from "@dsiem/taxi-contracts/trips";
 import { InvalidRequest, unavailable } from "../errors.js";
 
 const encoder = new TextEncoder();

@@ -8,8 +8,8 @@ import {
   type JobRunState,
   JobRunSummary,
   RouteReliabilityReport,
-} from "@dsiem/analytics-shared/analysis-runs";
-import { Id } from "@dsiem/analytics-shared/schema";
+} from "@dsiem/taxi-contracts/analysis-runs";
+import { Id } from "@dsiem/taxi-contracts/schema";
 import { Notice } from "../../lib/request-state";
 
 export const Draft = Schema.Struct({

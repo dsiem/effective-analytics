@@ -4,7 +4,7 @@ import {
   collaborationErrors,
   recordCommentsGroup,
   savedViewsGroup,
-} from "@dsiem/analytics/collaboration-http";
+} from "@dsiem/workbench-core/collaboration-http";
 import {
   HttpApi,
   HttpApiEndpoint,
@@ -20,7 +20,7 @@ import {
   AnalysisSubmission,
   RouteReliabilityReport,
 } from "./analysis-runs.js";
-import { UserIdentity } from "@dsiem/analytics/contracts";
+import { UserIdentity } from "@dsiem/workbench-core/contracts";
 import {
   GenieAgentPath,
   GenieInput,

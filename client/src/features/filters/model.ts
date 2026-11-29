@@ -1,6 +1,6 @@
 import { DatePicker } from "@foldkit/ui";
 import { Option, Schema } from "effect";
-import type { Filters } from "@dsiem/analytics-shared/filters";
+import type { Filters } from "@dsiem/taxi-contracts/filters";
 export const FilterDraft = Schema.Struct({
   from: Schema.String,
   to: Schema.String,

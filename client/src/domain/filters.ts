@@ -1,5 +1,5 @@
 import { Schema, Struct } from "effect";
-import { Filters } from "@dsiem/analytics-shared/filters";
+import { Filters } from "@dsiem/taxi-contracts/filters";
 export const filtersFromQuery = (query: string | URLSearchParams) =>
   Schema.decodeUnknownOption(Filters)(
     Object.fromEntries(

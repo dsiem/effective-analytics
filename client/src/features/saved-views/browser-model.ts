@@ -1,7 +1,7 @@
 import { Popover } from "@foldkit/ui";
 import { Schema } from "effect";
 import { AsyncData } from "foldkit";
-import { SavedView } from "@dsiem/analytics-shared/saved-views";
+import { SavedView } from "@dsiem/taxi-contracts/saved-views";
 import { Notice } from "../../lib/request-state";
 import { search } from "./workflow";
 

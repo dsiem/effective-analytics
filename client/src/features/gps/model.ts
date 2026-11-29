@@ -5,7 +5,7 @@ import {
   GpsEndpoint,
   MapCellSummary,
   MapSummary,
-} from "@dsiem/analytics-shared/map-dataset";
+} from "@dsiem/taxi-contracts/map-dataset";
 import { Notice } from "../../lib/request-state";
 export const Model = Schema.Struct({
   endpoint: GpsEndpoint,

@@ -1,7 +1,7 @@
 import { Option } from "effect";
 import { AsyncData, Update } from "foldkit";
 import { modifyFields } from "foldkit/struct";
-import type { TripSort } from "@dsiem/analytics-shared/trips";
+import type { TripSort } from "@dsiem/taxi-contracts/trips";
 import { href } from "../domain/filters";
 import {
   closeAnalysisForm,
