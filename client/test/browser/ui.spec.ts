@@ -159,13 +159,24 @@ test("trip records use the remaining viewport height as the window grows", async
     ...trip,
     trip_id: `trip-${index}`,
   }));
-  await page.route("**/api/trips**", (route) =>
-    route.fulfill(tripPreviewResponse(rows)),
-  );
+  let finish = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await page.route("**/api/trips**", async (route) => {
+    await pending;
+    return route.fulfill(tripPreviewResponse(rows));
+  });
   await page.route("**/api/trip-comment-counts**", (route) =>
     route.fulfill({ json: {} }),
   );
   await page.goto("/trips");
+
+  const loading = page.locator(".trip-records .loading");
+  await expect(loading.getByRole("status")).toHaveText("Loading…");
+  await expect(loading).toHaveCSS("border-top-left-radius", "0px");
+  await expect(loading).toHaveCSS("border-top-width", "0px");
+  finish();
 
   const scroll = page.getByRole("region", { name: "Scrollable trip records" });
   await expect(scroll).toBeVisible();

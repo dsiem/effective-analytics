@@ -7,14 +7,7 @@ import { Option, Schema } from "effect";
 import type { TripSummary } from "@dsiem/taxi-contracts/trips";
 import { money, formatInteger } from "../../lib/format";
 import { icon } from "../../ui/icons";
-import {
-  alert,
-  badge,
-  button,
-  type Child,
-  card,
-  loading,
-} from "../../ui/primitives";
+import { alert, badge, button, type Child, card } from "../../ui/primitives";
 import { type Model, previewRows, Sort } from "./model";
 import { Message as M } from "./messages";
 
@@ -299,7 +292,11 @@ function trips(
                   .attr("role", "status")
                   .children("Loading trip records…"),
               ]
-            : [loading(h)]
+            : [
+                h.div
+                  .class("loading")
+                  .children(h.p.attr("role", "status").children("Loading…")),
+              ]
           : preview._tag === "Ready" && rows.length === 0
             ? [
                 h.p
