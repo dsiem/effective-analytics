@@ -13,14 +13,16 @@ import {
   HttpApiSchema,
 } from "effect/http-api";
 import {
-  AnalysisRun,
   JobRunIdFromString,
   JobRunReference,
   JobRunSummary,
-  AnalysisSubmission,
+  UserIdentity,
+} from "@dsiem/workbench-core/contracts";
+import {
+  RouteReliabilityRunDetails,
+  RouteReliabilitySubmission,
   RouteReliabilityReport,
-} from "./analysis-runs.js";
-import { UserIdentity } from "@dsiem/workbench-core/contracts";
+} from "./route-reliability.js";
 import {
   GenieAgentPath,
   GenieInput,
@@ -288,7 +290,7 @@ export const AppApi = HttpApi.make("taxi")
     ),
     HttpApiGroup.make("analysisRuns").add(
       HttpApiEndpoint.post("submit", "/api/analysis-runs", {
-        payload: AnalysisSubmission,
+        payload: RouteReliabilitySubmission,
         success: JobRunReference.pipe(HttpApiSchema.status(202)),
         error: [
           collaborationErrors.InvalidRequest,
@@ -302,7 +304,7 @@ export const AppApi = HttpApi.make("taxi")
       }),
       HttpApiEndpoint.get("get", "/api/analysis-runs/:id", {
         params: { id: JobRunIdFromString },
-        success: AnalysisRun,
+        success: RouteReliabilityRunDetails,
         error: [JobRunNotFoundBody, ...analysisErrors, workspaceTimeout],
       }).middleware(RequestValidationErrors),
       HttpApiEndpoint.get("result", "/api/analysis-runs/:id/result", {

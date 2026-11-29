@@ -2,7 +2,8 @@ import { Component } from "@effect/ui";
 import { Html, HtmlCommand } from "@effect/ui/html";
 import { Layer, Option, Schema } from "effect";
 import { Filters } from "@dsiem/taxi-contracts/filters";
-import { JobRunId, AnalysisInput } from "@dsiem/taxi-contracts/analysis-runs";
+import { JobRunId } from "@dsiem/workbench-core/contracts";
+import { RouteReliabilityInput } from "@dsiem/taxi-contracts/route-reliability";
 import { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
 import { analysisHeadingRef } from "../../app/focus";
 import { AppRoute, goTo } from "../../app/route";
@@ -68,7 +69,7 @@ export const AnalysisRunsPage = Html.component({
       StartAnalysis: ($) => {
         const { draft, submission } = $.model;
         if (submission._tag === "Submitting") return $.model;
-        const input = Schema.decodeUnknownOption(AnalysisInput)({
+        const input = Schema.decodeUnknownOption(RouteReliabilityInput)({
           ...draft,
           minimumTrips: Number(draft.minimumTrips),
         });
@@ -110,7 +111,7 @@ export const AnalysisRunsPage = Html.component({
           ? null
           : {
               id: h.props.run,
-              detail: h.queries.status,
+              status: h.queries.status,
               report: h.queries.report,
             },
       ),

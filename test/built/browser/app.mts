@@ -15,11 +15,15 @@ const inventory = RunPage.make({
   draft: Schema.String,
   initial: "",
   id: Schema.String,
-  run: Schema.String,
+  summary: Schema.Struct({ id: Schema.String, label: Schema.String }),
+  status: Schema.Struct({ warehouse: Schema.String, ready: Schema.Boolean }),
   report: CursorPage(Stock, Schema.String),
-  list: Effect.succeed(["Warehouse stock"]),
-  loadStatus: (id) => Effect.succeed(id),
-  phase: () => ({ _tag: "Ready" }),
+  list: Effect.succeed([{ id: "stock", label: "Warehouse stock" }]),
+  loadStatus: (id) => Effect.succeed({ warehouse: id, ready: true }),
+  phase: ({ ready }) =>
+    ready
+      ? { _tag: "Ready" }
+      : { _tag: "Pending", pollAfter: "3 seconds", text: "Preparing stock" },
   loadReport: () =>
     Effect.succeed({
       rows: [{ category: "bulk", units: 20 }],
@@ -47,14 +51,14 @@ const inventory = RunPage.make({
         .disabled(busy),
     ),
   ],
-  historyEntry: (run) => ({
-    href: Routes.print(Routes.Run({ params: { id: run } })),
-    label: run,
+  historyEntry: ({ id, label }) => ({
+    href: Routes.print(Routes.Run({ params: { id } })),
+    label,
     detail: "Inventory",
   }),
-  result: (h, run, report) =>
+  result: (h, { warehouse }, report) =>
     report.rows.map((row) =>
-      h.p(`${run}: ${row.units} units (${row.category})`),
+      h.p(`${warehouse}: ${row.units} units (${row.category})`),
     ),
 });
 

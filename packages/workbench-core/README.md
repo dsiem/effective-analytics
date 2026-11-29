@@ -158,7 +158,7 @@ Effect containing an Option. Use `sqlJsonReport(sql, table, schema)` for a
 table with a BIGINT `run_id` and a JSON string `report_json`. Supply another
 reader for reports stored elsewhere. [Taxi job binding](../../server/src/analysis-runs.ts)
 
-The shared contracts use `JobRunId`, `JobRunState`, and `JobRunSummary` for both remote and local runs where applicable. A report requested before a run succeeds returns `JobReportPending`. The taxi HTTP API maps these failures to its existing analysis error codes.
+A bound job lists `JobRunSummary` rows. Use `jobRunDetails(input)` (previously `jobRun(input)`) for the selected run returned by `get`. It adds the decoded input and failure information to the summary. Both reads use the same branded `JobRunId`. A report requested before a run succeeds returns `JobReportPending`. The taxi HTTP API maps these failures to its existing analysis error codes.
 
 Import the boundary schemas from `@dsiem/workbench-core/contracts` to build an
 HTTP API. Import the tagged errors from `@dsiem/workbench-core/errors` when mapping

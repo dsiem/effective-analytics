@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ConfigProvider, Layer, Schema } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
-import { AnalysisRun } from "@dsiem/taxi-contracts/analysis-runs";
+import { RouteReliabilityRunDetails } from "@dsiem/taxi-contracts/route-reliability";
 import { collaborationErrors } from "@dsiem/workbench-core/collaboration-http";
 import { AnalysisRuns } from "../src/analysis-runs.js";
 import { Analytics } from "../src/taxi/analytics.js";
@@ -250,7 +250,7 @@ test("analysis runs record the requester across retries, scope history and resul
   termination = "UNAUTHORIZED_ERROR";
   const execution = await api("/123");
   assert.equal(execution.status, 200);
-  const failedRun = Schema.decodeUnknownSync(AnalysisRun)(
+  const failedRun = Schema.decodeUnknownSync(RouteReliabilityRunDetails)(
     await execution.json(),
   );
   assert.equal(failedRun.state, "failed");

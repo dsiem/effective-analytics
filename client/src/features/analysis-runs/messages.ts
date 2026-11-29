@@ -1,7 +1,8 @@
 import { Notice } from "../../lib/request-state";
 import { Schema } from "effect";
 import { UiSchema } from "@effect/ui";
-import { AnalysisInput, JobRunId } from "@dsiem/taxi-contracts/analysis-runs";
+import { JobRunId } from "@dsiem/workbench-core/contracts";
+import { RouteReliabilityInput } from "@dsiem/taxi-contracts/route-reliability";
 
 export const Message = UiSchema.TaggedEnum({
   OpenAnalysisForm: {},
@@ -16,6 +17,6 @@ export const Message = UiSchema.TaggedEnum({
   RefreshAnalysisHistory: {},
   RetryAnalysisStatus: {},
   RetryAnalysisReport: {},
-  ReuseAnalysisInputs: { input: AnalysisInput },
+  ReuseAnalysisInputs: { input: RouteReliabilityInput },
 });
 export type Message = typeof Message.Type;

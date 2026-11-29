@@ -64,9 +64,7 @@ test("an external application can compose the packed workbench modules with only
       const url = server.resolvedUrls.local[0];
       await page.goto(url);
       await page.getByRole("link", { name: "Warehouse stock" }).click();
-      await expect(
-        page.getByText("Warehouse stock: 20 units (bulk)"),
-      ).toBeVisible();
+      await expect(page.getByText("stock: 20 units (bulk)")).toBeVisible();
       await expect(
         page.getByRole("link", { name: "Warehouse stock" }),
       ).toBeVisible();
@@ -79,7 +77,7 @@ test("an external application can compose the packed workbench modules with only
         return id;
       };
       await category.fill("bulk");
-      const submit = page.getByRole("button", { name: "Run analysis" });
+      const submit = page.getByRole("button", { name: "Start run" });
       await submit.click();
       const id = await failedRequestId();
 

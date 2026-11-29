@@ -1,8 +1,8 @@
 import { Context, Effect, Layer, Schema } from "effect";
 import {
-  AnalysisInput,
+  RouteReliabilityInput,
   RouteReliabilityReport,
-} from "@dsiem/taxi-contracts/analysis-runs";
+} from "@dsiem/taxi-contracts/route-reliability";
 import { bindJob } from "@dsiem/workbench-core/jobs";
 import { Workspace } from "./workspace.js";
 import { warehouseJsonReport } from "./jobs/sql-json-report.js";
@@ -10,9 +10,9 @@ import { Settings } from "./settings.js";
 import { Warehouse } from "./warehouse.js";
 
 const parameters = Schema.Struct({
-  ...AnalysisInput.fields,
+  ...RouteReliabilityInput.fields,
   minimumTrips: Schema.NumberFromString.pipe(
-    Schema.decodeTo(AnalysisInput.fields.minimumTrips),
+    Schema.decodeTo(RouteReliabilityInput.fields.minimumTrips),
   ),
 }).pipe(
   Schema.encodeKeys({

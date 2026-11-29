@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { Command } from "@effect/ui";
-import { AnalysisInput } from "@dsiem/taxi-contracts/analysis-runs";
+import { RouteReliabilityInput } from "@dsiem/taxi-contracts/route-reliability";
 import { ApiError, apiErrorCodes } from "@dsiem/taxi-contracts/api";
 import * as RunSubmission from "@dsiem/workbench-ui/run-submission";
 import { clientRequests } from "../../lib/api-client";
@@ -8,7 +8,7 @@ import { failure } from "../../lib/command-result";
 import { RunHistory } from "./queries";
 import { Message as M } from "./messages";
 
-const encodeAnalysisInput = Schema.encodeSync(AnalysisInput);
+const encodeRouteReliabilityInput = Schema.encodeSync(RouteReliabilityInput);
 const isApiError = Schema.is(ApiError);
 const mayHaveStarted = (error: unknown) => {
   if (!isApiError(error)) return true;
@@ -27,7 +27,7 @@ export class SubmitAnalysisRun extends Command.Service<SubmitAnalysisRun>()(
   "SubmitAnalysisRun",
   {
     args: {
-      input: AnalysisInput,
+      input: RouteReliabilityInput,
     },
     success: Schema.Union([
       M.cases.AnalysisSubmitted,
@@ -39,12 +39,12 @@ export class SubmitAnalysisRun extends Command.Service<SubmitAnalysisRun>()(
     Effect.gen(function* () {
       const request = yield* clientRequests;
       const submit = yield* RunSubmission.make({
-        submit: (input: typeof AnalysisInput.Type, requestId) =>
+        submit: (input: typeof RouteReliabilityInput.Type, requestId) =>
           request((client) =>
             client.analysisRuns.submit({ payload: { input, requestId } }),
           ),
         idempotency: {
-          key: (input) => JSON.stringify(encodeAnalysisInput(input)),
+          key: (input) => JSON.stringify(encodeRouteReliabilityInput(input)),
           retainIdOnFailure: mayHaveStarted,
         },
         onSettled: RunHistory.invalidate({}),

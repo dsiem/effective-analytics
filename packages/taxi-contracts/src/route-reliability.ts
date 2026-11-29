@@ -1,25 +1,18 @@
 import { Schema } from "effect";
 import { Day, Zip } from "./schema.js";
-import { jobRun, jobSubmission } from "@dsiem/workbench-core/contracts";
-export {
-  JobRunId,
-  JobRunIdFromString,
-  JobRunReference,
-  JobRunState,
-  JobRunSummary,
-} from "@dsiem/workbench-core/contracts";
+import { jobRunDetails, jobSubmission } from "@dsiem/workbench-core/contracts";
 
-export const AnalysisInput = Schema.Struct({
+export const RouteReliabilityInput = Schema.Struct({
   baselineWeek: Day,
   comparisonWeek: Day,
   minimumTrips: Schema.Int.check(
     Schema.isBetween({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
   ),
 });
-export type AnalysisInput = typeof AnalysisInput.Type;
+export type RouteReliabilityInput = typeof RouteReliabilityInput.Type;
 
-export const AnalysisSubmission = jobSubmission(AnalysisInput);
-export const AnalysisRun = jobRun(AnalysisInput);
+export const RouteReliabilitySubmission = jobSubmission(RouteReliabilityInput);
+export const RouteReliabilityRunDetails = jobRunDetails(RouteReliabilityInput);
 
 export const RouteReliabilityRow = Schema.Struct({
   pickupZip: Zip,
@@ -32,6 +25,6 @@ export const RouteReliabilityRow = Schema.Struct({
 });
 
 export const RouteReliabilityReport = Schema.Struct({
-  input: AnalysisInput,
+  input: RouteReliabilityInput,
   rows: Schema.Array(RouteReliabilityRow).check(Schema.isMaxLength(50)),
 });
