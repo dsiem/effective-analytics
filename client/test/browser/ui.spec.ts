@@ -47,9 +47,7 @@ test("compact Records shows trip details and a sort menu within a phone viewport
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await expect(page.getByRole("combobox", { name: "Sort trips" })).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveCount(0);
   const trigger = page.getByRole("button", { name: /^Sort trips/ });
   await expect(trigger).toHaveAccessibleName(
     "Sort trips, currently Latest pickup",
