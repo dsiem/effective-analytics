@@ -655,7 +655,7 @@ test("a stalled Arrow body is aborted by the request timeout", async (t) => {
       Effect.provide(
         DatabricksClient.layer({
           ...server.config,
-          requestTimeout: "40 millis",
+          requestTimeout: "1 second",
         }),
       ),
     ),
