@@ -645,7 +645,7 @@ test("rejects transactions and unsafe parameter values before submitting SQL", a
 });
 
 test("a stalled Arrow body is aborted by the request timeout", async (t) => {
-  const server = await warehouse({ slowDownload: true });
+  const server = await warehouse({ immediate: true, slowDownload: true });
   t.after(server.close);
   const result = await Effect.runPromise(
     Effect.gen(function* () {
