@@ -151,6 +151,38 @@ test("mobile trip records scroll through the desktop columns with the Comments h
   await expect(headers).toHaveText(desktopColumns);
 });
 
+test("trip records use the remaining viewport height as the window grows", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const rows = Array.from({ length: 40 }, (_, index) => ({
+    ...trip,
+    trip_id: `trip-${index}`,
+  }));
+  await page.route("**/api/trips**", (route) =>
+    route.fulfill(tripPreviewResponse(rows)),
+  );
+  await page.route("**/api/trip-comment-counts**", (route) =>
+    route.fulfill({ json: {} }),
+  );
+  await page.goto("/trips");
+
+  const scroll = page.getByRole("region", { name: "Scrollable trip records" });
+  await expect(scroll).toBeVisible();
+  const initialHeight = await scroll.evaluate(
+    (element) => element.clientHeight,
+  );
+
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await expect
+    .poll(() => scroll.evaluate((element) => element.clientHeight))
+    .toBe(initialHeight + 300);
+  await expect(scroll).toBeInViewport({ ratio: 1 });
+  expect(
+    await scroll.evaluate((element) => element.scrollHeight),
+  ).toBeGreaterThan(initialHeight + 300);
+});
+
 test("reselecting the current mobile sort preserves the list and history", async ({
   page,
 }) => {

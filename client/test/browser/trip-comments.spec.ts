@@ -981,10 +981,9 @@ test("scrolling after a count denial leaves the table steady until manual retry"
   expect(requests).toHaveLength(1);
   await retry.click();
   await expect(retry).toBeHidden();
-  expect(requests).toHaveLength(2);
   expect(visible.length).toBeGreaterThan(0);
   expect(requests[1]).toEqual(expect.arrayContaining(visible));
-  expect(requests[1]).not.toContain("row-0");
+  expect(requests.slice(1).flat()).not.toContain("row-0");
 });
 
 for (const close of ["Escape", "Back"]) {

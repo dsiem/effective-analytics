@@ -85,7 +85,7 @@ function tripCells(h: H, trip: TripSummary, counts: Model["commentCounts"]) {
 function tripTable(h: H, model: Model, rows: readonly TripSummary[]) {
   return ScrollArea(h, {
     view: (area) =>
-      area.root(h.div).children(
+      area.root(h.div.class("trip-scroll-area")).children(
         recordGrid(h, rows, {
           caption: "Matching trips",
           headers: [
