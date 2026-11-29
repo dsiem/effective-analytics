@@ -1,5 +1,4 @@
-import { Option } from "effect";
-import { dateField } from "../../ui/date-field";
+import { CalendarRange, dateField } from "../../ui/date-field";
 import { dialog } from "../../ui/dialog";
 import { field } from "@dsiem/workbench-ui/filters";
 import { alert, button } from "../../ui/primitives";
@@ -29,8 +28,11 @@ export function analysisForm(
       calendarLabel,
       value: model.draft[key],
       bounds: metadata
-        ? Option.some({ minDate: metadata.from, maxDate: metadata.to })
-        : Option.none(),
+        ? CalendarRange.Bounded({
+            minDate: metadata.from,
+            maxDate: metadata.to,
+          })
+        : CalendarRange.Unbounded(),
       autoFocus: key === "baselineWeek",
       onInput: (value) => M.AnalysisFieldChanged({ field: key, value }),
     });
@@ -100,7 +102,7 @@ export function analysisForm(
             button(h, {
               label: busy
                 ? "Starting…"
-                : Option.isSome(model.submission.retryId)
+                : model.submission._tag === "Failed"
                   ? "Retry submission"
                   : "Run analysis",
               type: "submit",

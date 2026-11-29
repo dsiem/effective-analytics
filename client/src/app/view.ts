@@ -4,6 +4,7 @@ import { workspaceFrame } from "@dsiem/workbench-ui/workspace-frame";
 import { Option } from "effect";
 import { filterError } from "../domain/filters";
 import { FilterToolbar } from "../features/filters/toolbar";
+import type { SubmitAnalysisRun } from "../features/analysis-runs/commands";
 import { AnalysisRunsPage } from "../features/analysis-runs/page";
 import { OverviewPage } from "../features/overview/page";
 import { TripsPage } from "../features/trips/page";
@@ -21,6 +22,7 @@ import { Message } from "./message";
 import { type Model, navigation } from "./model";
 import {
   AppRoute,
+  analysisScreen,
   appliedFilters,
   routeQuery,
   scopedRoute,
@@ -99,16 +101,20 @@ export function view(
             mobile: layout.mobile,
           },
         });
-      case "AnalysisRuns":
+      case "AnalysisRuns": {
+        const screen = analysisScreen(route);
+        const runId = typeof screen === "number" ? screen : null;
         return AnalysisRunsPage(h, {
-          key: String(model.navigationSequence),
+          key: String(screen),
           props: {
-            run: route.search.run ?? null,
-            visit: model.navigationSequence,
+            run: runId,
+            invalidLink: screen === "invalid",
+            visit: model.runAccessVisit,
             filters: filters ?? {},
             metadata,
           },
         });
+      }
       case "Genie":
         return ConversationSurface(h, { props: { floating: false } });
       case "NotFound":
@@ -127,6 +133,7 @@ export function view(
   type PageServices =
     | ApiClient
     | Router.Push
+    | SubmitAnalysisRun
     | Component.Shared.Of<typeof Conversation>;
   return Conversation<Message, PageServices>(h, {
     props: { mobile: layout.mobile, filters, fallback: contextFor(route) },
@@ -197,7 +204,7 @@ function pageName(route: AppRoute) {
 }
 export function pageTitle(model: Model) {
   const { route } = model;
-  return route._tag === "AnalysisRuns" && route.search.run !== undefined
+  return route._tag === "AnalysisRuns" && typeof route.search.run === "number"
     ? `NYC Taxi · Run #${route.search.run} · ${pageName(route)}`
     : `NYC Taxi · ${pageName(route)}`;
 }

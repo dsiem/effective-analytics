@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { HtmlLocator } from "@effect/ui/html/testing";
 import { playWorkbench, runPlay } from "./app-play";
 
-test("refreshing recent runs keeps the list visible through a failure and retry", () => {
+test("refreshing recent runs keeps the list visible through a timeout and clears it across retries after a denial", () => {
   let reads = 0;
   const entry = {
     id: 123,
@@ -27,10 +27,28 @@ test("refreshing recent runs keeps the list visible through a failure and retry"
       yield* page.click(refresh);
       yield* page.expect(run).toExist();
       yield* page.expect(HtmlLocator.role("alert")).toHaveCount(0);
+      for (const message of ["History access denied", "History unavailable"]) {
+        yield* page.click(refresh);
+        yield* page.expect(HtmlLocator.role("alert")).toHaveText(message);
+        yield* page.expect(run).toBeAbsent();
+      }
+      yield* page.click(refresh);
+      yield* page.expect(run).toExist();
     }),
     (url) => {
       if (url.pathname !== "/api/analysis-runs") return undefined;
-      return ++reads === 2
+      reads++;
+      if (reads === 4)
+        return Response.json(
+          {
+            error: {
+              code: "permission_denied",
+              message: "History access denied",
+            },
+          },
+          { status: 403 },
+        );
+      return reads === 2 || reads === 5
         ? Response.json(
             {
               error: {

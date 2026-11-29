@@ -1,5 +1,6 @@
 import { Command, Component, Query } from "@effect/ui";
-import { Effect, Option, Schema } from "effect";
+import { createRunLifecycle } from "@dsiem/workbench-ui/run-lifecycle";
+import { Effect, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import {
   AnalysisRun,
@@ -7,15 +8,22 @@ import {
   JobRunSummary,
   RouteReliabilityReport,
 } from "@dsiem/taxi-contracts/analysis-runs";
-import { clientRequests } from "../../lib/api-client";
+import { clientRequests, request } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
-import { Notice } from "../../lib/request-state";
+import {
+  AccessDenied,
+  Notice,
+  accessObservation,
+} from "../../lib/request-state";
+
+const History = Schema.Result(Schema.Array(JobRunSummary), AccessDenied);
+export type HistoryRead = AsyncResult.AsyncResult<typeof History.Type, string>;
 
 export class RunHistory extends Query.Service<RunHistory>()(
   "AnalysisRunHistory",
   {
-    success: Schema.Array(JobRunSummary),
-    error: Notice,
+    success: History,
+    error: Schema.String,
     staleTime: 0,
   },
 ) {
@@ -26,75 +34,47 @@ export class RunHistory extends Query.Service<RunHistory>()(
         request((client) => client.analysisRuns.list()).pipe(
           Effect.scoped,
           Effect.mapError(failure),
+          accessObservation,
         ),
     ),
   );
 }
 
-type Detail = AsyncResult.AsyncResult<typeof AnalysisRun.Type, Notice>;
-export function visibleRun(detail: Detail) {
-  if (AsyncResult.isSuccess(detail)) return detail;
-  if (
-    AsyncResult.isFailure(detail) &&
-    typeof Option.getOrUndefined(AsyncResult.error(detail)) === "string"
-  )
-    return Option.getOrUndefined(detail.previousSuccess);
-  return undefined;
-}
+const Status = Schema.Result(AnalysisRun, AccessDenied);
+export type RunStatusRead = AsyncResult.AsyncResult<typeof Status.Type, string>;
 
-// A reopened run must recheck access even if a read from the last visit is still in flight.
-const runVisit = { id: JobRunId, visit: Schema.Int };
-export class RunStatus extends Query.Service<RunStatus>()("AnalysisRunStatus", {
-  args: runVisit,
-  success: AnalysisRun,
-  error: Notice,
-  staleTime: 0,
-  idleTimeToLive: 0,
-  refetchInterval: (result) => {
-    const state = visibleRun(result)?.value.state;
-    return state === "running" || state === "queued" ? "3 seconds" : undefined;
+export const runLifecycle = createRunLifecycle({
+  name: "AnalysisRun",
+  id: JobRunId,
+  status: Status,
+  statusError: Schema.String,
+  report: RouteReliabilityReport,
+  reportError: Notice,
+  loadStatus: (id) =>
+    request((client) => client.analysisRuns.get({ params: { id } })).pipe(
+      Effect.mapError(failure),
+      accessObservation,
+    ),
+  loadReport: (id) =>
+    request((client) => client.analysisRuns.result({ params: { id } })).pipe(
+      Effect.mapError(failure),
+    ),
+  phase: (observation) => {
+    if (Result.isFailure(observation)) return { _tag: "Terminal" };
+    switch (observation.success.state) {
+      case "queued":
+      case "running":
+        return { _tag: "Pending", pollAfter: "3 seconds" };
+      case "succeeded":
+        return { _tag: "Ready" };
+      case "failed":
+      case "canceled":
+      case "unknown":
+        return { _tag: "Terminal" };
+    }
   },
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      clientRequests,
-      (request) =>
-        ({ id }) =>
-          request((client) => client.analysisRuns.get({ params: { id } })).pipe(
-            Effect.scoped,
-            Effect.mapError(failure),
-          ),
-    ),
-  );
-}
-export class RunReport extends Query.Service<RunReport>()("AnalysisRunReport", {
-  args: runVisit,
-  success: RouteReliabilityReport,
-  error: Notice,
-  staleTime: 0,
-  idleTimeToLive: 0,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      clientRequests,
-      (request) =>
-        ({ id }) =>
-          request((client) =>
-            client.analysisRuns.result({ params: { id } }),
-          ).pipe(Effect.scoped, Effect.mapError(failure)),
-    ),
-  );
-}
+});
+
 export const RefreshHistory = Command.make("RefreshAnalysisHistory", {}, () =>
   RunHistory.invalidate().pipe(Effect.as(Component.noop)),
-);
-export const RetryStatus = Command.make(
-  "RetryAnalysisStatus",
-  { args: runVisit },
-  (args) => RunStatus.invalidate(args).pipe(Effect.as(Component.noop)),
-);
-export const RetryReport = Command.make(
-  "RetryAnalysisReport",
-  { args: runVisit },
-  (args) => RunReport.invalidate(args).pipe(Effect.as(Component.noop)),
 );

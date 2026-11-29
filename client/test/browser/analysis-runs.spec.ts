@@ -1,6 +1,38 @@
 import { settledFormDialog } from "./form-dialog";
 import { expect, test } from "@playwright/test";
 
+test("an invalid run link shows the notice and keeps recent runs available", async ({
+  page,
+}) => {
+  const detailReads: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/analysis-runs/")) detailReads.push(pathname);
+  });
+  await page.route("**/api/analysis-runs", (route) =>
+    route.fulfill({ json: [] }),
+  );
+
+  const notice = page.getByRole("alert").filter({
+    hasText:
+      "This run link is invalid. Choose a recent run or start a new one.",
+  });
+  await page.goto("/analysis?run=01");
+  await expect(notice).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Recent runs" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "New run" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Analysis runs" }).click();
+  await expect(page).toHaveURL(/\/analysis$/);
+  await expect(
+    page.getByRole("heading", { name: "Recent runs" }),
+  ).toBeVisible();
+  await expect(notice).toBeHidden();
+  expect(detailReads).toEqual([]);
+});
+
 test("a denied report still lets the user reuse the completed run’s inputs", async ({
   page,
 }) => {
@@ -333,7 +365,7 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   expect(submissions).toHaveLength(2);
 });
 
-test("returning to analysis shows a submitted run accepted while the page was closed", async ({
+test("a late submission refreshes the reopened history and keeps the user on it", async ({
   page,
 }) => {
   const run = {
@@ -377,13 +409,13 @@ test("returning to analysis shows a submitted run accepted while the page was cl
   ]);
   await page.goBack();
   await expect(page).toHaveURL("/trips");
-  acceptSubmission();
-  await expect.poll(() => accepted).toBe(true);
   await page.goForward();
   await expect(
     page.getByRole("heading", { name: "Recent runs" }),
   ).toBeVisible();
+  await expect(page.getByText("No runs yet.", { exact: false })).toBeVisible();
 
+  acceptSubmission();
   await expect(page.getByRole("link", { name: /Run #123/ })).toBeVisible();
   await expect(page).toHaveURL("/analysis");
 });
@@ -460,4 +492,168 @@ test("a phone can return from the end of a long report and reopen it from histor
   await expect(form).toHaveCount(0);
   await expect(page.locator("html")).not.toHaveCSS("overflow", "hidden");
   await expect(entry).toBeVisible();
+});
+
+test("filter-only navigation keeps the run form and settled access reads", async ({
+  page,
+}) => {
+  const input = {
+    baselineWeek: "2016-01-04",
+    comparisonWeek: "2016-01-11",
+    minimumTrips: 20,
+  };
+  const summary = {
+    id: 321,
+    state: "succeeded",
+    requestedBy: "Avery Morgan",
+    startedAt: Date.UTC(2026, 0, 20),
+    endedAt: Date.UTC(2026, 0, 20, 0, 1),
+  };
+  const reads = { status: 0, report: 0 };
+  await page.route("**/api/analysis-runs/321", (route) => {
+    reads.status++;
+    return route.fulfill({ json: { ...summary, input, reason: null } });
+  });
+  await page.route("**/api/analysis-runs/321/result", (route) => {
+    reads.report++;
+    return route.fulfill({
+      json: {
+        input,
+        rows: [],
+      },
+    });
+  });
+
+  await page.goto("/analysis?zip=10001&run=321");
+  await expect(page.getByRole("heading", { name: "Run #321" })).toBeVisible();
+  await page.getByRole("button", { name: "New run", exact: true }).click();
+  const form = await settledFormDialog(page, "New analysis run");
+  const baseline = form.getByLabel("Baseline week starts");
+  await baseline.fill("2016-02-01");
+
+  await page.evaluate(() => {
+    history.pushState(null, "", "/analysis?zip=10002&run=321");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+
+  await expect(page).toHaveURL("/analysis?zip=10002&run=321");
+  await expect(baseline).toHaveValue("2016-02-01");
+  expect(reads).toEqual({ status: 1, report: 1 });
+});
+
+test("same inputs share a pending submission and retry with the same ID after reopening", async ({
+  page,
+}) => {
+  const input = {
+    baselineWeek: "2016-01-04",
+    comparisonWeek: "2016-01-11",
+    minimumTrips: 50,
+  };
+  const summary = {
+    id: 123,
+    state: "queued",
+    startedAt: null,
+    endedAt: null,
+    requestedBy: null,
+  };
+  const submissions: unknown[] = [];
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let accept = false;
+  await page.route("**/api/analysis-runs", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: [] });
+    submissions.push(route.request().postDataJSON());
+    if (accept) return route.fulfill({ status: 202, json: { id: summary.id } });
+    await pending;
+    return route.fulfill({
+      status: 504,
+      json: {
+        error: {
+          code: "workspace_timeout",
+          message: "Databricks request timed out.",
+        },
+      },
+    });
+  });
+  await page.route("**/api/analysis-runs/123", (route) =>
+    route.fulfill({ json: { ...summary, input, reason: null } }),
+  );
+  const submit = async () => {
+    await page.getByRole("button", { name: "New run", exact: true }).click();
+    const form = await settledFormDialog(page, "New analysis run");
+    await form.getByLabel("Baseline week starts").fill(input.baselineWeek);
+    await form.getByLabel("Comparison week starts").fill(input.comparisonWeek);
+    await form
+      .getByRole("button", { name: "Run analysis", exact: true })
+      .click();
+  };
+  const reopen = async () => {
+    await page.goBack();
+    await expect(page).toHaveURL("/trips");
+    await page.goForward();
+    await expect(page).toHaveURL("/analysis");
+  };
+
+  try {
+    await page.goto("/trips");
+    await page
+      .getByRole("link", { name: "Analysis runs", exact: true })
+      .click();
+    await submit();
+    await expect.poll(() => submissions.length).toBe(1);
+    await reopen();
+    await submit();
+    await expect(
+      page.getByRole("button", { name: "Starting…" }),
+    ).toBeDisabled();
+    release();
+    await expect(page.getByText("Databricks request timed out.")).toBeVisible();
+    expect(submissions).toHaveLength(1);
+
+    await reopen();
+    accept = true;
+    await submit();
+    await expect(page).toHaveURL("/analysis?run=123");
+    expect(submissions).toHaveLength(2);
+    expect(submissions[1]).toEqual(submissions[0]);
+
+    await page.getByRole("link", { name: "All runs" }).click();
+    await submit();
+    await expect(page).toHaveURL("/analysis?run=123");
+    expect(submissions).toHaveLength(3);
+    expect(submissions[2]).toMatchObject({ input });
+    expect(submissions[2]).not.toEqual(submissions[1]);
+  } finally {
+    release();
+  }
+});
+
+test("the analysis calendar opens without dataset bounds", async ({ page }) => {
+  await page.route("**/api/metadata", (route) =>
+    route.fulfill({
+      status: 503,
+      json: {
+        error: {
+          code: "warehouse_unavailable",
+          message: "Metadata unavailable",
+        },
+      },
+    }),
+  );
+  await page.route("**/api/analysis-runs", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.goto("/analysis");
+  await page.getByRole("button", { name: "New run" }).click();
+  const form = await settledFormDialog(page, "New analysis run");
+  await form
+    .getByRole("button", { name: "Choose baseline week start" })
+    .click();
+  await expect(page.getByLabel("Calendar month")).toBeVisible();
+  await expect(page.getByLabel("Calendar month")).not.toHaveAttribute(
+    "min",
+    /.+/,
+  );
 });

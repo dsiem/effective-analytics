@@ -13,15 +13,22 @@ test("route constructors match the server paths and the catch-all handles unknow
   assert.equal(parse("/trips/")._tag, "Trips");
   assert.equal(parse("/missing")._tag, "NotFound");
 });
-test("the router decodes sort and run fields and omits invalid or repeated scalars", () => {
+test("the router omits invalid sorts and preserves malformed run links", () => {
   assert.equal(
     AppRoute.print(parse("/trips?sort=fare&sort=distance&zip=10001")),
     "/trips?zip=10001",
   );
-  assert.equal(AppRoute.print(parse("/analysis?run=01")), "/analysis");
+  for (const query of ["run=01", "run=", "run=123&run=456"]) {
+    const invalid = parse("/analysis?" + query);
+    assert.ok(invalid._tag === "AnalysisRuns");
+    assert.notEqual(invalid.search.run, undefined);
+    assert.notEqual(typeof invalid.search.run, "number");
+    assert.equal(AppRoute.print(invalid), "/analysis?" + query);
+  }
   const analysis = parse("/analysis?run=123");
   assert.ok(analysis._tag === "AnalysisRuns");
   assert.equal(analysis.search.run, 123);
+  assert.equal(AppRoute.print(analysis), "/analysis?run=123");
   const sorted = parse("/trips?sort=fare");
   assert.equal(
     AppRoute.print(restoreScope(sorted, { zip: "10001" }, true)),

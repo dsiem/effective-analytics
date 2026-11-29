@@ -1,46 +1,61 @@
-import { Effect, Option, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { Command } from "@effect/ui";
 import { AnalysisInput } from "@dsiem/taxi-contracts/analysis-runs";
-import { Id } from "@dsiem/taxi-contracts/schema";
+import { ApiError, apiErrorCodes } from "@dsiem/taxi-contracts/api";
+import { makeRunSubmission } from "@dsiem/workbench-ui/run-submission";
 import { clientRequests } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import { RunHistory } from "./queries";
 import { Message as M } from "./messages";
+
+const encodeAnalysisInput = Schema.encodeSync(AnalysisInput);
+const isApiError = Schema.is(ApiError);
+const mayHaveStarted = (error: unknown) => {
+  if (!isApiError(error)) return true;
+  switch (error.error.code) {
+    case apiErrorCodes.InvalidRequest:
+    case apiErrorCodes.PermissionDenied:
+    case "analysis_unavailable":
+    case "auth_unavailable":
+      return false;
+    default:
+      return true;
+  }
+};
 
 export class SubmitAnalysisRun extends Command.Service<SubmitAnalysisRun>()(
   "SubmitAnalysisRun",
   {
     args: {
       input: AnalysisInput,
-      retryId: Schema.Option(Id),
     },
     success: Schema.Union([
       M.cases.AnalysisSubmitted,
       M.cases.SubmissionFailed,
     ]),
-    invalidates: () => [RunHistory.entry({})],
   },
 ) {
   static readonly layer = this.toLayer(
-    Effect.map(
-      clientRequests,
-      (request) =>
-        ({ input, retryId }) =>
-          Effect.suspend(() => {
-            const requestId = Option.getOrElse(retryId, () =>
-              crypto.randomUUID(),
-            );
-            return request((client) =>
-              client.analysisRuns.submit({ payload: { input, requestId } }),
-            ).pipe(
-              Effect.scoped,
-              Effect.match({
-                onSuccess: ({ id }) => M.AnalysisSubmitted({ id }),
-                onFailure: (cause) =>
-                  M.SubmissionFailed({ requestId, error: failure(cause) }),
-              }),
-            );
+    Effect.gen(function* () {
+      const request = yield* clientRequests;
+      const submit = yield* makeRunSubmission({
+        submit: (input: typeof AnalysisInput.Type, requestId) =>
+          request((client) =>
+            client.analysisRuns.submit({ payload: { input, requestId } }),
+          ),
+        idempotency: {
+          key: (input) => JSON.stringify(encodeAnalysisInput(input)),
+          retainIdOnFailure: mayHaveStarted,
+        },
+        onSettled: RunHistory.invalidate({}),
+      });
+      return ({ input }) =>
+        submit(input).pipe(
+          Effect.match({
+            onSuccess: ({ id }) => M.AnalysisSubmitted({ id }),
+            onFailure: (error) => M.SubmissionFailed({ error: failure(error) }),
           }),
-    ),
+        );
+    }),
   );
 }

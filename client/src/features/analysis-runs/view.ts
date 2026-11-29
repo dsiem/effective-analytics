@@ -1,4 +1,4 @@
-import { AccessDenied } from "../../lib/request-state";
+import { AccessDenied, observedRead } from "../../lib/request-state";
 import { DialogTrigger, Tooltip } from "@effect/ui-kit";
 import { Html } from "@effect/ui/html";
 import { UiSchema } from "@effect/ui";
@@ -20,25 +20,22 @@ import { alert, button, card, panelHeader, table } from "../../ui/primitives";
 import { analysisForm } from "./form-view";
 import { Message as M } from "./messages";
 import type { Model } from "./model";
-import { visibleRun } from "./queries";
+import { type RunStatusRead, type HistoryRead } from "./queries";
 import type { Notice } from "../../lib/request-state";
-import type {
-  AnalysisRun,
-  JobRunId,
-} from "@dsiem/taxi-contracts/analysis-runs";
+import type { JobRunId } from "@dsiem/taxi-contracts/analysis-runs";
 
 type H = Html.H<typeof M.Type>;
 
-type History = AsyncResult.AsyncResult<readonly JobRunSummary[], Notice>;
 type SelectedRun = {
   readonly id: typeof JobRunId.Type;
-  readonly detail: AsyncResult.AsyncResult<typeof AnalysisRun.Type, Notice>;
+  readonly detail: RunStatusRead;
   readonly report: AsyncResult.AsyncResult<
     typeof RouteReliabilityReport.Type,
     Notice
   >;
 };
 type ViewInputs = {
+  readonly invalidLink: boolean;
   readonly filters: Filters;
   readonly metadata:
     | typeof import("@dsiem/taxi-contracts/dataset").DatasetMetadata.Type
@@ -219,9 +216,8 @@ function historyRow(h: H, run: JobRunSummary, filters: Filters) {
   );
 }
 
-function recentRuns(h: H, recent: History, filters: Filters) {
-  const data = Option.getOrUndefined(AsyncResult.value(recent));
-  const error = Option.getOrUndefined(AsyncResult.error(recent));
+function recentRuns(h: H, recent: HistoryRead, filters: Filters) {
+  const { value: data, error } = observedRead(recent);
   const loading = AsyncResult.isWaiting(recent);
   return card(h, [
     panelHeader(h, {
@@ -327,9 +323,7 @@ function selectedRun(
   filters: Filters,
 ) {
   const { detail, report } = selected;
-  const observation = visibleRun(detail);
-  const run = observation?.value;
-  const detailError = Option.getOrUndefined(AsyncResult.error(detail));
+  const { value: run, timestamp, error: detailError } = observedRead(detail);
   const checkingStatus = AsyncResult.isWaiting(detail);
   const reportData = AsyncResult.isSuccess(report) ? report.value : undefined;
   const reportError = Option.getOrUndefined(AsyncResult.error(report));
@@ -370,7 +364,7 @@ function selectedRun(
                     : "Status unavailable",
               ),
           ),
-        ...(observation && run
+        ...(timestamp !== undefined && run
           ? [
               h.div
                 .class("analysis-run-meta")
@@ -380,7 +374,7 @@ function selectedRun(
                     ? [
                         h.span.children(dateTime.format(run.startedAt)),
                         h.span.children(
-                          `Elapsed ${duration(run.startedAt, run.endedAt ?? observation.timestamp)}`,
+                          `Elapsed ${duration(run.startedAt, run.endedAt ?? timestamp)}`,
                         ),
                       ]
                     : []),
@@ -480,8 +474,8 @@ function selectedRun(
 export const analysisRunsView = (
   h: H,
   model: Model,
-  { filters, metadata }: ViewInputs,
-  recent: History,
+  { filters, metadata, invalidLink }: ViewInputs,
+  recent: HistoryRead,
   selected: SelectedRun | null,
 ) =>
   h.div
@@ -501,6 +495,15 @@ export const analysisRunsView = (
                 ),
                 newRun(h, model),
               ),
+            invalidLink &&
+              h.div
+                .class("mb-4")
+                .children(
+                  alert(
+                    h,
+                    "This run link is invalid. Choose a recent run or start a new one.",
+                  ),
+                ),
             recentRuns(h, recent, filters),
           ]),
       model.formTrigger && analysisForm(h, model, metadata),
