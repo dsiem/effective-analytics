@@ -43,10 +43,12 @@ export function update(
         : { model };
   }
 }
-export const themeStorageKey = "@dsiem/workbench-ui/WorkspaceFrame/Theme/v1";
 export const systemThemeQuery = "(prefers-color-scheme: dark)";
 
-export function persistThemePreference(preference: ThemePreference) {
+export function persistThemePreference(
+  themeStorageKey: string,
+  preference: ThemePreference,
+) {
   try {
     localStorage.setItem(themeStorageKey, preference);
   } catch {
@@ -54,16 +56,10 @@ export function persistThemePreference(preference: ThemePreference) {
   }
 }
 
-export function readThemePreference(): ThemePreference {
-  const isPreference = Schema.is(ThemePreference);
+export function readThemePreference(themeStorageKey: string): ThemePreference {
   try {
     const stored = localStorage.getItem(themeStorageKey);
-    if (stored !== null) return isPreference(stored) ? stored : "System";
-    const legacy = localStorage.getItem("databricks-effect-app.theme.v1");
-    if (isPreference(legacy)) {
-      persistThemePreference(legacy);
-      return legacy;
-    }
+    if (Schema.is(ThemePreference)(stored)) return stored;
   } catch {
     // The system preference still works when browser storage is unavailable.
   }

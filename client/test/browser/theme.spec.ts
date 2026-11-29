@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const lightCanvas = "rgb(244, 243, 239)";
 const darkCanvas = "rgb(22, 25, 30)";
-const themeKey = "@dsiem/workbench-ui/WorkspaceFrame/Theme/v1";
+const themeKey = "databricks-effect-app.theme.v1";
 
 test.beforeEach(async ({ page }) => {
   // Theme behavior is independent of warehouse connectivity.
@@ -63,13 +63,13 @@ test("theme menu supports keyboard selection, navigation, persistence and prepai
   await expect(page.locator("body")).toHaveCSS("background-color", darkCanvas);
 });
 
-test("a legacy theme applies before paint and migrates on startup", async ({
+test("the app's saved theme applies before paint and updates under the same key", async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await page.addInitScript(() =>
-    localStorage.setItem("databricks-effect-app.theme.v1", "Dark"),
-  );
+  await page.addInitScript((key) => {
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, "Dark");
+  }, themeKey);
   const bundle = "**/assets/index-*.js";
   await page.route(bundle, (route) => route.abort());
   await page.goto("/");
