@@ -47,13 +47,7 @@ export class FrameBrowser extends Context.Service<
     },
     setTheme: (preference, persist) => {
       Theme.applyTheme(preference);
-      if (persist) {
-        try {
-          localStorage.setItem(Theme.themeStorageKey, preference);
-        } catch {
-          /* The selected theme still applies for this session. */
-        }
-      }
+      if (persist) Theme.persistThemePreference(preference);
     },
   });
 }

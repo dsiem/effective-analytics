@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const lightCanvas = "rgb(244, 243, 239)";
 const darkCanvas = "rgb(22, 25, 30)";
+const themeKey = "@dsiem/workbench-ui/WorkspaceFrame/Theme/v1";
 
 test.beforeEach(async ({ page }) => {
   // Theme behavior is independent of warehouse connectivity.
@@ -62,6 +63,44 @@ test("theme menu supports keyboard selection, navigation, persistence and prepai
   await expect(page.locator("body")).toHaveCSS("background-color", darkCanvas);
 });
 
+test("a legacy theme applies before paint and migrates on startup", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.addInitScript(() =>
+    localStorage.setItem("databricks-effect-app.theme.v1", "Dark"),
+  );
+  const bundle = "**/assets/index-*.js";
+  await page.route(bundle, (route) => route.abort());
+  await page.goto("/");
+  await expect(page.locator("#root")).toBeEmpty();
+  await expect(page.locator("body")).toHaveCSS("background-color", darkCanvas);
+
+  await page.unroute(bundle);
+  await page.reload();
+  await page.getByRole("button", { name: "Theme: Dark", exact: true }).click();
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), themeKey),
+  ).toBe("Dark");
+  await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Theme: Light", exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(() => page.evaluate((key) => localStorage.getItem(key), themeKey))
+    .toBe("Light");
+
+  await page.route(bundle, (route) => route.abort());
+  await page.reload();
+  await expect(page.locator("#root")).toBeEmpty();
+  await expect(page.locator("body")).toHaveCSS("background-color", lightCanvas);
+  await page.unroute(bundle);
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Theme: Light", exact: true }),
+  ).toBeVisible();
+});
+
 test("System follows appearance changes while explicit choices override them", async ({
   page,
 }) => {
@@ -96,19 +135,21 @@ for (const storage of ["invalid", "blocked"] as const) {
     page,
   }) => {
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.addInitScript((storage) => {
-      if (storage === "invalid")
-        localStorage.setItem("databricks-effect-app.theme.v1", "invalid");
-      else {
-        for (const method of ["getItem", "setItem"]) {
-          Object.defineProperty(Storage.prototype, method, {
-            value: () => {
-              throw new Error("Storage blocked");
-            },
-          });
+    await page.addInitScript(
+      ({ storage, themeKey }) => {
+        if (storage === "invalid") localStorage.setItem(themeKey, "invalid");
+        else {
+          for (const method of ["getItem", "setItem"]) {
+            Object.defineProperty(Storage.prototype, method, {
+              value: () => {
+                throw new Error("Storage blocked");
+              },
+            });
+          }
         }
-      }
-    }, storage);
+      },
+      { storage, themeKey },
+    );
     await page.goto("/");
     await page
       .getByRole("button", { name: "Theme: System", exact: true })

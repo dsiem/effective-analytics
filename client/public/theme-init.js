@@ -2,7 +2,9 @@
 (() => {
   let preference;
   try {
-    preference = localStorage.getItem("databricks-effect-app.theme.v1");
+    preference =
+      localStorage.getItem("@dsiem/workbench-ui/WorkspaceFrame/Theme/v1") ??
+      localStorage.getItem("databricks-effect-app.theme.v1");
   } catch {
     // Storage may be blocked; fall back to the system theme.
   }

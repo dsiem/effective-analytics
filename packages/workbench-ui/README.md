@@ -200,6 +200,12 @@ Include `frameCommands` in the component's dependencies and provide
 `FrameBrowser.layer` when you mount the component in the browser.
 [Taxi browser entry point](../../client/src/main.ts)
 
+The frame stores the theme preference under
+`@dsiem/workbench-ui/WorkspaceFrame/Theme/v1`. On first use it copies a valid
+preference from `databricks-effect-app.theme.v1` if the new key is absent.
+A pre-render script can read the keys in that order to apply the saved theme
+before the application loads. [Taxi pre-render script](../../client/public/theme-init.js)
+
 ## Embed Genie chat in a report
 
 `Assistant.make` takes the schema of the selection your page wants to discuss. Your API decides which evidence and instructions to send to Genie. Supply separate submission and answer callbacks for Genie turns that can be resumed.
