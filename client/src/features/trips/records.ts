@@ -58,7 +58,7 @@ export const records = recordList({
 });
 
 export const inspection = recordInspector({
-  reads: "subscriptions",
+  name: "Trip",
   row: TripSnapshot,
   detail: Trip,
   error: Notice,
@@ -91,8 +91,3 @@ export const inspection = recordInspector({
       ).pipe(Effect.scoped, Effect.mapError(failure)),
   },
 });
-
-export const subscriptions = {
-  ...records.subscriptions,
-  ...inspection.subscriptions,
-};

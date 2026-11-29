@@ -78,6 +78,9 @@ test("result retry survives navigation and reload, and follow-ups reuse the conv
   await page
     .getByRole("button", { name: "New conversation", exact: true })
     .click();
+  await expect(
+    page.getByRole("heading", { name: "What caught your eye?" }),
+  ).toBeVisible();
   await page.reload();
   await page
     .locator("header")

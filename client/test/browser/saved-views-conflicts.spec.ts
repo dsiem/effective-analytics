@@ -1,3 +1,4 @@
+import { settledFormDialog } from "./form-dialog";
 import { expect, test } from "@playwright/test";
 import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
 
@@ -48,7 +49,10 @@ for (const removed of [false, true]) {
     await page
       .getByRole("button", { name: "Edit Shared finding", exact: true })
       .click();
-    const dialog = page.getByRole("dialog", { name: "Edit saved view" });
+    const dialog = await settledFormDialog(page, "Edit saved view");
+    await expect(
+      dialog.getByRole("textbox", { name: "View name" }),
+    ).toBeFocused();
     await dialog
       .getByRole("textbox", { name: "Finding (optional)" })
       .fill("My unsaved draft");

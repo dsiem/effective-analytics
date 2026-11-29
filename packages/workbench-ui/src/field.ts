@@ -1,43 +1,36 @@
-import { Input } from "@foldkit/ui";
-import type { Attribute } from "foldkit/html";
+import { Input } from "@effect/ui-kit";
+import type { InputElement } from "@effect/ui-kit/Input";
 import type { H } from "./primitives.js";
 
-export const field = <Message>(
+export function field<Message>(
   h: H<Message>,
   options: {
     readonly id: string;
     readonly label: string;
     readonly value: string;
     readonly onInput: (value: string) => Message;
-    readonly type?: NonNullable<Input.ViewConfig<Message>["type"]>;
+    readonly type?: string;
     readonly placeholder?: string;
+    readonly disabled?: boolean;
     readonly className?: string;
-    readonly attributes?: ReadonlyArray<
-      Exclude<Attribute<Message>, { readonly _tag: "Class" }>
-    >;
+    readonly control?: (input: InputElement<Message>) => InputElement<Message>;
   },
-) =>
-  Input.view(
-    {
-      id: options.id,
-      type: options.type ?? "text",
-      value: options.value,
-      onInput: options.onInput,
-      ...(options.placeholder === undefined
-        ? {}
-        : { placeholder: options.placeholder }),
-      toView: ({ label, input }) =>
-        h.div(
-          [h.Class(`field ${options.className ?? ""}`)],
-          [
-            h.label([...label, h.Class("field-label")], [options.label]),
-            h.input([
-              ...input,
-              ...(options.attributes ?? []),
-              h.Class("input"),
-            ]),
-          ],
-        ),
-    },
-    h,
-  );
+) {
+  const input = Input(h, {
+    props: { value: options.value, disabled: options.disabled },
+    onUpdate: ({ value }) => options.onInput(value),
+  })
+    .id(options.id)
+    .class("input")
+    .attr("type", options.type ?? "text")
+    .attr("placeholder", options.placeholder);
+  return h.div
+    .class("field", options.className)
+    .children(
+      h.label
+        .attr("for", options.id)
+        .class("field-label")
+        .children(options.label),
+      options.control ? options.control(input) : input,
+    );
+}

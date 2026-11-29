@@ -82,12 +82,12 @@ test("browser history closes the Saved Views picker when it leaves Explore", asy
   });
   const picker = page.getByRole("dialog", { name: "Saved views", exact: true });
   await trigger.click();
-  await expect(picker).toBeVisible();
-  await expect(page.locator("html")).toHaveCSS("overflow", "hidden");
+  await expect(picker.getByRole("searchbox")).toBeVisible();
+  await expect(trigger).toHaveCount(0);
 
   await page.goBack();
   await expect(page).toHaveURL("/analysis");
-  await expect(page.locator("html")).not.toHaveCSS("overflow", "hidden");
+  await expect(picker).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Analysis runs", exact: true }),
   ).toBeVisible();
@@ -95,7 +95,7 @@ test("browser history closes the Saved Views picker when it leaves Explore", asy
   await page.goForward();
   await expect(page).toHaveURL("/trips");
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
-  await expect(picker).not.toBeVisible();
+  await expect(picker).toHaveCount(0);
 });
 
 test("saving an applied ZIP sends it once and selects the saved view", async ({
@@ -122,7 +122,7 @@ test("saving an applied ZIP sends it once and selects the saved view", async ({
   });
   await editor.getByLabel("View name", { exact: true }).fill("Fare review");
   await editor.getByRole("button", { name: "Save view", exact: true }).click();
-  await expect(editor).not.toBeVisible();
+  await expect(editor).toHaveCount(0);
   await expect(
     form.getByRole("button", { name: "Saved views", exact: true }),
   ).toContainText("Fare review");
@@ -147,7 +147,7 @@ test("opening a saved view applies its filters in place and identifies the activ
   });
   await expect(option).toBeVisible();
   await option.click();
-  await expect(picker).not.toBeVisible();
+  await expect(picker).toHaveCount(0);
   await expect(page).toHaveURL(
     "/trips?from=2016-01-10&to=2016-01-20&zip=11430",
   );
@@ -211,11 +211,11 @@ test("view chooser supports keyboard dismissal and returns focus to its trigger"
     exact: true,
   });
   await trigger.focus();
-  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
   const picker = page.getByRole("dialog", { name: "Saved views", exact: true });
-  await expect(picker).toBeVisible();
+  await expect(picker.getByRole("searchbox")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(picker).not.toBeVisible();
+  await expect(picker).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
 
@@ -254,9 +254,11 @@ test("saved view management returns to the chooser after editing and deletion", 
     .getByLabel("View name", { exact: true })
     .fill("Airport fare review");
   await editor.getByRole("button", { name: "Save view", exact: true }).click();
-  await expect(editor).not.toBeVisible();
-  await expect(picker).toBeVisible();
+  await expect(editor).toHaveCount(0);
+  await expect(picker.getByRole("searchbox")).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(trigger).toContainText("Airport fare review");
+  await trigger.click();
   await picker
     .getByRole("button", { name: "Delete Airport fare review", exact: true })
     .click();
@@ -267,7 +269,7 @@ test("saved view management returns to the chooser after editing and deletion", 
   await deletion
     .getByRole("button", { name: "Delete view", exact: true })
     .click();
-  await expect(deletion).not.toBeVisible();
+  await expect(deletion).toHaveCount(0);
   await expect(
     picker.getByRole("heading", { name: "No saved views", exact: true }),
   ).toBeVisible();
@@ -275,7 +277,7 @@ test("saved view management returns to the chooser after editing and deletion", 
     picker.getByRole("searchbox", { name: "Search all saved views" }),
   ).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(picker).not.toBeVisible();
+  await expect(picker).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await expect(trigger).toContainText("Custom view");
 });
@@ -342,7 +344,7 @@ test("loading more views preserves keyboard focus and returns it to the chooser 
     picker.getByRole("searchbox", { name: "Search all saved views" }),
   ).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(picker).not.toBeVisible();
+  await expect(picker).toHaveCount(0);
 });
 
 test("the desktop sidebar stays hidden on mobile before viewport detection", async ({

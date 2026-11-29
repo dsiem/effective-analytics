@@ -128,7 +128,7 @@ test("the picker can replace a pending search and open the new result by keyboar
   await expect(search).toBeFocused();
   await search.press("ArrowDown");
   await targetButton.press("Enter");
-  await expect(views).not.toBeVisible();
+  await expect(views).toHaveCount(0);
   await expect(page).toHaveURL(/from=2016-02-01&to=2016-02-29&zip=11430/);
   await expect(
     page.getByRole("button", { name: "Saved views", exact: true }),
@@ -143,7 +143,7 @@ test("the picker can replace a pending search and open the new result by keyboar
   await expect(targetButton).toHaveCount(1);
   await search.fill("Other finding");
   await search.press("Escape");
-  await expect(views).not.toBeVisible();
+  await expect(views).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Saved views", exact: true }),
   ).toBeFocused();
@@ -264,7 +264,7 @@ test("pinning and applying before recent hydration finishes preserves older rece
   ).toBeVisible();
   await expect(search).toBeFocused();
   await search.press("Enter");
-  await expect(picker(page)).not.toBeVisible();
+  await expect(picker(page)).toHaveCount(0);
   await expect
     .poll(() => page.evaluate((key) => localStorage.getItem(key), storageKey))
     .toBe(JSON.stringify([target.id, previous.id]));

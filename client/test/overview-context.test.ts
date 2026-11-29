@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
-import { AsyncData } from "foldkit";
+import { AsyncResult } from "effect/reactivity";
 import { GenieContext } from "@dsiem/taxi-contracts/genie";
 import type { Overview } from "@dsiem/taxi-contracts/overview";
 import {
@@ -32,10 +32,7 @@ const overview: Overview = {
 
 function contexts(data: Overview) {
   return [
-    overviewContext({
-      ...init(),
-      overview: AsyncData.succeed(data),
-    }),
+    overviewContext(init(), AsyncResult.success(data)),
     dailyChartContext("Trips by pickup date", data, "trips"),
   ];
 }

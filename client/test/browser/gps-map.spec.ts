@@ -86,13 +86,13 @@ test("GPS map selects areas by keyboard and pointer and switches endpoints witho
   await expect(
     page.getByRole("heading", { name: "Selected area", exact: true }),
   ).toBeVisible();
-  const pickupTab = page.getByRole("tab", { name: "Pickups", exact: true });
-  await pickupTab.focus();
+  const pickups = page.getByRole("radio", { name: "Pickups", exact: true });
+  await pickups.focus();
   await page.keyboard.press("ArrowRight");
   await ready(page, "drop-offs");
   await expect(
-    page.getByRole("tab", { name: "Drop-offs", exact: true }),
-  ).toHaveAttribute("aria-selected", "true");
+    page.getByRole("radio", { name: "Drop-offs", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
   expect(await canvas?.evaluate((element) => element.isConnected)).toBe(true);
   await expect(
     page.getByRole("heading", { name: "Selected area", exact: true }),
@@ -207,7 +207,9 @@ for (const width of [390, 1440])
     await page
       .getByRole("button", { name: "Theme: System", exact: true })
       .click();
-    await page.getByRole("menuitem", { name: "Dark", exact: true }).click();
+    await page
+      .getByRole("menuitemradio", { name: "Dark", exact: true })
+      .click();
     await expect(page.locator("html")).toHaveClass(/dark/);
     if (width < 768)
       await page

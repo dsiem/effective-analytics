@@ -1,15 +1,11 @@
-import type { HtmlBuilder } from "foldkit/html";
+import type { Html } from "@effect/ui/html";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { dateLabel } from "../lib/format";
 import { badge } from "../ui/primitives";
-export const filterSummary = <Message>(
-  h: HtmlBuilder<Message>,
-  filters: Filters,
-) =>
-  h.div(
-    [h.Class("flex flex-wrap gap-1.5")],
-    [
+export const filterSummary = <Message>(h: Html.H<Message>, filters: Filters) =>
+  h.div
+    .class("flex flex-wrap gap-1.5")
+    .children(
       badge(h, dateLabel(filters)),
       badge(h, filters.zip ? `Pickup ZIP ${filters.zip}` : "All pickup areas"),
-    ],
-  );
+    );

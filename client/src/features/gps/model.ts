@@ -1,6 +1,5 @@
-import { Tabs } from "@foldkit/ui";
+import { AsyncResult } from "effect/reactivity";
 import { Option, Schema } from "effect";
-import { AsyncData } from "foldkit";
 import {
   GpsEndpoint,
   MapCellSummary,
@@ -9,8 +8,7 @@ import {
 import { Notice } from "../../lib/request-state";
 export const Model = Schema.Struct({
   endpoint: GpsEndpoint,
-  endpointTabs: Tabs.Model,
-  activity: AsyncData.Schema(MapSummary, Notice).schema,
+  activity: AsyncResult.Schema({ success: MapSummary, error: Notice }),
   revision: Schema.Int,
   selected: Schema.Option(Schema.String),
   selectedCell: Schema.Option(MapCellSummary),
@@ -30,8 +28,7 @@ export const frameKey = (
 ) => JSON.stringify([query, endpoint, selected, revision]);
 export const init = (): Model => ({
   endpoint: "pickup",
-  endpointTabs: Tabs.init({ id: "gps-endpoint" }),
-  activity: AsyncData.Idle(),
+  activity: AsyncResult.initial(true),
   revision: 0,
   selected: Option.none(),
   selectedCell: Option.none(),

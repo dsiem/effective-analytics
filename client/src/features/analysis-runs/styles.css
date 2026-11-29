@@ -184,9 +184,6 @@
     pointer-events: auto;
     overflow-y: auto;
   }
-  .analysis-page .modal-host > [data-foldkit-portal-root] {
-    display: contents;
-  }
   .analysis-form-fields {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));

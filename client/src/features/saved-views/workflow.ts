@@ -1,6 +1,6 @@
 import { Filters } from "@dsiem/taxi-contracts/filters";
 import {
-  createFindingSearch,
+  findingSearchQuery,
   createFindingWrites,
   findingsClient,
 } from "@dsiem/workbench-ui/findings";
@@ -13,7 +13,8 @@ const operations = findingsClient(
   Effect.map(ApiClient, (client) => client.savedViews),
   { onError: failure, timeout: "2 minutes" },
 );
-export const search = createFindingSearch({
+export const search = findingSearchQuery({
+  name: "SavedViews/List",
   filters: Filters,
   error: Notice,
   list: operations.list,
@@ -24,3 +25,13 @@ export const writes = createFindingWrites({
   error: Notice,
   newFinding: { input: Filters, filters: Effect.succeed },
 });
+
+export type SavedViewServices =
+  | import("effect/Layer").Success<typeof writes.layer>
+  | import("./commands").LoadSavedViewShortcuts
+  | import("@effect/ui").Query.Cache;
+export type FindingResults =
+  import("effect/reactivity/AsyncResult").AsyncResult<
+    import("@effect/ui").Component.InfiniteData<typeof search.query>,
+    typeof Notice.Type
+  >;

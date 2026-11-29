@@ -58,7 +58,7 @@ test("compact Records shows trip details and a sort menu within a phone viewport
   await page.keyboard.press("Enter");
   const menu = page.getByRole("menu");
   await expect(
-    menu.getByRole("menuitem", { name: /Latest pickup.*selected/ }),
+    menu.getByRole("menuitemradio", { name: "Latest pickup", checked: true }),
   ).toBeVisible();
   const bounds = await menu.boundingBox();
   if (!bounds) throw new Error("Sort menu has no visible bounds");
@@ -68,7 +68,7 @@ test("compact Records shows trip details and a sort menu within a phone viewport
   await expect(menu).toBeHidden();
   await expect(trigger).toBeFocused();
   await trigger.click();
-  await menu.getByRole("menuitem", { name: "Highest fare" }).click();
+  await menu.getByRole("menuitemradio", { name: "Highest fare" }).click();
   await expect(menu).toBeHidden();
   await expect(trigger).toHaveAccessibleName(
     "Sort trips, currently Highest fare",
@@ -78,7 +78,9 @@ test("compact Records shows trip details and a sort menu within a phone viewport
   const inspect = table.getByRole("button", { name: /^Details and comments/ });
   await inspect.click();
   await expect(
-    page.getByRole("dialog", { name: "Record details" }),
+    page
+      .getByRole("dialog", { name: "Record details" })
+      .getByRole("heading", { name: "Record details" }),
   ).toBeVisible();
 });
 
@@ -179,12 +181,14 @@ test("reselecting the current mobile sort preserves the list and history", async
   const trigger = page.getByRole("button", { name: /^Sort trips/ });
   await trigger.click();
   const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitem")).toHaveText([
+  await expect(menu.getByRole("menuitemradio")).toHaveText([
     "Latest pickup",
-    /Highest fare.*selected/,
+    "Highest fare",
     "Longest distance",
   ]);
-  await menu.getByRole("menuitem", { name: /Highest fare.*selected/ }).click();
+  await menu
+    .getByRole("menuitemradio", { name: "Highest fare", checked: true })
+    .click();
   await expect(trigger).toBeFocused();
   await expect(menu).toBeHidden();
   await expect(page.getByText("30 trips", { exact: true })).toBeVisible();
@@ -219,12 +223,15 @@ test("sidebar collapses to icons, keeps filters, persists, and supports the keyb
     name: "Trip explorer",
     exact: true,
   });
+  const tooltip = page
+    .locator(".tooltip-panel")
+    .filter({ hasText: "Trip explorer" });
   await trips.hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Trip explorer");
+  await expect(tooltip).toBeVisible();
   await trips.focus();
-  await expect(page.getByRole("tooltip")).toHaveText("Trip explorer");
+  await expect(tooltip).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await expect(tooltip).toBeHidden();
   await expect(trips).toBeFocused();
   await trips.click();
   await expect(page).toHaveURL(/\/trips\?zip=10001$/);
@@ -254,7 +261,7 @@ test("mobile sidebar traps focus, closes on navigation and Escape, and leaves de
   });
   await trigger.click();
   const drawer = page.getByRole("dialog", { name: "Sidebar", exact: true });
-  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("navigation")).toBeVisible();
   await expect(
     drawer.getByRole("navigation", { name: "Main navigation" }),
   ).toBeVisible();
@@ -267,22 +274,22 @@ test("mobile sidebar traps focus, closes on navigation and Escape, and leaves de
 
   await drawer.getByRole("link", { name: "Trip map", exact: true }).click();
   await expect(page).toHaveURL(/\/trip-map\?zip=10001$/);
-  await expect(drawer).not.toBeVisible();
+  await expect(drawer).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Trip hotspots", exact: true }),
   ).toBeVisible();
   await trigger.click();
-  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("navigation")).toBeVisible();
   await expect(drawer.getByRole("link").first()).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect(drawer).not.toBeVisible();
+  await expect(drawer).toHaveCount(0);
   await expect(trigger).toBeFocused();
   await trigger.click();
   await page
     .getByRole("button", { name: "Close navigation", exact: true })
     .last()
     .click();
-  await expect(drawer).not.toBeVisible();
+  await expect(drawer).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(
     page.getByRole("button", { name: "Collapse sidebar", exact: true }),
@@ -316,7 +323,7 @@ test("saved view dialog has labelled fields, keyboard dismissal, and restores fo
   ).toBeEnabled();
   await expect(dialog).toContainText("ZIP 10001");
   await page.keyboard.press("Escape");
-  await expect(dialog).not.toBeVisible();
+  await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
 

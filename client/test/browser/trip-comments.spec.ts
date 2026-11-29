@@ -615,12 +615,75 @@ test("loading older comments retries the same continuation request", async ({
     .click();
   const panel = page.getByRole("dialog", { name: "Record details" });
   await panel.getByRole("button", { name: "Load older comments" }).click();
+  await expect(
+    panel.getByText("Recent comment", { exact: true }),
+  ).toBeVisible();
+  await expect(panel.getByRole("alert")).toHaveText(
+    "Try loading older comments again.",
+  );
+  await expect(panel.getByText("Older comment", { exact: true })).toHaveCount(
+    0,
+  );
   await panel.getByRole("button", { name: "Retry loading comments" }).click();
   await expect(panel.getByText("Older comment", { exact: true })).toBeVisible();
   expect(requests).toEqual([
     { tripId: trip.trip_id, cursor },
     { tripId: trip.trip_id, cursor },
   ]);
+});
+
+test("losing access hides earlier comments until the first page is authorized again", async ({
+  page,
+}) => {
+  const recent = makeComment("Previously visible comment");
+  const restored = makeComment("Newly authorized comment");
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let reads = 0;
+  await page.route("**/api/trip-comments**", async (route) => {
+    if (new URL(route.request().url()).searchParams.has("cursor")) {
+      return route.fulfill({
+        status: 403,
+        json: {
+          error: {
+            code: "permission_denied",
+            message: "Comment access changed.",
+          },
+        },
+      });
+    }
+    if (++reads === 1)
+      return route.fulfill({
+        json: {
+          rows: [recent],
+          nextCursor: {
+            id: recent.id,
+            createdAt: "2026-11-14T10:00:00.000000Z",
+          },
+        },
+      });
+    await pending;
+    return route.fulfill({ json: { rows: [restored], nextCursor: null } });
+  });
+  await page.goto("/trips");
+  await page
+    .getByRole("button", { name: /^Details and comments for trip/ })
+    .first()
+    .click();
+  const panel = page.getByRole("dialog", { name: "Record details" });
+  const previous = panel.getByText(recent.body, { exact: true });
+  await expect(previous).toBeVisible();
+  await panel.getByRole("button", { name: "Load older comments" }).click();
+  await expect(panel.getByRole("alert")).toHaveText("Comment access changed.");
+  await expect(previous).toHaveCount(0);
+  await panel.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => reads).toBe(2);
+  await expect(previous).toHaveCount(0);
+  release();
+  await expect(panel.getByText(restored.body, { exact: true })).toBeVisible();
+  await expect(previous).toHaveCount(0);
 });
 
 test("typing while a comment posts keeps the new draft with a distinct retry identity", async ({
@@ -701,26 +764,35 @@ test("scrolling after a count denial leaves the table steady until manual retry"
   const scroller = page.getByRole("region", {
     name: "Scrollable trip records",
   });
+  await scroller.scrollIntoViewIfNeeded();
   const top = await scroller.evaluate(
     (element) => element.getBoundingClientRect().top,
   );
-  for (const offset of [132, 396, 704]) {
-    await scroller.evaluate((element, scrollTop) => {
-      element.scrollTop = scrollTop;
-    }, offset);
-    await expect
-      .poll(() => scroller.evaluate((element) => element.scrollTop))
-      .toBe(offset);
-    await expect(retry).toBeVisible();
-    expect(
-      await scroller.evaluate((element) => element.getBoundingClientRect().top),
-    ).toBe(top);
-  }
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect(scroller.locator('tr[data-index="79"]')).toBeInViewport();
+  await expect(retry).toBeVisible();
+  expect(
+    await scroller.evaluate((element) => element.getBoundingClientRect().top),
+  ).toBe(top);
+  const visible = await scroller.evaluate((element) => {
+    const top = element.querySelector("th")!.getBoundingClientRect().bottom;
+    const bottom = element.getBoundingClientRect().bottom;
+    return Array.from(element.querySelectorAll("tr[data-index]"))
+      .filter((row) => {
+        const box = row.getBoundingClientRect();
+        return box.bottom > top && box.top < bottom;
+      })
+      .map((row) => "row-" + row.getAttribute("data-index"));
+  });
   expect(requests).toHaveLength(1);
   await retry.click();
   await expect(retry).toBeHidden();
   expect(requests).toHaveLength(2);
-  expect(requests[1]?.[0]).toBe("row-16");
+  expect(visible.length).toBeGreaterThan(0);
+  expect(requests[1]).toEqual(expect.arrayContaining(visible));
+  expect(requests[1]).not.toContain("row-0");
 });
 
 test("closing the inspector cancels its pending detail and comment reads", async ({

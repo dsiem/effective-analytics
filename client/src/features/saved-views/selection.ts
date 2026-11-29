@@ -1,23 +1,22 @@
+import { AsyncResult } from "effect/reactivity";
 import { Option } from "effect";
-import { AsyncData } from "foldkit";
 import { type Filters, sameFilters } from "@dsiem/taxi-contracts/filters";
+import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
 import type { Model } from "./model";
 
 export function appliedView(
   model: Pick<Model, "selection" | "browser">,
   filters: Filters,
+  matches: readonly SavedView[],
 ) {
   const selection = Option.getOrUndefined(model.selection);
   if (selection && sameFilters(selection.filters, filters)) return selection;
-  const results = Option.getOrUndefined(
-    AsyncData.getData(model.browser.search.data),
-  );
   const shortcuts = Option.getOrUndefined(
-    AsyncData.getData(model.browser.shortcuts),
+    AsyncResult.value(model.browser.shortcuts),
   );
   return (
     [
-      ...(results?.rows ?? []),
+      ...matches,
       ...(shortcuts?.rows ?? []),
       ...(shortcuts?.recents ?? []),
     ].find((savedView) => sameFilters(savedView.filters, filters)) ?? null

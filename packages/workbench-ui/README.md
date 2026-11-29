@@ -1,8 +1,13 @@
-# Analytics workspaces for Foldkit
+# Analytics workspaces for Effect UI
 
 Use `@dsiem/workbench-ui` to render typed rows as a chart, a table, or a set
-of metric cards in a Foldkit view. Install the package alongside compatible
-versions of Foldkit, `@foldkit/ui` and Effect. From this checkout you can build a local
+of metric cards in an Effect UI component. Install the tested preview pair together. Both previews report version `0.0.0`, so the commit URLs identify the compatible artifacts.
+
+```sh
+pnpm add effect@4.1.6 '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@1b89db4' '@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@1b89db4'
+```
+
+Build a local
 distribution with `pnpm --filter @dsiem/workbench-ui pack`.
 
 Import the stylesheet once from the browser entry point. Its CSS includes
@@ -32,29 +37,25 @@ export function replenishmentReport<Message>(
   bins: readonly Bin[],
 ) {
   const shortage = (row: Bin) => Math.max(0, row.target - row.available);
-  return h.section(
-    [],
-    [
-      metricGrid(h, bins, [
-        {
-          label: "Bins below target",
-          value: (rows) =>
-            String(rows.filter((row) => shortage(row) > 0).length),
-          detail: "Current inventory",
-        },
-      ]),
-      seriesChart(h, bins, {
-        title: "Restock quantity by bin",
-        kind: "bar",
-        label: (row) => row.name,
-        value: shortage,
-      }),
-      recordTable(h, bins, {
-        caption: "Bin stock levels",
-        key: (row) => row.name,
-        columns: binColumns,
-      }),
-    ],
+  return h.section.children(
+    metricGrid(h, bins, [
+      {
+        label: "Bins below target",
+        value: (rows) => String(rows.filter((row) => shortage(row) > 0).length),
+        detail: "Current inventory",
+      },
+    ]),
+    seriesChart(h, bins, {
+      title: "Restock quantity by bin",
+      kind: "bar",
+      label: (row) => row.name,
+      value: shortage,
+    }),
+    recordTable(h, bins, {
+      caption: "Bin stock levels",
+      key: (row) => row.name,
+      columns: binColumns,
+    }),
   );
 }
 ```
@@ -62,7 +63,7 @@ export function replenishmentReport<Message>(
 For formatted charts, pass `formatValue` for point tooltips and `formatTick`
 for axis labels. Supply `"area"` to plot a time series. The table preserves
 row order and uses the supplied key to identify each rendered row. Cell
-callbacks can return Foldkit HTML, including links or buttons with your
+callbacks can return Effect UI children, including links or buttons with your
 application's messages. A metric's optional `icon` accepts a rendered child.
 
 `card`, `title` and `panelHeader` arrange these report components.
@@ -74,7 +75,7 @@ the same cells in a sortable list with an inspector.
 
 Import `@dsiem/workbench-ui/workspace.css` after the report stylesheet for
 form and button styles. The filter panel renders your fields and submits a
-message to your page. An inventory report can use one text field:
+message to your page. This example filters inventory by storage bin.
 
 ```ts
 import { field, filterPanel } from "@dsiem/workbench-ui/filters";
@@ -99,16 +100,17 @@ in the optional `toolbar` array. The app owns draft values, URL encoding,
 validation and the Effect that loads matching rows. It can pass an `error`
 to the panel and an `appliedSummary` to show alongside unapplied changes.
 
-## Mount a report with loading and retry
+## Load a report with retry
 
-`mountQueryPage` renders the page heading and runs the supplied Effect when
+`createQueryPage` returns a component that renders the page heading and runs the supplied Effect when
 the page opens. On failure, the user can retry the same request. The result
 schema describes the rows supplied to `content`.
 
 ```ts
-import { Effect, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
+import { BrowserHost } from "@effect/ui/html";
 import { title } from "@dsiem/workbench-ui";
-import { mountQueryPage } from "@dsiem/workbench-ui/query-page";
+import { createQueryPage } from "@dsiem/workbench-ui/query-page";
 
 const Bins = Schema.Array(
   Schema.Struct({
@@ -118,75 +120,92 @@ const Bins = Schema.Array(
   }),
 );
 
-mountQueryPage({
-  container: document.getElementById("root"),
+const InventoryReport = createQueryPage({
+  name: "InventoryBins",
   result: Bins,
   load: Effect.succeed([{ name: "A1", available: 3, target: 7 }]),
   heading: (h) => [title(h, "Replenishment", "Current stock against target")],
   content: (h, bins) => [replenishmentReport(h, bins)],
 });
+
+const root = document.getElementById("root");
+if (!root) throw new Error("Missing report container");
+Effect.runFork(Layer.launch(BrowserHost.mount(InventoryReport, {}, root)));
 ```
 
 Replace `load` with a typed HTTP client request and map request failures to
 messages for the reader.
 
-To embed a report in an existing Foldkit runtime, call
-`createQueryPage({ result, load })` from the same module. Add the returned
-`Model` schema as a field in the parent and give that field its own message
-wrapper. Fold the child's `init()` and `update(model, message)` results with
-`Update.foldChildInit` to route command completions back to that field. The
-parent can provide services needed by the load Effect.
+The component declares a `Query.Service` for the report and renders its
+`AsyncResult`. Give each report query a distinct `name`. To embed it, render
+the same component in the parent view.
 
-Spread `report.view(model.report, h, { onMessage, content })` into the parent
-view. Pass the same wrapper as `onMessage` for the retry button. The content
-callback receives the parent's HTML builder, so a report row can open another
-feature through a parent message. Each mounted child tracks its own request
-generation. [Parent command and retry test](test/query-page.test.ts)
+```ts
+view: (h) => h.main.children(InventoryReport(h, { props: {} }));
+```
+
+A load Effect can require services supplied by the parent. Clicking **Try
+again** invalidates the report query. [Embedded report test](test/query-page.test.ts)
 
 ## Compose a workspace
 
-Use `defineWorkspace` from `@dsiem/workbench-ui/workspace` to declare page identifiers, paths and labels. Serve `workspace.paths` from the HTTP server and pass a mount function for every page to `workspace.mount`. Include an icon in each page definition and call `workspace.links(activePage, href)` to build the sidebar. The supplied href function carries the current selection. Use `workspace.href` to encode those query parameters.
+Declare page paths and search schemas with `Route.union`. Build links with its route constructors and `print`, and pass the route union to `BrowserRouter.layer`. The taxi app shares path constants with the server. [Workbench routes](../../client/src/app/route.ts)
 
 To use the taxi workbench's responsive sidebar, breadcrumb and appearance
 menu, import `tailwindcss`, `@dsiem/workbench-ui/styles.css` and
 `@dsiem/workbench-ui/workspace.css` in that order in your Tailwind CSS 4
-entry. Install `@foldkit/ui` alongside Foldkit. Call `mountWorkspaceFrame`
-once from your page entry and mount your report into the supplied element.
+entry. Call `workspaceFrame` from the page component's view. Supply the
+layout and appearance models, map their messages in the parent, and pass
+the report component as a child in `content`. The `toolbar`, `controls` and
+`headerActions` slots accept additional Effect UI children.
 
 ```ts
-import { mountWorkspaceFrame } from "@dsiem/workbench-ui/workspace-frame";
-
-mountWorkspaceFrame({
-  container: document.getElementById("root"),
-  brand: {
-    name: "Inventory",
-    description: "Operations",
-    href: "/",
-    icon: "route",
-  },
-  current: "Stock",
-  links: [
-    { id: "stock", label: "Stock", href: "/", icon: "table-2", current: true },
-  ],
-  mount: (element) => mountStockReport(element),
-});
+view: (h, model) =>
+  workspaceFrame(h, {
+    brand: {
+      name: "Inventory",
+      description: "Operations",
+      href: "/",
+      icon: "route",
+    },
+    current: "Stock",
+    links: [
+      {
+        id: "stock",
+        label: "Stock",
+        href: "/",
+        icon: "table-2",
+        current: true,
+      },
+    ],
+    layout: model.layout,
+    theme: model.theme,
+    onLayout: (message) => Message.Layout({ message }),
+    onTheme: (message) => Message.Theme({ message }),
+    content: [InventoryReport(h, { props: {} })],
+  });
 ```
 
-Use `toolbar` for report filters and `headerActions` for contextual actions.
-Each callback receives a Foldkit HTML builder and returns children. The frame
-manages the mobile navigation dialog, sidebar keyboard shortcut and appearance
-preference. To use these controls inside an existing Foldkit program, call
-`workspaceFrame(h, options)` from its view and delegate messages to the layout
-and theme modules. [Taxi integration](../../client/src/app/view.ts)
+Import `frameSubscriptions`, `frameCommands`, and `FrameBrowser` from
+`@dsiem/workbench-ui/workspace-frame`. Spread
+`...frameSubscriptions(onLayout, onTheme)` into the array returned by the
+parent component's `subscriptions` function. Pass the same message mappers
+as in the view. The subscriptions send parent messages for the sidebar
+shortcut, viewport breakpoint changes, and system theme changes.
+[Taxi component](../../client/src/app/component.ts)
 
-## Embed Genie chat in a Foldkit page
+Include `frameCommands` in the component's dependencies and provide
+`FrameBrowser.layer` when you mount the component in the browser.
+[Taxi browser entry point](../../client/src/main.ts)
+
+## Embed Genie chat in a report
 
 `createAssistant` takes the schema of the selection your page wants to discuss. Your API decides which evidence and instructions to send to Genie. Supply separate submission and answer callbacks for Genie turns that can be resumed.
 
 ```ts
 import { createAssistant } from "@dsiem/workbench-ui/assistant";
 
-const chat = createAssistant({
+const Chat = createAssistant({
   scope: StationSelection,
   connect: (scope) => connectionFor(scope),
   turn: {
@@ -210,18 +229,32 @@ retry uses the same receipt. **New conversation** discards it and clears the
 conversation. The one-step `ask` callback remains available for APIs that return
 an answer in a single operation.
 
-Add `chat.Model` to the parent model and wrap `chat.Message` in a parent message. Initialize it once with `chat.init(null)` for an empty selection or `chat.init(scope)` for an active one. In the parent's update, fold the results of `chat.update` and `chat.setScope` with Foldkit's `Update.foldChildInit`. Render `...chat.view(model.chat, h, { onMessage: toChat })` wherever the conversation belongs.
+Render the assistant with a key that identifies all the evidence in its
+scope. Keeping the same key preserves the draft and follow-up token.
+Changing the key starts a new conversation and interrupts the previous
+component's work. When the selection is empty, omit the child.
 
-Use `setScope(model.chat, selection)` when the user selects a row or applies filters. Schema-equivalent selections preserve the draft and follow-up token. A different selection starts a fresh conversation. Use `setScope(model.chat, null)` to deselect while outstanding commands complete. Keeping the same child model in the parent lets it recognize and discard late responses across selection changes.
+```ts
+view: (h, model) =>
+  h.main.children(
+    model.selection &&
+      Chat(h, {
+        key: model.selection.station,
+        props: { scope: model.selection },
+      }),
+  );
+```
 
-`mountAssistant` remains the standalone entry point for a page with a heading and a fixed context. It accepts the same `turn` workflow for a fixed scope.
+This example assumes the station identifies the entire selection. Include
+the applied filters in the key if they change the evidence.
+A standalone page can render the same child beneath its own heading.
 
 ## Save and reopen findings
 
-`makeFindingsFeature` from `@dsiem/workbench-ui/findings` provides a Foldkit
-model, messages, update function and view. Mount them with
-`Runtime.makeElement` or embed the feature in an existing page. Supply the
-app's filter schema, an Effect that reads the active filters, and four
+`makeFindingsFeature` from `@dsiem/workbench-ui/findings` returns an Effect UI
+component. Render it with `Findings(h, { props: {} })`, or mount it with
+`BrowserHost.mount(Findings, {}, element)`. Supply the
+app's unique feature name, its filter schema, an Effect that reads the active filters, and four
 operations for listing, saving, pinning and deleting findings. `describe`
 summarizes the stored filters and `href` opens the matching report.
 
@@ -231,7 +264,7 @@ write fails, the component refreshes the list and keeps an editor's draft
 available. The user can save a stale edit as a new finding or cancel and
 open the current version.
 
-For a custom picker, compose `createFindingSearch` and `createFindingWrites`.
+For a custom picker, declare the infinite query from `findingSearchQuery` and compose it with `createFindingWrites`.
 The first owns typed search, cursor paging, and cancellation. The second owns
 the draft, confirmed deletion, and version sent with each change. The taxi
 picker uses both and handles its own recent views, shortcuts, focus and
@@ -242,15 +275,10 @@ operations. It closes each request scope and preserves server conflict
 messages. An app can supply `{ onError, timeout }` to map failures to its
 own permission notices and set its request deadline.
 
-For existing embeddings, user actions such as `Message.Search({ value })`,
-`Message.Edit({ row })` and `Message.Save()` keep their signatures. A custom
-view reads `model.search.query`, `model.search.data` and `model.writes.panel`.
-Feed command completions back into `update` to settle pending operations.
-
 ## Browse and annotate individual records
 
-Import `mountRecordExplorer` from `@dsiem/workbench-ui/record-explorer` to
-mount a sorted list and inspector into a container. Supply the row and detail
+Import `createRecordExplorer` from `@dsiem/workbench-ui/record-explorer` to
+build a component with a sorted list and inspector. Supply the row and detail
 schemas, a nonempty list of sort keys, column formatters, a stable row key,
 and two Effects. `load(sort)`
 returns the selected records in the requested order. `inspect(row)` fetches the
@@ -260,6 +288,7 @@ Render domain-specific details with `inspector`. Add a `heading`, a
 
 ```ts
 const stock = createRecordExplorer({
+  name: "InventoryRecords",
   row: BinSummary,
   detail: BinDetail,
   sorts: ["name", "available"],
@@ -268,7 +297,7 @@ const stock = createRecordExplorer({
   columns: binColumns,
   load: (sort) => inventory.list(sort),
   inspect: (bin) => inventory.lookup(bin.name),
-  inspector: (h, bin) => [h.p([], [bin.location])],
+  inspector: (h, bin) => [h.p(bin.location)],
 });
 ```
 
@@ -277,33 +306,24 @@ For a discussion thread, supply `comments.list(row, cursor)` and
 comments. Persist the supplied posting ID to support retries after an uncertain
 response. The explorer retains drafts by row while the page is mounted.
 
-Use `createRecordExplorer(options)` to embed the explorer in a larger Foldkit
-program. Its initial load, sort changes and inspection requests use ordinary
-Foldkit commands. The list and inspection track their requests independently.
-The default grid renders every returned row and accepts cells of different
-heights. For large lists, set `fixedRowHeight` in CSS pixels to render only
-the visible window and a few nearby rows. Cells clip content to that height.
+Render the returned component with `stock(h, { props: {} })`.
+Its list subscription streams batches for the current sort. Selecting a row
+enables its detail and comment queries. The virtual list measures rows of
+different heights. Set `fixedRowHeight` in CSS pixels when every row has
+the same height. Cells clip content to that height.
 
-For a custom record screen, the same module exports `recordList` and
-`recordInspector`. Supply `pages(query)` for progressive results and install
-the list subscriptions in the parent. A single-response list supplies
-`load(query)` as an Effect. In either case, call `list.load(model, query)`
-and fold its result into the parent. The inspector owns detail requests, comment paging,
-per-row drafts and post retry IDs. Its optional comment source defines the
-note and cursor schemas. It emits read commands by default. A host that
-sets `reads: "subscriptions"` installs the inspector subscriptions so closing
-a selection interrupts its detail and comment reads. The taxi screen uses these two components, adds
-comment counts and renders a window of uniform-height rows.
-[Taxi record integration](../../client/src/features/trips/records.ts)
-
-Embedded callers that previously read `model.rows` can read `model.preview`
-for loading, partial rows, failure and completion. Selection and detail now
-live under `model.inspector`. Per-row drafts live in `model.commentDrafts`.
+For a custom record screen, use `recordList` for progressive results and
+`recordInspector` for detail and discussion. The list consumes a scoped stream.
+The inspector exposes a row-keyed detail query and an infinite query for comments.
+The owning component declares those queries and provides their Layers. Drafts
+and submission IDs belong to the editing workflow, so a failed post can be
+retried on the same row. Give each explorer a unique name for its cache entries.
+[Taxi record integration](../../client/src/features/trips/page.ts)
 
 ## Submit an analysis and open its history
 
-`mountRunPage` from `@dsiem/workbench-ui/run-page` mounts a typed form, recent
-run links and a selected report. Supply the draft, history row and report
+`createRunPage` from `@dsiem/workbench-ui/run-page` returns a component with a typed form, recent
+run links and a selected report. Give each run page a unique `name`. Supply the draft, history row and report
 schemas, plus functions for loading the list, opening the selected run and
 submitting a draft. A submission returns the URL of its report. Retrying an
 unchanged draft after a failed response uses the same request ID. On success,

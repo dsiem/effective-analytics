@@ -1,13 +1,21 @@
-import { Dialog } from "@foldkit/ui";
 import { Option } from "effect";
 import { dateField } from "../../ui/date-field";
 import { dialog } from "../../ui/dialog";
 import { field } from "@dsiem/workbench-ui/filters";
-import { alert, button, type H } from "../../ui/primitives";
-import { Message as M, type Message } from "./messages";
+import { alert, button } from "../../ui/primitives";
+import type { Html } from "@effect/ui/html";
+import { Message as M } from "./messages";
 import type { Model, WeekField } from "./model";
 
-export function analysisForm(h: H<Message>, model: Model) {
+type H = Html.H<typeof M.Type>;
+
+export function analysisForm(
+  h: H,
+  model: Model,
+  metadata:
+    | typeof import("@dsiem/taxi-contracts/dataset").DatasetMetadata.Type
+    | null,
+) {
   const busy = model.submission._tag === "Submitting";
   const week = (
     key: WeekField,
@@ -20,33 +28,36 @@ export function analysisForm(h: H<Message>, model: Model) {
       label,
       calendarLabel,
       value: model.draft[key],
-      model: Option.map(model.datePickers, (pickers) => pickers[key]),
+      bounds: metadata
+        ? Option.some({ minDate: metadata.from, maxDate: metadata.to })
+        : Option.none(),
+      autoFocus: key === "baselineWeek",
       onInput: (value) => M.AnalysisFieldChanged({ field: key, value }),
-      onMessage: (message) =>
-        M.GotAnalysisDatePickerMessage({ id: key, message }),
     });
 
   return dialog(h, {
-    model: model.dialog,
-    onMessage: (message) => M.GotAnalysisFormDialogMessage({ message }),
+    id: "analysis-run-form",
+    onClose: M.CloseAnalysisForm(),
     className: "dialog-panel analysis-dialog",
-    children: [
-      h.div(
-        [h.Class("dialog-header")],
-        [
-          h.h2([h.Id(Dialog.titleId(model.dialog))], ["New analysis run"]),
-          h.p(
-            [h.Class("muted text-sm mt-2")],
-            ["Compare route travel times across two seven-day windows."],
-          ),
-        ],
-      ),
-      h.form(
-        [h.Novalidate(true), h.OnSubmit(M.StartAnalysis())],
-        [
-          h.fieldset(
-            [h.Class("analysis-form-fields"), h.Disabled(busy)],
-            [
+    children: (title) => [
+      h.div
+        .class("dialog-header")
+        .children(
+          title.children("New analysis run"),
+          h.p
+            .class("muted text-sm mt-2")
+            .children(
+              "Compare route travel times across two seven-day windows.",
+            ),
+        ),
+      h.form
+        .attr("novalidate", "")
+        .on("submit", M.StartAnalysis())
+        .children(
+          h.fieldset
+            .class("analysis-form-fields")
+            .disabled(busy)
+            .children(
               week(
                 "baselineWeek",
                 "analysis-baseline-week",
@@ -66,40 +77,38 @@ export function analysisForm(h: H<Message>, model: Model) {
                 value: model.draft.minimumTrips,
                 onInput: (value) =>
                   M.AnalysisFieldChanged({ field: "minimumTrips", value }),
-                attributes: [h.Min("1"), h.Step("1"), h.Required(true)],
+                control: (element) =>
+                  element
+                    .attr("min", "1")
+                    .attr("step", "1")
+                    .attr("required", ""),
               }),
-            ],
-          ),
+            ),
           ...(!busy && model.submission.error
             ? [
-                h.div(
-                  [h.Class("analysis-panel-body")],
-                  [alert(h, model.submission.error)],
-                ),
+                h.div
+                  .class("analysis-panel-body")
+                  .children(alert(h, model.submission.error)),
               ]
             : []),
-          h.div(
-            [h.Class("dialog-footer")],
-            [
-              button(h, {
-                label: "Cancel",
-                onClick: M.CloseAnalysisForm(),
-                disabled: busy,
-              }),
-              button(h, {
-                label: busy
-                  ? "Starting…"
-                  : Option.isSome(model.submission.retryId)
-                    ? "Retry submission"
-                    : "Run analysis",
-                type: "submit",
-                variant: "primary",
-                disabled: busy,
-              }),
-            ],
+          h.div.class("dialog-footer").children(
+            button(h, {
+              label: "Cancel",
+              onClick: M.CloseAnalysisForm(),
+              disabled: busy,
+            }),
+            button(h, {
+              label: busy
+                ? "Starting…"
+                : Option.isSome(model.submission.retryId)
+                  ? "Retry submission"
+                  : "Run analysis",
+              type: "submit",
+              variant: "primary",
+              disabled: busy,
+            }),
           ),
-        ],
-      ),
+        ),
     ],
   });
 }

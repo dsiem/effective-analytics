@@ -1,6 +1,5 @@
-import { Dialog, Textarea } from "@foldkit/ui";
+import { composerRef } from "./focus";
 import { Option } from "effect";
-import { defineView } from "foldkit/submodel";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { GenieMode, type GenieContext } from "@dsiem/taxi-contracts/genie";
 import { filterSummary } from "../../domain/filter-summary";
@@ -10,8 +9,10 @@ import { alert, button, type Child } from "../../ui/primitives";
 import { PanelReturnFocus } from "./focus";
 import { history } from "./history-view";
 import { busy, type Model } from "./model";
-import type { H } from "./view-messages";
-import { Message as M } from "./view-messages";
+import type { Html } from "@effect/ui/html";
+import type { Action } from "./messages";
+type H = Html.H<Action>;
+import { Message as M } from "./messages";
 
 type ViewInputs = {
   readonly mobile: boolean;
@@ -19,83 +20,57 @@ type ViewInputs = {
   readonly context: GenieContext;
 };
 
-const modeLabels = {
-  chat: "Chat",
-  agent: "Agent",
-} satisfies Record<GenieMode, string>;
-
 function header(
   h: H,
   model: Model,
   {
     floating,
-    modal,
+    title,
     working,
   }: {
     readonly floating: boolean;
-    readonly modal: boolean;
+    readonly title: Child<Action>;
     readonly working: boolean;
   },
 ) {
-  const title = h.h2(
-    [h.Id(modal ? Dialog.titleId(model.helperDialog) : "genie-title")],
-    ["Genie"],
-  );
-  return h.div(
-    [h.Class("genie-header")],
-    [
-      h.div(
-        [h.Class("flex items-center gap-3")],
-        [
-          h.span([h.Class("icon-tile")], [icon(h, "sparkles")]),
-          floating
-            ? title
-            : h.div(
-                [],
-                [
-                  title,
-                  h.p([h.Class("muted text-xs")], ["Your data, in context"]),
-                ],
-              ),
-        ],
+  return h.div.class("genie-header").children(
+    h.div
+      .class("flex items-center gap-3")
+      .children(
+        h.span.class("icon-tile").children(icon(h, "sparkles")),
+        floating
+          ? title
+          : h.div.children(
+              title,
+              h.p.class("muted text-xs").children("Your data, in context"),
+            ),
       ),
-      h.div(
-        [h.Class("flex items-center gap-1")],
-        [
-          button(h, {
-            label: icon(h, "plus"),
-            onClick: M.NewConversation(),
-            disabled: working || !model.turns.length,
-            attributes: [h.AriaLabel("New conversation")],
-            variant: "ghost",
-          }),
-          ...(floating
-            ? [
-                button(h, {
-                  label: icon(
-                    h,
-                    model.genieExpanded ? "minimize-2" : "maximize-2",
-                  ),
-                  onClick: M.ExpandGenie(),
-                  attributes: [
-                    h.AriaLabel(
-                      model.genieExpanded ? "Minimize Genie" : "Expand Genie",
-                    ),
-                  ],
-                  className: " hidden md:inline-flex",
-                  variant: "ghost",
-                }),
-                button(h, {
-                  label: icon(h, "x"),
-                  onClick: M.CloseGenie(),
-                  attributes: [h.AriaLabel("Close Genie")],
-                  variant: "ghost",
-                }),
-              ]
-            : []),
-        ],
-      ),
-    ],
+    h.div.class("flex items-center gap-1").children(
+      button(h, {
+        label: icon(h, "plus"),
+        onClick: M.NewConversation(),
+        disabled: working || !model.turns.length,
+        variant: "ghost",
+      }).attr("aria-label", "New conversation"),
+      ...(floating
+        ? [
+            button(h, {
+              label: icon(h, model.genieExpanded ? "minimize-2" : "maximize-2"),
+              onClick: M.ExpandGenie(),
+              className: " hidden md:inline-flex",
+              variant: "ghost",
+            }).attr(
+              "aria-label",
+              model.genieExpanded ? "Minimize Genie" : "Expand Genie",
+            ),
+            button(h, {
+              label: icon(h, "x"),
+              onClick: M.CloseGenie(),
+              variant: "ghost",
+            }).attr("aria-label", "Close Genie"),
+          ]
+        : []),
+    ),
   );
 }
 
@@ -104,131 +79,112 @@ function scope(
   model: Model,
   { context, filters }: Pick<ViewInputs, "context" | "filters">,
 ) {
-  return h.section(
-    [
-      h.AriaLabel("Explore view for your next question"),
-      h.Class("genie-context"),
-    ],
-    [
-      h.div(
-        [h.Class("flex items-center justify-between gap-2 mb-2")],
-        [
-          h.div(
-            [],
-            [
-              h.p(
-                [h.Class("muted text-[10px] uppercase tracking-widest mb-1")],
-                ["Looking at"],
-              ),
-              h.h3([h.Class("text-sm font-medium")], [context.title]),
-            ],
-          ),
-          ...(Option.isSome(model.genieSelection)
-            ? [
-                button(h, {
-                  label: icon(h, "x"),
-                  onClick: M.ClearSelection(),
-                  attributes: [h.AriaLabel("Use whole page")],
-                  variant: "ghost",
-                }),
-              ]
-            : []),
-        ],
+  return h.section
+    .attr("aria-label", "Explore view for your next question")
+    .class("genie-context")
+    .children(
+      h.div.class("flex items-center justify-between gap-2 mb-2").children(
+        h.div.children(
+          h.p
+            .class("muted text-[10px] uppercase tracking-widest mb-1")
+            .children("Looking at"),
+          h.h3.class("text-sm font-medium").children(context.title),
+        ),
+        ...(Option.isSome(model.genieSelection)
+          ? [
+              button(h, {
+                label: icon(h, "x"),
+                onClick: M.ClearSelection(),
+                variant: "ghost",
+              }).attr("aria-label", "Use whole page"),
+            ]
+          : []),
       ),
       ...(filters
         ? [filterSummary(h, filters)]
         : [alert(h, "Correct the page filters before asking Genie.")]),
-      h.p(
-        [h.Class("muted text-[11px] leading-4 mt-2")],
-        [
+      h.p
+        .class("muted text-[11px] leading-4 mt-2")
+        .children(
           `${context.data ? "Displayed data and applied filters included." : "Applied filters included."} Earlier answers keep their original view.`,
-        ],
-      ),
-    ],
-  );
+        ),
+    );
 }
 
-function composer(h: H, model: Model, enabled: boolean, working: boolean) {
+function composer(
+  h: H,
+  model: Model,
+  enabled: boolean,
+  working: boolean,
+  modal: boolean,
+  floating: boolean,
+) {
   const draft = model.genieDraft;
-  return h.div(
-    [h.Class("genie-composer")],
-    [
-      h.form(
-        [h.OnSubmit(M.SubmittedQuestion())],
-        [
-          Textarea.view(
-            {
-              id: "genie-composer",
-              placeholder: "Ask about this view…",
-              value: draft,
-              isDisabled: !enabled,
-              onInput: (value) => M.GenieDraft({ value }),
-              toView: (attributes) =>
-                h.textarea([
-                  ...attributes.textarea,
-                  h.AriaLabel("Ask a question about taxi data"),
-                  h.Maxlength(3500),
-                  h.OnKeyDownPreventDefault((key, modifiers) =>
-                    key === "Enter" && !modifiers.shiftKey
-                      ? Option.some(M.SubmittedQuestion())
-                      : Option.none(),
-                  ),
-                ]),
-            },
-            h,
+  return h.div.class("genie-composer").children(
+    h.form
+      .on("submit", M.SubmittedQuestion(), { preventDefault: true })
+      .children(
+        h.textarea
+          .ref(composerRef)
+          .attr("autofocus", modal ? "" : undefined)
+          .id("genie-composer")
+          .attrs({
+            "aria-label": "Ask a question about taxi data",
+            placeholder: "Ask about this view…",
+            maxlength: "3500",
+          })
+          .disabled(!enabled)
+          .value(draft)
+          .on("input", ({ value }) => M.GenieDraft({ value }))
+          .on(
+            "keydown",
+            ({ key, shift, composing }) =>
+              key === "Enter" && !shift && !composing
+                ? M.SubmittedQuestion()
+                : key === "Escape" && floating
+                  ? M.CloseGenie()
+                  : undefined,
+            { preventDefault: true },
           ),
-          h.div(
-            [h.Class("flex items-center justify-between gap-2 mt-2")],
-            [
-              h.div(
-                [
-                  h.Class("genie-mode"),
-                  h.Role("radiogroup"),
-                  h.AriaLabel("Genie mode"),
-                ],
-                GenieMode.literals.map((mode) =>
-                  h.label(
-                    [],
-                    [
-                      h.input([
-                        h.Type("radio"),
-                        h.Name("genie-mode"),
-                        h.Value(mode),
-                        h.Checked(model.genieMode === mode),
-                        h.OnChange(() => M.SetGenieMode({ mode })),
-                      ]),
-                      h.span([], [modeLabels[mode]]),
-                    ],
-                  ),
+        h.div.class("flex items-center justify-between gap-2 mt-2").children(
+          h.div
+            .class("genie-mode")
+            .attr("role", "radiogroup")
+            .attr("aria-label", "Genie mode")
+            .children(
+              GenieMode.literals.map((mode) =>
+                h.label.children(
+                  h.input
+                    .attr("type", "radio")
+                    .attr("name", "genie-mode")
+                    .value(mode)
+                    .checked(model.genieMode === mode)
+                    .on("change", M.SetGenieMode({ mode })),
+                  h.span.children(mode === "chat" ? "Chat" : "Agent"),
                 ),
               ),
-              working
-                ? h.span(
-                    [h.Class("muted text-[11px]")],
-                    ["Working on your question…"],
-                  )
-                : null,
-              button(h, {
-                type: "submit",
-                variant: "primary",
-                size: "icon",
-                disabled: !enabled || working || !draft.trim(),
-                label: icon(h, "arrow-up"),
-                attributes: [h.AriaLabel("Send question")],
-              }),
-            ],
-          ),
-        ],
+            ),
+          working
+            ? h.span
+                .class("muted text-[11px]")
+                .children("Working on your question…")
+            : null,
+          button(h, {
+            type: "submit",
+            variant: "primary",
+            size: "icon",
+            disabled: !enabled || working || !draft.trim(),
+            label: icon(h, "arrow-up"),
+          }).attr("aria-label", "Send question"),
+        ),
       ),
-      h.p(
-        [h.Class("muted text-[10px] text-center mt-2")],
-        ["Genie can make mistakes. Check the SQL and results."],
-      ),
-    ],
+    h.p
+      .class("muted text-[10px] text-center mt-2")
+      .children("Genie can make mistakes. Check the SQL and results."),
   );
 }
 
-function genie(
+function assistantView(
   h: H,
   model: Model,
   { mobile, filters, context: pageContext }: ViewInputs,
@@ -238,40 +194,37 @@ function genie(
   const enabled = filters !== null;
   const working = busy(model);
   const modal = floating && mobile;
-  const content: Child[] = [
-    header(h, model, { floating, modal, working }),
+  const content = (heading = h.h2.id("genie-title")): Child<Action>[] => [
+    header(h, model, { floating, title: heading.children("Genie"), working }),
     scope(h, model, { context, filters }),
     history(h, model, context.page, enabled, working),
-    composer(h, model, enabled, working),
+    composer(h, model, enabled, working, modal, floating),
   ];
-  if (!floating) return h.div([h.Class("genie-full")], content);
+  if (!floating) return h.div.class("genie-full").children(content());
   const classes = `genie-panel ${model.genieExpanded ? "expanded" : ""}`;
   if (modal)
     return dialog(h, {
-      model: model.helperDialog,
-      onMessage: (message) => M.GotGenieDialogMessage({ message }),
+      id: "genie-helper",
+      onClose: M.CloseGenie(),
       className: classes,
       children: content,
     });
   // The desktop helper stays non-modal so the user can explore alongside it.
-  return h.dialog(
-    [
-      h.Key("genie-helper"),
-      h.OnMount(PanelReturnFocus()),
-      h.Open(true),
-      h.AriaLabelledBy("genie-title"),
-      h.Class(classes),
-      h.OnKeyDownPreventDefault((key) =>
-        key === "Escape" ? Option.some(M.CloseGenie()) : Option.none(),
-      ),
-    ],
-    content,
-  );
+  return h.dialog
+    .key("genie-helper")
+    .onMount(PanelReturnFocus())
+    .attr("open", "")
+    .attr("aria-labelledby", "genie-title")
+    .class(classes)
+    .on(
+      "keydown",
+      ({ key }) => (key === "Escape" ? M.CloseGenie() : undefined),
+      { preventDefault: true },
+    )
+    .children(content());
 }
 
-export const genieView = defineView<Model, typeof M.Type, ViewInputs>(
-  (model, inputs, h) => genie(h, model, inputs),
-);
-export const genieHelperView = defineView<Model, typeof M.Type, ViewInputs>(
-  (model, inputs, h) => genie(h, model, inputs, true),
-);
+export const genieView = (h: H, model: Model, inputs: ViewInputs) =>
+  assistantView(h, model, inputs);
+export const genieHelperView = (h: H, model: Model, inputs: ViewInputs) =>
+  assistantView(h, model, inputs, true);

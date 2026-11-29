@@ -1,28 +1,28 @@
-import { Dialog, Menu } from "@foldkit/ui";
+import { Notice } from "../../lib/request-state";
 import { Schema } from "effect";
-import { defineMessageUnion } from "foldkit/message";
+import { UiSchema } from "@effect/ui";
 import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";
 import { TripSummary } from "@dsiem/taxi-contracts/trips";
-import { Completion } from "../../lib/command-result";
 import { inspection, records } from "./records";
-import { Sort, TripViewport } from "./model";
+import { Sort, VisibleTrips } from "./model";
 
 export const messages = {
-  ResetTrips: {},
-  GotInspectorDialogMessage: { message: Dialog.Message },
+  ReloadRecords: {},
   ...records.messageFields,
   ...inspection.messageFields,
-  TripsScrolled: { viewport: TripViewport, generation: Schema.Int },
+  MoreComments: {},
+  RetryComments: {},
+  RetryDetail: {},
+  TripsScrolled: { visible: VisibleTrips, generation: Schema.Int },
   SortTrips: { sort: Sort },
-  GotSortMenuMessage: { message: Menu.Message },
   InspectTrip: { trip: TripSummary },
   InspectComments: { trip: TripSummary },
   RetryCommentCounts: {},
   LoadedCommentCounts: {
     version: Schema.Int,
-    result: Completion(TripCommentCounts),
+    result: Schema.Result(TripCommentCounts, Notice),
   },
 };
 
-export const Message = defineMessageUnion(messages);
+export const Message = UiSchema.TaggedEnum(messages);
 export type Message = typeof Message.Type;

@@ -108,7 +108,7 @@ test("all saved views remain reachable beyond 200 and pinning a later saved view
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(
     page.getByRole("dialog", { name: "Edit saved view" }),
-  ).not.toBeVisible();
+  ).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -137,7 +137,7 @@ test("a failed next page keeps existing saved views visible and can be retried",
       });
     return route.fulfill({
       json: {
-        rows: next ? saved.slice(24) : saved.slice(0, 24),
+        rows: next ? [boundary, ...saved.slice(24)] : saved.slice(0, 24),
         nextCursor: next ? null : cursorFor(boundary),
       },
     });

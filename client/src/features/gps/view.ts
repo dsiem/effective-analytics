@@ -1,123 +1,60 @@
-import type { Tabs } from "@foldkit/ui";
+import { makeRadioGroup } from "@effect/ui-kit/RadioGroup";
+import { GpsEndpoint } from "@dsiem/taxi-contracts/map-dataset";
 import { Option } from "effect";
-import { AsyncData } from "foldkit";
-import { defineView } from "foldkit/submodel";
-import type { GenieContext } from "@dsiem/taxi-contracts/genie";
-import type { GpsEndpoint } from "@dsiem/taxi-contracts/map-dataset";
+import { AsyncResult } from "effect/reactivity";
 import { ask } from "../../domain/analysis";
 import { activityColors } from "../../lib/map-colors";
-import { type Child, card, error } from "../../ui/primitives";
+import { card, error } from "../../ui/primitives";
 import { gpsContext } from "./context";
 import { mapInsights } from "./insights-view";
 import { dataKey, endpointName, frameKey, type Model } from "./model";
 import { GpsMount, gpsHostId, type MapData } from "./mount";
-import { EndpointTabs } from "./tabs";
-import { type H, Message as M } from "./view-messages";
+import type { Html } from "@effect/ui/html";
+import { Message as M } from "./messages";
+
+type H = Html.H<M>;
+
+const Endpoint = makeRadioGroup({ value: GpsEndpoint });
 
 type ViewInputs = Pick<MapData, "query" | "filters">;
 
-function mapHeader(
-  h: H,
-  endpoint: GpsEndpoint,
-  analysis: GenieContext,
-  { tablist, tabs }: Tabs.RenderInfo<GpsEndpoint>,
-) {
-  return h.div(
-    [h.Class("panel-header border-b")],
-    [
-      h.div(
-        [],
-        [
-          h.h2(
-            [],
-            [
-              endpoint === "pickup"
-                ? "Where journeys begin"
-                : "Where journeys end",
-            ],
-          ),
-          h.p(
-            [h.Class("muted text-xs mt-1")],
-            ["Select an area to explore its trips."],
-          ),
-        ],
-      ),
-      h.div(
-        [h.Class("flex items-center gap-3")],
-        [
-          h.div(
-            [...tablist, h.Class("tabs")],
-            tabs.map((tab) =>
-              h.button(
-                [...tab.tab, h.Class("tab")],
-                [tab.value === "pickup" ? "Pickups" : "Drop-offs"],
-              ),
-            ),
-          ),
-          ask(
-            h,
-            (context, question) => M.Analyze({ context, question }),
-            "Ask Genie about trip hotspots",
-            analysis,
-            "Explain the spatial pattern and the selected area, including any limits of this map.",
-          ),
-        ],
-      ),
-    ],
-  );
-}
-
-function mapPanel(
-  h: H,
-  model: Model,
-  { query, filters }: ViewInputs,
-  { tabs, activeIndex }: Tabs.RenderInfo<GpsEndpoint>,
-) {
+function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
   const { endpoint, revision } = model;
   const selected = Option.getOrNull(model.selected);
-  const loading = AsyncData.isPending(model.activity);
+  const loading = AsyncResult.isWaiting(model.activity);
   const key = frameKey(query, endpoint, selected, revision);
   const ready = !loading && model.renderedKey === key;
-  return h.div(
-    [
-      ...(tabs[activeIndex]?.panel ?? []),
-      h.Class("relative"),
-      h.AriaBusy(loading),
-    ],
-    [
-      h.div(
-        [
-          h.Key(gpsHostId),
-          h.Id(gpsHostId),
-          h.Class("map-panel gps-panel"),
-          h.Role("region"),
-          h.AriaLabel(`GPS ${endpointName(endpoint)} density map`),
-          h.DataAttribute("gps-ready", String(ready)),
-          h.DataAttribute("gps-key", ready ? dataKey(query, endpoint) : ""),
-          h.OnMount(
-            GpsMount({
-              query,
-              endpoint,
-              revision,
-              selected,
-              filters,
-              key,
-              activityTag: model.activity._tag,
-            }),
-          ),
-        ],
-        [],
-      ),
-      ...(loading
-        ? [
-            h.div(
-              [h.Class("map-updating"), h.Role("status")],
-              [`Updating ${endpointName(endpoint)}…`],
-            ),
-          ]
-        : []),
-    ],
-  );
+  return h.div
+    .class("relative")
+    .attr("aria-busy", String(loading))
+    .children(
+      h.div
+        .id(gpsHostId)
+        .key(gpsHostId)
+        .class("map-panel gps-panel")
+        .attrs({
+          role: "region",
+          "aria-label": `GPS ${endpointName(endpoint)} density map`,
+          "data-gps-ready": String(ready),
+          "data-gps-key": ready ? dataKey(query, endpoint) : "",
+        })
+        .onMount(
+          GpsMount({
+            query,
+            endpoint,
+            revision,
+            selected,
+            filters,
+            key,
+            waiting: model.activity.waiting,
+          }),
+        ),
+      loading &&
+        h.div
+          .class("map-updating")
+          .attr("role", "status")
+          .children(`Updating ${endpointName(endpoint)}…`),
+    );
 }
 
 function mapCard(h: H, model: Model, inputs: ViewInputs) {
@@ -125,65 +62,78 @@ function mapCard(h: H, model: Model, inputs: ViewInputs) {
   return card(
     h,
     [
-      h.submodel({
-        slotId: "gps-endpoint",
-        view: EndpointTabs.view,
-        model: model.endpointTabs,
-        toParentMessage: (message) => M.GotGpsTabsMessage({ message }),
-        viewInputs: {
-          tabs: ["pickup", "dropoff"],
-          selectedValue: model.endpoint,
-          ariaLabel: "GPS endpoint",
-          toView: (tabs) =>
-            h.div(
-              [],
-              [
-                mapHeader(h, model.endpoint, analysis, tabs),
-                mapPanel(h, model, inputs, tabs),
-              ],
-            ),
-        },
-      }),
-      h.div(
-        [h.Class("panel-footer border-t gps-legend")],
-        [
-          h.span([], ["Nearby GPS locations grouped into small areas"]),
-          h.span(
-            [h.Class("flex items-center gap-1")],
-            [
+      h.div.class("panel-header border-b").children(
+        h.div.children(
+          h.h2.children(
+            model.endpoint === "pickup"
+              ? "Where journeys begin"
+              : "Where journeys end",
+          ),
+          h.p
+            .class("muted text-xs mt-1")
+            .children("Select an area to explore its trips."),
+        ),
+        h.div.class("flex items-center gap-3").children(
+          Endpoint(h, {
+            props: {
+              value: model.endpoint,
+              items: [{ value: "pickup" }, { value: "dropoff" }],
+            },
+            onEmit: {
+              Picked: ({ value }) => M.SelectedEndpoint({ endpoint: value }),
+            },
+            view: (group) =>
+              group
+                .root(h.div.class("tabs").attr("aria-label", "GPS endpoint"))
+                .children(
+                  group
+                    .radio({ element: h.button.class("tab"), value: "pickup" })
+                    .children("Pickups"),
+                  group
+                    .radio({ element: h.button.class("tab"), value: "dropoff" })
+                    .children("Drop-offs"),
+                ),
+          }),
+          ask(
+            h,
+            (context, question) => M.RequestedAnalysis({ context, question }),
+            "Ask Genie about trip hotspots",
+            analysis,
+            "Explain the spatial pattern and the selected area, including any limits of this map.",
+          ),
+        ),
+      ),
+      mapPanel(h, model, inputs),
+      h.div
+        .class("panel-footer border-t gps-legend")
+        .children(
+          h.span.children("Nearby GPS locations grouped into small areas"),
+          h.span
+            .class("flex items-center gap-1")
+            .children(
               "Fewer",
               ...activityColors.map((color) =>
-                h.span(
-                  [
-                    h.Class("h-2 w-5 rounded-sm"),
-                    h.Style({ background: color }),
-                  ],
-                  [],
-                ),
+                h.span.class("h-2 w-5 rounded-sm").style({ background: color }),
               ),
               "More",
-            ],
-          ),
-        ],
-      ),
+            ),
+        ),
     ],
     "overflow-hidden",
   );
 }
 
-function gpsMap(h: H, model: Model, inputs: ViewInputs): Child[] {
+function gpsMap(h: H, model: Model, inputs: ViewInputs) {
   const loadError = Option.getOrElse(
-    AsyncData.getError(model.activity),
+    AsyncResult.error(model.activity),
     () => model.mapError,
   );
-  if (loadError) return [error(h, loadError, M.Reload())];
+  if (loadError) return [error(h, loadError, M.ClickedRetry())];
   return [
-    h.div(
-      [h.Class("gps-layout")],
-      [mapCard(h, model, inputs), mapInsights(h, model)],
-    ),
+    h.div
+      .class("gps-layout")
+      .children(mapCard(h, model, inputs), mapInsights(h, model)),
   ];
 }
-export const gpsMapView = defineView<Model, typeof M.Type, ViewInputs>(
-  (model, inputs, h) => h.div([h.Class("contents")], gpsMap(h, model, inputs)),
-);
+export const gpsMapView = (h: H, model: Model, inputs: ViewInputs) =>
+  h.div.class("contents").children(gpsMap(h, model, inputs));

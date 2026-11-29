@@ -1,11 +1,12 @@
 import { CursorPage } from "@dsiem/workbench-core/contracts";
-import { mountRunPage } from "@dsiem/workbench-ui/run-page";
-import { Effect, Schema } from "effect";
+import { createRunPage } from "@dsiem/workbench-ui/run-page";
+import { BrowserHost } from "@effect/ui/html";
+import { Effect, Layer, Schema } from "effect";
 
 const Stock = Schema.Struct({ category: Schema.String, units: Schema.Number });
 const attempted = new Set<string>();
-mountRunPage({
-  container: document.getElementById("app"),
+const InventoryPage = createRunPage({
+  name: "InventoryAnalysis",
   draft: Schema.String,
   initial: "",
   run: Schema.String,
@@ -22,19 +23,23 @@ mountRunPage({
     }
     return Effect.succeed(`#${encodeURIComponent(draft)}/${id}`);
   },
-  heading: (h) => [h.h1([], ["Inventory analysis"])],
+  heading: (h) => [h.h1("Inventory analysis")],
   form: (h, draft, changed, busy) => [
-    h.label(
-      [],
-      [
-        "Category",
-        h.input([h.Value(draft), h.OnInput(changed), h.Disabled(busy)]),
-      ],
+    h.label.children(
+      "Category",
+      h.input
+        .value(draft)
+        .on("input", ({ value }) => changed(value))
+        .disabled(busy),
     ),
   ],
   historyEntry: (run) => ({ href: "#stock", label: run, detail: "Inventory" }),
   result: (h, run, report) =>
     report.rows.map((row) =>
-      h.p([], [`${run}: ${row.units} units (${row.category})`]),
+      h.p(`${run}: ${row.units} units (${row.category})`),
     ),
 });
+
+const root = document.getElementById("app");
+if (!root) throw new Error("Missing inventory root");
+BrowserHost.mount(InventoryPage, {}, root).pipe(Layer.launch, Effect.runFork);

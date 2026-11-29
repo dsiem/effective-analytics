@@ -1,20 +1,8 @@
-import { Effect, Option, Schema, Stream } from "effect";
-import { AsyncData, Command, Subscription, type Update } from "foldkit";
-import { defineMessageUnion } from "foldkit/message";
-
-const completion = <A, E>(data: Schema.Codec<A>, error: Schema.Codec<E>) =>
-  Schema.Union([
-    Schema.TaggedStruct("Success", { data }),
-    Schema.TaggedStruct("Failure", { error }),
-  ]);
-
-const settle = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  effect.pipe(
-    Effect.match({
-      onSuccess: (data) => ({ _tag: "Success" as const, data }),
-      onFailure: (error) => ({ _tag: "Failure" as const, error }),
-    }),
-  );
+import { workflowCommand, type WorkflowCommand } from "./workflow-command.js";
+import { Effect, Layer, Option, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import type { Transition as Change } from "./transition.js";
+import { Command, Component, Query, UiSchema } from "@effect/ui";
 
 export function recordInspector<
   Row,
@@ -24,7 +12,7 @@ export function recordInspector<
   E,
   R = never,
 >(options: {
-  readonly reads?: "commands" | "subscriptions";
+  readonly name: string;
   readonly row: Schema.Codec<Row>;
   readonly detail: Schema.Codec<Detail>;
   readonly error: Schema.Codec<E>;
@@ -55,16 +43,59 @@ export function recordInspector<
     rows: Schema.Array(note),
     nextCursor: Schema.NullOr(cursor),
   });
-  const Read = Schema.Struct({ cursor: Schema.Option(cursor) });
-  const Inspector = Schema.Struct({
-    row: options.row,
-    details: AsyncData.Schema(options.detail, options.error).schema,
-    comments: Schema.Struct({
-      data: Schema.Option(Page),
-      error: Schema.Option(options.error),
-      read: Schema.Option(Read),
-    }),
+  const DetailQuery = Query.Service<{ readonly recordQuery: "detail" }>()(
+    options.name + "Detail",
+    {
+      args: { row: options.row },
+      success: options.detail,
+      error: options.error,
+      staleTime: 0,
+    },
+  );
+  const Comments = Query.InfiniteService<{
+    readonly recordQuery: "comments";
+  }>()(options.name + "Comments", {
+    args: { row: options.row },
+    page: Page,
+    items: (page): readonly Note[] => page.rows,
+    key: (note) => note.id,
+    cursor,
+    next: (page) => Option.fromNullishOr(page.nextCursor),
+    error: options.error,
+    staleTime: 0,
   });
+  const { comments, key } = options;
+  const detailLayer = DetailQuery.toLayer(
+    Effect.map(
+      Effect.context<R>(),
+      (context) =>
+        ({ row }) =>
+          options.inspect(row).pipe(Effect.provideContext(context)),
+    ),
+  );
+  const commentLayer = Comments.toLayer(
+    Effect.map(
+      Effect.context<R>(),
+      (context) =>
+        ({ row }, cursor) =>
+          comments
+            ? comments
+                .list(row, Option.getOrNull(cursor))
+                .pipe(Effect.provideContext(context))
+            : Effect.never,
+    ),
+  );
+  const refreshDetail = Command.make(
+    options.name + "RefreshDetail",
+    { args: { row: options.row } },
+    ({ row }) =>
+      DetailQuery.invalidate({ row }).pipe(Effect.as(Component.noop)),
+  );
+  const refreshComments = Command.make(
+    options.name + "RefreshComments",
+    { args: { row: options.row } },
+    ({ row }) => Comments.invalidate({ row }).pipe(Effect.as(Component.noop)),
+  );
   const Input = Schema.Struct({
     row: options.row,
     id: Schema.String,
@@ -78,148 +109,67 @@ export function recordInspector<
     Schema.Struct({ state: Schema.Literal("retry"), ...Input.fields }),
   ]);
   const Model = Schema.Struct({
-    inspector: Schema.Option(Inspector),
-    detailLoadGeneration: Schema.Int,
-    commentLoadGeneration: Schema.Int,
+    selectedRow: Schema.Option(options.row),
+    confirmedNotes: Schema.Record(Schema.String, Schema.Array(note)),
     commentDrafts: Schema.Record(Schema.String, Draft),
     postingId: Schema.Option(Schema.String),
-    postGeneration: Schema.Int,
     postError: Schema.Option(options.error),
     posted: Schema.Option(Schema.String),
   });
   type State = typeof Model.Type;
-  const identity = { rowId: Schema.String, generation: Schema.Int };
   const messageFields = {
     Inspect: { row: options.row },
     Close: {},
-    RetryDetail: {},
-    LoadedDetail: {
-      ...identity,
-      result: completion(options.detail, options.error),
-    },
-    LoadComments: { more: Schema.Boolean },
-    LoadedComments: { ...identity, result: completion(Page, options.error) },
     Edit: { body: Schema.String },
-    Post: {},
+    Post: { row: options.row },
     PostedComment: {
-      generation: Schema.Int,
       input: Input,
-      result: completion(note, options.error),
+      result: Schema.Result(note, options.error),
     },
   };
-  const M = defineMessageUnion(messageFields);
+  const M = UiSchema.TaggedEnum(messageFields);
   type Message = typeof M.Type;
-  const { key, comments } = options;
-  const readRequest = { row: options.row, generation: Schema.Int };
-  const loadDetail = Command.define("InspectRecord", {
-    args: readRequest,
-    messages: [M.LoadedDetail],
-    execute: ({ row, generation }) =>
-      settle(options.inspect(row)).pipe(
-        Effect.map((result) =>
-          M.LoadedDetail({ rowId: key(row), generation, result }),
-        ),
-      ),
-  });
-  const threadRequest = { ...readRequest, cursor: Schema.NullOr(cursor) };
-  const readThread =
-    comments &&
-    Command.define("ReadRecordComments", {
-      args: threadRequest,
-      messages: [M.LoadedComments],
-      execute: ({ row, cursor, generation }) =>
-        settle(comments.list(row, cursor)).pipe(
-          Effect.map((result) =>
-            M.LoadedComments({ rowId: key(row), generation, result }),
-          ),
-        ),
-    });
-  const pendingDetail = (model: State) => {
-    const selected = Option.getOrUndefined(model.inspector);
-    return selected && AsyncData.isPending(selected.details)
-      ? { row: selected.row, generation: model.detailLoadGeneration }
-      : null;
-  };
-  const pendingThread = (model: State) => {
-    const selected = Option.getOrUndefined(model.inspector);
-    const read = selected && Option.getOrUndefined(selected.comments.read);
-    return selected && read
-      ? {
-          row: selected.row,
-          cursor: Option.getOrNull(read.cursor),
-          generation: model.commentLoadGeneration,
-        }
-      : null;
-  };
-  const subscriptions = Subscription.make<State, Message, R>()((entry) => ({
-    details: entry(
-      { request: Schema.NullOr(Schema.Struct(readRequest)) },
-      {
-        modelToDependencies: (model) => ({
-          request:
-            options.reads === "subscriptions" ? pendingDetail(model) : null,
-        }),
-        dependenciesToStream: ({ request }) =>
-          request
-            ? Stream.fromEffect(loadDetail(request).effect)
-            : Stream.empty,
-      },
-    ),
-    comments: entry(
-      { request: Schema.NullOr(Schema.Struct(threadRequest)) },
-      {
-        modelToDependencies: (model) => ({
-          request:
-            options.reads === "subscriptions" ? pendingThread(model) : null,
-        }),
-        dependenciesToStream: ({ request }) =>
-          request && readThread
-            ? Stream.fromEffect(readThread(request).effect)
-            : Stream.empty,
-      },
-    ),
-  }));
-  const post =
-    comments &&
-    Command.define("PostComment", {
-      args: {
-        row: options.row,
-        body: Schema.String,
-        retryId: Schema.NullOr(Schema.String),
-        generation: Schema.Int,
-      },
-      messages: [M.PostedComment],
-      execute: ({ row, body, retryId, generation }) =>
-        Effect.gen(function* () {
-          const id = retryId ?? crypto.randomUUID();
-          const input = { row, body, id };
-          const result = yield* settle(comments.post(row, id, body));
-          return M.PostedComment({ generation, input, result });
-        }),
-    });
+  const post = workflowCommand(
+    "PostComment",
+    {
+      row: options.row,
+      body: Schema.String,
+      retryId: Schema.NullOr(Schema.String),
+    },
+    M.cases.PostedComment,
+    ({ row, body, retryId }) =>
+      Effect.gen(function* () {
+        if (!comments)
+          return yield* Effect.die(
+            "Posting requires a configured comment source",
+          );
+        const id = retryId ?? crypto.randomUUID();
+        const input = { row, body, id };
+        const result = yield* Effect.result(comments.post(row, id, body));
+        return M.PostedComment({ input, result });
+      }),
+  );
 
   const init = (): State => ({
-    inspector: Option.none(),
-    detailLoadGeneration: 0,
-    commentLoadGeneration: 0,
+    selectedRow: Option.none(),
+    confirmedNotes: {},
     commentDrafts: {},
     postingId: Option.none(),
-    postGeneration: 0,
     postError: Option.none(),
     posted: Option.none(),
   });
 
-  function transition<P extends State>(
+  function update<P extends State>(
     model: P,
     msg: Message,
-  ): Update.ReturnWithOutMessage<
+  ): Change<
     P,
     Message,
-    { readonly _tag: "CommentPosted"; readonly rowId: string },
-    R
+    WorkflowCommand<"PostComment">,
+    { readonly _tag: "CommentPosted"; readonly rowId: string }
   > {
-    const selected = Option.getOrUndefined(model.inspector);
-    const rowId = selected && key(selected.row);
+    const selected = Option.getOrUndefined(model.selectedRow);
+    const rowId = selected === undefined ? undefined : key(selected);
     const draft =
       rowId !== undefined && Object.hasOwn(model.commentDrafts, rowId)
         ? model.commentDrafts[rowId]
@@ -229,122 +179,13 @@ export function recordInspector<
         return {
           model: {
             ...model,
-            inspector: Option.some({
-              row: msg.row,
-              details: AsyncData.Loading(),
-              comments: {
-                data: Option.none(),
-                error: Option.none(),
-                read: comments
-                  ? Option.some({ cursor: Option.none() })
-                  : Option.none(),
-              },
-            }),
-            detailLoadGeneration: model.detailLoadGeneration + 1,
-            commentLoadGeneration: model.commentLoadGeneration + 1,
+            selectedRow: Option.some(msg.row),
             postError: Option.none(),
             posted: Option.none(),
           },
         };
       case "Close":
-        return {
-          model: Option.isNone(model.inspector)
-            ? model
-            : { ...model, inspector: Option.none() },
-        };
-      case "RetryDetail":
-        if (!selected || !AsyncData.hasError(selected.details))
-          return { model };
-        return {
-          model: {
-            ...model,
-            detailLoadGeneration: model.detailLoadGeneration + 1,
-            inspector: Option.some({
-              ...selected,
-              details: AsyncData.Loading(),
-            }),
-          },
-        };
-      case "LoadedDetail":
-        if (
-          !selected ||
-          rowId !== msg.rowId ||
-          model.detailLoadGeneration !== msg.generation ||
-          !AsyncData.isPending(selected.details)
-        )
-          return { model };
-        return {
-          model: {
-            ...model,
-            inspector: Option.some({ ...selected, details: msg.result }),
-          },
-        };
-      case "LoadComments": {
-        if (!selected || !comments || Option.isSome(selected.comments.read))
-          return { model };
-        const cursor = msg.more
-          ? Option.flatMapNullishOr(
-              selected.comments.data,
-              (page) => page.nextCursor,
-            )
-          : Option.none();
-        if (msg.more && Option.isNone(cursor)) return { model };
-        return {
-          model: {
-            ...model,
-            commentLoadGeneration: model.commentLoadGeneration + 1,
-            inspector: Option.some({
-              ...selected,
-              comments: {
-                ...selected.comments,
-                error: Option.none(),
-                read: Option.some({ cursor }),
-              },
-            }),
-          },
-        };
-      }
-      case "LoadedComments": {
-        if (
-          !selected ||
-          rowId !== msg.rowId ||
-          model.commentLoadGeneration !== msg.generation ||
-          Option.isNone(selected.comments.read)
-        )
-          return { model };
-        const thread = selected.comments;
-        let data = thread.data;
-        if (msg.result._tag === "Success") {
-          const page = msg.result.data;
-          const previous = Option.isSome(selected.comments.read.value.cursor)
-            ? (Option.getOrUndefined(data)?.rows ?? [])
-            : [];
-          data = Option.some({
-            ...page,
-            rows: [
-              ...new Map(
-                [...previous, ...page.rows].map((note) => [note.id, note]),
-              ).values(),
-            ],
-          });
-        }
-        return {
-          model: {
-            ...model,
-            inspector: Option.some({
-              ...selected,
-              comments: {
-                data,
-                error:
-                  msg.result._tag === "Failure"
-                    ? Option.some(msg.result.error)
-                    : Option.none(),
-                read: Option.none(),
-              },
-            }),
-          },
-        };
-      }
+        return { model: { ...model, selectedRow: Option.none() } };
       case "Edit":
         if (rowId === undefined || draft?.body === msg.body) return { model };
         return {
@@ -360,25 +201,18 @@ export function recordInspector<
         };
       case "Post": {
         if (
-          !selected ||
           rowId === undefined ||
-          !post ||
+          key(msg.row) !== rowId ||
+          !comments ||
           Option.isSome(model.postingId) ||
           !draft?.body.trim()
         )
           return { model };
-        const row =
-          draft.state === "retry"
-            ? draft.row
-            : comments?.snapshot && AsyncData.isSuccess(selected.details)
-              ? comments.snapshot(selected.row, selected.details.data)
-              : selected.row;
-        const generation = model.postGeneration + 1;
+        const row = draft.state === "retry" ? draft.row : msg.row;
         return {
           model: {
             ...model,
             postingId: Option.some(rowId),
-            postGeneration: generation,
             commentDrafts: {
               ...model.commentDrafts,
               [rowId]: { state: "posting", body: draft.body },
@@ -387,19 +221,17 @@ export function recordInspector<
             posted: Option.none(),
           },
           commands: [
-            post({
+            post.make({
               row,
               body: draft.body,
               retryId: draft.state === "retry" ? draft.id : null,
-              generation,
             }),
           ],
         };
       }
       case "PostedComment": {
         const id = Option.getOrUndefined(model.postingId);
-        if (id === undefined || model.postGeneration !== msg.generation)
-          return { model };
+        if (id === undefined || key(msg.input.row) !== id) return { model };
         const drafts = { ...model.commentDrafts };
         if (drafts[id]?.state === "posting") {
           if (msg.result._tag === "Failure")
@@ -412,46 +244,23 @@ export function recordInspector<
           postingId: Option.none(),
           postError:
             msg.result._tag === "Failure" && rowId === id
-              ? Option.some(msg.result.error)
+              ? Option.some(msg.result.failure)
               : Option.none(),
           posted:
             msg.result._tag === "Success" ? Option.some(id) : Option.none(),
         };
         if (msg.result._tag === "Failure") return { model: next };
-        if (!selected || id !== rowId)
-          return {
-            model: next,
-            outMessage: { _tag: "CommentPosted", rowId: id },
-          };
-        const thread = selected.comments;
-        const previous = Option.getOrUndefined(thread.data);
-        const note = msg.result.data;
-        const data = Option.some({
-          rows: [
-            note,
-            ...(previous?.rows ?? []).filter((row) => row.id !== note.id),
-          ],
-          nextCursor: previous?.nextCursor ?? null,
-        });
-        const refresh =
-          !previous ||
-          Option.exists(thread.read, ({ cursor }) => Option.isNone(cursor));
+        const note = msg.result.success;
+        const previous = Object.hasOwn(model.confirmedNotes, id)
+          ? (model.confirmedNotes[id] ?? [])
+          : [];
         return {
           model: {
             ...next,
-            inspector: Option.some({
-              ...selected,
-              comments: {
-                ...thread,
-                data,
-                read: refresh
-                  ? Option.some({ cursor: Option.none() })
-                  : thread.read,
-              },
-            }),
-            commentLoadGeneration: refresh
-              ? next.commentLoadGeneration + 1
-              : next.commentLoadGeneration,
+            confirmedNotes: {
+              ...next.confirmedNotes,
+              [id]: [note, ...previous.filter((item) => item.id !== note.id)],
+            },
           },
           outMessage: { _tag: "CommentPosted", rowId: id },
         };
@@ -459,31 +268,50 @@ export function recordInspector<
     }
   }
 
-  function update<P extends State>(model: P, msg: Message) {
-    const changed = transition(model, msg);
-    if (options.reads === "subscriptions") return changed;
-    const next = changed.model;
-    const detail =
-      next.detailLoadGeneration !== model.detailLoadGeneration &&
-      pendingDetail(next);
-    const thread =
-      next.commentLoadGeneration !== model.commentLoadGeneration &&
-      pendingThread(next);
-    return {
-      ...changed,
-      commands: [
-        ...(changed.commands ?? []),
-        ...(detail ? [loadDetail(detail)] : []),
-        ...(thread && readThread ? [readThread(thread)] : []),
-      ],
-    };
+  const args = ({ model }: { model: State }) =>
+    Option.match(model.selectedRow, {
+      onNone: () => undefined,
+      onSome: (row) => ({ row }),
+    });
+  const queries = {
+    detail: { query: DetailQuery, args, restore: false, dropPrevious: true },
+    comments: {
+      query: Comments,
+      args: (ctx: { model: State }) => (comments ? args(ctx) : undefined),
+      restore: false,
+      dropPrevious: true,
+    },
+  } as const;
+  type Reads = {
+    readonly detail: AsyncResult.AsyncResult<Detail, E>;
+    readonly comments: AsyncResult.AsyncResult<
+      Component.InfiniteData<typeof Comments>,
+      E
+    >;
+  };
+  function commentRows(model: State, row: Row, read: Reads["comments"]) {
+    const id = key(row);
+    const confirmed = Object.hasOwn(model.confirmedNotes, id)
+      ? (model.confirmedNotes[id] ?? [])
+      : [];
+    const loaded = Option.getOrUndefined(AsyncResult.value(read))?.items ?? [];
+    if (!confirmed.length) return loaded;
+    const known = new Set(loaded.map((note) => note.id));
+    return [...confirmed.filter((note) => !known.has(note.id)), ...loaded];
   }
-
   return {
     Model,
+    queries,
+    refreshDetail,
+    refreshComments,
+    commentRows,
+    layer: Layer.mergeAll(detailLayer, commentLayer, post.layer),
+    snapshot: (row: Row, detail: Reads["detail"]) =>
+      comments?.snapshot && AsyncResult.isSuccess(detail)
+        ? comments.snapshot(row, detail.value)
+        : row,
     messageFields,
     Message: M,
-    subscriptions,
     init,
     update,
   };

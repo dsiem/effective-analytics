@@ -1,6 +1,7 @@
-import { Effect, Schema } from "effect";
-import { Command, type Update } from "foldkit";
-import { defineMessageUnion } from "foldkit/message";
+import { workflowCommand, type WorkflowCommand } from "../workflow-command.js";
+import { Layer, Effect, Schema } from "effect";
+import type { Transition as Change } from "../transition.js";
+import { UiSchema } from "@effect/ui";
 import { savedViewSchemas } from "@dsiem/workbench-core/contracts";
 import { findingEditor } from "./editor.js";
 
@@ -54,7 +55,7 @@ export function createFindingWrites<F, I, E, R = never>(
     Deleted: { generation, id: Row.fields.id },
     WriteFailed: { generation, error: options.error },
   };
-  const Message = defineMessageUnion(messageFields);
+  const Message = UiSchema.TaggedEnum(messageFields);
   type Model = typeof Model.Type;
   type Message = typeof Message.Type;
   type Panel = typeof Panel.Type;
@@ -64,12 +65,20 @@ export function createFindingWrites<F, I, E, R = never>(
     | { readonly _tag: "Pinned"; readonly pinned: boolean }
     | { readonly _tag: "Deleted"; readonly id: string }
     | { readonly _tag: "WriteFailed"; readonly action: Action["_tag"] };
-  type Transition = Update.ReturnWithOutMessage<Model, Message, Out, R>;
+  type Transition = Change<
+    Model,
+    Message,
+    WorkflowCommand<
+      "PrepareFindingDraft" | "CopyFindingDraft" | "WriteFinding"
+    >,
+    Out
+  >;
 
-  const prepare = Command.define("PrepareFindingDraft", {
-    args: { input: options.newFinding.input, generation },
-    messages: [Message.DraftPrepared, Message.WriteFailed],
-    execute: ({ input, generation }) =>
+  const prepare = workflowCommand(
+    "PrepareFindingDraft",
+    { input: options.newFinding.input, generation },
+    Schema.Union([Message.cases.DraftPrepared, Message.cases.WriteFailed]),
+    ({ input, generation }) =>
       options.newFinding.filters(input).pipe(
         Effect.match({
           onSuccess: (filters) =>
@@ -86,27 +95,29 @@ export function createFindingWrites<F, I, E, R = never>(
           onFailure: (error) => Message.WriteFailed({ generation, error }),
         }),
       ),
-  });
-  const copy = Command.define("CopyFindingDraft", {
-    args: { draft: editor.Draft, generation },
-    messages: [Message.DraftPrepared],
-    execute: ({ draft, generation }) =>
+  );
+  const copy = workflowCommand(
+    "CopyFindingDraft",
+    { draft: editor.Draft, generation },
+    Message.cases.DraftPrepared,
+    ({ draft, generation }) =>
       Effect.sync(() =>
         Message.DraftPrepared({
           generation,
           draft: { ...draft, id: crypto.randomUUID(), version: null },
         }),
       ),
-  });
-  const write = Command.define("WriteFinding", {
-    args: { action: Action, generation },
-    messages: [
-      Message.Saved,
-      Message.Pinned,
-      Message.Deleted,
-      Message.WriteFailed,
-    ],
-    execute: ({ action, generation }) => {
+  );
+  const write = workflowCommand(
+    "WriteFinding",
+    { action: Action, generation },
+    Schema.Union([
+      Message.cases.Saved,
+      Message.cases.Pinned,
+      Message.cases.Deleted,
+      Message.cases.WriteFailed,
+    ]),
+    ({ action, generation }) => {
       const denied = (error: E) => Message.WriteFailed({ generation, error });
       switch (action._tag) {
         case "Save":
@@ -138,7 +149,7 @@ export function createFindingWrites<F, I, E, R = never>(
         }
       }
     },
-  });
+  );
 
   const browse = (error: E | null = null): Panel => ({ _tag: "Browse", error });
   const init = (): Model => ({ generation: 0, panel: browse() });
@@ -148,7 +159,7 @@ export function createFindingWrites<F, I, E, R = never>(
     const nextGeneration = model.generation + 1;
     const run = (action: Action, next: Panel): Transition => ({
       model: { generation: nextGeneration, panel: next },
-      commands: [write({ action, generation: nextGeneration })],
+      commands: [write.make({ action, generation: nextGeneration })],
     });
     const settled = (next: Panel, outMessage: Out): Transition => ({
       model: { ...model, panel: next },
@@ -165,7 +176,10 @@ export function createFindingWrites<F, I, E, R = never>(
                 panel: { _tag: "Preparing" },
               },
               commands: [
-                prepare({ input: message.input, generation: nextGeneration }),
+                prepare.make({
+                  input: message.input,
+                  generation: nextGeneration,
+                }),
               ],
             }
           : { model };
@@ -180,7 +194,10 @@ export function createFindingWrites<F, I, E, R = never>(
                 panel: { ...panel, editor: { ...panel.editor, saving: true } },
               },
               commands: [
-                copy({ draft: panel.editor.draft, generation: nextGeneration }),
+                copy.make({
+                  draft: panel.editor.draft,
+                  generation: nextGeneration,
+                }),
               ],
             }
           : { model };
@@ -291,5 +308,12 @@ export function createFindingWrites<F, I, E, R = never>(
           : { model };
     }
   }
-  return { Model, Message, messageFields, init, update };
+  return {
+    layer: Layer.mergeAll(prepare.layer, copy.layer, write.layer),
+    Model,
+    Message,
+    messageFields,
+    init,
+    update,
+  };
 }

@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { Calendar } from "foldkit";
+import { Day } from "@dsiem/taxi-contracts/schema";
 export { number, compact } from "@dsiem/workbench-ui";
 export const money = (value: number, digits = 0) =>
   new Intl.NumberFormat("en-US", {
@@ -7,12 +7,7 @@ export const money = (value: number, digits = 0) =>
     currency: "USD",
     maximumFractionDigits: digits,
   }).format(value);
-// Calendar dates deliberately carry neither a time nor a timezone.
-export const calendarDay = Schema.decodeUnknownOption(
-  Calendar.CalendarDateFromIsoString,
-);
-export const isoDay = (date: Calendar.CalendarDate) =>
-  `${String(date.year).padStart(4, "0")}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`;
+export const calendarDay = Schema.decodeUnknownOption(Day);
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -23,7 +18,7 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", {
 const formatDay = (value: string | undefined) =>
   Option.match(calendarDay(value), {
     onNone: () => "",
-    onSome: (date) => dateFormatter.format(new Date(isoDay(date))),
+    onSome: (date) => dateFormatter.format(new Date(date)),
   });
 
 export const dateLabel = (filters: {

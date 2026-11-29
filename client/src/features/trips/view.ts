@@ -1,10 +1,9 @@
-import {
-  recordGrid,
-  recordViewportMount,
-} from "@dsiem/workbench-ui/record-explorer";
-import { Select } from "@foldkit/ui";
+import { AsyncResult } from "effect/reactivity";
+import { recordGrid } from "@dsiem/workbench-ui/record-explorer";
+import { UiSchema } from "@effect/ui";
+import { Html } from "@effect/ui/html";
+import { Menu, ScrollArea } from "@effect/ui-kit";
 import { Option, Schema } from "effect";
-import { defineView } from "foldkit/submodel";
 import type { TripSummary } from "@dsiem/taxi-contracts/trips";
 import { money, number } from "../../lib/format";
 import { icon } from "../../ui/icons";
@@ -16,9 +15,10 @@ import {
   card,
   loading,
 } from "../../ui/primitives";
-import { type Model, previewRows, Sort, SortMenu, tripWindow } from "./model";
-import type { H } from "./view-messages";
-import { Message as M } from "./view-messages";
+import { type Model, previewRows, Sort } from "./model";
+import { Message as M } from "./messages";
+
+type H = Html.H<typeof M.Type>;
 
 const sortLabels = {
   newest: "Latest pickup",
@@ -27,20 +27,17 @@ const sortLabels = {
 } satisfies Record<typeof Sort.Type, string>;
 const decodeSort = Schema.decodeUnknownSync(Sort);
 
-function tripCells(
-  h: H,
-  trip: TripSummary,
-  counts: Model["commentCounts"],
-  tabbable: boolean,
-) {
-  const count = Object.hasOwn(counts.data, trip.trip_id)
-    ? counts.data[trip.trip_id]
-    : undefined;
+function tripCells(h: H, trip: TripSummary, counts: Model["commentCounts"]) {
+  const loaded = Option.getOrUndefined(AsyncResult.value(counts.data));
+  const count =
+    loaded && Object.hasOwn(loaded, trip.trip_id)
+      ? loaded[trip.trip_id]
+      : undefined;
   const countLabel =
     count === undefined
-      ? counts.phase._tag === "Loading"
+      ? counts.data.waiting
         ? "Loading comment count"
-        : counts.phase._tag === "Failed"
+        : AsyncResult.isFailure(counts.data)
           ? "Comment count unavailable"
           : "View comments"
       : `${number(count)} ${count === 1 ? "comment" : "comments"}`;
@@ -51,150 +48,182 @@ function tripCells(
     `${trip.distance.toFixed(2)} mi`,
     `${trip.duration.toFixed(1)} min`,
     money(trip.fare, 2),
-    h.div(
-      [h.Class("trip-row-actions")],
-      [
-        button(h, {
-          label: h.span(
-            [h.Class("trip-comment-count")],
-            [
-              icon(h, "message-square"),
-              count === undefined ? "–" : number(count),
-            ],
+    h.div.class("trip-row-actions").children(
+      button(h, {
+        label: h.span
+          .class("trip-comment-count")
+          .children(
+            icon(h, "message-square"),
+            count === undefined ? "–" : number(count),
           ),
-          onClick: M.InspectComments({ trip }),
-          className: `trip-comments-button${count ? " has-comments" : ""}`,
-          attributes: [
-            h.Tabindex(tabbable ? 0 : -1),
-            h.Title(`${countLabel} · Open conversation`),
-            h.AriaLabel(
-              `${countLabel} for trip ${trip.pickup_at} from ${trip.pickup_zip} to ${trip.dropoff_zip}`,
-            ),
-          ],
-          variant: "ghost",
-        }),
-        button(h, {
-          label: icon(h, "chevron-right"),
-          onClick: M.InspectTrip({ trip }),
-          attributes: [
-            h.Tabindex(tabbable ? 0 : -1),
-            h.Title("View record details"),
-            h.AriaLabel(
-              `Details and comments for trip ${trip.pickup_at} from ${trip.pickup_zip} to ${trip.dropoff_zip}`,
-            ),
-          ],
-          className: "trip-details-button",
-          variant: "ghost",
-        }),
-      ],
+        onClick: M.InspectComments({ trip }),
+        className: `trip-comments-button${count ? " has-comments" : ""}`,
+        variant: "ghost",
+      })
+        .attr("tabindex", "0")
+        .attr("title", `${countLabel} · Open conversation`)
+        .attr(
+          "aria-label",
+          `${countLabel} for trip ${trip.pickup_at} from ${trip.pickup_zip} to ${trip.dropoff_zip}`,
+        ),
+      button(h, {
+        label: icon(h, "chevron-right"),
+        onClick: M.InspectTrip({ trip }),
+        className: "trip-details-button",
+        variant: "ghost",
+      })
+        .attr("tabindex", "0")
+        .attr("title", "View record details")
+        .attr(
+          "aria-label",
+          `Details and comments for trip ${trip.pickup_at} from ${trip.pickup_zip} to ${trip.dropoff_zip}`,
+        ),
     ),
   ];
 }
 
 function tripTable(h: H, model: Model, rows: readonly TripSummary[]) {
-  return recordGrid(h, rows, {
-    caption: "Matching trips",
-    headers: [
-      "Pickup time",
-      "Route · ZIP codes",
-      "Drop-off time",
-      "Distance",
-      "Duration",
-      "Fare",
-      "Comments",
-    ],
-    key: (trip) => `trip-${trip.trip_id}`,
-    cells: (trip, tabbable) =>
-      tripCells(h, trip, model.commentCounts, tabbable),
-    window: tripWindow(rows.length, model.viewport),
-    loading: model.preview._tag === "Loading",
-    region: [
-      h.Key(`records-${model.loadGeneration}`),
-      h.Role("region"),
-      h.AriaLabel("Scrollable trip records"),
-      h.Tabindex(0),
-      h.OnMount(
-        recordViewportMount(model.loadGeneration, ({ generation, viewport }) =>
-          M.TripsScrolled({ generation, viewport }),
-        ),
+  return ScrollArea(h, {
+    view: (area) =>
+      area.root(h.div).children(
+        recordGrid(h, rows, {
+          caption: "Matching trips",
+          headers: [
+            "Pickup time",
+            "Route · ZIP codes",
+            "Drop-off time",
+            "Distance",
+            "Duration",
+            "Fare",
+            "Comments",
+          ],
+          key: (trip) => `trip-${trip.trip_id}`,
+          cells: (trip) => tripCells(h, trip, model.commentCounts),
+          virtual: {
+            dataset: String(model.loadGeneration),
+            itemSize: 44,
+            onScroll: ({ first, last }) =>
+              M.TripsScrolled({
+                generation: model.loadGeneration,
+                visible: { first, last },
+              }),
+          },
+          loading: model.preview._tag === "Loading",
+          region: (div) =>
+            area.viewport(
+              div
+                .attr("role", "region")
+                .attr("aria-label", "Scrollable trip records"),
+            ),
+        }),
       ),
-    ],
   });
 }
 
-function sortControl(
-  h: H,
-  menu: Model["sortMenu"],
-  sort: typeof Sort.Type,
-  mobile: boolean,
-) {
-  if (mobile) {
-    return h.submodel({
-      slotId: "trip-sort-menu",
-      model: menu,
-      view: SortMenu.view,
-      toParentMessage: (message) => M.GotSortMenuMessage({ message }),
-      viewInputs: {
-        anchor: { placement: "bottom-end", gap: 8, padding: 8 },
-        ariaLabel: `Sort trips, currently ${sortLabels[sort]}`,
-        items: Sort.literals,
-        itemToSearchText: (option) => sortLabels[option],
-        buttonContent: icon(h, "arrow-down-up"),
-        buttonClassName: "btn btn-outline trip-sort-trigger",
-        itemsClassName: "action-menu",
-        backdropClassName: "action-menu-backdrop",
-        itemToConfig: (option) => ({
-          className: "action-menu-option",
-          content: h.div(
-            [h.Class("flex items-center gap-3 w-full")],
-            [
-              h.span([h.Class("flex-1")], [sortLabels[option]]),
-              ...(option === sort
-                ? [
-                    icon(h, "check"),
-                    h.span([h.Class("sr-only")], ["(selected)"]),
-                  ]
-                : []),
-            ],
-          ),
-        }),
+const MenuMessage = UiSchema.TaggedEnum({
+  Opened: {},
+  Closed: {},
+  Picked: { sort: Sort },
+});
+const MenuEvent = UiSchema.TaggedEnum({ Selected: { sort: Sort } });
+const SortControl = Html.component({
+  name: "TripSort",
+  restore: false,
+  props: Schema.Struct({ sort: Sort }),
+  model: Schema.Boolean,
+  message: MenuMessage,
+  events: MenuEvent,
+}).make({
+  init: () => false,
+  update: {
+    Opened: () => true,
+    Closed: () => false,
+    Picked: ($, { sort }) => $.set(false).emit(MenuEvent.Selected({ sort })),
+  },
+  view: (h, open) =>
+    Menu(h, {
+      props: {
+        open,
+        items: Sort.literals.map((value) => ({
+          value,
+          label: sortLabels[value],
+          checked: value === h.props.sort,
+        })),
+        align: "end",
+        sideOffset: 8,
       },
-    });
-  }
-
-  return Select.view(
-    {
-      id: "trip-sort",
-      value: sort,
-      onChange: (value) => M.SortTrips({ sort: decodeSort(value) }),
-      toView: ({ select, label }) =>
-        h.div(
-          [h.Class("sort-control")],
-          [
-            h.label([...label, h.Class("muted text-sm")], ["Sort by"]),
-            h.select(
-              [
-                ...select,
-                h.AriaLabel("Sort trips"),
-                h.Class("input sort-select"),
-              ],
-              Sort.literals.map((option) =>
-                h.option([h.Value(option)], [sortLabels[option]]),
+      onEmit: {
+        RequestedOpen: () => MenuMessage.Opened(),
+        RequestedClose: () => MenuMessage.Closed(),
+        Settled: () => undefined,
+        Highlighted: () => undefined,
+        RequestedQuery: () => undefined,
+        Picked: ({ value }) => MenuMessage.Picked({ sort: decodeSort(value) }),
+      },
+      view: (menu) =>
+        h.div.children(
+          menu
+            .trigger({
+              element: h.button
+                .class("btn btn-outline trip-sort-trigger")
+                .attr(
+                  "aria-label",
+                  `Sort trips, currently ${sortLabels[h.props.sort]}`,
+                ),
+            })
+            .children(icon(h, "arrow-down-up")),
+          menu.positioner(h.div).children(
+            menu.popup(h.div.class("action-menu")).children(
+              menu.radioGroup(h.div).children(
+                Sort.literals.map((value) =>
+                  menu
+                    .radioItem({
+                      closeOnClick: true,
+                      element: h.div.class("action-menu-option"),
+                      value,
+                    })
+                    .children(
+                      h.span.class("flex-1").children(sortLabels[value]),
+                      menu
+                        .radioItemIndicator({ element: h.span, value })
+                        ?.children(icon(h, "check")),
+                    ),
+                ),
               ),
             ),
-          ],
+          ),
         ),
-    },
-    h,
+    }),
+});
+function sortControl(h: H, sort: typeof Sort.Type, mobile: boolean) {
+  if (mobile)
+    return SortControl(h, {
+      props: { sort },
+      onEmit: {
+        Selected: ({ sort }) => M.SortTrips({ sort }),
+      },
+    });
+  return h.div.class("sort-control").children(
+    h.label.attr("for", "trip-sort").class("muted text-sm").children("Sort by"),
+    h.select
+      .id("trip-sort")
+      .value(sort)
+      .attr("aria-label", "Sort trips")
+      .class("input sort-select")
+      .on("change", ({ value }) => M.SortTrips({ sort: decodeSort(value) }))
+      .children(
+        Sort.literals.map((value) =>
+          h.option.attr("value", value).children(sortLabels[value]),
+        ),
+      ),
   );
 }
-
 function trips(
   h: H,
   model: Model,
   sort: typeof Sort.Type,
   mobile: boolean,
-): Child[] {
+): Child<typeof M.Type>[] {
   const { preview } = model;
   const rows = previewRows(preview);
   const count = number(rows.length);
@@ -208,90 +237,76 @@ function trips(
       : rows.length
         ? `${count} loaded`
         : null;
-  const counts = model.commentCounts.phase;
+  const counts = model.commentCounts.data;
   const previewFailed = preview._tag === "Failed";
-  const countError =
-    counts._tag === "Failed"
-      ? counts.error
-      : counts._tag === "Loading"
-        ? Option.getOrUndefined(counts.previousError)
-        : null;
+  const countError = Option.getOrUndefined(AsyncResult.error(counts));
 
   return [
     card(
       h,
       [
-        h.div(
-          [h.Class("panel-header trip-records-header border-b")],
-          [
-            h.div(
-              [h.Class("flex items-center gap-3")],
-              [
-                h.h2([], ["Matching trips"]),
+        h.div
+          .class("panel-header trip-records-header border-b")
+          .children(
+            h.div
+              .class("flex items-center gap-3")
+              .children(
+                h.h2.children("Matching trips"),
                 ...(label ? [badge(h, label)] : []),
-              ],
-            ),
-            sortControl(h, model.sortMenu, sort, mobile),
-          ],
-        ),
+              ),
+            sortControl(h, sort, mobile),
+          ),
         ...(rows.length
           ? [
-              h.div(
-                [h.Class("trip-grid-wrap")],
-                [
-                  h.p(
-                    [h.Class("trip-scroll-help")],
-                    ["Scroll horizontally to see all columns."],
-                  ),
+              h.div
+                .class("trip-grid-wrap")
+                .children(
+                  h.p
+                    .class("trip-scroll-help")
+                    .children("Scroll horizontally to see all columns."),
                   tripTable(h, model, rows),
-                ],
-              ),
+                ),
             ]
           : []),
         ...(previewFailed || countError
           ? [
-              h.div(
-                [
-                  h.Key("records-retry"),
-                  h.Class("flex items-start justify-between gap-3 px-4 py-3"),
-                ],
-                [
-                  h.div(
-                    [h.Class("min-w-0 space-y-2")],
-                    [
+              h.div
+                .key("records-retry")
+                .class("flex items-start justify-between gap-3 px-4 py-3")
+                .children(
+                  h.div
+                    .class("min-w-0 space-y-2")
+                    .children(
                       ...(previewFailed ? [alert(h, preview.error)] : []),
                       ...(countError ? [alert(h, countError)] : []),
-                    ],
-                  ),
+                    ),
                   button(h, {
                     label: "Try again",
                     onClick: previewFailed
-                      ? M.Reload()
+                      ? M.ReloadRecords()
                       : M.RetryCommentCounts(),
-                    busy: !previewFailed && counts._tag === "Loading",
+                    busy: !previewFailed && counts.waiting,
                     className: "shrink-0",
                   }),
-                ],
-              ),
+                ),
             ]
           : []),
         ...(preview._tag === "Loading"
           ? rows.length
             ? [
-                h.p(
-                  [h.Class("trip-refine"), h.Role("status")],
-                  ["Loading trip records…"],
-                ),
+                h.p
+                  .class("trip-refine")
+                  .attr("role", "status")
+                  .children("Loading trip records…"),
               ]
             : [loading(h)]
           : preview._tag === "Ready" && rows.length === 0
             ? [
-                h.p(
-                  [h.Class("p-14 muted text-center")],
-                  [
+                h.p
+                  .class("p-14 muted text-center")
+                  .children(
                     "No pickups here. Try another ZIP code or a wider date range.",
-                  ],
-                ),
+                  ),
               ]
             : []),
       ],
@@ -300,10 +315,8 @@ function trips(
   ];
 }
 
-export const tripsView = defineView<
-  Model,
-  typeof M.Type,
-  { sort: typeof Sort.Type; mobile: boolean }
->((model, { sort, mobile }, h) =>
-  h.div([h.Class("contents")], trips(h, model, sort, mobile)),
-);
+export const tripsView = (
+  h: H,
+  model: Model,
+  { sort, mobile }: { sort: typeof Sort.Type; mobile: boolean },
+) => h.div.class("contents").children(trips(h, model, sort, mobile));

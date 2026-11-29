@@ -6,8 +6,8 @@ import {
 } from "@dsiem/genie-client/report-assistant";
 import { createAssistant } from "@dsiem/workbench-ui/assistant";
 import { Effect, Schema } from "effect";
-import type { HtmlBuilder } from "foldkit/html";
-import { expect, given, role, scene } from "foldkit/scene";
+import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
+import { Locator, TestHost } from "@effect/ui/testing";
 
 test("a failed Genie answer read retries the accepted turn without submitting again", async () => {
   const requests: string[] = [];
@@ -49,52 +49,25 @@ test("a failed Genie answer read retries the accepted turn without submitting ag
           .pipe(Effect.mapError((error) => error.message)),
     },
   });
-  const { Message } = report;
-  const finish = async (step: ReturnType<typeof report.init>) => {
-    const [command, ...rest] = step.commands ?? [];
-    assert.ok(command);
-    assert.deepEqual(rest, []);
-    return report.update(step.model, await Effect.runPromise(command.effect));
-  };
-  const connected = await finish(report.init({ station: "North" }));
-  const accepted = await finish(
-    report.update(connected.model, Message.Submit()),
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(report, {
+        scope: { station: "North" },
+      });
+      const submit = HtmlLocator.role("button", { name: "Send to Genie" });
+      yield* play.click(submit);
+      yield* play.expect(submit).toBeDisabled();
+      const retry = HtmlLocator.role("button", { name: "Retry answer" });
+      yield* play.expect(retry).toExist();
+      canRead = true;
+      yield* play.click(retry);
+      yield* play.expect(retry).toBeAbsent();
+      yield* play.expect(Locator.text("More rain last week.")).toExist();
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );
-  assert.equal(requests.length, 1);
-  const firstRead = await finish(accepted);
-
-  const feature = {
-    ...report,
-    view: (
-      model: typeof report.Model.Type,
-      h: HtmlBuilder<typeof Message.Type>,
-    ) =>
-      h.section([], report.view(model, h, { onMessage: (message) => message })),
-  };
-  scene(
-    feature,
-    given(firstRead.model),
-    expect(role("button", { name: "Retry answer" })).toExist(),
-  );
-
-  assert.equal(
-    (report.update(firstRead.model, Message.Submit()).commands ?? []).length,
-    0,
-  );
-  canRead = true;
-  const retry = report.update(firstRead.model, Message.RetryAnswer());
-  assert.equal(
-    (report.update(retry.model, Message.RetryAnswer()).commands ?? []).length,
-    0,
-  );
-  const completed = await finish(retry);
   assert.deepEqual(requests, [
     "POST /api/2.0/genie/spaces/space/start-conversation",
     "GET /api/2.0/genie/spaces/space/conversations/accepted-conversation/messages/accepted-message",
     "GET /api/2.0/genie/spaces/space/conversations/accepted-conversation/messages/accepted-message",
-  ]);
-  assert.equal(completed.model._tag, "Ready");
-  assert.deepEqual(completed.model.turns[0]?.answer.text, [
-    "More rain last week.",
   ]);
 });

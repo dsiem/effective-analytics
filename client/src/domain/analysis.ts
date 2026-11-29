@@ -1,11 +1,10 @@
-import { Schema } from "effect";
-import type { HtmlBuilder } from "foldkit/html";
-import { GenieContext } from "@dsiem/taxi-contracts/genie";
+import type { Html } from "@effect/ui/html";
+import type { GenieContext } from "@dsiem/taxi-contracts/genie";
 import { icon } from "../ui/icons";
 import { button } from "../ui/primitives";
 
 export const ask = <Message>(
-  h: HtmlBuilder<Message>,
+  h: Html.H<Message>,
   onOpen: (context: GenieContext | null, question: string | null) => Message,
   label = "Ask Genie",
   context: GenieContext | null = null,
@@ -16,11 +15,6 @@ export const ask = <Message>(
     variant: "ghost",
     size: "icon",
     onClick: onOpen(context, question),
-    attributes: [h.AriaLabel(label), h.Attribute("title", label)],
-  });
-
-// A request to analyze displayed data; the application chooses its recipient.
-export const analysisRequest = {
-  context: Schema.NullOr(GenieContext),
-  question: Schema.NullOr(Schema.String),
-};
+  })
+    .attr("aria-label", label)
+    .attr("title", label);

@@ -19,7 +19,7 @@ export default defineConfig({
         "date-range.spec.ts",
         "explore-context.spec.ts",
         "filter-workflow.spec.ts",
-        "foldkit.spec.ts",
+        "workbench.spec.ts",
         "gps-map.spec.ts",
         "saved-views-conflicts.spec.ts",
         "saved-views-pagination.spec.ts",

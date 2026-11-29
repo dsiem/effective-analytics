@@ -34,12 +34,6 @@
   .trip-records .table-scroll tr:hover td:last-child {
     background: var(--surface-hover);
   }
-  .trip-records .table-scroll .record-spacer td {
-    padding: 0;
-    border: 0;
-    position: static;
-    box-shadow: none;
-  }
   .trip-row-actions,
   .trip-comment-count {
     display: flex;
@@ -85,10 +79,10 @@
     background: var(--surface-soft);
     border-bottom: 1px solid var(--border);
   }
-  .trip-grid-wrap:has([data-scrollable-columns]) .trip-scroll-help {
+  .trip-grid-wrap:has([data-has-overflow-x]) .trip-scroll-help {
     display: block;
   }
-  .trip-records .table-scroll[data-more-columns] {
+  .trip-records .table-scroll[data-overflow-x-end] {
     --trip-actions-shadow:
       -1px 0 var(--row-border), -0.375rem 0 0.5rem -0.25rem rgb(0 0 0 / 0.22);
   }
@@ -98,7 +92,7 @@
     }
     .trip-records
       .table-scroll
-      tr:not(.record-spacer)
+      tr:not([data-virtual-list-spacer])
       > :is(:first-child, :nth-child(3)) {
       white-space: normal;
       line-height: 1.35;
@@ -129,7 +123,10 @@
     .trip-records .table-scroll th:nth-child(6) {
       width: var(--fare-width);
     }
-    .trip-records .table-scroll tr:not(.record-spacer) > :nth-child(-n + 2) {
+    .trip-records
+      .table-scroll
+      tr:not([data-virtual-list-spacer])
+      > :nth-child(-n + 2) {
       white-space: normal;
       line-height: 1.35;
     }

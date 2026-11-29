@@ -1,14 +1,16 @@
 import { recordGrid } from "./record-grid.js";
-import type { Html, HtmlBuilder } from "foldkit/html";
+import type { View } from "@effect/ui";
+import type { Html } from "@effect/ui/html";
 
-export type H<Message> = HtmlBuilder<Message>;
-export type Child = Html | string;
+export type H<Message> = Html.H<Message>;
+export type Child<M = never> = View.Content<M> | string;
 
-export const card = <Message>(h: H<Message>, children: Child[], classes = "") =>
-  h.div(
-    [h.Class(`card ${classes}`), h.DataAttribute("slot", "card")],
-    children,
-  );
+export const card = <Message, C extends View.Children<Message>>(
+  h: H<Message>,
+  children: C,
+  classes = "",
+) =>
+  h.div.class(`card ${classes}`).attr("data-slot", "card").children(children);
 
 /** Presentation only: callers own the metric's meaning and formatting. */
 export const metric = <Message>(
@@ -17,21 +19,20 @@ export const metric = <Message>(
     readonly label: string;
     readonly value: string;
     readonly detail: string;
-    readonly icon?: Child;
+    readonly icon?: Child<Message>;
   },
 ) =>
   card(
     h,
     [
-      h.div(
-        [h.Class("metric-heading")],
-        [
-          h.h2([h.Class("metric-label")], [options.label]),
+      h.div
+        .class("metric-heading")
+        .children(
+          h.h2.class("metric-label").children(options.label),
           ...(options.icon ? [options.icon] : []),
-        ],
-      ),
-      h.p([h.Class("metric-value")], [options.value]),
-      h.p([h.Class("metric-detail")], [options.detail]),
+        ),
+      h.p.class("metric-value").children(options.value),
+      h.p.class("metric-detail").children(options.detail),
     ],
     "metric",
   );
@@ -41,52 +42,47 @@ export const panelHeader = <Message>(
   options: {
     readonly title: string;
     readonly description?: string;
-    readonly actions?: Child[];
+    readonly actions?: Child<Message>[];
   },
 ) =>
-  h.div(
-    [h.Class("panel-header")],
-    [
-      h.div(
-        [],
-        [
-          h.h2([], [options.title]),
-          ...(options.description
-            ? [h.p([h.Class("panel-description")], [options.description])]
-            : []),
-        ],
+  h.div
+    .class("panel-header")
+    .children(
+      h.div.children(
+        h.h2.children(options.title),
+        ...(options.description
+          ? [h.p.class("panel-description").children(options.description)]
+          : []),
       ),
       ...(options.actions?.length
-        ? [h.div([h.Class("panel-actions")], options.actions)]
+        ? [h.div.class("panel-actions").children(options.actions)]
         : []),
-    ],
-  );
+    );
 export const title = <Message>(
   h: H<Message>,
   text: string,
   description: string,
-  actions: Child[] = [],
+  actions: Child<Message>[] = [],
 ) =>
-  h.div(
-    [h.Class("page-title")],
-    [
-      h.div(
-        [],
-        [h.h1([], [text]), h.p([h.Class("page-description")], [description])],
+  h.div
+    .class("page-title")
+    .children(
+      h.div.children(
+        h.h1.children(text),
+        h.p.class("page-description").children(description),
       ),
       ...(actions.length
-        ? [h.div([h.Class("page-title-actions")], actions)]
+        ? [h.div.class("page-title-actions").children(actions)]
         : []),
-    ],
-  );
+    );
 export const table = <Message>(
   h: H<Message>,
   options: {
     readonly caption: string;
-    readonly headers: ReadonlyArray<Child>;
+    readonly headers: ReadonlyArray<Child<Message>>;
     readonly rows: ReadonlyArray<{
       readonly key: string;
-      readonly cells: ReadonlyArray<Child>;
+      readonly cells: ReadonlyArray<Child<Message>>;
     }>;
   },
 ) =>

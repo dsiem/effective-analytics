@@ -115,11 +115,8 @@ test("calendars open within the dataset and disable out-of-range dates before se
     exact: true,
   });
   await expect(
-    calendar.getByRole("button", {
-      name: "Switch to month picker",
-      exact: true,
-    }),
-  ).toHaveText("January 2016");
+    calendar.getByLabel("Calendar month", { exact: true }),
+  ).toHaveValue("2016-01");
   const after = await trigger.boundingBox();
   assert(after, "Start-date trigger has no layout after opening the calendar");
   const inputAfter = await start.boundingBox();
@@ -143,10 +140,10 @@ test("calendars open within the dataset and disable out-of-range dates before se
     bounds.y + bounds.height / 2,
   );
   await expect(start).toHaveValue("");
-  await expect(calendar).toBeVisible();
+  await expect(calendar.getByRole("grid")).toBeVisible();
   await calendar.getByRole("button", { name: /January 3, 2016/ }).click();
   await expect(start).toHaveValue("2016-01-03");
-  await expect(calendar).not.toBeVisible();
+  await expect(calendar).toHaveCount(0);
   await page
     .getByRole("button", { name: "Choose end date", exact: true })
     .click();
@@ -155,11 +152,8 @@ test("calendars open within the dataset and disable out-of-range dates before se
     exact: true,
   });
   await expect(
-    endCalendar.getByRole("button", {
-      name: "Switch to month picker",
-      exact: true,
-    }),
-  ).toHaveText("February 2016");
+    endCalendar.getByLabel("Calendar month", { exact: true }),
+  ).toHaveValue("2016-02");
   await expect(
     endCalendar.getByRole("button", { name: /February 26, 2016/ }),
   ).toBeDisabled();
@@ -188,7 +182,7 @@ test("each endpoint constrains the other and the calendar can clear a date", asy
   await expect(
     page.getByLabel("Pickup start date", { exact: true }),
   ).toHaveValue("");
-  await expect(startCalendar).not.toBeVisible();
+  await expect(startCalendar).toHaveCount(0);
   await page
     .getByLabel("Pickup start date", { exact: true })
     .fill("2016-01-10");
@@ -218,13 +212,15 @@ test("calendar keyboard navigation cannot cross the earliest allowed date", asyn
     name: "Choose start date",
     exact: true,
   });
-  await expect(calendar.getByRole("grid")).toBeFocused();
+  await expect(
+    calendar.getByRole("button", { name: /January 3, 2016/ }),
+  ).toBeFocused();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Enter");
   await expect(
     page.getByLabel("Pickup start date", { exact: true }),
   ).toHaveValue("2016-01-03");
-  await expect(calendar).not.toBeVisible();
+  await expect(calendar).toHaveCount(0);
 });
 
 test("reopening after typed edits shows a valid date without silently selecting it", async ({
@@ -243,32 +239,27 @@ test("reopening after typed edits shows a valid date without silently selecting 
     exact: true,
   });
   await expect(
-    calendar.getByRole("button", {
-      name: "Switch to month picker",
-      exact: true,
-    }),
-  ).toHaveText("January 2016");
+    calendar.getByLabel("Calendar month", { exact: true }),
+  ).toHaveValue("2016-01");
   await expect(
     calendar.getByRole("button", { name: /January 21, 2016/ }),
   ).toBeDisabled();
   await expect(start).toHaveValue("2026-11-15");
   await page.keyboard.press("Escape");
-  await expect(calendar).not.toBeVisible();
+  await expect(calendar).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Choose start date", exact: true }),
+  ).toBeFocused();
   await start.fill("");
   await page
     .getByRole("button", { name: "Choose start date", exact: true })
     .click();
   await expect(
-    calendar.getByRole("button", {
-      name: "Switch to month picker",
-      exact: true,
-    }),
-  ).toHaveText("January 2016");
-  await expect(calendar.getByRole("grid")).toBeFocused();
-  await expect(calendar.getByRole("grid")).toHaveAttribute(
-    "aria-activedescendant",
-    /2016-1-3$/,
-  );
+    calendar.getByLabel("Calendar month", { exact: true }),
+  ).toHaveValue("2016-01");
+  await expect(
+    calendar.getByRole("button", { name: /January 3, 2016/ }),
+  ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(start).toHaveValue("2016-01-03");
 });

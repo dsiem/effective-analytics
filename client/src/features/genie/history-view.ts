@@ -7,7 +7,10 @@ import { icon } from "../../ui/icons";
 import { alert, button, type Child, table } from "../../ui/primitives";
 import { markdown } from "./markdown-view";
 import { type Model, stoppableOperation, type Turn } from "./model";
-import { type H, Message as M } from "./view-messages";
+import type { Html } from "@effect/ui/html";
+import type { Action } from "./messages";
+type H = Html.H<Action>;
+import { Message as M } from "./messages";
 
 const csvUrl = HttpApiClient.urlBuilder(AppApi).genie.downloadCsv;
 
@@ -37,7 +40,7 @@ const questions = {
     "Show total trips and fare revenue by month.",
   ],
 };
-function answer(h: H, clipboard: string, reply: GenieReply): Child[] {
+function answer(h: H, clipboard: string, reply: GenieReply): Child<Action>[] {
   const { warning } = reply;
   const showMarkdown =
     warning === undefined ||
@@ -46,153 +49,121 @@ function answer(h: H, clipboard: string, reply: GenieReply): Child[] {
   return [
     ...(showMarkdown
       ? [
-          h.div(
-            [h.Class("markdown")],
-            markdown(h, Lexer.lex(reply.text || "Query results")),
-          ),
+          h.div
+            .class("markdown")
+            .children(markdown(h, Lexer.lex(reply.text || "Query results"))),
         ]
       : []),
     ...(warning === undefined
       ? []
       : [
-          h.p(
-            [h.Class("muted text-sm"), h.Role("status")],
-            [
+          h.p
+            .class("muted text-sm")
+            .attr("role", "status")
+            .children(
               warning.count === 1
                 ? "Genie returned an attachment this app can’t display."
                 : `Genie returned ${warning.count} attachments this app can’t display.`,
-            ],
-          ),
+            ),
         ]),
     ...reply.queries.map((result) =>
-      h.div(
-        [h.Class("query-result")],
-        [
-          h.p(
-            [
-              h.Class(
-                "text-xs font-medium px-3 py-2 border-b bg-(--surface-soft)",
-              ),
-            ],
-            [result.description],
-          ),
-          h.div(
-            [h.Class("max-h-72 overflow-auto")],
-            [
-              table(h, {
-                caption: result.description || "Genie query result",
-                headers: result.columns,
-                rows: result.rows.map((row, index) => ({
-                  key: String(index),
-                  cells: row.map((cell) => cell ?? "—"),
-                })),
-              }),
-            ],
-          ),
-          ...(result.truncated
-            ? [
-                h.p(
-                  [h.Class("border-t px-3 py-2 text-xs muted")],
-                  ["Showing a bounded preview of the query result."],
+      h.div.class("query-result").children(
+        h.p
+          .class("text-xs font-medium px-3 py-2 border-b bg-(--surface-soft)")
+          .children(result.description),
+        h.div.class("max-h-72 overflow-auto").children(
+          table(h, {
+            caption: result.description || "Genie query result",
+            headers: result.columns,
+            rows: result.rows.map((row, index) => ({
+              key: String(index),
+              cells: row.map((cell) => cell ?? "—"),
+            })),
+          }),
+        ),
+        ...(result.truncated
+          ? [
+              h.p
+                .class("border-t px-3 py-2 text-xs muted")
+                .children("Showing a bounded preview of the query result."),
+            ]
+          : []),
+        ...(reply.mode !== "agent" && result.attachmentId
+          ? [
+              h.form
+                .class("border-t p-3")
+                .attr("method", "post")
+                .attr(
+                  "action",
+                  csvUrl({
+                    params: {
+                      conversationId: reply.conversationId,
+                      messageId: reply.messageId,
+                      attachmentId: result.attachmentId,
+                    },
+                  }),
+                )
+                .attr("target", "_blank")
+                .attr("rel", "noopener")
+                .children(
+                  ...(reply.grant
+                    ? [
+                        h.input
+                          .attr("type", "hidden")
+                          .attr("name", "grant")
+                          .value(reply.grant),
+                      ]
+                    : []),
+                  button(h, {
+                    label: "Download full CSV",
+                    type: "submit",
+                    size: "small",
+                  }),
+                  h.p
+                    .class("muted mt-1 text-xs")
+                    .children("Reruns the query with the latest data."),
                 ),
-              ]
-            : []),
-          ...(reply.mode !== "agent" && result.attachmentId
-            ? [
-                h.form(
-                  [
-                    h.Class("border-t p-3"),
-                    h.Method("post"),
-                    h.Action(
-                      csvUrl({
-                        params: {
-                          conversationId: reply.conversationId,
-                          messageId: reply.messageId,
-                          attachmentId: result.attachmentId,
-                        },
-                      }),
-                    ),
-                    h.Target("_blank"),
-                    h.Rel("noopener"),
-                  ],
-                  [
-                    ...(reply.grant
-                      ? [
-                          h.input([
-                            h.Type("hidden"),
-                            h.Name("grant"),
-                            h.Value(reply.grant),
-                          ]),
-                        ]
-                      : []),
-                    button(h, {
-                      label: "Download full CSV",
-                      type: "submit",
-                      size: "small",
-                    }),
-                    h.p(
-                      [h.Class("muted mt-1 text-xs")],
-                      ["Reruns the query with the latest data."],
-                    ),
-                  ],
-                ),
-              ]
-            : []),
-          h.details(
-            [h.Class("border-t p-3")],
-            [
-              h.summary(
-                [h.Class("text-xs font-medium cursor-pointer")],
-                ["View generated SQL"],
-              ),
-              h.pre(
-                [
-                  h.Class(
-                    "mt-3 whitespace-pre-wrap break-all text-xs leading-5 muted",
-                  ),
-                ],
-                [result.sql],
-              ),
-              button(h, {
-                label: clipboard === "Copied" ? "Copied" : "Copy SQL",
-                onClick: M.CopySql({ sql: result.sql }),
-                className: " mt-2",
-                variant: "ghost",
-              }),
-              ...(clipboard && clipboard !== "Copied"
-                ? [alert(h, clipboard)]
-                : []),
-            ],
-          ),
-        ],
+            ]
+          : []),
+        h.details.class("border-t p-3").children(
+          h.summary
+            .class("text-xs font-medium cursor-pointer")
+            .children("View generated SQL"),
+          h.pre
+            .class("mt-3 whitespace-pre-wrap break-all text-xs leading-5 muted")
+            .children(result.sql),
+          button(h, {
+            label: clipboard === "Copied" ? "Copied" : "Copy SQL",
+            onClick: M.CopySql({ sql: result.sql }),
+            className: " mt-2",
+            variant: "ghost",
+          }),
+          ...(clipboard && clipboard !== "Copied" ? [alert(h, clipboard)] : []),
+        ),
       ),
     ),
   ];
 }
 
 function suggestions(h: H, page: GenieContext["page"]) {
-  return h.div(
-    [h.Class("genie-welcome")],
-    [
-      h.h3([h.Class("text-lg font-semibold")], ["What caught your eye?"]),
-      h.p(
-        [h.Class("muted text-sm leading-6 mt-2 mb-5")],
-        ["Explain what you’re seeing or ask Genie to run another analysis."],
+  return h.div.class("genie-welcome").children(
+    h.h3.class("text-lg font-semibold").children("What caught your eye?"),
+    h.p
+      .class("muted text-sm leading-6 mt-2 mb-5")
+      .children(
+        "Explain what you’re seeing or ask Genie to run another analysis.",
       ),
-      h.div(
-        [h.Class("space-y-2 mb-5")],
-        questions[page].map((question) =>
-          button(h, {
-            label: h.span(
-              [h.Class("flex w-full items-center justify-between gap-3")],
-              [h.span([], [question]), icon(h, "arrow-up-right")],
-            ),
-            onClick: M.SendQuestion({ question }),
-            className: " suggestion",
-          }),
-        ),
+    h.div.class("space-y-2 mb-5").children(
+      questions[page].map((question) =>
+        button(h, {
+          label: h.span
+            .class("flex w-full items-center justify-between gap-3")
+            .children(h.span.children(question), icon(h, "arrow-up-right")),
+          onClick: M.SendQuestion({ question }),
+          className: " suggestion",
+        }),
       ),
-    ],
+    ),
   );
 }
 
@@ -201,7 +172,7 @@ function response(
   turn: Turn,
   clipboard: string,
   working: boolean,
-): Child[] {
+): Child<Action>[] {
   switch (turn.state) {
     case "complete":
       return answer(h, clipboard, turn.reply);
@@ -249,28 +220,28 @@ function response(
         "preparing-report": "Preparing the report…",
       };
       return [
-        h.p(
-          [h.Class("muted text-sm py-2"), h.Role("status")],
-          [turn.phase ? progress[turn.phase] : "Processing query…"],
-        ),
+        h.p
+          .class("muted text-sm py-2")
+          .attr("role", "status")
+          .children(turn.phase ? progress[turn.phase] : "Processing query…"),
       ];
     }
     case "cancelled":
       return [
-        h.p([h.Class("muted text-sm py-2")], ["Agent response stopped."]),
+        h.p.class("muted text-sm py-2").children("Agent response stopped."),
       ];
     case "stopping":
       return [
-        h.p([h.Class("muted text-sm py-2")], ["Stopping Agent response…"]),
+        h.p.class("muted text-sm py-2").children("Stopping Agent response…"),
       ];
     case "retrieving":
       if (turn.operation.mode === "agent")
         return [
-          h.p([h.Class("muted text-sm py-2")], ["Loading Agent report…"]),
+          h.p.class("muted text-sm py-2").children("Loading Agent report…"),
         ];
-      return [h.p([h.Class("muted text-sm py-2")], ["Processing query…"])];
+      return [h.p.class("muted text-sm py-2").children("Processing query…")];
     case "submitting":
-      return [h.p([h.Class("muted text-sm py-2")], ["Processing query…"])];
+      return [h.p.class("muted text-sm py-2").children("Processing query…")];
   }
 }
 
@@ -280,45 +251,38 @@ function conversationTurn(
   clipboard: string,
   working: boolean,
 ) {
-  return h.div(
-    [h.Key(turn.id)],
-    [
-      h.div(
-        [h.Class("question-bubble")],
-        [
-          h.p([], [turn.question]),
-          ...(turn.context && turn.filters
-            ? [
-                h.details(
-                  [h.Class("text-xs muted mt-2")],
-                  [
-                    h.summary(
-                      [h.Class("cursor-pointer")],
-                      [`${turn.context.title} · View context`],
-                    ),
-                    h.div([h.Class("mt-2")], [filterSummary(h, turn.filters)]),
-                  ],
+  return h.div.key(turn.id).children(
+    h.div
+      .class("question-bubble")
+      .children(
+        h.p.children(turn.question),
+        ...(turn.context && turn.filters
+          ? [
+              h.details
+                .class("text-xs muted mt-2")
+                .children(
+                  h.summary
+                    .class("cursor-pointer")
+                    .children(`${turn.context.title} · View context`),
+                  h.div.class("mt-2").children(filterSummary(h, turn.filters)),
                 ),
-              ]
-            : []),
-        ],
+            ]
+          : []),
       ),
-      h.p(
-        [h.Class("text-xs font-semibold mb-2 flex items-center gap-2")],
-        [icon(h, "sparkles"), "Genie"],
-      ),
-      ...response(h, turn, clipboard, working),
-      ...(stoppableOperation(turn)
-        ? [
-            button(h, {
-              label: "Stop",
-              onClick: M.StopTurn({ id: turn.id }),
-              variant: "ghost",
-              className: " mt-2",
-            }),
-          ]
-        : []),
-    ],
+    h.p
+      .class("text-xs font-semibold mb-2 flex items-center gap-2")
+      .children(icon(h, "sparkles"), "Genie"),
+    ...response(h, turn, clipboard, working),
+    ...(stoppableOperation(turn)
+      ? [
+          button(h, {
+            label: "Stop",
+            onClick: M.StopTurn({ id: turn.id }),
+            variant: "ghost",
+            className: " mt-2",
+          }),
+        ]
+      : []),
   );
 }
 
@@ -329,17 +293,16 @@ export function history(
   enabled: boolean,
   working: boolean,
 ) {
-  return h.div(
-    [h.Class("genie-messages")],
-    [
-      ...(model.persistenceError ? [alert(h, model.persistenceError)] : []),
-      ...(!model.turns.length && enabled ? [suggestions(h, page)] : []),
-      h.div(
-        [h.AriaLive("polite"), h.Class("space-y-6")],
+  return h.div.class("genie-messages").children(
+    ...(model.persistenceError ? [alert(h, model.persistenceError)] : []),
+    ...(!model.turns.length && enabled ? [suggestions(h, page)] : []),
+    h.div
+      .attr("aria-live", "polite")
+      .class("space-y-6")
+      .children(
         model.turns.map((turn) =>
           conversationTurn(h, turn, model.clipboard, working),
         ),
       ),
-    ],
   );
 }

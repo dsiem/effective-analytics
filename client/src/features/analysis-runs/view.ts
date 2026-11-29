@@ -1,9 +1,10 @@
 import { AccessDenied } from "../../lib/request-state";
-import { Tooltip } from "@foldkit/ui";
-import { Option } from "effect";
-import { AsyncData } from "foldkit";
-import { defineView } from "foldkit/submodel";
-import type { ChildAttribute } from "foldkit/html";
+import { DialogTrigger, Tooltip } from "@effect/ui-kit";
+import { Html } from "@effect/ui/html";
+import { UiSchema } from "@effect/ui";
+import { analysisHeadingRef } from "../../app/focus";
+import { Option, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
 import type {
   AnalysisInput,
   JobRunState,
@@ -11,67 +12,119 @@ import type {
   RouteReliabilityReport,
   RouteReliabilityRow,
 } from "@dsiem/taxi-contracts/analysis-runs";
-import { historyHref, runHref } from "../../app/route";
+import type { Filters } from "@dsiem/taxi-contracts/filters";
+import { AppRoute } from "../../app/route";
 import { number } from "../../lib/format";
 import { icon } from "../../ui/icons";
-import {
-  alert,
-  button,
-  card,
-  type H as Builder,
-  panelHeader,
-  table,
-} from "../../ui/primitives";
+import { alert, button, card, panelHeader, table } from "../../ui/primitives";
 import { analysisForm } from "./form-view";
-import { Message as M, type Message } from "./messages";
-import type { Model, SelectedRun } from "./model";
+import { Message as M } from "./messages";
+import type { Model } from "./model";
+import { visibleRun } from "./queries";
+import type { Notice } from "../../lib/request-state";
+import type {
+  AnalysisRun,
+  JobRunId,
+} from "@dsiem/taxi-contracts/analysis-runs";
 
-type H = Builder<Message>;
-type ViewInputs = { readonly query: string };
+type H = Html.H<typeof M.Type>;
 
+type History = AsyncResult.AsyncResult<readonly JobRunSummary[], Notice>;
+type SelectedRun = {
+  readonly id: typeof JobRunId.Type;
+  readonly detail: AsyncResult.AsyncResult<typeof AnalysisRun.Type, Notice>;
+  readonly report: AsyncResult.AsyncResult<
+    typeof RouteReliabilityReport.Type,
+    Notice
+  >;
+};
+type ViewInputs = {
+  readonly filters: Filters;
+  readonly metadata:
+    | typeof import("@dsiem/taxi-contracts/dataset").DatasetMetadata.Type
+    | null;
+};
+
+const ReuseMessage = UiSchema.TaggedEnum({
+  Opened: {},
+  Closed: {},
+  Clicked: {},
+});
+const ReuseEvent = UiSchema.TaggedEnum({ RequestedReuse: {} });
+const ReuseInputs = Html.component({
+  name: "ReuseAnalysisInputs",
+  restore: false,
+  props: Schema.Struct({
+    disabled: Schema.Boolean,
+    succeeded: Schema.Boolean,
+    formOpen: Schema.Boolean,
+  }),
+  model: Schema.Boolean,
+  message: ReuseMessage,
+  events: ReuseEvent,
+}).make({
+  init: () => false,
+  update: {
+    Opened: () => true,
+    Closed: () => false,
+    Clicked: ($) => $.emit(ReuseEvent.RequestedReuse()),
+  },
+  view: (h, open) => {
+    const trigger = DialogTrigger(h, {
+      element: button(h, {
+        label: "Reuse these inputs",
+        onClick: ReuseMessage.Clicked(),
+
+        disabled: h.props.disabled,
+        size: "small",
+      }),
+      props: { open: h.props.formOpen, popupId: "analysis-run-form" },
+    });
+    return !h.props.succeeded
+      ? trigger
+      : Tooltip(h, {
+          props: {
+            open,
+            disabled: h.props.disabled,
+            describesTrigger: true,
+            side: "top",
+            sideOffset: 8,
+          },
+          onEmit: {
+            RequestedOpen: () => ReuseMessage.Opened(),
+            RequestedClose: () => ReuseMessage.Closed(),
+          },
+          view: (tooltip) =>
+            h.div.children(
+              tooltip.trigger(trigger),
+              tooltip
+                .positioner(h.div.class("tooltip-positioner"))
+                .children(
+                  tooltip
+                    .popup(h.div.class("tooltip-panel"))
+                    .children("Same question, different week?"),
+                ),
+            ),
+        });
+  },
+});
 function reuseInputs(
   h: H,
   model: Model,
   input: AnalysisInput,
   succeeded: boolean,
 ) {
-  const disabled = model.submission._tag === "Submitting";
-  const trigger = (attributes: ReadonlyArray<ChildAttribute> = []) =>
-    button(h, {
-      label: "Reuse these inputs",
-      onClick: M.ReuseAnalysisInputs({ input }),
-      disabled,
-      size: "small",
-      attributes,
-    });
-  if (!succeeded) return trigger();
-  return h.submodel({
-    slotId: "reuse-tooltip",
-    view: Tooltip.view,
-    model: model.reuseTooltip,
-    toParentMessage: (message) => M.GotReuseTooltipMessage({ message }),
-    viewInputs: {
-      anchor: { placement: "top", gap: 8 },
-      isDisabled: disabled,
-      toView: ({ trigger: attributes, panel, isVisible }) =>
-        h.div(
-          [],
-          [
-            trigger(attributes),
-            ...(isVisible
-              ? [
-                  h.div(
-                    [...panel, h.Class("tooltip-panel")],
-                    ["Same question, different week?"],
-                  ),
-                ]
-              : []),
-          ],
-        ),
+  return ReuseInputs(h, {
+    props: {
+      disabled: model.submission._tag === "Submitting",
+      succeeded,
+      formOpen: model.formTrigger === "reuse",
+    },
+    onEmit: {
+      RequestedReuse: () => M.ReuseAnalysisInputs({ input }),
     },
   });
 }
-
 const states = {
   queued: "Queued",
   running: "Running",
@@ -98,10 +151,10 @@ const change = new Intl.NumberFormat("en-US", {
 });
 
 const status = (h: H, state: JobRunState) =>
-  h.span(
-    [h.Class("analysis-status"), h.DataAttribute("state", state)],
-    [states[state]],
-  );
+  h.span
+    .class("analysis-status")
+    .attr("data-" + "state", state)
+    .children(states[state]);
 
 const startedBy = (name: string | null) =>
   name ? `Started by ${name}` : "Requester unavailable";
@@ -114,56 +167,62 @@ const duration = (start: number, end: number) => {
 };
 
 const pageHeading = (h: H, text: string) =>
-  h.h1([h.Id("analysis-heading"), h.Tabindex(-1)], [text]);
+  h.h1
+    .ref(analysisHeadingRef)
+    .id("analysis-heading")
+    .attr("tabindex", "-1")
+    .children(text);
 
 const newRun = (h: H, model: Model) =>
-  button(h, {
-    label: h.span(
-      [h.Class("inline-flex items-center gap-2")],
-      [icon(h, "plus"), "New run"],
-    ),
-    variant: "primary",
-    onClick: M.OpenAnalysisForm(),
-    disabled: model.submission._tag === "Submitting",
+  DialogTrigger(h, {
+    element: button(h, {
+      label: h.span
+        .class("inline-flex items-center gap-2")
+        .children(icon(h, "plus"), "New run"),
+      variant: "primary",
+      onClick: M.OpenAnalysisForm(),
+      disabled: model.submission._tag === "Submitting",
+    }),
+    props: { open: model.formTrigger === "new", popupId: "analysis-run-form" },
   });
 
-function historyRow(h: H, run: JobRunSummary, query: string) {
-  return h.li(
-    [h.Key(String(run.id))],
-    [
-      h.a(
-        [h.Href(runHref(run.id, query)), h.Class("analysis-history-link")],
-        [
-          h.span([h.Class("analysis-run-id")], [`Run #${run.id}`]),
-          status(h, run.state),
-          h.span(
-            [h.Class("analysis-start-time")],
-            [
-              run.startedAt === null
-                ? "Start time unavailable"
-                : dateTime.format(run.startedAt),
-            ],
+function historyRow(h: H, run: JobRunSummary, filters: Filters) {
+  return h.li.key(String(run.id)).children(
+    h.a
+      .attr(
+        "href",
+        AppRoute.print(
+          AppRoute.AnalysisRuns({ search: { ...filters, run: run.id } }),
+        ),
+      )
+      .class("analysis-history-link")
+      .children(
+        h.span.class("analysis-run-id").children(`Run #${run.id}`),
+        status(h, run.state),
+        h.span
+          .class("analysis-start-time")
+          .children(
+            run.startedAt === null
+              ? "Start time unavailable"
+              : dateTime.format(run.startedAt),
           ),
-          h.span(
-            [h.Class("analysis-requester")],
-            [
-              ...(run.requestedBy
-                ? [h.span([h.Class("@min-[40rem]:sr-only")], ["Started by "])]
-                : []),
-              run.requestedBy ?? "Requester unavailable",
-            ],
+        h.span
+          .class("analysis-requester")
+          .children(
+            ...(run.requestedBy
+              ? [h.span.class("@min-[40rem]:sr-only").children("Started by ")]
+              : []),
+            run.requestedBy ?? "Requester unavailable",
           ),
-          icon(h, "chevron-right"),
-        ],
+        icon(h, "chevron-right"),
       ),
-    ],
   );
 }
 
-function recentRuns(h: H, model: Model, query: string) {
-  const data = Option.getOrUndefined(AsyncData.getData(model.recent));
-  const error = Option.getOrUndefined(AsyncData.getError(model.recent));
-  const loading = AsyncData.isPending(model.recent);
+function recentRuns(h: H, recent: History, filters: Filters) {
+  const data = Option.getOrUndefined(AsyncResult.value(recent));
+  const error = Option.getOrUndefined(AsyncResult.error(recent));
+  const loading = AsyncResult.isWaiting(recent);
   return card(h, [
     panelHeader(h, {
       title: "Recent runs",
@@ -178,96 +237,81 @@ function recentRuns(h: H, model: Model, query: string) {
       ],
     }),
     ...(error
-      ? [h.div([h.Class("analysis-panel-body")], [alert(h, error)])]
+      ? [h.div.class("analysis-panel-body").children(alert(h, error))]
       : []),
     ...(data?.length
       ? [
-          h.div(
-            [h.Class("analysis-history-head"), h.AriaHidden(true)],
-            ["Run", "Status", "Started", "Started by"].map((label) =>
-              h.span([], [label]),
+          h.div
+            .class("analysis-history-head")
+            .attr("aria-hidden", "true")
+            .children(
+              ["Run", "Status", "Started", "Started by"].map((label) =>
+                h.span.children(label),
+              ),
             ),
-          ),
-          h.ul(
-            [h.Class("analysis-history")],
-            data.map((run) => historyRow(h, run, query)),
-          ),
+          h.ul
+            .class("analysis-history")
+            .children(data.map((run) => historyRow(h, run, filters))),
         ]
       : error
         ? []
         : [
-            h.p(
-              [h.Class("empty-state"), h.Role("status")],
-              [
+            h.p
+              .class("empty-state")
+              .attr("role", "status")
+              .children(
                 loading
                   ? "Loading recent runs…"
                   : "No runs yet. Start a new run to compare two weeks.",
-              ],
-            ),
+              ),
           ]),
   ]);
 }
 
 function reportTable(h: H, report: typeof RouteReliabilityReport.Type) {
   if (!report.rows.length) {
-    return h.p(
-      [h.Class("analysis-panel-body muted text-sm")],
-      ["No routes met the minimum trip count in both weeks."],
-    );
+    return h.p
+      .class("analysis-panel-body muted text-sm")
+      .children("No routes met the minimum trip count in both weeks.");
   }
   const metric = (minutes: number, trips: number) =>
-    h.div(
-      [],
-      [
-        h.span(
-          [h.Class("font-semibold tabular-nums")],
-          [`${minutes.toFixed(1)} min`],
-        ),
-        h.span([h.Class("analysis-detail")], [`${number(trips)} trips`]),
-      ],
+    h.div.children(
+      h.span
+        .class("font-semibold tabular-nums")
+        .children(`${minutes.toFixed(1)} min`),
+      h.span.class("analysis-detail").children(`${number(trips)} trips`),
     );
-  return h.div(
-    [h.Class("analysis-report-table")],
-    [
-      table(h, {
-        caption:
-          "Route reliability by pickup ZIP, drop-off ZIP, and pickup time",
-        headers: [
-          "Pickup → Drop-off",
-          "Baseline p90",
-          "Comparison p90",
-          "Change",
-        ],
-        rows: report.rows.map((row) => {
-          const delta = row.comparisonP90Minutes - row.baselineP90Minutes;
-          return {
-            key: `${row.pickupZip}-${row.dropoffZip}-${row.timeBand}`,
-            cells: [
-              h.div(
-                [],
-                [
-                  h.span(
-                    [h.Class("font-semibold")],
-                    [`${row.pickupZip} → ${row.dropoffZip}`],
-                  ),
-                  h.span([h.Class("analysis-detail")], [bands[row.timeBand]]),
-                ],
-              ),
-              metric(row.baselineP90Minutes, row.baselineCount),
-              metric(row.comparisonP90Minutes, row.comparisonCount),
-              h.span(
-                [
-                  h.Class(
-                    `font-semibold tabular-nums ${delta > 0 ? "error-text" : ""}`,
-                  ),
-                ],
-                [`${change.format(delta)} min`],
-              ),
-            ],
-          };
-        }),
+  return h.div.class("analysis-report-table").children(
+    table(h, {
+      caption: "Route reliability by pickup ZIP, drop-off ZIP, and pickup time",
+      headers: [
+        "Pickup → Drop-off",
+        "Baseline p90",
+        "Comparison p90",
+        "Change",
+      ],
+      rows: report.rows.map((row) => {
+        const delta = row.comparisonP90Minutes - row.baselineP90Minutes;
+        return {
+          key: `${row.pickupZip}-${row.dropoffZip}-${row.timeBand}`,
+          cells: [
+            h.div.children(
+              h.span
+                .class("font-semibold")
+                .children(`${row.pickupZip} → ${row.dropoffZip}`),
+              h.span.class("analysis-detail").children(bands[row.timeBand]),
+            ),
+            metric(row.baselineP90Minutes, row.baselineCount),
+            metric(row.comparisonP90Minutes, row.comparisonCount),
+            h.span
+              .class(
+                `font-semibold tabular-nums ${delta > 0 ? "error-text" : ""}`,
+              )
+              .children(`${change.format(delta)} min`),
+          ],
+        };
       }),
-    ],
+    }),
   );
 }
 
@@ -276,212 +320,188 @@ const weekStart = new Intl.DateTimeFormat(undefined, {
   timeZone: "UTC",
 });
 
-function selectedRun(h: H, model: Model, selected: SelectedRun, query: string) {
+function selectedRun(
+  h: H,
+  model: Model,
+  selected: SelectedRun,
+  filters: Filters,
+) {
   const { detail, report } = selected;
-  const run = Option.getOrUndefined(AsyncData.getData(detail));
-  const detailError = Option.getOrUndefined(AsyncData.getError(detail));
-  const checkingStatus = AsyncData.isPending(detail);
-  const reportData = Option.getOrUndefined(AsyncData.getData(report));
-  const reportError = Option.getOrUndefined(AsyncData.getError(report));
+  const observation = visibleRun(detail);
+  const run = observation?.value;
+  const detailError = Option.getOrUndefined(AsyncResult.error(detail));
+  const checkingStatus = AsyncResult.isWaiting(detail);
+  const reportData = AsyncResult.isSuccess(report) ? report.value : undefined;
+  const reportError = Option.getOrUndefined(AsyncResult.error(report));
   const input = reportData?.input ?? run?.input;
   const terminal =
     run?.state === "succeeded" ||
     run?.state === "failed" ||
     run?.state === "canceled";
   const inputValue = (label: string, value: string) =>
-    h.div([], [h.dt([], [label]), h.dd([], [value])]);
+    h.div.children(h.dt.children(label), h.dd.children(value));
 
-  return h.div(
-    [h.Class("analysis-report")],
-    [
-      h.div(
-        [h.Class("analysis-report-toolbar")],
-        [
-          h.a(
-            [h.Href(historyHref(query)), h.Class("analysis-back")],
-            [icon(h, "chevron-left"), "All runs"],
-          ),
-          newRun(h, model),
-        ],
-      ),
-      h.header(
-        [h.Class("analysis-report-heading")],
-        [
-          h.p([h.Class("analysis-report-type")], ["Route reliability"]),
-          h.div(
-            [h.Class("analysis-run-title")],
-            [
-              pageHeading(h, `Run #${selected.id}`),
-              h.span(
-                [h.Role("status")],
-                [
-                  run
-                    ? status(h, run.state)
-                    : checkingStatus
-                      ? "Checking status…"
-                      : "Status unavailable",
-                ],
+  return h.div.class("analysis-report").children(
+    h.div.class("analysis-report-toolbar").children(
+      h.a
+        .attr(
+          "href",
+          AppRoute.print(AppRoute.AnalysisRuns({ search: filters })),
+        )
+        .class("analysis-back")
+        .children(icon(h, "chevron-left"), "All runs"),
+      newRun(h, model),
+    ),
+    h.header
+      .class("analysis-report-heading")
+      .children(
+        h.p.class("analysis-report-type").children("Route reliability"),
+        h.div
+          .class("analysis-run-title")
+          .children(
+            pageHeading(h, `Run #${selected.id}`),
+            h.span
+              .attr("role", "status")
+              .children(
+                run
+                  ? status(h, run.state)
+                  : checkingStatus
+                    ? "Checking status…"
+                    : "Status unavailable",
               ),
-            ],
           ),
-          ...(run
-            ? [
-                h.div(
-                  [h.Class("analysis-run-meta")],
-                  [
-                    h.span([], [startedBy(run.requestedBy)]),
-                    ...(run.startedAt !== null
-                      ? [
-                          h.span([], [dateTime.format(run.startedAt)]),
-                          h.span(
-                            [],
-                            [
-                              `Elapsed ${duration(run.startedAt, run.endedAt ?? selected.observedAt)}`,
-                            ],
-                          ),
-                        ]
-                      : []),
-                  ],
+        ...(observation && run
+          ? [
+              h.div
+                .class("analysis-run-meta")
+                .children(
+                  h.span.children(startedBy(run.requestedBy)),
+                  ...(run.startedAt !== null
+                    ? [
+                        h.span.children(dateTime.format(run.startedAt)),
+                        h.span.children(
+                          `Elapsed ${duration(run.startedAt, run.endedAt ?? observation.timestamp)}`,
+                        ),
+                      ]
+                    : []),
                 ),
-              ]
-            : []),
-        ],
+            ]
+          : []),
       ),
-      ...(input
-        ? [
-            card(
-              h,
-              [
-                h.dl(
-                  [h.Class("analysis-input-values")],
-                  [
-                    inputValue(
-                      "Baseline week starts",
-                      weekStart.format(new Date(input.baselineWeek)),
-                    ),
-                    inputValue(
-                      "Comparison week starts",
-                      weekStart.format(new Date(input.comparisonWeek)),
-                    ),
-                    inputValue(
-                      "Minimum trips per week",
-                      number(input.minimumTrips),
-                    ),
-                  ],
+    ...(input
+      ? [
+          card(
+            h,
+            [
+              h.dl
+                .class("analysis-input-values")
+                .children(
+                  inputValue(
+                    "Baseline week starts",
+                    weekStart.format(new Date(input.baselineWeek)),
+                  ),
+                  inputValue(
+                    "Comparison week starts",
+                    weekStart.format(new Date(input.comparisonWeek)),
+                  ),
+                  inputValue(
+                    "Minimum trips per week",
+                    number(input.minimumTrips),
+                  ),
                 ),
-                ...(terminal
-                  ? [reuseInputs(h, model, input, run.state === "succeeded")]
-                  : []),
-              ],
-              "analysis-input-summary",
-            ),
-          ]
-        : []),
-      ...(detailError ? [alert(h, detailError)] : []),
-      ...((!run && detailError) || run?.state === "unknown"
-        ? [
+              ...(terminal
+                ? [reuseInputs(h, model, input, run.state === "succeeded")]
+                : []),
+            ],
+            "analysis-input-summary",
+          ),
+        ]
+      : []),
+    ...(detailError ? [alert(h, detailError)] : []),
+    ...((!run && detailError) || run?.state === "unknown"
+      ? [
+          button(h, {
+            label: "Check status",
+            size: "small",
+            busy: checkingStatus,
+            onClick: M.RetryAnalysisStatus(),
+          }),
+        ]
+      : []),
+    ...(run?.reason
+      ? [
+          run.reasonCode === "permission_denied"
+            ? alert(h, AccessDenied.make({ message: run.reason }))
+            : h.p.class("muted text-sm").children(run.reason),
+        ]
+      : []),
+    ...(run?.state === "running" || run?.state === "queued"
+      ? [
+          h.p
+            .class("muted text-sm")
+            .children("The report will appear here when the run finishes."),
+        ]
+      : []),
+    ...(AsyncResult.isWaiting(report)
+      ? [
+          h.p
+            .attr("role", "status")
+            .class("muted text-sm")
+            .children("Loading report…"),
+        ]
+      : []),
+    ...(reportError
+      ? [
+          h.div.class("space-y-3").children(
+            alert(h, reportError),
             button(h, {
-              label: "Check status",
+              label: "Retry report",
               size: "small",
-              busy: checkingStatus,
-              onClick: M.RetryAnalysisStatus(),
+              onClick: M.RetryAnalysisReport(),
             }),
-          ]
-        : []),
-      ...(run?.reason
-        ? [
-            run.reasonCode === "permission_denied"
-              ? alert(h, AccessDenied.make({ message: run.reason }))
-              : h.p([h.Class("muted text-sm")], [run.reason]),
-          ]
-        : []),
-      ...(run?.state === "running" || run?.state === "queued"
-        ? [
-            h.p(
-              [h.Class("muted text-sm")],
-              ["The report will appear here when the run finishes."],
-            ),
-          ]
-        : []),
-      ...(AsyncData.isPending(report)
-        ? [
-            h.p(
-              [h.Role("status"), h.Class("muted text-sm")],
-              ["Loading report…"],
-            ),
-          ]
-        : []),
-      ...(reportError
-        ? [
-            h.div(
-              [h.Class("space-y-3")],
-              [
-                alert(h, reportError),
-                button(h, {
-                  label: "Retry report",
-                  size: "small",
-                  onClick: M.RetryAnalysisReport(),
-                }),
-              ],
-            ),
-          ]
-        : []),
-      ...(reportData
-        ? [
-            card(h, [
-              panelHeader(h, {
-                title: "Route changes",
-                description:
-                  "Up to 50 routes ranked by the size of the change in p90 trip time. A p90 trip time is the time within which 90% of trips finish.",
-              }),
-              reportTable(h, reportData),
-            ]),
-          ]
-        : []),
-    ],
+          ),
+        ]
+      : []),
+    ...(reportData
+      ? [
+          card(h, [
+            panelHeader(h, {
+              title: "Route changes",
+              description:
+                "Up to 50 routes ranked by the size of the change in p90 trip time. A p90 trip time is the time within which 90% of trips finish.",
+            }),
+            reportTable(h, reportData),
+          ]),
+        ]
+      : []),
   );
 }
 
-export const analysisRunsView = defineView<Model, Message, ViewInputs>(
-  (model, { query }, h) =>
-    h.div(
-      [h.Class("analysis-page")],
-      [
-        ...(Option.isSome(model.selected)
-          ? [selectedRun(h, model, model.selected.value, query)]
-          : [
-              h.header(
-                [h.Class("page-title")],
-                [
-                  h.div(
-                    [],
-                    [
-                      pageHeading(h, "Analysis runs"),
-                      h.p(
-                        [h.Class("muted mt-2")],
-                        ["Compare route reliability across two weeks."],
-                      ),
-                    ],
-                  ),
-                  newRun(h, model),
-                ],
+export const analysisRunsView = (
+  h: H,
+  model: Model,
+  { filters, metadata }: ViewInputs,
+  recent: History,
+  selected: SelectedRun | null,
+) =>
+  h.div
+    .class("analysis-page")
+    .children(
+      ...(selected
+        ? [selectedRun(h, model, selected, filters)]
+        : [
+            h.header
+              .class("page-title")
+              .children(
+                h.div.children(
+                  pageHeading(h, "Analysis runs"),
+                  h.p
+                    .class("muted mt-2")
+                    .children("Compare route reliability across two weeks."),
+                ),
+                newRun(h, model),
               ),
-              ...(model.invalidLink
-                ? [
-                    h.div(
-                      [h.Class("mb-4")],
-                      [
-                        alert(
-                          h,
-                          "This run link is invalid. Choose a recent run or start a new one.",
-                        ),
-                      ],
-                    ),
-                  ]
-                : []),
-              recentRuns(h, model, query),
-            ]),
-        analysisForm(h, model),
-      ],
-    ),
-);
+            recentRuns(h, recent, filters),
+          ]),
+      model.formTrigger && analysisForm(h, model, metadata),
+    );

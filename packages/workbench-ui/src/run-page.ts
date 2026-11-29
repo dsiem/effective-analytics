@@ -1,14 +1,36 @@
-import { Effect, Schema } from "effect";
-import { AsyncData, Command, Navigation, Runtime } from "foldkit";
-import { defineMessageUnion } from "foldkit/message";
-import type { Html } from "foldkit/html";
+import { Html } from "@effect/ui/html";
+import type { WorkflowCommand } from "./workflow-command.js";
+import { Cause, Effect, Option, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import { Command, Component, Query, UiSchema } from "@effect/ui";
+import type { Child as ViewChild } from "./primitives.js";
 import { card, panelHeader, type H } from "./primitives.js";
 
 type Request<A> = Effect.Effect<A, string>;
 
-/** Mount a submission form, recent run links, and an independently reloadable report. */
-export function mountRunPage<Draft, Run, Report>(options: {
-  readonly container: HTMLElement | null;
+const Submission = UiSchema.TaggedEnum({
+  Idle: {},
+  Submitting: {},
+  Failed: { id: Schema.String, message: Schema.String },
+});
+const runMessages = <Draft>(draft: Schema.Codec<Draft>) =>
+  UiSchema.TaggedEnum({
+    Refresh: {},
+    RetryReport: {},
+    Changed: { draft },
+    Submit: {},
+    Submitted: { href: Schema.String },
+    SubmitFailed: { id: Schema.String, message: Schema.String },
+  });
+type RunModel<Draft> = {
+  readonly draft: Draft;
+  readonly submission: typeof Submission.Type;
+};
+type RunMessage<Draft> = ReturnType<typeof runMessages<Draft>>["Type"];
+
+/** Compose a submission form, recent run links, and an independently reloadable report. */
+export function createRunPage<Draft, Run, Report>(options: {
+  readonly name: string;
   readonly draft: Schema.Codec<Draft>;
   readonly initial: Draft;
   readonly run: Schema.Codec<Run>;
@@ -19,267 +41,213 @@ export function mountRunPage<Draft, Run, Report>(options: {
     readonly report: Report;
   }> | null;
   readonly submit: (draft: Draft, requestId: string) => Request<string>;
-  readonly heading: <M>(h: H<M>) => readonly Html[];
+  readonly heading: <M>(h: H<M>) => readonly ViewChild<M>[];
   readonly form: <M>(
     h: H<M>,
     draft: Draft,
     changed: (draft: Draft) => M,
     busy: boolean,
-  ) => readonly Html[];
+  ) => readonly ViewChild<M>[];
   readonly historyEntry: (run: Run) => {
     href: string;
     label: string;
     detail: string;
   };
-  readonly result: <M>(h: H<M>, run: Run, report: Report) => readonly Html[];
-}) {
+  readonly result: <M>(
+    h: H<M>,
+    run: Run,
+    report: Report,
+  ) => readonly ViewChild<M>[];
+}): Component.Component<
+  string,
+  {},
+  RunModel<Draft>,
+  RunMessage<Draft>,
+  never,
+  never,
+  Html.Elements
+> {
   const runs = Schema.Array(options.run);
   const report = Schema.Struct({ run: options.run, report: options.report });
-  const M = defineMessageUnion({
-    Refresh: {},
-    Listed: { runs },
-    ListFailed: { message: Schema.String },
-    RetryReport: {},
-    Opened: { report },
-    ReportFailed: { message: Schema.String },
-    Changed: { draft: options.draft },
-    Submit: {},
-    Submitted: { href: Schema.String },
-    CompletedOpenReport: {},
-    SubmitFailed: { id: Schema.String, message: Schema.String },
-  });
-  const Submission = Schema.Union([
-    Schema.TaggedStruct("Idle", {}),
-    Schema.TaggedStruct("Submitting", {}),
-    Schema.TaggedStruct("Failed", {
-      id: Schema.String,
-      message: Schema.String,
-    }),
-  ]);
-  const Model = Schema.Struct({
-    draft: options.draft,
-    submission: Submission,
-    history: AsyncData.Schema(runs, Schema.String).schema,
-    report: AsyncData.Schema(report, Schema.String).schema,
-  });
-  const list = Command.define("LoadRunHistory", {
-    messages: [M.Listed, M.ListFailed],
-    execute: options.list.pipe(
-      Effect.match({
-        onSuccess: (runs) => M.Listed({ runs }),
-        onFailure: (message) => M.ListFailed({ message }),
-      }),
-    ),
-  });
-  const read =
-    options.selection &&
-    Command.define("LoadSelectedReport", {
-      messages: [M.Opened, M.ReportFailed],
-      execute: options.selection.pipe(
+  class History extends Query.Service<History>()(options.name + "/history", {
+    success: runs,
+    error: Schema.String,
+    staleTime: 0,
+  }) {}
+  class ReportData extends Query.Service<ReportData>()(
+    options.name + "/report",
+    {
+      success: report,
+      error: Schema.String,
+      staleTime: 0,
+    },
+  ) {}
+  const M = runMessages(options.draft);
+  const Model = Schema.Struct({ draft: options.draft, submission: Submission });
+  const SubmitAnalysis = Command.Service<WorkflowCommand<"SubmitAnalysis">>()(
+    "SubmitAnalysis",
+    {
+      args: { draft: options.draft, retryId: Schema.NullOr(Schema.String) },
+      success: Schema.Union([M.cases.Submitted, M.cases.SubmitFailed]),
+    },
+  );
+  const submitLayer = SubmitAnalysis.toLayer(({ draft, retryId }) =>
+    Effect.gen(function* () {
+      const id = retryId ?? crypto.randomUUID();
+      return yield* options.submit(draft, id).pipe(
         Effect.match({
-          onSuccess: (report) => M.Opened({ report }),
-          onFailure: (message) => M.ReportFailed({ message }),
+          onSuccess: (href) => M.Submitted({ href }),
+          onFailure: (message) => M.SubmitFailed({ id, message }),
         }),
-      ),
-    });
-  const submit = Command.define("SubmitAnalysis", {
-    args: { draft: options.draft, retryId: Schema.NullOr(Schema.String) },
-    messages: [M.SubmitFailed, M.Submitted],
-    execute: ({ draft, retryId }) =>
-      Effect.gen(function* () {
-        const id = retryId ?? crypto.randomUUID();
-        return yield* options.submit(draft, id).pipe(
-          Effect.match({
-            onSuccess: (href) => M.Submitted({ href }),
-            onFailure: (message) => M.SubmitFailed({ id, message }),
-          }),
-        );
-      }),
-  });
-
-  const openReport = Command.define("OpenReport", {
-    args: { href: Schema.String },
-    messages: [M.CompletedOpenReport],
-    execute: ({ href }) =>
-      Navigation.load(href).pipe(Effect.as(M.CompletedOpenReport())),
-  });
-  const sameDraft = Schema.toEquivalence(options.draft);
-
-  return Runtime.run(
-    Runtime.makeElement<typeof Model.Type, typeof M.Type>({
-      container: options.container,
-      Model,
-      init: () => ({
-        model: {
-          draft: options.initial,
-          submission: { _tag: "Idle" },
-          history: AsyncData.Loading(),
-          report: read ? AsyncData.Loading() : AsyncData.Idle(),
-        },
-        commands: [list(), ...(read ? [read()] : [])],
-      }),
-      update: (model, m) => {
-        switch (m._tag) {
-          case "Refresh":
-            return {
-              model: { ...model, history: AsyncData.Loading() },
-              commands: [list()],
-            };
-          case "Listed":
-            return {
-              model: { ...model, history: AsyncData.Success({ data: m.runs }) },
-            };
-          case "ListFailed":
-            return {
-              model: {
-                ...model,
-                history: AsyncData.Failure({ error: m.message }),
-              },
-            };
-          case "RetryReport":
-            return read
-              ? {
-                  model: { ...model, report: AsyncData.Loading() },
-                  commands: [read()],
-                }
-              : { model };
-          case "Opened":
-            return {
-              model: {
-                ...model,
-                report: AsyncData.Success({ data: m.report }),
-              },
-            };
-          case "ReportFailed":
-            return {
-              model: {
-                ...model,
-                report: AsyncData.Failure({ error: m.message }),
-              },
-            };
-          case "Changed":
-            return {
-              model:
-                model.submission._tag === "Submitting" ||
-                sameDraft(model.draft, m.draft)
-                  ? model
-                  : { ...model, draft: m.draft, submission: { _tag: "Idle" } },
-            };
-          case "Submit":
-            return model.submission._tag === "Submitting"
-              ? { model }
-              : {
-                  model: { ...model, submission: { _tag: "Submitting" } },
-                  commands: [
-                    submit({
-                      draft: model.draft,
-                      retryId:
-                        model.submission._tag === "Failed"
-                          ? model.submission.id
-                          : null,
-                    }),
-                  ],
-                };
-          case "SubmitFailed":
-            return {
-              model: {
-                ...model,
-                submission: { _tag: "Failed", id: m.id, message: m.message },
-              },
-            };
-          case "Submitted":
-            return {
-              model: { ...model, submission: { _tag: "Idle" } },
-              commands: [openReport({ href: m.href })],
-            };
-          case "CompletedOpenReport":
-            return { model };
-        }
-      },
-      view: (model, h) =>
-        h.main(
-          [],
-          [
-            ...options.heading(h),
-            card(h, [
-              panelHeader(h, { title: "New run" }),
-              h.form(
-                [h.OnSubmit(M.Submit()), h.Class("run-form")],
-                [
-                  ...options.form(
-                    h,
-                    model.draft,
-                    (draft) => M.Changed({ draft }),
-                    model.submission._tag === "Submitting",
-                  ),
-                  h.button(
-                    [
-                      h.Type("submit"),
-                      h.Disabled(model.submission._tag === "Submitting"),
-                    ],
-                    [
-                      model.submission._tag === "Submitting"
-                        ? "Running…"
-                        : "Run analysis",
-                    ],
-                  ),
-                  ...(model.submission._tag === "Failed"
-                    ? [h.p([h.Role("alert")], [model.submission.message])]
-                    : []),
-                ],
-              ),
-            ]),
-            ...(model.report._tag === "Success"
-              ? options.result(
-                  h,
-                  model.report.data.run,
-                  model.report.data.report,
-                )
-              : model.report._tag === "Failure"
-                ? [
-                    h.p([h.Role("alert")], [model.report.error]),
-                    h.button([h.OnClick(M.RetryReport())], ["Retry report"]),
-                  ]
-                : model.report._tag === "Loading"
-                  ? [h.p([h.Role("status")], ["Loading report…"])]
-                  : []),
-            card(h, [
-              panelHeader(h, {
-                title: "Recent runs",
-                actions: [
-                  h.button(
-                    [
-                      h.OnClick(M.Refresh()),
-                      h.Disabled(model.history._tag === "Loading"),
-                    ],
-                    ["Refresh"],
-                  ),
-                ],
-              }),
-              ...(model.history._tag === "Success"
-                ? model.history.data.length
-                  ? [
-                      h.ol(
-                        [h.Class("run-history")],
-                        model.history.data.map((run) => {
-                          const entry = options.historyEntry(run);
-                          return h.li(
-                            [h.Key(entry.href)],
-                            [
-                              h.a([h.Href(entry.href)], [entry.label]),
-                              h.span([], [entry.detail]),
-                            ],
-                          );
-                        }),
-                      ),
-                    ]
-                  : [h.p([], ["No runs yet."])]
-                : model.history._tag === "Failure"
-                  ? [h.p([h.Role("alert")], [model.history.error])]
-                  : [h.p([h.Role("status")], ["Loading recent runs…"])]),
-            ]),
-          ],
-        ),
+      );
     }),
   );
+  const Refresh = Command.make("RefreshRunHistory", {}, () =>
+    History.invalidate().pipe(Effect.as(Component.noop)),
+  );
+  const Retry = Command.make("RetrySelectedReport", {}, () =>
+    ReportData.invalidate().pipe(Effect.as(Component.noop)),
+  );
+  const Navigate = Command.make(
+    "OpenReport",
+    { args: { href: Schema.String } },
+    ({ href }) =>
+      Effect.sync(() => window.location.assign(href)).pipe(
+        Effect.as(Component.noop),
+      ),
+  );
+  const sameDraft = Schema.toEquivalence(options.draft);
+  return Html.component({
+    restore: false,
+    name: options.name,
+    model: Model,
+    message: M,
+    queries: {
+      history: { query: History, args: () => ({}) },
+      report: {
+        query: ReportData,
+        args: () => (options.selection ? {} : undefined),
+      },
+    },
+  })
+    .make({
+      init: () => ({ draft: options.initial, submission: Submission.Idle() }),
+      update: {
+        Refresh: ($) => $.run(Refresh.make()),
+        RetryReport: ($) => $.run(Retry.make()),
+        Changed: ($, { draft }) =>
+          $.model.submission._tag === "Submitting" ||
+          sameDraft($.model.draft, draft)
+            ? $.model
+            : $.set({ draft, submission: Submission.Idle() }),
+        Submit: ($) =>
+          $.model.submission._tag === "Submitting"
+            ? $.model
+            : $.evolve({ submission: Submission.Submitting() }).run(
+                SubmitAnalysis.make({
+                  draft: $.model.draft,
+                  retryId:
+                    $.model.submission._tag === "Failed"
+                      ? $.model.submission.id
+                      : null,
+                }),
+              ),
+        Submitted: ($, { href }) =>
+          $.evolve({ submission: Submission.Idle() }).run(
+            Navigate.make({ href }),
+          ),
+        SubmitFailed: ($, { id, message }) =>
+          $.evolve({ submission: Submission.Failed({ id, message }) }),
+      },
+      view: (h, model) => {
+        const busy = model.submission._tag === "Submitting";
+        const failure = (cause: Cause.Cause<string>) =>
+          h.p
+            .attr("role", "alert")
+            .children(
+              Option.getOrElse(
+                Cause.findErrorOption(cause),
+                () => "Request failed",
+              ),
+            );
+        return h.main.children(
+          options.heading(h),
+          card(h, [
+            panelHeader(h, { title: "New run" }),
+            h.form
+              .on("submit", M.Submit(), { preventDefault: true })
+              .class("run-form")
+              .children(
+                options.form(
+                  h,
+                  model.draft,
+                  (draft) => M.Changed({ draft }),
+                  busy,
+                ),
+                h.button
+                  .attr("type", "submit")
+                  .disabled(busy)
+                  .children(busy ? "Running…" : "Run analysis"),
+                model.submission._tag === "Failed" &&
+                  h.p.attr("role", "alert").children(model.submission.message),
+              ),
+          ]),
+          options.selection &&
+            AsyncResult.match(h.queries.report, {
+              onInitial: () =>
+                h.p.attr("role", "status").children("Loading report…"),
+              onFailure: ({ cause }) =>
+                h.div
+                  .class("contents")
+                  .children(
+                    failure(cause),
+                    h.button
+                      .on("click", M.RetryReport())
+                      .children("Retry report"),
+                  ),
+              onSuccess: ({ value }) =>
+                h.div
+                  .class("contents")
+                  .children(options.result(h, value.run, value.report)),
+            }),
+          card(h, [
+            panelHeader(h, {
+              title: "Recent runs",
+              actions: [
+                h.button
+                  .on("click", M.Refresh())
+                  .disabled(h.queries.history.waiting)
+                  .children("Refresh"),
+              ],
+            }),
+            AsyncResult.match(h.queries.history, {
+              onInitial: () =>
+                h.p.attr("role", "status").children("Loading recent runs…"),
+              onFailure: ({ cause }) => failure(cause),
+              onSuccess: ({ value }) =>
+                value.length
+                  ? h.ol.class("run-history").children(
+                      value.map((run) => {
+                        const entry = options.historyEntry(run);
+                        return h.li
+                          .key(entry.href)
+                          .children(
+                            h.a.attr("href", entry.href).children(entry.label),
+                            h.span(entry.detail),
+                          );
+                      }),
+                    )
+                  : h.p("No runs yet."),
+            }),
+          ]),
+        );
+      },
+    })
+    .pipe(
+      Component.provide([
+        History.toLayer(() => options.list),
+        ReportData.toLayer(() => options.selection ?? Effect.never),
+        submitLayer,
+      ]),
+    );
 }

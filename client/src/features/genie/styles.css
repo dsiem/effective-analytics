@@ -10,9 +10,6 @@
     color: var(--foreground);
     box-shadow: 0 20px 60px rgb(16 24 40 / 0.15);
   }
-  .modal-host > :where(.genie-panel) {
-    position: fixed;
-  }
   .genie-panel {
     position: fixed;
     z-index: 50;

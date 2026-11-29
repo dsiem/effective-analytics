@@ -1,0 +1,87 @@
+import { Component } from "@effect/ui";
+import { Html, HtmlCommand } from "@effect/ui/html";
+import { Layer, Schema, Struct } from "effect";
+import {
+  RestoreConversation,
+  RetrieveQuestion,
+  StopQuestion,
+  SubmitQuestion,
+} from "./commands";
+import { composerRef } from "./focus";
+import { Actions, Events, Message } from "./messages";
+import { ConversationProps, Displayed, Model, init } from "./model";
+import { subscriptions } from "./subscription";
+import { pageContext, updateConversation } from "./update";
+import { genieHelperView, genieView } from "./view";
+
+export const Conversation = Html.component({
+  name: "Conversation",
+  restore: false,
+  props: ConversationProps,
+  model: Model,
+  message: Message,
+  events: Events,
+  shares: {
+    value: ({ model, props }) => ({
+      model,
+      mobile: props.mobile,
+      filters: props.filters,
+      context: pageContext(props, model.displayed),
+    }),
+    receives: Struct.keys(Actions.cases),
+    collects: {
+      schema: Displayed,
+      onChange: ([displayed]) =>
+        Message.DisplayedContext({ displayed: displayed ?? null }),
+    },
+  },
+}).make({
+  init: ($) => $.set(init()).run(RestoreConversation.make()),
+  update: updateConversation,
+  subscriptions: ({ model }) => subscriptions(model),
+  parts: (p) => ({
+    trigger: p.part("button", (b) =>
+      b.on("click", Actions.OpenGenie({ context: null, question: null })),
+    ),
+  }),
+});
+export const conversationCommands = Layer.mergeAll(
+  SubmitQuestion.layer,
+  StopQuestion.layer,
+  RetrieveQuestion.layer,
+);
+
+export const ConversationSurface = Html.component({
+  name: "ConversationSurface",
+  restore: false,
+  props: Schema.Struct({ floating: Schema.Boolean }),
+  model: Schema.Null,
+  message: Actions,
+  reads: { conversation: Conversation },
+}).make({
+  init: () => null,
+  update: ($, action) => {
+    const sent = $.send(Conversation, action);
+    return action._tag === "EditQuestion"
+      ? sent.run(HtmlCommand.focus(composerRef, () => Component.noop))
+      : sent;
+  },
+  view: (h) => {
+    const inputs = h.reads.conversation;
+    return h.props.floating
+      ? h.div
+          .class("contents")
+          .children(
+            inputs.model.genieOpen && genieHelperView(h, inputs.model, inputs),
+          )
+      : genieView(h, inputs.model, inputs);
+  },
+});
+
+export const OverviewContext = Html.component({
+  name: "OverviewContext",
+  props: Displayed,
+  model: Schema.Null,
+  message: Schema.Never,
+  reads: { conversation: { owner: Conversation, report: (_, props) => props } },
+}).make({ init: () => null, update: ($) => $.model, parts: () => ({}) });

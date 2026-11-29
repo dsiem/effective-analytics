@@ -1,106 +1,81 @@
-import { Effect, Schema } from "effect";
-import { Command, Runtime, type Update } from "foldkit";
-import { defineMessageUnion } from "foldkit/message";
-import type { Html, HtmlBuilder } from "foldkit/html";
+import { Command, Component, Query, UiSchema } from "@effect/ui";
+import { Html } from "@effect/ui/html";
+import { Cause, Effect, Option, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import type { Child, H } from "./primitives.js";
 
-type Query<A, R> = {
+interface Report<A, R> {
+  readonly name: string;
   readonly result: Schema.Codec<A>;
   readonly load: Effect.Effect<A, string, R>;
-};
-
-/** A read-only query whose model and commands can live in a parent Foldkit runtime. */
-export function createQueryPage<A, R = never>(query: Query<A, R>) {
-  const generation = Schema.Natural;
-  const Message = defineMessageUnion({
-    Retry: {},
-    Loaded: { generation, data: query.result },
-    Failed: { generation, error: Schema.String },
-  });
-  const Model = Schema.Union([
-    Schema.TaggedStruct("Loading", { generation }),
-    Message.Loaded,
-    Message.Failed,
-  ]);
-  const load = Command.define("LoadReport", {
-    args: { generation },
-    messages: [Message.Loaded, Message.Failed],
-    execute: ({ generation }) =>
-      query.load.pipe(
-        Effect.match({
-          onSuccess: (data) => Message.Loaded({ generation, data }),
-          onFailure: (error) => Message.Failed({ generation, error }),
-        }),
-      ),
-  });
-
-  const loading = (
-    generation: number,
-  ): Update.Return<typeof Model.Type, typeof Message.Type, R> => ({
-    model: { _tag: "Loading", generation },
-    commands: [load({ generation })],
-  });
-  const init = () => loading(1);
-  const update = (
-    model: typeof Model.Type,
-    message: typeof Message.Type,
-  ): Update.Return<typeof Model.Type, typeof Message.Type, R> => {
-    if (message._tag === "Retry") return loading(model.generation + 1);
-    return { model: message.generation === model.generation ? message : model };
-  };
-  function view<Parent>(
-    model: typeof Model.Type,
-    h: HtmlBuilder<Parent>,
-    bindings: {
-      readonly onMessage: (message: typeof Message.Type) => Parent;
-      readonly content: (h: HtmlBuilder<Parent>, data: A) => readonly Html[];
-    },
-  ): readonly Html[] {
-    switch (model._tag) {
-      case "Loaded":
-        return bindings.content(h, model.data);
-      case "Failed":
-        return [
-          h.p([h.Role("alert")], [model.error]),
-          h.button(
-            [h.Type("button"), h.OnClick(bindings.onMessage(Message.Retry()))],
-            ["Try again"],
-          ),
-        ];
-      case "Loading":
-        return [h.p([h.Role("status")], ["Loading report…"])];
-    }
-  }
-  return { Model, Message, init, update, view };
+  readonly heading: <M>(h: H<M>) => readonly Child<M>[];
+  readonly content: <M>(h: H<M>, result: A) => readonly Child<M>[];
 }
 
-/** Mount a read-only report. Links and forms can select another query by URL. */
-export function mountQueryPage<A>(
-  options: Query<A, never> & {
-    readonly container: HTMLElement | null;
-    readonly heading: <M>(h: HtmlBuilder<M>) => readonly Html[];
-    readonly content: <M>(h: HtmlBuilder<M>, result: A) => readonly Html[];
-  },
-) {
-  const feature = createQueryPage(options);
-  return Runtime.run(
-    Runtime.makeElement<typeof feature.Model.Type, typeof feature.Message.Type>(
-      {
-        container: options.container,
-        Model: feature.Model,
-        init: feature.init,
-        update: feature.update,
-        view: (model, h) =>
-          h.main(
-            [],
-            [
-              ...options.heading(h),
-              ...feature.view(model, h, {
-                onMessage: (message) => message,
-                content: options.content,
-              }),
-            ],
-          ),
-      },
-    ),
+export function createQueryPage<A, R>(
+  options: Report<A, R>,
+): Component.Component<
+  string,
+  {},
+  null,
+  { readonly _tag: "Retry" },
+  never,
+  R,
+  Html.Elements
+> {
+  class ReportData extends Query.Service<ReportData>()(options.name, {
+    args: {},
+    staleTime: "0 seconds",
+    success: options.result,
+    error: Schema.String,
+  }) {}
+  const Message = UiSchema.TaggedEnum({ Retry: {} });
+  const retry = Command.make("RetryReportQuery", {}, () =>
+    ReportData.invalidate({}).pipe(Effect.as(Component.noop)),
   );
+  return Html.component({
+    name: options.name + "Page",
+    model: Schema.Null,
+    message: Message,
+    queries: { report: { query: ReportData, args: () => ({}) } },
+  })
+    .make({
+      init: () => null,
+      update: { Retry: ($) => $.run(retry.make()) },
+      view: (h) =>
+        h.main.children(
+          options.heading(h),
+          AsyncResult.match(h.queries.report, {
+            onInitial: () =>
+              h.p.attr("role", "status").children("Loading report…"),
+            onFailure: ({ cause }) =>
+              h.div.children(
+                h.p
+                  .attr("role", "alert")
+                  .children(
+                    Option.getOrElse(
+                      Cause.findErrorOption(cause),
+                      () => "Report unavailable",
+                    ),
+                  ),
+                h.button
+                  .attr("type", "button")
+                  .on("click", Message.Retry())
+                  .children("Try again"),
+              ),
+            onSuccess: ({ value }) =>
+              h.div.class("contents").children(options.content(h, value)),
+          }),
+        ),
+    })
+    .pipe(
+      Component.provide(
+        ReportData.toLayer(
+          Effect.map(
+            Effect.context<R>(),
+            (context) => () => Effect.provideContext(options.load, context),
+          ),
+        ),
+      ),
+    );
 }

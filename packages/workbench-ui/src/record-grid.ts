@@ -1,75 +1,176 @@
-import type { recordWindow } from "./record-viewport.js";
-import type { Attribute } from "foldkit/html";
+import {
+  VirtualList,
+  VirtualListProps,
+  VirtualListEvents,
+} from "@effect/ui-kit/VirtualList";
+import { Html } from "@effect/ui/html";
 import type { Child, H } from "./primitives.js";
+
+import { Virtualizer } from "@effect/ui";
+import { Schema } from "effect";
+
+// A retained row can receive Tab offscreen. Let the virtualizer reveal it and
+// perform page-key jumps as a single scroll, including while rows are measured.
+const Focused = Schema.TaggedStruct("Focused", { index: Schema.Natural });
+const ScrollKey = Schema.TaggedStruct("ScrollKey", {
+  key: Schema.Literals(["PageDown", "PageUp", "Home", "End"]),
+});
+const VirtualTable = Html.component({
+  name: "VirtualRecordTable",
+  props: VirtualListProps,
+  events: VirtualListEvents,
+  model: Schema.Struct({
+    offset: Schema.Number,
+    height: Schema.Number,
+    scrollTo: Schema.NullOr(Virtualizer.ScrollTo),
+  }),
+  message: Schema.Union([Focused, ScrollKey, VirtualListEvents]),
+  restore: false,
+}).make({
+  init: () => ({ offset: 0, height: 0, scrollTo: null }),
+  update: {
+    Focused: ($, { index }) =>
+      $.evolve({
+        scrollTo: {
+          target: Virtualizer.ScrollTarget.Index({ index }),
+          align: "nearest",
+        },
+      }),
+    ScrollKey: ($, { key }) => {
+      if (key === "Home")
+        return $.evolve({
+          scrollTo: {
+            target: Virtualizer.ScrollTarget.Index({ index: 0 }),
+            align: "end",
+          },
+        });
+      if (key === "End")
+        return $.evolve({
+          scrollTo: { target: Virtualizer.ScrollTarget.End() },
+        });
+      const { offset, height } = $.model;
+      const target = Virtualizer.ScrollTarget.Offset({
+        offset: Math.max(0, offset + (key === "PageDown" ? height : -height)),
+      });
+      return $.evolve({ scrollTo: { target } });
+    },
+    Scrolled: ($, event) =>
+      $.evolve({ offset: event.offset, height: event.height }).emit(event),
+  },
+  parts: (p, model) =>
+    p.child(VirtualList, {
+      props: {
+        ...p.props,
+        trackScroll: true,
+        scrollTo: model.scrollTo ?? undefined,
+      },
+      onEmit: (event) => event,
+      parts: (list) => ({
+        ...list,
+        focusRow: p.part("tr", (row, index: number) =>
+          row.on("focusin", Focused.make({ index })),
+        ),
+        keyboard: p.part("div", (div) =>
+          div.on(
+            "keydown",
+            ({ key, editable, alt, meta, ctrl, shift }) =>
+              !editable &&
+              !alt &&
+              !meta &&
+              !ctrl &&
+              !shift &&
+              (key === "PageUp" ||
+                key === "PageDown" ||
+                key === "Home" ||
+                key === "End")
+                ? ScrollKey.make({ key })
+                : undefined,
+            { preventDefault: true },
+          ),
+        ),
+      }),
+    }),
+});
+
+type Panel<M> = Html.Element<
+  M,
+  never,
+  Html.EventsOf<"div">,
+  HTMLDivElement,
+  "div"
+>;
 
 export function recordGrid<Message, Row>(
   h: H<Message>,
   rows: readonly Row[],
   options: {
     readonly caption: string;
-    readonly headers: readonly Child[];
+    readonly headers: readonly Child<Message>[];
     readonly key: (row: Row) => string;
-    readonly cells: (row: Row, tabbable: boolean) => readonly Child[];
-    readonly region?: readonly Attribute<Message>[];
-    readonly window?: ReturnType<typeof recordWindow>;
+    readonly cells: (row: Row) => readonly Child<Message>[];
+    readonly region?: (element: Panel<Message>) => Panel<Message>;
+    readonly virtual?: Pick<VirtualListProps, "itemSize" | "measure"> & {
+      readonly dataset: string;
+      readonly onScroll?: (event: VirtualListEvents) => Message;
+    };
     readonly loading?: boolean;
   },
 ) {
-  const { caption, headers, cells, window } = options;
-  const start = window?.start ?? 0;
-  const end = window?.end ?? rows.length;
-  const spacer = (count: number, key: string) =>
-    count && window
-      ? [
-          h.tr(
-            [h.Key(key), h.AriaHidden(true), h.Class("record-spacer")],
-            [
-              h.td(
-                [
-                  h.Colspan(headers.length),
-                  h.Style({ height: `${count * window.rowHeight}px` }),
-                ],
-                [],
-              ),
-            ],
-          ),
-        ]
-      : [];
-  return h.div(
-    [h.Class("table-scroll"), ...(options.region ?? [])],
-    [
-      h.table(
-        [h.AriaRowcount(options.loading ? -1 : rows.length + 1)],
-        [
-          h.caption([h.Class("sr-only")], [caption]),
-          h.thead(
-            [],
-            [
-              h.tr(
-                [],
-                headers.map((label) => h.th([h.Scope("col")], [label])),
-              ),
-            ],
-          ),
-          h.tbody(
-            [],
-            [
-              ...spacer(start, "before"),
-              ...(window ? rows.slice(start, end) : rows).map((row, offset) => {
-                const index = start + offset;
-                const tabbable =
-                  !window ||
-                  (index >= window.tabStart && index < window.tabEnd);
-                return h.tr(
-                  [h.Key(options.key(row)), h.AriaRowindex(index + 2)],
-                  cells(row, tabbable).map((cell) => h.td([], [cell])),
-                );
-              }),
-              ...spacer(rows.length - end, "after"),
-            ],
-          ),
-        ],
+  const { caption, headers, cells, virtual } = options;
+  const heading = [
+    h.caption.class("sr-only").children(caption),
+    h.thead.children(
+      h.tr.children(
+        headers.map((label) => h.th.attr("scope", "col").children(label)),
       ),
-    ],
+    ),
+  ];
+  const viewport =
+    options.region?.(h.div.class("table-scroll")) ??
+    h.div.class("table-scroll");
+  const setSize = options.loading ? -1 : rows.length + 1;
+  const columns = (row: Row) => cells(row).map((cell) => h.td.children(cell));
+  if (virtual)
+    return VirtualTable(h, {
+      key: virtual.dataset,
+      props: {
+        count: rows.length,
+        itemSize: virtual.itemSize,
+        measure: virtual.measure,
+        firstPosition: 2,
+        setSize,
+        initialCount: 16,
+      },
+      onEmit: { Scrolled: (event) => virtual.onScroll?.(event) },
+      view: (list) =>
+        list.viewport(list.keyboard(viewport)).children(
+          list.table(h.table).children(
+            heading,
+            list.list(h.tbody).children(
+              list.items.map((index) => {
+                const row = rows[index]!;
+                return list
+                  .item({
+                    element: list.focusRow(h.tr.key(options.key(row)), index),
+                    index,
+                  })
+                  .children(columns(row));
+              }),
+            ),
+          ),
+        ),
+    });
+  return viewport.children(
+    h.table.attr("aria-rowcount", String(setSize)).children(
+      heading,
+      h.tbody.children(
+        rows.map((row, index) =>
+          h.tr
+            .key(options.key(row))
+            .attr("aria-rowindex", String(index + 2))
+            .children(columns(row)),
+        ),
+      ),
+    ),
   );
 }

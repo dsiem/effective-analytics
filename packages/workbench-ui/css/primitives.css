@@ -1,7 +1,10 @@
 @layer components {
+  .tooltip-positioner {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+  }
   .tooltip-panel {
-    position: fixed;
-    z-index: 100;
     max-width: 22rem;
     padding: 0.4375rem 0.625rem;
     border-radius: 0.375rem;
@@ -169,11 +172,6 @@
     color: var(--foreground);
     box-shadow: 0 12px 40px rgb(16 24 40 / 0.2);
   }
-  .action-menu-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 60;
-  }
   .action-menu-option {
     width: 100%;
     padding: 0.625rem 0.75rem;
@@ -183,7 +181,7 @@
     cursor: pointer;
   }
   .action-menu-option:hover,
-  .action-menu-option[data-active] {
+  .action-menu-option[data-highlighted] {
     background: var(--subtle);
   }
   .table-scroll .btn-ghost {

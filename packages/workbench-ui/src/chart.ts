@@ -1,6 +1,31 @@
+import { Component, Mount } from "@effect/ui";
+import { Effect, Schema, Stream } from "effect";
 import { compact, number } from "./format.js";
 import type { H } from "./primitives.js";
 
+// The snapshot's SVG vocabulary omits <title>. Keep native hover text and the SVG namespace.
+function setSvgTitle(node: SVGElement, { label }: { readonly label: string }) {
+  let title = node.querySelector<SVGTitleElement>(":scope > title");
+  if (!title) {
+    title = node.ownerDocument.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "title",
+    );
+    node.prepend(title);
+  }
+  title.textContent = label;
+}
+const SvgTitle = Mount.make(
+  "SvgTitle",
+  {
+    args: { label: Schema.String },
+    paint: setSvgTitle,
+  },
+  (node: SVGElement, _args, changes) =>
+    Stream.runForEach(changes, (args) =>
+      Effect.sync(() => setSvgTitle(node, args)),
+    ).pipe(Effect.as(Component.noop)),
+);
 export const chart = <Message>(
   h: H<Message>,
   {
@@ -47,115 +72,87 @@ export const chart = <Message>(
   const baseline = y(0);
   const barWidth = Math.max(1, plotWidth / Math.max(1, data.length) - 5);
   const points = data.map((row, i) => `${x(i)},${y(row.value)}`).join(" ");
-  return h.svg(
-    [
-      h.ViewBox(`0 0 ${width} 260`),
-      h.Role("img"),
-      h.AriaLabel(title),
-      h.Class("chart"),
-    ],
-    [
-      h.title([], [title]),
+  return h.svg
+    .attr("viewBox", `0 0 ${width} 260`)
+    .attr("role", "img")
+    .attr("aria-label", title)
+    .class("chart")
+    .onMount(SvgTitle({ label: title }))
+    .children(
       ...ticks.flatMap((value) => [
-        h.line(
-          [
-            h.Attribute("x1", "56"),
-            h.Attribute("x2", String(width - 20)),
-            h.Attribute("y1", String(y(value))),
-            h.Attribute("y2", String(y(value))),
-            h.Class("chart-grid"),
-          ],
-          [],
-        ),
-        h.text(
-          [
-            h.Attribute("x", "48"),
-            h.Attribute("text-anchor", "end"),
-            h.Attribute("y", String(y(value) + 4)),
-            h.Class("chart-tick"),
-            h.Attribute("font-size", "11"),
-          ],
-          [formatTick(value)],
-        ),
+        h.line
+          .attr("x1", "56")
+          .attr("x2", String(width - 20))
+          .attr("y1", String(y(value)))
+          .attr("y2", String(y(value)))
+          .class("chart-grid"),
+        h.svgText
+          .attr("x", "48")
+          .attr("text-anchor", "end")
+          .attr("y", String(y(value) + 4))
+          .class("chart-tick")
+          .attr("font-size", "11")
+          .children(formatTick(value)),
       ]),
-      h.line(
-        [
-          h.Attribute("x1", "56"),
-          h.Attribute("x2", String(width - 20)),
-          h.Attribute("y1", String(baseline)),
-          h.Attribute("y2", String(baseline)),
-          h.Stroke("var(--border, #e4e7ee)"),
-        ],
-        [],
-      ),
+      h.line
+        .attr("x1", "56")
+        .attr("x2", String(width - 20))
+        .attr("y1", String(baseline))
+        .attr("y2", String(baseline))
+        .attr("stroke", "var(--border, #e4e7ee)"),
       ...(kind === "area" && data.length
         ? [
-            h.polygon(
-              [
-                h.Attribute(
-                  "points",
-                  `${x(0)},${baseline} ${points} ${x(data.length - 1)},${baseline}`,
-                ),
-                h.Fill("var(--chart-color, #4f46e5)"),
-                h.Attribute("opacity", "0.08"),
-              ],
-              [],
-            ),
-            h.polyline(
-              [
-                h.Attribute("points", points),
-                h.Fill("none"),
-                h.Class("chart-line"),
-                h.Attribute("stroke-width", "2.5"),
-              ],
-              [],
-            ),
+            h.polygon
+              .attr(
+                "points",
+                `${x(0)},${baseline} ${points} ${x(data.length - 1)},${baseline}`,
+              )
+              .attr("fill", "var(--chart-color, #4f46e5)")
+              .attr("opacity", "0.08"),
+            h.polyline
+              .attr("points", points)
+              .attr("fill", "none")
+              .class("chart-line")
+              .attr("stroke-width", "2.5"),
           ]
         : []),
       ...data.map((row, i) =>
         kind === "bar"
-          ? h.rect(
-              [
-                h.Attribute("x", String(x(i) - barWidth / 2)),
-                h.Attribute("y", String(Math.min(baseline, y(row.value)))),
-                h.Attribute("width", String(barWidth)),
-                h.Attribute(
-                  "height",
-                  String(Math.abs(baseline - y(row.value))),
-                ),
-                h.Attribute("rx", "3"),
-                h.Class("chart-bar"),
-                h.Fill("var(--chart-color, #4f46e5)"),
-              ],
-              [h.title([], [`${row.label}: ${formatValue(row.value)}`])],
-            )
-          : h.circle(
-              [
-                h.Attribute("cx", String(x(i))),
-                h.Attribute("cy", String(y(row.value))),
-                h.Attribute("r", data.length > 8 ? "2.5" : "4"),
-                h.Class("chart-point"),
-                h.Fill("var(--chart-color, #4f46e5)"),
-              ],
-              [h.title([], [`${row.label}: ${formatValue(row.value)}`])],
-            ),
+          ? h.rect
+              .attr("x", String(x(i) - barWidth / 2))
+              .attr("y", String(Math.min(baseline, y(row.value))))
+              .attr("width", String(barWidth))
+              .attr("height", String(Math.abs(baseline - y(row.value))))
+              .attr("rx", "3")
+              .class("chart-bar")
+              .attr("fill", "var(--chart-color, #4f46e5)")
+              .attr("aria-label", `${row.label}: ${formatValue(row.value)}`)
+              .onMount(
+                SvgTitle({ label: `${row.label}: ${formatValue(row.value)}` }),
+              )
+          : h.circle
+              .attr("cx", String(x(i)))
+              .attr("cy", String(y(row.value)))
+              .attr("r", data.length > 8 ? "2.5" : "4")
+              .class("chart-point")
+              .attr("fill", "var(--chart-color, #4f46e5)")
+              .attr("aria-label", `${row.label}: ${formatValue(row.value)}`)
+              .onMount(
+                SvgTitle({ label: `${row.label}: ${formatValue(row.value)}` }),
+              ),
       ),
       ...data.flatMap((row, index) =>
         index % Math.max(1, Math.ceil(data.length / 6)) === 0
           ? [
-              h.text(
-                [
-                  h.Attribute("x", String(x(index))),
-                  h.Attribute("y", "245"),
-                  h.Class("chart-tick"),
-                  h.Attribute("font-size", "12"),
-                  h.Attribute("text-anchor", "middle"),
-                ],
-                [row.label],
-              ),
+              h.svgText
+                .attr("x", String(x(index)))
+                .attr("y", "245")
+                .class("chart-tick")
+                .attr("font-size", "12")
+                .attr("text-anchor", "middle")
+                .children(row.label),
             ]
           : [],
       ),
-    ],
-  );
+    );
 };

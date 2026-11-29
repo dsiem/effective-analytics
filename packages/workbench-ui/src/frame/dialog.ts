@@ -1,44 +1,37 @@
-import { Dialog } from "@foldkit/ui";
-import type { Child, H } from "../primitives.js";
-export function dialog<Message>(
+import { Dialog } from "@effect/ui-kit";
+import type { View } from "@effect/ui";
+import type { H } from "../primitives.js";
+
+export function dialog<Message, C extends View.Children<Message>>(
   h: H<Message>,
   options: {
-    readonly model: Dialog.Model;
-    readonly onMessage: (message: Dialog.Message) => Message;
+    readonly id: string;
+    readonly onClose: Message;
     readonly className: string;
-    readonly children: Child[];
-    readonly accessibleTitle?: string;
+    readonly children: (title: ReturnType<H<Message>["h2"]["attr"]>) => C;
   },
 ) {
-  return h.submodel({
-    slotId: `dialog-${options.model.id}`,
-    view: Dialog.view,
-    model: options.model,
-    toParentMessage: options.onMessage,
-    viewInputs: {
-      toView: ({ dialog, backdrop, panel, title, isVisible }) =>
-        h.dialog(
-          [...dialog, h.Class("modal-host")],
-          isVisible
-            ? [
-                h.div([...backdrop, h.Class("modal-backdrop")], []),
-                h.div(
-                  [...panel, h.Class(options.className)],
-                  [
-                    ...(options.accessibleTitle
-                      ? [
-                          h.h2(
-                            [...title, h.Class("sr-only")],
-                            [options.accessibleTitle],
-                          ),
-                        ]
-                      : []),
-                    ...options.children,
-                  ],
-                ),
-              ]
-            : [],
-        ),
+  return Dialog(h, {
+    key: options.id,
+    props: { id: options.id, open: true },
+    onEmit: {
+      RequestedClose: () => options.onClose,
+      RequestedOpen: () => undefined,
+      Settled: () => undefined,
+    },
+    view: (parts) => {
+      const panel = parts.popup(h.div.class(options.className));
+      const portal = parts.portal(h.dialog.class("modal-host"));
+      return h.div
+        .class("contents")
+        .children(
+          portal?.children(
+            parts.backdrop(h.div.class("modal-backdrop")),
+            parts
+              .viewport(h.div.class("modal-viewport"))
+              .children(panel.children(options.children(parts.title(h.h2)))),
+          ),
+        );
     },
   });
 }

@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Router } from "@effect/ui";
+import { HtmlLocator } from "@effect/ui/html/testing";
+import { Locator } from "@effect/ui/testing";
+import { Effect } from "effect";
+import { playWorkbench, runPlay } from "./app-play";
+
+const apply = HtmlLocator.role("button", { name: "Apply" });
+const start = HtmlLocator.label("Pickup start date");
+const end = HtmlLocator.label("Pickup end date");
+const zip = HtmlLocator.label("Pickup ZIP code");
+test("clearing both dates preserves the applied ZIP", () => {
+  const url = "/trips?from=2016-01-10&to=2016-01-20&zip=10001";
+  return runPlay(
+    url,
+    Effect.gen(function* () {
+      const p = yield* playWorkbench();
+      yield* p.type(start, "");
+      yield* p.type(end, "");
+      yield* p.click(apply);
+      assert.equal((yield* Router.Router).location().url, "/trips?zip=10001");
+      yield* p.expect(zip).toHaveValue("10001");
+    }),
+  );
+});
+for (const [query, from, to] of [
+  ["from=2016-01-10", "2016-01-10", ""],
+  ["to=2016-02-20", "", "2016-02-20"],
+] as const) {
+  test(`direct link keeps an open date range (${query})`, () => {
+    const url = "/trips?" + query;
+    return runPlay(
+      url,
+      Effect.gen(function* () {
+        const p = yield* playWorkbench();
+        yield* p.expect(start).toHaveValue(from);
+        yield* p.expect(end).toHaveValue(to);
+        yield* p.expect(apply).toBeDisabled(true);
+      }),
+    );
+  });
+}
+for (const [from, to] of [
+  ["2016-01-02", "2016-02-25"],
+  ["2016-01-03", "2016-02-26"],
+] as const) {
+  test(`rejects out-of-bounds dates (${from} – ${to})`, () => {
+    const url = "/trips?zip=10001";
+    return runPlay(
+      url,
+      Effect.gen(function* () {
+        const p = yield* playWorkbench();
+        yield* p.type(start, from);
+        yield* p.type(end, to);
+        yield* p.click(apply);
+        yield* p
+          .expect(
+            Locator.inside(
+              HtmlLocator.role("form", { name: "Filters" }),
+              HtmlLocator.role("alert"),
+            ),
+          )
+          .toExist();
+        assert.equal((yield* Router.Router).location().url, url);
+        yield* p.type(start, "2016-01-03");
+        yield* p.type(end, "2016-02-25");
+        yield* p.click(apply);
+        assert.equal(
+          (yield* Router.Router).location().url,
+          "/trips?from=2016-01-03&to=2016-02-25&zip=10001",
+        );
+        yield* p.expect(apply).toBeDisabled(true);
+      }),
+    );
+  });
+}

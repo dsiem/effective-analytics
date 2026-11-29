@@ -184,7 +184,7 @@ for (const { name, status, error, mode, state } of submissionFailures) {
       }),
     );
     const message = await Effect.runPromise(
-      SubmitQuestion({
+      SubmitQuestion.make({
         turn: {
           id: "turn",
           question: "Count trips",
@@ -193,6 +193,7 @@ for (const { name, status, error, mode, state } of submissionFailures) {
         },
         conversation: null,
       }).effect.pipe(
+        Effect.provide(SubmitQuestion.layer),
         Effect.provideServiceEffect(
           ApiClient,
           HttpApiClient.makeWith(AppApi, {
@@ -258,7 +259,8 @@ test("Genie retrieval receives a slow answer and the server's own timeout", asyn
     );
     const message = await Effect.runPromise(
       Effect.gen(function* () {
-        const fiber = yield* RetrieveQuestion({ turn }).effect.pipe(
+        const fiber = yield* RetrieveQuestion.make({ turn }).effect.pipe(
+          Effect.provide(RetrieveQuestion.layer),
           Effect.forkChild,
         );
         yield* TestClock.adjust(delay);

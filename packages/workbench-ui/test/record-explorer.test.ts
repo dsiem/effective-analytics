@@ -1,86 +1,75 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Option, Schema } from "effect";
-import { expect, given, Mount, role, scene } from "foldkit/scene";
-import {
-  createRecordExplorer,
-  recordViewportMount,
-} from "../src/record-explorer.js";
+import { Deferred, Effect, Schema } from "effect";
+import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
+import { Locator, TestHost } from "@effect/ui/testing";
+import { createRecordExplorer } from "../src/record-explorer.js";
 
-test("inspecting another repair keeps each draft and ignores late details from the previous selection", async () => {
-  const Repair = Schema.Struct({ ticket: Schema.String, priority: Schema.Int });
-  const Detail = Schema.Struct({ technician: Schema.String });
-  const a = { ticket: "A17", priority: 5 },
-    b = { ticket: "B10", priority: 7 };
-  const feature = createRecordExplorer({
-    row: Repair,
-    detail: Detail,
-    sort: Schema.Literals(["urgent", "oldest"]),
-    sorts: ["urgent", "oldest"] as const,
-    sortLabel: (key) => key,
-    key: (row) => row.ticket,
-    caption: "Repairs",
-    columns: [{ header: "Ticket", value: (row) => row.ticket }],
-    heading: () => [],
-    inspector: (h, row) => [h.p([], [row.technician])],
-    inspectLabel: (row) => row.ticket,
-    load: () => Effect.succeed([a, b]),
+const Repair = Schema.Struct({ ticket: Schema.String, revision: Schema.Int });
+const a = { ticket: "A17", revision: 1 },
+  b = { ticket: "B10", revision: 1 };
+const options = {
+  name: "Repair",
+  row: Repair,
+  detail: Repair,
+  sorts: ["urgent", "oldest"] as const,
+  key: (row: typeof Repair.Type) => row.ticket,
+  caption: "Repairs",
+  columns: [
+    { header: "Ticket", cell: (row: typeof Repair.Type) => row.ticket },
+  ],
+  load: () => Effect.succeed([a, b]),
+  inspect: (row: typeof Repair.Type) => Effect.succeed(row),
+};
+const comment = HtmlLocator.label("Add a comment");
+const list = () => Effect.succeed({ rows: [], nextCursor: null });
+
+test("inspecting another record interrupts the previous read and preserves per-record drafts", async () => {
+  const gate = Deferred.makeUnsafe<typeof a>();
+  let aborted = false;
+  const explorer = createRecordExplorer({
+    ...options,
     inspect: (row) =>
-      Effect.succeed({ technician: row.ticket === a.ticket ? "Avery" : "Sam" }),
+      row.ticket === a.ticket
+        ? Deferred.await(gate).pipe(
+            Effect.onInterrupt(() =>
+              Effect.sync(() => {
+                aborted = true;
+              }),
+            ),
+          )
+        : Effect.succeed(row),
+    inspector: (h, detail) => [h.output(detail.ticket)],
+    comments: { list, post: () => Effect.die("unexpected") },
   });
-  const M = feature.Message;
-  const started = feature.init();
-  let model: typeof feature.Model.Type = started.model;
-  const send = (message: typeof M.Type) => {
-    const changed = feature.update(model, message);
-    model = changed.model;
-    return changed;
-  };
-  const first = send(M.Inspect({ row: a }));
-  const listed = await Effect.runPromise(started.commands[0]!.effect);
-  send(listed);
-  assert.deepEqual(model.preview, {
-    _tag: "Ready",
-    rows: [a, b],
-    hasMore: false,
-  });
-  send(M.Edit({ body: "Adjust valve" }));
-  const second = send(M.Inspect({ row: b }));
-  send(await Effect.runPromise(first.commands![0]!.effect));
-  assert.equal(Option.getOrThrow(model.inspector).details._tag, "Loading");
-  send(await Effect.runPromise(second.commands![0]!.effect));
-  assert.deepEqual(Option.getOrThrow(model.inspector).details, {
-    _tag: "Success",
-    data: { technician: "Sam" },
-  });
-  send(M.Close());
-  send(M.Sort({ sort: "oldest" }));
-  send(listed);
-  assert.equal(model.preview._tag, "Loading");
-  send(M.Inspect({ row: a }));
-  assert.equal(model.commentDrafts[a.ticket]?.body, "Adjust valve");
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(explorer, {});
+      yield* play.click("Inspect A17");
+      yield* play.type(comment, "Adjust valve");
+      yield* play.click("Inspect B10");
+      yield* play.expect(comment).toHaveValue("");
+      assert.equal(aborted, true);
+      yield* play.expect(Locator.tag("output")).toHaveText("B10");
+      yield* play.click("Close details");
+      yield* play.change(HtmlLocator.label("Sort records"), "oldest");
+      yield* play.click("Inspect A17");
+      yield* play.expect(comment).toHaveValue("Adjust valve");
+      yield* Deferred.succeed(gate, a);
+      yield* play.expect(Locator.tag("output")).toHaveText("A17");
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
+  );
 });
 
-test("the embedded explorer retries the original comment after reopening a refreshed record", async () => {
-  const Row = Schema.Struct({ ticket: Schema.String, revision: Schema.Int });
-  const original = { ticket: "R41", revision: 1 };
-  const attempts: { row: typeof Row.Type; id: string; body: string }[] = [];
-  const feature = createRecordExplorer({
-    row: Row,
-    detail: Row,
-    sort: Schema.Literal("newest"),
-    sorts: ["newest"],
-    sortLabel: (sort) => sort,
-    key: (row) => row.ticket,
-    caption: "Repairs",
-    columns: [{ header: "Ticket", cell: (row) => row.ticket }],
-    heading: () => [],
+test("retrying a comment after reopening a refreshed record uses the original id, body and snapshot", async () => {
+  const attempts: { row: typeof a; id: string; body: string }[] = [];
+  let revision = 1;
+  const explorer = createRecordExplorer({
+    ...options,
+    load: () => Effect.succeed([{ ...a, revision }]),
     inspector: () => [],
-    inspectLabel: (row) => row.ticket,
-    load: () => Effect.succeed([original]),
-    inspect: Effect.succeed,
     comments: {
-      list: () => Effect.succeed({ rows: [], nextCursor: null }),
+      list,
       post: (row, id, body) =>
         Effect.suspend(() => {
           attempts.push({ row, id, body });
@@ -95,97 +84,94 @@ test("the embedded explorer retries the original comment after reopening a refre
         }),
     },
   });
-  const { Message: M } = feature;
-  let model = feature.init().model;
-  const send = (message: typeof M.Type) => {
-    const changed = feature.update(model, message);
-    model = changed.model;
-    return changed.commands ?? [];
-  };
-  const post = async () => {
-    const command = send(M.Post()).find(
-      (command) => command.name === "PostComment",
-    );
-    assert.ok(command);
-    send(await Effect.runPromise(command.effect));
-  };
-  send(M.Inspect({ row: original }));
-  send(M.Edit({ body: "Investigate the pump" }));
-  await post();
-  assert.equal(Option.getOrThrow(model.postError), "Response lost");
-  send(M.Close());
-  send(M.Inspect({ row: { ...original, revision: 2 } }));
-  await post();
-  assert.equal(attempts.length, 2);
-  assert.deepEqual(attempts[0], attempts[1]);
-  assert.deepEqual(attempts[1]?.row, original);
-  assert.equal(model.commentDrafts[original.ticket], undefined);
-  const thread = Option.getOrThrow(
-    Option.getOrThrow(model.inspector).comments.data,
-  );
-  assert.deepEqual(
-    thread.rows.map((note) => note.body),
-    ["Investigate the pump"],
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(explorer, {});
+      yield* play.click("Inspect A17");
+      yield* play.type(comment, "Investigate pump");
+      yield* play.click("Post comment");
+      yield* play.expect(HtmlLocator.role("alert")).toHaveText("Response lost");
+      yield* play.click("Close details");
+      revision = 2;
+      yield* play.change(HtmlLocator.label("Sort records"), "oldest");
+      yield* play.click("Inspect A17");
+      yield* play.click("Post comment");
+      assert.equal(attempts.length, 2);
+      assert.deepEqual(attempts[0], attempts[1]);
+      assert.deepEqual(attempts[0]?.row, a);
+      yield* play.expect(comment).toHaveValue("");
+      yield* play.expect(Locator.text("Investigate pump")).toExist();
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );
 });
 
-test("arbitrary rows stay accessible and fixed-height lists render the scrolled window", async () => {
-  const row = Schema.Struct({ id: Schema.String });
-  const rows = Array.from({ length: 100 }, (_, i) => ({ id: String(i) }));
-  const options = {
-    row,
-    detail: row,
-    sorts: ["id"] as const,
-    key: (record: typeof row.Type) => record.id,
-    caption: "Tickets",
-    columns: [{ header: "ID", cell: (record: typeof row.Type) => record.id }],
+test("a confirmed comment survives a late read and is shown only on its record", async () => {
+  const firstPage = Deferred.makeUnsafe<void>();
+  const explorer = createRecordExplorer({
+    ...options,
     inspector: () => [],
-    load: () => Effect.succeed(rows),
-    inspect: (record: typeof row.Type) => Effect.succeed(record),
-  };
-  const inspect = (id: number) => role("button", { name: `Inspect ${id}` });
+    comments: {
+      list: (row) =>
+        row.ticket === a.ticket
+          ? Deferred.await(firstPage).pipe(
+              Effect.as({ rows: [], nextCursor: null }),
+            )
+          : list(),
+      post: (_row, id, body) =>
+        Effect.succeed({
+          id,
+          body,
+          author: null,
+          created_at: "2026-11-28T10:00:00Z",
+        }),
+    },
+  });
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.make(explorer, {});
+      yield* play.click("Inspect A17");
+      yield* play.type(comment, "Replaced the valve");
+      yield* play.click("Post comment");
+      const saved = Locator.text("Replaced the valve");
+      yield* play.expect(saved).toExist();
+      yield* Deferred.succeed(firstPage, undefined);
+      yield* play.expect(Locator.text("Loading comments…")).toBeAbsent();
+      yield* play.expect(saved).toExist();
+      yield* play.click("Inspect B10");
+      yield* play.expect(saved).toBeAbsent();
+      yield* play.click("Inspect A17");
+      yield* play.expect(saved).toExist();
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
+  );
+});
+
+test("arbitrary rows remain accessible and a fixed-height grid renders the measured window", async () => {
+  const rows = Array.from({ length: 100 }, (_, i) => ({
+    ticket: String(i),
+    revision: 1,
+  }));
   for (const sizing of [{}, { fixedRowHeight: 48 }]) {
-    const explorer = createRecordExplorer({ ...options, ...sizing });
-    const loading = explorer.init();
-    const command = loading.commands[0];
-    assert.ok(command);
-    const { model } = explorer.update(
-      loading.model,
-      await Effect.runPromise(command.effect),
-    );
-    if (sizing.fixedRowHeight === undefined) {
-      scene(
-        explorer,
-        given(model),
-        expect(inspect(0)).toExist(),
-        expect(inspect(99)).toExist(),
-        Mount.expectNone(),
-      );
-      continue;
-    }
-    const generation = model.loadGeneration;
-    const viewport = {
-      firstRow: 70,
-      visibleEnd: 80,
-      tabStart: 70,
-      tabEnd: 80,
-      rowHeight: 48,
-    };
-    scene(
-      explorer,
-      given(model),
-      expect(inspect(0)).toExist(),
-      expect(inspect(99)).toBeAbsent(),
-      Mount.resolve(
-        recordViewportMount(
-          generation,
-          explorer.Message.Scrolled,
-          sizing.fixedRowHeight,
-        ),
-        explorer.Message.Scrolled({ generation, viewport }),
-      ),
-      expect(inspect(75)).toExist(),
-      expect(inspect(0)).toBeAbsent(),
+    const explorer = createRecordExplorer({
+      ...options,
+      ...sizing,
+      load: () => Effect.succeed(rows),
+      inspector: () => [],
+    });
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(explorer, {});
+        const inspect = (id: number) =>
+          HtmlLocator.role("button", { name: "Inspect " + id });
+        yield* play.expect(inspect(0)).toExist();
+        if (sizing.fixedRowHeight === undefined) {
+          yield* play.expect(inspect(99)).toExist();
+          return;
+        }
+        yield* play.expect(inspect(99)).toBeAbsent();
+        yield* play
+          .expect(HtmlLocator.role("table", { name: "Repairs" }))
+          .toHaveAttribute("aria-rowcount", "101");
+      }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
     );
   }
 });

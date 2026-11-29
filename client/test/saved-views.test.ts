@@ -1,14 +1,11 @@
+import { commandArgs } from "./app-fixture";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Dialog, Popover } from "@foldkit/ui";
-import { Schema } from "effect";
-import { AsyncData } from "foldkit";
-import type {
-  SavedView,
-  SavedViewsPage,
-} from "@dsiem/taxi-contracts/saved-views";
+
+import { Option, Result, Schema } from "effect";
+import { AsyncResult } from "effect/reactivity";
+import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
 import {
-  findingSearch,
   findingWrite,
   Message as M,
 } from "../src/features/saved-views/messages";
@@ -23,8 +20,8 @@ import {
   visibleSavedViews,
 } from "../src/features/saved-views/picker";
 import { updateSavedViews as update } from "../src/features/saved-views/update";
-import { succeed } from "../src/lib/command-result";
-import { search, writes } from "../src/features/saved-views/workflow";
+
+import { writes } from "../src/features/saved-views/workflow";
 
 const context = { filters: {} };
 const row = (index: number): SavedView => ({
@@ -38,137 +35,26 @@ const row = (index: number): SavedView => ({
   updated_at: "2026-01-01T00:00:00Z",
 });
 const opened = () =>
-  update(
-    init(),
-    M.GotSavedViewsPickerMessage({ message: Popover.Message.RequestedOpen() }),
-    context,
-  ).model;
+  update(init(), M.SetPickerOpen({ open: true }), context).model;
 const openedBrowser = () =>
-  updateBrowser(
-    initBrowser(),
-    M.GotSavedViewsPickerMessage({ message: Popover.Message.RequestedOpen() }),
-  ).model;
-const result = (
-  generation: number,
-  rows: SavedView[],
-  nextCursor: SavedViewsPage["nextCursor"] = null,
-) =>
-  findingSearch(
-    search.Message.Listed({ generation, page: { rows, nextCursor } }),
-  );
-const canceled = (generation: number) =>
-  findingSearch(search.Message.Canceled({ generation }));
-
-test("a replaced search cannot start from an old cancellation or accept an old response", () => {
+  updateBrowser(initBrowser(), M.SetPickerOpen({ open: true })).model;
+test("closing and reopening cannot accept a previous session's shortcut hydration", () => {
   const first = updateBrowser(
     openedBrowser(),
     M.SavedViewSearchChanged({ value: "first" }),
   ).model;
-  const latest = updateBrowser(
-    first,
-    M.SavedViewSearchChanged({ value: "latest" }),
-  ).model;
-  const staleCancel = updateBrowser(latest, canceled(first.search.generation));
-  assert.equal(staleCancel.commands?.length ?? 0, 0);
-  const stale = result(first.search.generation, [row(1)]);
-  const pending = updateBrowser(staleCancel.model, stale).model;
-  assert.deepEqual(visibleSavedViews(pending), []);
-  const active = updateBrowser(
-    pending,
-    canceled(latest.search.generation),
-  ).model;
-  const current = updateBrowser(
-    active,
-    result(latest.search.generation, [row(2)]),
-  ).model;
-  const staleResponse = updateBrowser(current, stale).model;
-  assert.deepEqual(
-    visibleSavedViews(staleResponse).map((entry) => entry.title),
-    ["View 2"],
-  );
-});
-
-test("closing and reopening cannot accept a previous session's search or shortcut hydration", () => {
-  const first = updateBrowser(
-    openedBrowser(),
-    M.SavedViewSearchChanged({ value: "first" }),
-  ).model;
-  const closed = updateBrowser(
-    first,
-    M.GotSavedViewsPickerMessage({ message: Popover.Message.RequestedClose() }),
-  ).model;
-  const reopened = updateBrowser(
-    closed,
-    M.GotSavedViewsPickerMessage({ message: Popover.Message.RequestedOpen() }),
-  ).model;
-  const staleCancel = updateBrowser(
-    reopened,
-    canceled(first.search.generation),
-  );
-  assert.equal(staleCancel.commands?.length ?? 0, 0);
-  const late = updateBrowser(
-    staleCancel.model,
-    result(first.search.generation, [row(1)]),
-  ).model;
+  const closed = updateBrowser(first, M.SetPickerOpen({ open: false })).model;
+  const reopened = updateBrowser(closed, M.SetPickerOpen({ open: true })).model;
   const hydrated = updateBrowser(
-    late,
+    reopened,
     M.LoadedSavedViewShortcuts({
       version: first.shortcutVersion,
-      result: succeed({ rows: [row(1)], recents: [row(1)] }),
+      result: Result.succeed({ rows: [row(1)], recents: [row(1)] }),
       recentIds: [row(1).id],
     }),
   ).model;
-  assert.deepEqual(visibleSavedViews(hydrated), []);
+  assert.deepEqual(visibleSavedViews(hydrated, []), []);
   assert.deepEqual(hydrated.recentIds, []);
-});
-
-test("a failed continuation keeps results and its retry cursor, and a successful retry deduplicates IDs", () => {
-  const searching = updateBrowser(openedBrowser(), M.BrowseSavedViews()).model;
-  const cursor = {
-    id: row(1).id,
-    pinned: false,
-    updatedAt: "2026-01-01T00:00:00.000000Z",
-  };
-  const first = updateBrowser(
-    searching,
-    result(searching.search.generation, [row(1)], cursor),
-  ).model;
-  const pending = updateBrowser(
-    first,
-    findingSearch(search.Message.More()),
-  ).model;
-  const duplicate = updateBrowser(
-    pending,
-    findingSearch(search.Message.More()),
-  );
-  assert.equal(duplicate.commands?.length ?? 0, 0);
-  const failed = updateBrowser(
-    pending,
-    findingSearch(
-      search.Message.ListFailed({
-        generation: pending.search.generation,
-        error: "Try again",
-      }),
-    ),
-  ).model;
-  assert.deepEqual(
-    visibleSavedViews(failed).map((entry) => entry.id),
-    [row(1).id],
-  );
-  assert.ok(AsyncData.isStale(failed.search.data));
-  assert.deepEqual(failed.search.data.data.nextCursor, cursor);
-  const retry = updateBrowser(
-    failed,
-    findingSearch(search.Message.More()),
-  ).model;
-  const loaded = updateBrowser(
-    retry,
-    result(retry.search.generation, [row(1), row(2)]),
-  ).model;
-  assert.deepEqual(
-    visibleSavedViews(loaded).map((entry) => entry.id),
-    [row(1).id, row(2).id],
-  );
 });
 
 test("applying a view promotes only its ID and invalidates pending recent hydration", () => {
@@ -187,7 +73,7 @@ test("applying a view promotes only its ID and invalidates pending recent hydrat
     applied.model,
     M.LoadedSavedViewShortcuts({
       version: model.browser.shortcutVersion,
-      result: succeed({ rows: [row(1)], recents: [row(1)] }),
+      result: Result.succeed({ rows: [row(1)], recents: [row(1)] }),
       recentIds: [row(1).id],
     }),
     context,
@@ -211,63 +97,44 @@ test("shortcuts are bounded, deduplicate pinned recents, and stay unavailable un
   const model = {
     ...openedBrowser(),
     recentIds: [row(0).id, row(30).id],
-    shortcuts: AsyncData.succeed(data),
+    shortcuts: AsyncResult.success(data),
   };
   assert.deepEqual(
-    visibleSavedViews(model).map((entry) => entry.id),
+    visibleSavedViews(model, []).map((entry) => entry.id),
     [...pins.slice(0, 5).map((entry) => entry.id), row(30).id],
   );
   assert.deepEqual(
-    visibleSavedViews({
-      ...model,
-      shortcuts: AsyncData.Refreshing({ data }),
-    }),
+    visibleSavedViews(
+      {
+        ...model,
+        shortcuts: AsyncResult.success(data, { waiting: true }),
+      },
+      [],
+    ),
     [],
   );
   assert.deepEqual(
-    visibleSavedViews({
-      ...model,
-      shortcuts: AsyncData.Stale({ data, error: "Unavailable" }),
-    }),
+    visibleSavedViews(
+      {
+        ...model,
+        shortcuts: AsyncResult.fail("Unavailable", {
+          previousSuccess: Option.some(AsyncResult.success(data)),
+        }),
+      },
+      [],
+    ),
     [],
   );
 });
 
-test("refreshing an open browser preserves loaded pages and rejects responses from before a mutation", () => {
+test("refreshing an open list after deletion invalidates its cached pages and reloads shortcuts", () => {
   const browsing = updateBrowser(openedBrowser(), M.BrowseSavedViews()).model;
-  const first = updateBrowser(
-    browsing,
-    result(browsing.search.generation, [row(1)], {
-      id: row(1).id,
-      pinned: false,
-      updatedAt: "2026-01-01T00:00:00.000000Z",
-    }),
-  ).model;
-  const more = updateBrowser(first, findingSearch(search.Message.More())).model;
-  const loaded = updateBrowser(
-    more,
-    result(more.search.generation, [row(2)]),
-  ).model;
-  const refreshed = refreshBrowser(loaded, row(1).id);
-  const stale = updateBrowser(
-    refreshed.model,
-    result(loaded.search.generation, [row(3)]),
-  ).model;
+  const refreshed = refreshBrowser(browsing, row(1).id);
   assert.deepEqual(
-    visibleSavedViews(stale).map((entry) => entry.id),
-    [row(1).id, row(2).id],
+    refreshed.commands?.map((command) => command.name),
+    ["LoadSavedViewShortcuts", "SavedViews/List/Refresh"],
   );
-  assert.equal(
-    refreshed.commands?.find((command) => command.name === "ListFindings")?.args
-      ?.pages,
-    2,
-  );
-  assert.equal(
-    refreshed.commands?.find(
-      (command) => command.name === "LoadSavedViewShortcuts",
-    )?.args?.removedId,
-    row(1).id,
-  );
+  assert.equal(commandArgs(refreshed.commands?.[0]).removedId, row(1).id);
 });
 
 test("a deleted recent view is removed while the browser is closed without starting a request", () => {
@@ -297,7 +164,6 @@ test("a saved-view draft accepts an empty title and freezes while saving", () =>
     ),
     context,
   );
-  assert.equal(created.model.dialogs.savedView.isOpen, true);
   assert.ok(Schema.is(Model)(created.model));
   const named = update(
     created.model,
@@ -317,13 +183,10 @@ test("a saved-view draft accepts an empty title and freezes while saving", () =>
       writes.Message.Change({ field: "body", value: "Later finding" }),
     ),
     findingWrite(writes.Message.Cancel()),
-    M.GotSavedViewDialogMessage({
-      message: Dialog.Message.RequestedClose(),
-    }),
+    M.CloseSavedViewDialog(),
   ]) {
     const blocked = update(saving.model, message, context);
     assert.deepEqual(blocked.model.writes, saving.model.writes);
-    assert.equal(blocked.model.dialogs.savedView.isOpen, true);
   }
   const failed = update(
     saving.model,
@@ -350,7 +213,6 @@ test("a saved-view draft accepts an empty title and freezes while saving", () =>
     context,
   );
   assert.equal(closed.model.writes.panel._tag, "Browse");
-  assert.equal(closed.model.dialogs.savedView.isOpen, false);
 });
 
 test("saved views keep deletion open during a write and close it after success", () => {
@@ -369,7 +231,6 @@ test("saved views keep deletion open during a write and close it after success",
     findingWrite(writes.Message.Delete({ row: savedView })),
     context,
   );
-  assert.equal(opened.model.dialogs.delete.isOpen, true);
   const busy = update(
     opened.model,
     findingWrite(writes.Message.Confirm()),
@@ -377,14 +238,11 @@ test("saved views keep deletion open during a write and close it after success",
   );
   for (const message of [
     findingWrite(writes.Message.Cancel()),
-    M.GotDeleteDialogMessage({
-      message: Dialog.Message.RequestedClose(),
-    }),
+    M.CloseSavedViewDialog(),
   ]) {
     const blocked = update(busy.model, message, context);
     assert.equal(blocked.model.writes.panel._tag, "Delete");
     assert.equal(blocked.model.writes.panel.row.id, savedView.id);
-    assert.equal(blocked.model.dialogs.delete.isOpen, true);
   }
   const deleted = update(
     busy.model,
@@ -397,5 +255,4 @@ test("saved views keep deletion open during a write and close it after success",
     context,
   );
   assert.equal(deleted.model.writes.panel._tag, "Browse");
-  assert.equal(deleted.model.dialogs.delete.isOpen, false);
 });

@@ -1,3 +1,3 @@
-import type { HtmlBuilder } from "foldkit/html";
+import type { Html } from "@effect/ui/html";
 import type { Message } from "./message";
-export type H = HtmlBuilder<Message>;
+export type H = Html.H<Message>;

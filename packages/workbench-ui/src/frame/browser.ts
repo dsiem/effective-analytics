@@ -1,4 +1,5 @@
-import { Effect, Queue, Stream } from "effect";
+import { Context, Effect, Layer } from "effect";
+import { HtmlSubscription } from "@effect/ui/html";
 import * as Layout from "./layout.js";
 import * as Theme from "./theme.js";
 
@@ -10,41 +11,69 @@ export const readFramePreferences = () => ({
   themePreference: Theme.readThemePreference(),
 });
 
-export function frameEvents<M>(
+export function frameSubscriptions<M>(
   layout: (message: Layout.Message) => M,
   theme: (message: Theme.Message) => M,
 ) {
-  return Stream.callback<M>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        const media = matchMedia(compactScreen);
-        const appearance = matchMedia(Theme.systemThemeQuery);
-        const keydown = (event: KeyboardEvent) => {
-          if (
-            (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === "b"
-          ) {
-            event.preventDefault();
-            Queue.offerUnsafe(queue, layout(Layout.Message.ToggleSidebar()));
-          }
-        };
-        const resize = () =>
-          Queue.offerUnsafe(
-            queue,
-            layout(Layout.Message.Resized({ mobile: media.matches })),
-          );
-        const themeChanged = () =>
-          Queue.offerUnsafe(queue, theme(Theme.Message.SystemThemeChanged()));
-        window.addEventListener("keydown", keydown);
-        media.addEventListener("change", resize);
-        appearance.addEventListener("change", themeChanged);
-        return () => {
-          window.removeEventListener("keydown", keydown);
-          media.removeEventListener("change", resize);
-          appearance.removeEventListener("change", themeChanged);
-        };
-      }),
-      (cleanup) => Effect.sync(cleanup),
+  return [
+    HtmlSubscription.shortcuts([
+      { key: "b", mod: true, message: layout(Layout.Message.ToggleSidebar()) },
+    ]),
+    HtmlSubscription.onMediaQuery(compactScreen, (mobile) =>
+      layout(Layout.Message.Resized({ mobile })),
     ),
-  );
+    HtmlSubscription.onMediaQuery(
+      Theme.systemThemeQuery,
+      theme(Theme.Message.SystemThemeChanged()),
+    ),
+  ];
 }
+
+export class FrameBrowser extends Context.Service<
+  FrameBrowser,
+  {
+    readonly readPreferences: typeof readFramePreferences;
+    readonly persistSidebar: (open: boolean) => void;
+    readonly setTheme: (
+      preference: Theme.ThemePreference,
+      persist: boolean,
+    ) => void;
+  }
+>()("workbench/FrameBrowser") {
+  static readonly layer = Layer.succeed(FrameBrowser, {
+    readPreferences: readFramePreferences,
+    persistSidebar: (open) => {
+      document.cookie = `sidebar_state=${open}; path=/; max-age=604800; SameSite=Lax`;
+    },
+    setTheme: (preference, persist) => {
+      Theme.applyTheme(preference);
+      if (persist) {
+        try {
+          localStorage.setItem(Theme.themeStorageKey, preference);
+        } catch {
+          /* The selected theme still applies for this session. */
+        }
+      }
+    },
+  });
+}
+export const frameCommands = Layer.merge(
+  Layout.PersistSidebar.toLayer(
+    FrameBrowser.useSync(
+      (browser) =>
+        ({ open }) =>
+          Effect.sync(() => {
+            browser.persistSidebar(open);
+          }),
+    ),
+  ),
+  Theme.SetTheme.toLayer(
+    FrameBrowser.useSync(
+      (browser) =>
+        ({ preference, persist }) =>
+          Effect.sync(() => {
+            browser.setTheme(preference, persist);
+          }),
+    ),
+  ),
+);

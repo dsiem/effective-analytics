@@ -11,6 +11,7 @@ const dataEndpoints = new Set([
 for (const [path, search, endpointAfterClear] of [
   ["/", "from=2016-02-01&to=2016-01-01", "/api/overview"],
   ["/trips", "from=2016-02-30", "/api/trips"],
+  ["/trips", "zip=10001&zip=10002", "/api/trips"],
   ["/trip-map", "zip=invalid", "/api/trip-map"],
   ["/genie", "zip=invalid", null],
 ] as const) {
@@ -31,7 +32,7 @@ for (const [path, search, endpointAfterClear] of [
       "Check the dates and five-digit ZIP code",
     );
     expect(dataRequests).toEqual([]);
-    await page.getByRole("button", { name: "Clear invalid filters" }).click();
+    await page.getByRole("link", { name: "Clear invalid filters" }).click();
     await expect(invalid).toBeHidden();
     await expect(page).toHaveURL(path);
     if (endpointAfterClear) {

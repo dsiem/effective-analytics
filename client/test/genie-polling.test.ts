@@ -1,58 +1,44 @@
+import { Html } from "@effect/ui/html";
+import { TestHost } from "@effect/ui/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  Clock,
-  Deferred,
-  Effect,
-  Latch,
-  Queue,
-  Schema,
-  Stream,
-  SubscriptionRef,
-} from "effect";
+import { Clock, Deferred, Effect, Latch, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import * as TestClock from "effect/testing/TestClock";
 import { AppApi } from "@dsiem/taxi-contracts/api";
-import { Message as M } from "../src/features/genie/messages";
-import { init } from "../src/features/genie/model";
+import { Message as M, Events } from "../src/features/genie/messages";
+import { ConversationProps, init, Model } from "../src/features/genie/model";
+import { subscriptions } from "../src/features/genie/subscription";
 import {
-  GeniePolling,
-  subscriptions,
-} from "../src/features/genie/subscription";
-import { type Context, updateGenie } from "../src/features/genie/update";
+  restoreConversation,
+  updateConversation,
+} from "../src/features/genie/update";
 import { ApiClient } from "../src/lib/api-client";
 
-const runPolling = (
-  model: SubscriptionRef.SubscriptionRef<ReturnType<typeof init>>,
-  dispatch: (message: typeof M.Type) => Effect.Effect<void>,
-) => {
-  const { geniePoll, geniePollMessages } = subscriptions;
-  return Stream.merge(
-    SubscriptionRef.changes(model).pipe(
-      Stream.map(geniePoll.modelToDependencies),
-      Stream.changesWith(Schema.toEquivalence(geniePoll.dependenciesSchema)),
-      Stream.switchMap(geniePoll.dependenciesToStream),
-    ),
-    geniePollMessages.dependenciesToStream({}),
-  ).pipe(Stream.runForEach(dispatch));
-};
+const Polling = Html.component({
+  name: "Polling",
+  props: Schema.Struct({ ...ConversationProps.fields, initial: Model }),
+  model: Model,
+  message: M,
+  events: Events,
+}).make({
+  init: ($) => $.props.initial,
+  update: ($, message) => $.set(updateConversation($, message).model),
+  subscriptions: ({ model }) => subscriptions(model),
+  view: (h) => h.div(),
+});
 
 test("the turn deadline aborts an in-flight Genie poll and pauses once", async () => {
   const operation = { conversationId: "conversation", messageId: "message" };
   const target = { id: "turn", operation };
-  const context: Context = {
-    filters: {},
-    context: { page: "genie", title: "Genie" },
-  };
-  const restored = updateGenie(
+  const restored = restoreConversation(
     init(),
     M.RestoredConversation({
       turns: [{ ...target, question: "Chat question", state: "waiting" }],
       persistenceError: "",
     }),
-    context,
-  ).model;
+  );
 
   await Effect.runPromise(
     Effect.gen(function* () {
@@ -79,11 +65,12 @@ test("the turn deadline aborts an in-flight Genie poll and pauses once", async (
           }),
         ),
       );
-      const model = yield* SubscriptionRef.make(restored);
-      const messages = yield* Queue.unbounded<typeof M.Type>();
-      yield* runPolling(model, (message) =>
-        Queue.offer(messages, message).pipe(Effect.asVoid),
-      ).pipe(
+      const root = yield* TestHost.mount(Polling, {
+        initial: restored,
+        mobile: false,
+        filters: {},
+        fallback: { page: "genie", title: "Genie" },
+      }).pipe(
         Effect.provideServiceEffect(
           ApiClient,
           HttpApiClient.makeWith(AppApi, {
@@ -91,8 +78,8 @@ test("the turn deadline aborts an in-flight Genie poll and pauses once", async (
             baseUrl: "http://fixture.test",
           }),
         ),
-        Effect.forkChild,
       );
+      yield* TestHost.settle;
 
       yield* firstStarted.await;
       yield* TestClock.adjust("120 seconds");
@@ -101,32 +88,28 @@ test("the turn deadline aborts an in-flight Genie poll and pauses once", async (
       assert.equal(signal.aborted, false);
       yield* TestClock.adjust("1 second");
       assert.equal(signal.aborted, true);
-      assert.deepEqual(yield* Queue.takeAll(messages), [
-        M.PolledQuestion({
+      yield* TestHost.settle;
+      assert.deepEqual(root.model()?.turns, [
+        {
           ...target,
-          generation: restored.pollGenerations.turn ?? 0,
-          outcome: {
-            state: "paused",
-            stage: "waiting",
-            error:
-              "Genie is taking longer than expected. Resume waiting for this answer.",
-          },
-        }),
+          question: "Chat question",
+          state: "paused",
+          stage: "waiting",
+          error:
+            "Genie is taking longer than expected. Resume waiting for this answer.",
+        },
       ]);
     }).pipe(
-      Effect.provide(GeniePolling.layer),
+      Effect.scoped,
+      Effect.provide(TestHost.layer()),
       Effect.provide(TestClock.layer()),
     ),
   );
 });
 
 test("finishing one restored Genie wait preserves the others' polling cadence", async () => {
-  const context: Context = {
-    filters: {},
-    context: { page: "genie", title: "Genie" },
-  };
   const ids = ["first", "second"];
-  const restored = updateGenie(
+  const restored = restoreConversation(
     init(),
     M.RestoredConversation({
       turns: ids.map((id) => ({
@@ -137,8 +120,7 @@ test("finishing one restored Genie wait preserves the others' polling cadence", 
       })),
       persistenceError: "",
     }),
-    context,
-  ).model;
+  );
   const secondStarted = Latch.makeUnsafe();
   let secondPolls = 0;
   const httpClient = HttpClient.make((request, url) =>
@@ -166,27 +148,21 @@ test("finishing one restored Genie wait preserves the others' polling cadence", 
 
   await Effect.runPromise(
     Effect.gen(function* () {
-      const model = yield* SubscriptionRef.make(restored);
-      const finished = yield* Queue.unbounded<string>();
-      yield* runPolling(model, (message) =>
-        Effect.gen(function* () {
-          assert.ok(message._tag === "PolledQuestion");
-          yield* SubscriptionRef.update(
-            model,
-            (current) => updateGenie(current, message, context).model,
-          );
-          yield* Queue.offer(finished, message.id);
-        }),
-      ).pipe(Effect.forkChild);
-
-      assert.equal(yield* Queue.take(finished), "first");
+      const root = yield* TestHost.mount(Polling, {
+        initial: restored,
+        mobile: false,
+        filters: {},
+        fallback: { page: "genie", title: "Genie" },
+      });
+      yield* TestHost.settle;
+      assert.equal(root.model()?.turns[0]?.state, "retrieving");
       yield* TestClock.adjust("500 millis");
       assert.equal(secondPolls, 1);
       yield* TestClock.adjust("500 millis");
-      assert.equal(yield* Queue.take(finished), "second");
+      yield* TestHost.settle;
       assert.equal(secondPolls, 2);
       assert.deepEqual(
-        (yield* SubscriptionRef.get(model)).turns.map(({ state }) => state),
+        root.model()?.turns.map(({ state }) => state),
         ["retrieving", "retrieving"],
       );
     }).pipe(
@@ -197,7 +173,8 @@ test("finishing one restored Genie wait preserves the others' polling cadence", 
           baseUrl: "http://fixture.test",
         }),
       ),
-      Effect.provide(GeniePolling.layer),
+      Effect.scoped,
+      Effect.provide(TestHost.layer()),
       Effect.provide(TestClock.layer()),
     ),
   );
@@ -207,17 +184,13 @@ test(
   "stopping an Agent turn leaves another restored turn's deadline intact",
   { timeout: 2000 },
   async () => {
-    const context: Context = {
-      filters: {},
-      context: { page: "genie", title: "Genie" },
-    };
     const agent = {
       conversationId: "conversation",
       messageId: "agent",
       mode: "agent" as const,
     };
     const chat = { conversationId: "conversation", messageId: "chat" };
-    const restored = updateGenie(
+    const restored = restoreConversation(
       init(),
       M.RestoredConversation({
         turns: [
@@ -236,8 +209,7 @@ test(
         ],
         persistenceError: "",
       }),
-      context,
-    ).model;
+    );
 
     const started = Latch.makeUnsafe();
     let agentSignal: AbortSignal | undefined;
@@ -274,18 +246,22 @@ test(
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        const model = yield* SubscriptionRef.make(restored);
-        const dispatch = (message: Parameters<typeof updateGenie>[1]) =>
-          SubscriptionRef.update(
-            model,
-            (current) => updateGenie(current, message, context).model,
+        const root = yield* TestHost.mount(Polling, {
+          initial: restored,
+          mobile: false,
+          filters: {},
+          fallback: { page: "genie", title: "Genie" },
+        });
+        const dispatch = (message: typeof M.Type) =>
+          Effect.sync(() => root.send(message)).pipe(
+            Effect.andThen(TestHost.settle),
           );
-        yield* runPolling(model, dispatch).pipe(Effect.forkChild);
+        yield* TestHost.settle;
         yield* started.await;
         yield* TestClock.adjust("170 seconds");
         yield* dispatch(M.StopTurn({ id: "agent" }));
         yield* TestClock.adjust("5 seconds");
-        const stopped = (yield* SubscriptionRef.get(model)).turns[0];
+        const stopped = root.model()?.turns[0];
         assert.equal(stopped?.state, "stopping");
         const abortedOnStop = agentSignal?.aborted;
         yield* dispatch(
@@ -301,7 +277,7 @@ test(
         yield* TestClock.adjust("5 seconds");
 
         assert.equal(
-          (yield* SubscriptionRef.get(model)).turns[1]?.state,
+          root.model()?.turns[1]?.state,
           "paused",
           "Chat must pause at its original deadline",
         );
@@ -318,7 +294,8 @@ test(
             baseUrl: "http://fixture.test",
           }),
         ),
-        Effect.provide(GeniePolling.layer),
+        Effect.scoped,
+        Effect.provide(TestHost.layer()),
         Effect.provide(TestClock.layer()),
       ),
     );
@@ -332,16 +309,12 @@ for (const becomesVisible of [true, false]) {
       : "Agent polling pauses a turn that remains unresolved for 30 seconds",
     { timeout: 2000 },
     async () => {
-      const context: Context = {
-        filters: {},
-        context: { page: "genie", title: "Genie" },
-      };
       const operation = {
         conversationId: "conversation",
         messageId: "response",
         mode: "agent" as const,
       };
-      const restored = updateGenie(
+      const restored = restoreConversation(
         init(),
         M.RestoredConversation({
           turns: [
@@ -354,8 +327,7 @@ for (const becomesVisible of [true, false]) {
           ],
           persistenceError: "",
         }),
-        context,
-      ).model;
+      );
       const firstRead = Latch.makeUnsafe();
       let visible = false;
       const httpClient = HttpClient.make((request) =>
@@ -377,29 +349,21 @@ for (const becomesVisible of [true, false]) {
 
       await Effect.runPromise(
         Effect.gen(function* () {
-          const model = yield* SubscriptionRef.make(restored);
-          const settled = yield* Latch.make();
-          yield* runPolling(model, (message) =>
-            Effect.gen(function* () {
-              yield* SubscriptionRef.update(
-                model,
-                (current) => updateGenie(current, message, context).model,
-              );
-              yield* settled.open;
-            }),
-          ).pipe(Effect.forkChild);
-
+          const root = yield* TestHost.mount(Polling, {
+            initial: restored,
+            mobile: false,
+            filters: {},
+            fallback: { page: "genie", title: "Genie" },
+          });
+          yield* TestHost.settle;
           yield* firstRead.await;
           yield* TestClock.adjust("25 seconds");
-          assert.equal(
-            (yield* SubscriptionRef.get(model)).turns[0]?.state,
-            "waiting",
-          );
+          assert.equal(root.model()?.turns[0]?.state, "waiting");
 
           visible = becomesVisible;
           yield* TestClock.adjust("5 seconds");
-          yield* settled.await;
-          const turn = (yield* SubscriptionRef.get(model)).turns[0];
+          yield* TestHost.settle;
+          const turn = root.model()?.turns[0];
           assert.ok(turn && "operation" in turn);
           assert.deepEqual(turn.operation, operation);
           if (becomesVisible) {
@@ -416,7 +380,8 @@ for (const becomesVisible of [true, false]) {
               baseUrl: "http://fixture.test",
             }),
           ),
-          Effect.provide(GeniePolling.layer),
+          Effect.scoped,
+          Effect.provide(TestHost.layer()),
           Effect.provide(TestClock.layer()),
         ),
       );

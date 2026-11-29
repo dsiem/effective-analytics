@@ -1,73 +1,38 @@
-import { Popover } from "@foldkit/ui";
-import { Option } from "effect";
-import { AsyncData, Command, type Update } from "foldkit";
-import { modifyFields } from "foldkit/struct";
-import type { FeatureUpdate } from "../../lib/feature-update";
+import type { SavedViewServices } from "./workflow";
+import { searchId } from "./picker";
+import type { Component } from "@effect/ui";
+import { AsyncResult } from "effect/reactivity";
+import { Result, Option } from "effect";
+import { UiStruct } from "@effect/ui";
+import type { Transition } from "@dsiem/workbench-ui/transition";
 import type { Model } from "./browser-model";
 import * as SavedViewsCommands from "./commands";
 import {
   BrowserMessage as M,
   type BrowserMessage,
-  findingSearch,
   type Message,
 } from "./messages";
 import { rememberRecent } from "./picker";
 import { search } from "./workflow";
 
 const loadedOrIdle = <A>(data: Option.Option<A>) =>
-  Option.match(data, { onNone: AsyncData.Idle, onSome: AsyncData.succeed });
-
-function foldPicker(
-  model: Model,
-  changed: Update.ReturnWithOutMessage<
-    Popover.Model,
-    Popover.Message,
-    Popover.OutMessage
-  >,
-): FeatureUpdate<Model, Message> {
-  return {
-    model: { ...model, picker: changed.model },
-    commands: Command.mapMessages(changed.commands, (message) =>
-      M.GotSavedViewsPickerMessage({ message }),
-    ),
-  };
-}
-
-function updateSearch(
-  model: Model,
-  message: typeof search.Message.Type,
-): FeatureUpdate<Model, Message> {
-  const changed = search.update(model.search, message);
-  return {
-    model:
-      changed.model === model.search
-        ? model
-        : { ...model, search: changed.model },
-    commands: [
-      ...Command.mapMessages(changed.commands, findingSearch),
-      ...(changed.outMessage?._tag === "ReachedEnd"
-        ? [SavedViewsCommands.FocusSavedViewSearch()]
-        : []),
-    ],
-  };
-}
+  Option.match(data, {
+    onNone: AsyncResult.initial,
+    onSome: AsyncResult.success,
+  });
 
 function loadShortcuts(
   model: Model,
   removedId: string | null = null,
-): FeatureUpdate<Model, Message> {
+): Transition<Model, Message | Component.Noop, SavedViewServices> {
   const version = model.shortcutVersion + 1;
   return {
-    model: modifyFields(model, {
+    model: UiStruct.evolve(model, {
       shortcutVersion: () => version,
-      shortcuts: (shortcuts) =>
-        Option.getOrElse(
-          AsyncData.revalidateOrLoad(shortcuts),
-          () => shortcuts,
-        ),
+      shortcuts: (shortcuts) => AsyncResult.waiting(shortcuts),
     }),
     commands: [
-      SavedViewsCommands.LoadSavedViewShortcuts({
+      SavedViewsCommands.LoadSavedViewShortcuts.make({
         version,
         fallback: model.recentIds,
         removedId,
@@ -77,125 +42,98 @@ function loadShortcuts(
 }
 
 function invalidatePicker(model: Model) {
-  return updateSearch(
-    modifyFields(model, {
-      pickerMode: () => "Quick",
-      shortcutVersion: (version) => version + 1,
-      shortcuts: (shortcuts) =>
-        AsyncData.isPending(shortcuts)
-          ? loadedOrIdle(AsyncData.getData(shortcuts))
-          : shortcuts,
+  return {
+    model: UiStruct.evolve(model, {
+      query: "",
+      pickerMode: "Quick",
+      shortcutVersion: model.shortcutVersion + 1,
+      shortcuts: AsyncResult.isWaiting(model.shortcuts)
+        ? loadedOrIdle(AsyncResult.value(model.shortcuts))
+        : model.shortcuts,
     }),
-    search.Message.Reset({ retainResults: true }),
-  );
+  };
 }
 
 export function updateBrowser(
   model: Model,
   message: BrowserMessage,
-): FeatureUpdate<Model, Message> {
+): Transition<Model, Message | Component.Noop, SavedViewServices> {
   const unchanged = () => ({ model });
-  return M.match<FeatureUpdate<Model, Message>>(message, {
-    MovedSavedViewPickerFocus: unchanged,
+  return M.match(message, {
+    MovedSavedViewPickerFocus: ({ id }) => ({
+      model,
+      commands: [SavedViewsCommands.FocusSavedView.make({ id })],
+    }),
     CompletedPersistRecentSavedViews: unchanged,
     CompletedRememberRecentSavedView: unchanged,
     CompletedFocusSavedViewSearch: unchanged,
-    GotSavedViewsPickerMessage: (message) => {
-      const changed = Popover.update(model.picker, message.message);
-      const folded = foldPicker(model, changed);
-      const next =
-        changed.outMessage?._tag === "Closed"
-          ? invalidatePicker(folded.model)
-          : changed.outMessage?._tag === "Opened"
-            ? loadShortcuts({ ...folded.model, pickerMode: "Quick" })
-            : folded;
-      return next === folded
-        ? folded
-        : {
-            ...next,
-            commands: [...(folded.commands ?? []), ...(next.commands ?? [])],
-          };
+    SetPickerOpen: ({ open }) => {
+      if (open === model.pickerOpen) return { model };
+      return open
+        ? loadShortcuts({ ...model, pickerOpen: true, pickerMode: "Quick" })
+        : clearBrowser(model);
     },
-    SavedViewSearchChanged: ({ value }) =>
-      value
-        ? updateSearch(
-            { ...model, pickerMode: "Search" },
-            search.Message.Search({ value }),
-          )
-        : updateSearch(
-            { ...model, pickerMode: "Quick" },
-            search.Message.Reset({ retainResults: false }),
-          ),
-    BrowseSavedViews: () => {
-      const opened = updateSearch(
-        { ...model, pickerMode: "Browse" },
-        search.Message.Browse(),
-      );
-      return {
-        ...opened,
-        commands: [
-          ...(opened.commands ?? []),
-          SavedViewsCommands.FocusSavedViewSearch(),
-        ],
-      };
-    },
-    ShowSavedViewShortcuts: () => {
-      const opened = updateSearch(
-        { ...model, pickerMode: "Quick" },
-        search.Message.Reset({ retainResults: false }),
-      );
-      return {
-        ...opened,
-        commands: [
-          ...(opened.commands ?? []),
-          SavedViewsCommands.FocusSavedViewSearch(),
-        ],
-      };
-    },
+    SavedViewSearchChanged: ({ value }) => ({
+      model: {
+        ...model,
+        pickerMode: value ? ("Search" as const) : ("Quick" as const),
+        query: value.slice(0, 200),
+      },
+    }),
+    BrowseSavedViews: () => ({
+      model: { ...model, pickerMode: "Browse" as const, query: "" },
+      commands: [SavedViewsCommands.FocusSavedView.make({ id: searchId })],
+    }),
+    ShowSavedViewShortcuts: () => ({
+      model: { ...model, pickerMode: "Quick" as const, query: "" },
+      commands: [SavedViewsCommands.FocusSavedView.make({ id: searchId })],
+    }),
     LoadSavedViewShortcuts: () => loadShortcuts(model),
     LoadedSavedViewShortcuts: ({ version, result, recentIds }) => {
-      if (version !== model.shortcutVersion || !model.picker.isOpen)
+      if (version !== model.shortcutVersion || !model.pickerOpen)
         return { model };
       const loaded = result._tag === "Success";
       return {
         model: {
           ...model,
           recentIds: loaded ? recentIds : model.recentIds,
-          shortcuts: result,
+          shortcuts: Result.match(result, {
+            onSuccess: AsyncResult.success,
+            onFailure: AsyncResult.fail,
+          }),
         },
         commands: loaded
-          ? [SavedViewsCommands.PersistRecentSavedViews({ ids: recentIds })]
+          ? [
+              SavedViewsCommands.PersistRecentSavedViews.make({
+                ids: recentIds,
+              }),
+            ]
           : [],
       };
     },
-    GotFindingSearchMessage: ({ message }) =>
-      model.picker.isOpen && model.pickerMode !== "Quick"
-        ? updateSearch(model, message)
-        : { model },
   });
 }
 
 export function refreshBrowser(
   model: Model,
   removedId: string | null = null,
-): FeatureUpdate<Model, Message> {
+): Transition<Model, Message | Component.Noop, SavedViewServices> {
   const next = removedId
     ? { ...model, recentIds: model.recentIds.filter((id) => id !== removedId) }
     : model;
-  if (!next.picker.isOpen) return { model: next };
+  if (!next.pickerOpen) return { model: next };
   const shortcuts = loadShortcuts(next, removedId);
   if (next.pickerMode === "Quick") return shortcuts;
-  const refreshed = updateSearch(shortcuts.model, search.Message.Refresh());
   return {
-    ...refreshed,
-    commands: [...(shortcuts.commands ?? []), ...(refreshed.commands ?? [])],
+    model: shortcuts.model,
+    commands: [...(shortcuts.commands ?? []), search.refresh.make()],
   };
 }
 
 export function selectBrowser(
   model: Model,
   id: string,
-): FeatureUpdate<Model, Message> {
+): Transition<Model, Message | Component.Noop, SavedViewServices> {
   const closed = clearBrowser({
     ...model,
     recentIds: rememberRecent(model.recentIds, id),
@@ -204,7 +142,7 @@ export function selectBrowser(
     ...closed,
     commands: [
       ...(closed.commands ?? []),
-      SavedViewsCommands.RememberRecentSavedView({
+      SavedViewsCommands.RememberRecentSavedView.make({
         id,
         fallback: model.recentIds,
       }),
@@ -212,11 +150,8 @@ export function selectBrowser(
   };
 }
 
-export function clearBrowser(model: Model): FeatureUpdate<Model, Message> {
-  const invalidated = invalidatePicker(model);
-  const closed = foldPicker(invalidated.model, Popover.close(model.picker));
-  return {
-    ...closed,
-    commands: [...(closed.commands ?? []), ...(invalidated.commands ?? [])],
-  };
+export function clearBrowser(
+  model: Model,
+): Transition<Model, Message | Component.Noop, SavedViewServices> {
+  return invalidatePicker({ ...model, pickerOpen: false });
 }
