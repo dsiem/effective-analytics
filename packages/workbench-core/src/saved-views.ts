@@ -15,10 +15,7 @@ import type { SavedViewTable } from "./saved-view-table.js";
 
 const page = pageWindow(24);
 
-export const makeSavedViewStore = <
-  F,
-  Encoded extends Readonly<Record<string, Schema.Json>>,
->(
+export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
   sql: SqlClient,
   config: {
     readonly filters: Schema.Codec<F, Encoded>;

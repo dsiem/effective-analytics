@@ -337,7 +337,7 @@ test("streams Arrow batches and independently decodable IPC chunks", async (t) =
     Effect.gen(function* () {
       const sql = yield* DatabricksClient.DatabricksClient;
       return [
-        yield* Stream.runCollect(sql.arrowStream(sql`SELECT * FROM sales`)),
+        yield* Stream.runCollect(sql.arrowBatches(sql`SELECT * FROM sales`)),
         yield* Stream.runCollect(sql.ipcStream(sql`SELECT * FROM sales`)),
       ] as const;
     }),

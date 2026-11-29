@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import { Command } from "@effect/ui";
 import { AnalysisInput } from "@dsiem/taxi-contracts/analysis-runs";
 import { ApiError, apiErrorCodes } from "@dsiem/taxi-contracts/api";
-import { makeRunSubmission } from "@dsiem/workbench-ui/run-submission";
+import * as RunSubmission from "@dsiem/workbench-ui/run-submission";
 import { clientRequests } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import { RunHistory } from "./queries";
@@ -38,7 +38,7 @@ export class SubmitAnalysisRun extends Command.Service<SubmitAnalysisRun>()(
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const request = yield* clientRequests;
-      const submit = yield* makeRunSubmission({
+      const submit = yield* RunSubmission.make({
         submit: (input: typeof AnalysisInput.Type, requestId) =>
           request((client) =>
             client.analysisRuns.submit({ payload: { input, requestId } }),

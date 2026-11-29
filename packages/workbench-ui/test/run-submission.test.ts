@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Deferred, Effect, Fiber, Result } from "effect";
-import { makeRunSubmission } from "../src/run-submission.js";
+import * as RunSubmission from "../src/run-submission.js";
 
 test(
   "a submission settles after its caller leaves while other runs complete independently",
@@ -15,7 +15,7 @@ test(
         const accept = yield* Deferred.make<void>();
         const settled = yield* Deferred.make<void>();
         let settlements = 0;
-        const submit = yield* makeRunSubmission({
+        const submit = yield* RunSubmission.make({
           submit: (pipeline: string, requestId) =>
             pipeline === "nightly"
               ? Deferred.succeed(started, requestId).pipe(
@@ -58,7 +58,7 @@ test(
         const started = yield* Deferred.make<string>();
         const accept = yield* Deferred.make<void>();
         let rejectedId: string | undefined;
-        const submit = yield* makeRunSubmission({
+        const submit = yield* RunSubmission.make({
           submit: (pipeline: string, requestId) =>
             Effect.suspend(() => {
               if (pipeline === "nightly")

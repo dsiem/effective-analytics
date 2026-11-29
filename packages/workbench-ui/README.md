@@ -60,15 +60,16 @@ export function replenishmentReport<Message>(
 }
 ```
 
-For formatted charts, pass `formatValue` for point tooltips and `formatTick`
-for axis labels. Supply `"area"` to plot a time series. The table preserves
+Charts default to `formatInteger` for point tooltips and `formatCompactNumber`
+for axis labels. Override them with `formatValue` and `formatTick`.
+Supply `"area"` to plot a time series. The table preserves
 row order and uses the supplied key to identify each rendered row. Cell
 callbacks can return Effect UI children, including links or buttons with your
 application's messages. A metric's optional `icon` accepts a rendered child.
 
 `card`, `title` and `panelHeader` arrange these report components.
 
-Pass `binColumns` to the `columns` option of `createRecordExplorer` to use
+Pass `binColumns` to the `columns` option of `RecordExplorer.make` to use
 the same cells in a sortable list with an inspector.
 
 ## Compose filters with a report
@@ -102,7 +103,7 @@ to the panel and an `appliedSummary` to show alongside unapplied changes.
 
 ## Load a report with retry
 
-`createQueryPage` returns a component that renders the page heading and runs the supplied Effect when
+`QueryPage.make` returns a component that renders the page heading and runs the supplied Effect when
 the page opens. On failure, the user can retry the same request. The result
 schema describes the rows supplied to `content`.
 
@@ -110,7 +111,7 @@ schema describes the rows supplied to `content`.
 import { Effect, Layer, Schema } from "effect";
 import { BrowserHost } from "@effect/ui/html";
 import { title } from "@dsiem/workbench-ui";
-import { createQueryPage } from "@dsiem/workbench-ui/query-page";
+import * as QueryPage from "@dsiem/workbench-ui/query-page";
 
 const Bins = Schema.Array(
   Schema.Struct({
@@ -120,7 +121,7 @@ const Bins = Schema.Array(
   }),
 );
 
-const InventoryReport = createQueryPage({
+const InventoryReport = QueryPage.make({
   name: "InventoryBins",
   result: Bins,
   load: Effect.succeed([{ name: "A1", available: 3, target: 7 }]),
@@ -138,7 +139,8 @@ messages for the reader.
 
 The component declares a `Query.Service` for the report and renders its
 `AsyncResult`. Give each report query a distinct `name`. To embed it, render
-the same component in the parent view.
+the same component in the parent view. A report named `InventoryBins` registers its query as
+`@dsiem/workbench-ui/QueryPage/InventoryBins/Report`. Use the query or command returned by the factory when referring to a workflow from code.
 
 ```ts
 view: (h) => h.main.children(InventoryReport(h, { props: {} }));
@@ -200,12 +202,12 @@ Include `frameCommands` in the component's dependencies and provide
 
 ## Embed Genie chat in a report
 
-`createAssistant` takes the schema of the selection your page wants to discuss. Your API decides which evidence and instructions to send to Genie. Supply separate submission and answer callbacks for Genie turns that can be resumed.
+`Assistant.make` takes the schema of the selection your page wants to discuss. Your API decides which evidence and instructions to send to Genie. Supply separate submission and answer callbacks for Genie turns that can be resumed.
 
 ```ts
-import { createAssistant } from "@dsiem/workbench-ui/assistant";
+import * as Assistant from "@dsiem/workbench-ui/assistant";
 
-const Chat = createAssistant({
+const Chat = Assistant.make({
   scope: StationSelection,
   connect: (scope) => connectionFor(scope),
   turn: {
@@ -243,39 +245,40 @@ view: (h, model) =>
   );
 ```
 
-## Save and reopen findings
+## Save and reopen views
 
-`makeFindingsFeature` from `@dsiem/workbench-ui/findings` returns an Effect UI
-component. Render it with `Findings(h, { props: {} })`, or mount it with
-`BrowserHost.mount(Findings, {}, element)`. Supply the
-app's unique feature name, its filter schema, an Effect that reads the active filters, and four
-operations for listing, saving, pinning and deleting findings. `describe`
-summarizes the stored filters and `href` opens the matching report.
+Import the saved views module once.
 
-The component owns search, cursor paging, a draft editor and confirmation
-before deletion. Edits, pins and deletes use the version the user saw. If a
-write fails, the component refreshes the list and keeps an editor's draft
-available. The user can save a stale edit as a new finding or cancel and
-open the current version.
+```ts
+import * as SavedViews from "@dsiem/workbench-ui/saved-views";
+```
 
-For a custom picker, declare the infinite query from `findingSearchQuery` and compose it with `createFindingWrites`.
-Give each writes workflow a stable `name`, such as `"PersonalFindings"` or
-`"TeamFindings"`. A parent can merge their layers and run each workflow's
-commands against its own backend.
-The first owns typed search, cursor paging, and cancellation. The second owns
-the draft, confirmed deletion, and version sent with each change. The taxi
-picker uses both and handles its own recent views, shortcuts, focus and
-navigation. [Picker integration](../../client/src/features/saved-views/workflow.ts)
+`SavedViews.makePanel` returns an Effect UI component. Give it an instance
+name, the filter schema, an Effect that reads the active filters and the four
+operations that list, save, pin and delete views. Its `describe` function
+summarizes the stored filters and `href` opens the matching report. Render
+the returned panel with `Panel(h, { props: {} })`.
 
-Pass a generated saved-views HTTP group to `findingsClient` to bind all four
-operations. It closes each request scope and preserves server conflict
-messages. An app can supply `{ onError, timeout }` to map failures to its
-own permission notices and set its request deadline.
+The panel owns search, cursor paging, editing and delete confirmation. Edits,
+pins and deletes use the version the user saw. A failed write refreshes the
+list and preserves the draft. The user can save a stale edit as a new view or
+cancel and open the current version.
+
+For a custom picker, use `SavedViews.makeSearch` for the infinite query and
+`SavedViews.makeWrites` for the draft and versioned writes. Pass both the
+same instance name. Give independent workflows names such as `"Personal"`
+and `"Team"` so their layers can share a parent. The taxi picker composes
+these operations with its own recent views, shortcuts, focus and navigation.
+[Picker integration](../../client/src/features/saved-views/workflow.ts)
+
+`SavedViews.fromHttpClient` adapts a generated saved-views HTTP group to
+`SavedViews.Operations`. It closes each request scope and preserves server
+conflict messages. Pass `{ onError, timeout }` to map failures to application
+notices and set a request deadline.
 
 ## Browse and annotate individual records
 
-Import `createRecordExplorer` from `@dsiem/workbench-ui/record-explorer` to
-build a component with a sorted list and inspector. Supply the row and detail
+Use `RecordExplorer.make` to build a component with a sorted list and inspector. Supply the row and detail
 schemas, a nonempty list of sort keys, column formatters, a stable row key,
 and two Effects. `load(sort)`
 returns the selected records in the requested order. `inspect(row)` fetches the
@@ -284,7 +287,9 @@ Render domain-specific details with `inspector`. Add a `heading`, a
 `sortLabel` or an `inspectLabel` when the defaults need more context.
 
 ```ts
-const stock = createRecordExplorer({
+import * as RecordExplorer from "@dsiem/workbench-ui/record-explorer";
+
+const stock = RecordExplorer.make({
   name: "InventoryRecords",
   row: BinSummary,
   detail: BinDetail,
@@ -318,6 +323,8 @@ all have the same height. Cells clip content to that height.
 For a custom record screen, use `recordList` for progressive results and
 `recordInspector` for detail and discussion. Keep the list model in its own
 field and pass that field to `load`, `update`, and `subscriptions`.
+When streaming pages, the final page's `hasMoreMatches` tells the list
+whether additional records matched beyond the preview limit.
 The inspector exposes a row-keyed detail query and an infinite query for comments.
 Pass the same stable `name` to the list and inspector for one explorer.
 Each explorer's name identifies its list subscription, queries and post command.
@@ -337,7 +344,9 @@ only the filters change. Handle the page's `Accepted` event in the workspace
 to open the new run.
 
 ```ts
-const inventory = createRunPage({
+import * as RunPage from "@dsiem/workbench-ui/run-page";
+
+const inventory = RunPage.make({
   ...inventoryOptions,
   name: "InventoryAnalysis",
   id: Schema.String,
@@ -384,7 +393,7 @@ receives the original typed error. Return `true` when the server may have
 accepted the request and a retry should reuse its ID. Success releases the
 key for a deliberate rerun. The workspace retains IDs until it is destroyed.
 
-For a custom form, acquire `makeRunSubmission` from
+For a custom form, acquire `RunSubmission.make` from
 `@dsiem/workbench-ui/run-submission` in a layer above the routes. Supply
 `submit`, `idempotency` and an optional `onSettled` Effect. The returned
 operation accepts the input and preserves the submission's typed success
@@ -393,7 +402,7 @@ and failure. Its owner keeps the request running if a form stops waiting.
 
 ### Use run queries in a custom screen
 
-Import `createRunLifecycle` from `@dsiem/workbench-ui/run-lifecycle` when
+Call `RunLifecycle.make` from the `@dsiem/workbench-ui/run-lifecycle` module when
 your page has its own form or layout. Supply the run ID, status, report and
 error schemas, two read Effects, and a phase function.
 The factory returns a Layer, component query declarations, and two commands

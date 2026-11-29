@@ -131,7 +131,7 @@ function collectTrips(search: TripSearch) {
       rows.push(...next.rows);
       cursor = next.nextCursor;
     }
-    return { rows, hasMore: first.hasMoreMatches };
+    return { rows, hasMoreMatches: first.hasMoreMatches };
   });
 }
 
@@ -157,7 +157,7 @@ test("warehouse trip pages decode named rows and omit inspector details", async 
     }),
   );
   const result = await runTrips(collectTrips({}));
-  assert.equal(result.hasMore, false);
+  assert.equal(result.hasMoreMatches, false);
   assert.deepEqual(result.rows, [
     {
       trip_id: "00007",
@@ -528,7 +528,7 @@ test("trip pages preserve warehouse order across ties and nulls", async (t) => {
         assert.equal(queryCount, start + 1);
         assert.equal(fetchLimit, String(defaultTripLimit + 1));
         assert.equal(result.rows.length, defaultTripLimit);
-        assert.equal(result.hasMore, true);
+        assert.equal(result.hasMoreMatches, true);
         assert.deepEqual(
           result.rows.map((row) => row.trip_id),
           expected.slice(0, defaultTripLimit).map((row) => row.trip_id),
@@ -543,13 +543,13 @@ test("trip pages preserve warehouse order across ties and nulls", async (t) => {
         const filtered = yield* collectTrips({ zip: "10001" });
         assert.ok(filtered.rows.length > 0);
         assert.ok(filtered.rows.every((row) => row.pickup_zip === "10001"));
-        assert.equal(filtered.hasMore, false);
+        assert.equal(filtered.hasMoreMatches, false);
         assert.deepEqual(yield* collectTrips({ zip: "10001" }), filtered);
         assert.equal(queryCount, start + 1);
 
         const limited = {
           rows: filtered.rows.slice(0, 3),
-          hasMore: true,
+          hasMoreMatches: true,
         };
         assert.deepEqual(
           yield* collectTrips({ zip: "10001", limit: 3 }),
@@ -568,7 +568,7 @@ test("trip pages preserve warehouse order across ties and nulls", async (t) => {
         assert.equal(queryCount, start + 3);
         assert.deepEqual(yield* collectTrips({ zip: "99999" }), {
           rows: [],
-          hasMore: false,
+          hasMoreMatches: false,
         });
       }).pipe(Effect.provide(TestClock.layer())),
     );
@@ -578,15 +578,15 @@ test("trip pages preserve warehouse order across ties and nulls", async (t) => {
     const result = await runTrips(collectTrips({ limit }));
     assert.equal(fetchLimit, String(limit + 1));
     assert.equal(result.rows.length, limit);
-    assert.equal(result.hasMore, false);
+    assert.equal(result.hasMoreMatches, false);
   });
   await t.test(
-    "10,000 matches fill the preview without setting hasMore",
+    "10,000 matches fill the preview without setting hasMoreMatches",
     async () => {
       await db.query("DELETE FROM trips WHERE trip_id = $1", ["000001"]);
       const exact = await runTrips(collectTrips({}));
       assert.equal(exact.rows.length, defaultTripLimit);
-      assert.equal(exact.hasMore, false);
+      assert.equal(exact.hasMoreMatches, false);
     },
   );
 });

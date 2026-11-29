@@ -35,5 +35,5 @@ export const Message = UiSchema.TaggedEnum({
 });
 export type Message = typeof Message.Type;
 
-export const findingWrite = (message: typeof writes.Message.Type) =>
+export const savedViewWrite = (message: typeof writes.Message.Type) =>
   Message.GotFindingWriteMessage({ message });

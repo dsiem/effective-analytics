@@ -1,6 +1,6 @@
 import type { H as HtmlBuilder } from "../primitives.js";
 
-export function findingFields<M>(
+export function fields<M>(
   h: HtmlBuilder<M>,
   options: {
     readonly id: string;

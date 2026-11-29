@@ -3,8 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
-import { makeRecordComments } from "@dsiem/workbench-core/record-comments";
-import { initializeRecordCommentTable } from "@dsiem/workbench-core/record-comments";
+import * as RecordComments from "@dsiem/workbench-core/record-comments";
 import { lakebaseFixture } from "./lakebase-fixture.js";
 
 test("an order annotation preserves its original snapshot on resubmission and keeps taxi rows readable", async () => {
@@ -30,8 +29,8 @@ test("an order annotation preserves its original snapshot on resubmission and ke
       };
       yield* sql`INSERT INTO app.trip_comments (id, trip_key, trip, body, author)
       VALUES (${id}::uuid, ${trip.trip_id}, ${JSON.stringify(trip)}::jsonb, 'Earlier note', 'null'::jsonb)`;
-      yield* initializeRecordCommentTable(sql, table);
-      const notes = makeRecordComments(sql, {
+      yield* RecordComments.initializeRecordCommentTable(sql, table);
+      const notes = RecordComments.make(sql, {
         table,
         snapshot: Schema.Struct({
           reference: Schema.String,

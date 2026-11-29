@@ -1,6 +1,6 @@
 import { Component, Mount } from "@effect/ui";
 import { Effect, Schema, Stream } from "effect";
-import { compact, number } from "./format.js";
+import { formatCompactNumber, formatInteger } from "./format.js";
 import type { H } from "./primitives.js";
 
 // The snapshot's SVG vocabulary omits <title>. Keep native hover text and the SVG namespace.
@@ -32,8 +32,8 @@ export const chart = <Message>(
     data,
     title,
     kind,
-    formatValue = number,
-    formatTick = compact,
+    formatValue = formatInteger,
+    formatTick = formatCompactNumber,
     width = 700,
   }: {
     readonly data: ReadonlyArray<{

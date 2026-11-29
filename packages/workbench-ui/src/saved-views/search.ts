@@ -4,20 +4,21 @@ import {
   savedViewSchemas,
 } from "@dsiem/workbench-core/contracts";
 import { Effect, Option, Schema } from "effect";
-import type { FindingOperations } from "./client.js";
+import type { Operations } from "./client.js";
 
-export interface FindingSearch<Name extends string> {
+export interface SearchService<Name extends string> {
   readonly queryName: Name;
 }
-export function findingSearchQuery<F, E, R, const Name extends string>(
-  options: Pick<FindingOperations<F, E, R>, "list"> & {
+export function makeSearch<F, E, R, const Name extends string>(
+  options: Pick<Operations<F, E, R>, "list"> & {
     readonly name: Name;
     readonly filters: Schema.Codec<F>;
     readonly error: Schema.Codec<E>;
   },
 ) {
   const { SavedViewsPage, SavedView } = savedViewSchemas(options.filters);
-  const Findings = Query.InfiniteService<FindingSearch<Name>>()(options.name, {
+  const name = `@dsiem/workbench-ui/SavedViews/${options.name}/Search` as const;
+  const Search = Query.InfiniteService<SearchService<typeof name>>()(name, {
     args: { q: Schema.String },
     page: SavedViewsPage,
     items: (page): readonly (typeof SavedView.Type)[] => page.rows,
@@ -27,7 +28,7 @@ export function findingSearchQuery<F, E, R, const Name extends string>(
     error: options.error,
     staleTime: 0,
   });
-  const layer = Findings.toLayer(
+  const layer = Search.toLayer(
     Effect.map(
       Effect.context<R>(),
       (environment) =>
@@ -40,8 +41,10 @@ export function findingSearchQuery<F, E, R, const Name extends string>(
             .pipe(Effect.provide(environment)),
     ),
   );
-  const refresh = Command.make(`${options.name}/Refresh`, {}, () =>
-    Findings.invalidate().pipe(Effect.as(Component.noop)),
+  const refresh = Command.make(
+    `@dsiem/workbench-ui/SavedViews/${options.name}/Refresh`,
+    {},
+    () => Search.invalidate().pipe(Effect.as(Component.noop)),
   );
-  return { query: Findings, layer, refresh };
+  return { query: Search, layer, refresh };
 }

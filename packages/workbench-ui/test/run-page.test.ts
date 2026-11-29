@@ -5,7 +5,7 @@ import { Html } from "@effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
 import { Locator, TestHost } from "@effect/ui/testing";
 import { Context, Deferred, Effect, Layer, Schema } from "effect";
-import { createRunPage } from "../src/run-page.js";
+import * as RunPage from "../src/run-page.js";
 
 test("a returning form joins the pending run and retries an uncertain outcome with its original ID", async () => {
   const response = Deferred.makeUnsafe<string, string>();
@@ -13,7 +13,7 @@ test("a returning form joins the pending run and retries an uncertain outcome wi
   const history: string[] = [];
   const requests: string[] = [];
   let interrupted = false;
-  const inventory = createRunPage({
+  const inventory = RunPage.make({
     name: "Inventory",
     draft: Schema.String,
     initial: "daily",
@@ -114,7 +114,7 @@ test("a mounted run page follows its parent's selection and emits acceptance", a
   const reportB = Deferred.makeUnsafe<string>();
   let released = false;
   const reads: string[] = [];
-  const runs = createRunPage({
+  const runs = RunPage.make({
     name: "SelectedRun",
     id: Schema.String,
     draft: Schema.String,
@@ -197,7 +197,7 @@ test("reopening the same run checks access again and retries status and report i
   const previousReport = Deferred.makeUnsafe<string>();
   let statusReads = 0;
   let reportReads = 0;
-  const runs = createRunPage({
+  const runs = RunPage.make({
     name: "ReopenedRun",
     draft: Schema.String,
     initial: "",

@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Effect, Redacted } from "effect";
-import type { GenieAgentOperation } from "@dsiem/genie-client";
+import type { GenieAgent } from "@dsiem/genie-client";
 import type {
   GenieInput,
   GenieOperation,
@@ -120,7 +120,7 @@ export const withGenieAccess = ({
             }),
           poll: (operation: GenieOperation, grant?: string) =>
             authorized(operation, grant, () => poll(operation)),
-          cancel: (operation: GenieAgentOperation, grant?: string) =>
+          cancel: (operation: GenieAgent.Operation, grant?: string) =>
             authorized(
               { conversationId: operation.conversationId, mode: "agent" },
               grant,

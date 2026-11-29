@@ -24,10 +24,10 @@
       "workbench-source": "./src/query-page.ts",
       "import": "./dist/query-page.js"
     },
-    "./findings": {
-      "types": "./dist/findings.d.ts",
-      "workbench-source": "./src/findings.ts",
-      "import": "./dist/findings.js"
+    "./saved-views": {
+      "types": "./dist/saved-views.d.ts",
+      "workbench-source": "./src/saved-views.ts",
+      "import": "./dist/saved-views.js"
     },
     "./styles.css": "./styles.css",
     "./assistant": {

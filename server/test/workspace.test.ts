@@ -12,7 +12,7 @@ import {
   Latch,
   Layer,
 } from "effect";
-import { makeGenieAgentClient } from "@dsiem/genie-client";
+import { GenieAgent } from "@dsiem/genie-client";
 import { FetchHttpClient } from "effect/http";
 import * as TestClock from "effect/testing/TestClock";
 import { withApiErrors } from "../src/api-boundary.js";
@@ -241,7 +241,7 @@ test(
     const result = await Effect.runPromise(
       Effect.gen(function* () {
         const service = yield* Workspace;
-        const agent = makeGenieAgentClient({
+        const agent = GenieAgent.make({
           agentId: "space",
           requestJson: () => Effect.die("Unexpected JSON request"),
           requestEvents: ({ path, body }, read) =>

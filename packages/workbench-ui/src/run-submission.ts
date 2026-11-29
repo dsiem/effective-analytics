@@ -1,6 +1,6 @@
 import { Cause, Effect, Exit, Fiber, Option, Semaphore } from "effect";
 
-export interface RunIdempotency<Input, E> {
+export interface Idempotency<Input, E> {
   readonly key: (input: Input) => string;
   readonly retainIdOnFailure: (error: E) => boolean;
 }
@@ -19,14 +19,14 @@ type Attempt<A, E> =
  * An idempotency policy shares pending requests by input key and retains their
  * IDs for uncertain outcomes.
  */
-export function makeRunSubmission<Input, A, E, R, SettlementR = never>({
+export function make<Input, A, E, R, SettlementR = never>({
   submit,
   onSettled,
   idempotency,
 }: {
   readonly submit: (input: Input, requestId: string) => Effect.Effect<A, E, R>;
   readonly onSettled?: Effect.Effect<void, never, SettlementR>;
-  readonly idempotency: RunIdempotency<Input, E>;
+  readonly idempotency: Idempotency<Input, E>;
 }) {
   return Effect.gen(function* () {
     const owner = yield* Effect.scope;

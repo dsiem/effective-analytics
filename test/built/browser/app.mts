@@ -1,5 +1,5 @@
 import { CursorPage } from "@dsiem/workbench-core/contracts";
-import { createRunPage } from "@dsiem/workbench-ui/run-page";
+import * as RunPage from "@dsiem/workbench-ui/run-page";
 import { Command, Route, Router, UiSchema } from "@effect/ui";
 import { BrowserRouter, BrowserHost, Html } from "@effect/ui/html";
 import { Effect, Layer, Schema } from "effect";
@@ -10,7 +10,7 @@ const Routes = Route.union({
   Run: Route.make("/runs/:id", { params: { id: Schema.String } }),
 });
 const attempted = new Set<string>();
-const inventory = createRunPage({
+const inventory = RunPage.make({
   name: "InventoryAnalysis",
   draft: Schema.String,
   initial: "",

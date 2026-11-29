@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { savedViewSchemas } from "@dsiem/workbench-core/contracts";
 
-export function findingEditor<F, N>(
+export function makeEditor<F, N>(
   filters: Schema.Codec<F>,
   notice: Schema.Codec<N>,
   clearNotice: N,

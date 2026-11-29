@@ -13,7 +13,9 @@ import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import { scopedFetchBody } from "./fetch-body.js";
 import { chatPaths, GenieId, type GenieQueryReference } from "./protocol.js";
 
-export type GenieDownloadRequest =
+export type { GenieQueryReference as Reference } from "./protocol.js";
+
+export type Request =
   | { readonly kind: "start"; readonly method: "POST"; readonly path: string }
   | {
       readonly kind: "poll" | "chunk";
@@ -21,7 +23,7 @@ export type GenieDownloadRequest =
       readonly path: string;
     };
 
-export class GenieDownloadError extends Data.TaggedError("GenieDownloadError")<{
+export class DownloadError extends Data.TaggedError("GenieDownloadError")<{
   readonly message: string;
 }> {}
 
@@ -63,7 +65,7 @@ const decode = <A>(schema: Schema.Decoder<A>, data: unknown) =>
   Schema.decodeUnknownEffect(schema)(data).pipe(
     Effect.mapError(
       () =>
-        new GenieDownloadError({
+        new DownloadError({
           message: "Genie returned invalid CSV download details.",
         }),
     ),
@@ -78,11 +80,9 @@ const cloudStorage = (hostname: string) =>
   hostname.endsWith(".storage.googleapis.com") ||
   /^[a-z0-9-]+\.storage\.cloud\.databricks\.com$/.test(hostname);
 
-export const makeGenieDownloadClient = <E, R>(options: {
+export const make = <E, R>(options: {
   readonly spaceId: string;
-  readonly request: (
-    request: GenieDownloadRequest,
-  ) => Effect.Effect<unknown, E, R>;
+  readonly request: (request: Request) => Effect.Effect<unknown, E, R>;
   readonly fetch?: typeof globalThis.fetch;
   readonly allowDatabricksStorageProxy?: boolean;
 }) => {
@@ -110,13 +110,13 @@ export const makeGenieDownloadClient = <E, R>(options: {
         return url;
       },
       catch: () =>
-        new GenieDownloadError({
+        new DownloadError({
           message: "Genie returned an unrecognized CSV storage location.",
         }),
     });
 
   const storageError = (status?: number) =>
-    new GenieDownloadError({
+    new DownloadError({
       message:
         status === undefined
           ? "Could not read the Genie CSV from storage."
@@ -193,11 +193,11 @@ export const makeGenieDownloadClient = <E, R>(options: {
         !statement.statement_id ||
         !manifest
       )
-        return yield* new GenieDownloadError({
+        return yield* new DownloadError({
           message: "Genie could not prepare the full CSV.",
         });
       if (manifest.truncated)
-        return yield* new GenieDownloadError({
+        return yield* new DownloadError({
           message:
             "Databricks truncated the CSV. Narrow the query and try again.",
         });
@@ -220,7 +220,7 @@ export const makeGenieDownloadClient = <E, R>(options: {
             (chunk) => chunk.chunk_index === index,
           );
           if (!chunk)
-            return yield* new GenieDownloadError({
+            return yield* new DownloadError({
               message: "Genie omitted a CSV result chunk.",
             });
           return chunk;
@@ -249,7 +249,7 @@ export const makeGenieDownloadClient = <E, R>(options: {
                 duration: "30 seconds",
                 orElse: () =>
                   Stream.fail(
-                    new GenieDownloadError({
+                    new DownloadError({
                       message: "Genie CSV storage stopped sending data.",
                     }),
                   ),

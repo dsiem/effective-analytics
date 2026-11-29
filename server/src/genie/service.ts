@@ -3,17 +3,12 @@ import { HttpClient } from "effect/http";
 import {
   GeniePermissionDenied,
   GenieMessageUnavailable,
-  GenieQueryFailed,
-  GenieQueryUnavailable,
   type GenieAnswer,
   GenieResponseError,
-  makeGenieClient,
-  makeGenieDownloadClient,
-  GenieDownloadError,
+  GenieChat,
+  GenieDownload,
   GenieId,
-  makeGenieAgentClient,
-  type GenieRequest,
-  type GenieAgentOperation,
+  GenieAgent,
 } from "@dsiem/genie-client";
 import {
   type GenieInput,
@@ -144,15 +139,15 @@ const makeGenieOperations = Effect.gen(function* () {
     concurrency: settings.genieConcurrency,
     timeout: "30 seconds",
   });
-  const client = makeGenieClient({
+  const client = GenieChat.make({
     spaceId,
-    request: ({ kind, path, method, body }: GenieRequest) =>
+    request: ({ kind, path, method, body }) =>
       workspace
         .request(path, method, body)
         .pipe(Effect.mapError(mapWorkspacePermission(permissionCopy[kind]))),
   });
 
-  const downloads = makeGenieDownloadClient({
+  const downloads = GenieDownload.make({
     spaceId,
     allowDatabricksStorageProxy: !!settings.appName,
     request: ({ path, method }) =>
@@ -173,7 +168,7 @@ const makeGenieOperations = Effect.gen(function* () {
   const downloadCsv = (reference: GenieQueryPath) =>
     downloads.download(reference).pipe(
       Effect.mapError((error) =>
-        error instanceof GenieDownloadError
+        error instanceof GenieDownload.DownloadError
           ? new UpstreamError({
               service: "genie_csv",
               message: error.message,
@@ -183,7 +178,7 @@ const makeGenieOperations = Effect.gen(function* () {
       admitDownload.scoped,
     );
 
-  const agent = makeGenieAgentClient({
+  const agent = GenieAgent.make({
     agentId: spaceId,
     requestJson: ({ kind, path, method }) =>
       workspace
@@ -265,7 +260,7 @@ const makeGenieOperations = Effect.gen(function* () {
     return progress.pipe(Effect.mapError(mapProtocolError));
   };
 
-  const cancel = (operation: GenieAgentOperation) =>
+  const cancel = (operation: GenieAgent.Operation) =>
     agent.cancel(operation).pipe(
       Effect.map(
         ({ conversationId, responseId, state, status }): GenieProgress => ({
@@ -284,8 +279,8 @@ const makeGenieOperations = Effect.gen(function* () {
       GenieAnswer,
       | GenieProtocolError
       | GenieMessageUnavailable
-      | GenieQueryFailed
-      | GenieQueryUnavailable
+      | GenieChat.QueryFailed
+      | GenieChat.QueryUnavailable
     > =
       operation.mode === "agent"
         ? agent.result(agentReference(operation))

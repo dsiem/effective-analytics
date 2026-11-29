@@ -8,7 +8,7 @@ import type {
 type Result<A> = Effect.Effect<A, unknown, Scope.Scope>;
 type Saved<F> = ReturnType<typeof savedViewSchemas<Schema.Codec<F>>>;
 
-export interface FindingOperations<F, E = string, R = never> {
+export interface Operations<F, E = string, R = never> {
   readonly list: (
     query: SavedViewSearch,
   ) => Effect.Effect<Saved<F>["SavedViewsPage"]["Type"], E, R>;
@@ -26,7 +26,7 @@ export interface FindingOperations<F, E = string, R = never> {
   ) => Effect.Effect<unknown, E, R>;
 }
 
-interface FindingsClient<F> {
+interface SavedViewsHttpClient<F> {
   readonly list: (request: {
     query: SavedViewSearch;
   }) => Result<Saved<F>["SavedViewsPage"]["Type"]>;
@@ -54,24 +54,24 @@ type FailurePolicy<E> = {
   readonly timeout?: Duration.Input;
 };
 
-export function findingsClient<F, R = never>(
-  client: Effect.Effect<FindingsClient<F>, unknown, R>,
-): FindingOperations<F, string, R>;
-export function findingsClient<F, E, R = never>(
-  client: Effect.Effect<FindingsClient<F>, unknown, R>,
+export function fromHttpClient<F, R = never>(
+  client: Effect.Effect<SavedViewsHttpClient<F>, unknown, R>,
+): Operations<F, string, R>;
+export function fromHttpClient<F, E, R = never>(
+  client: Effect.Effect<SavedViewsHttpClient<F>, unknown, R>,
   options: FailurePolicy<E>,
-): FindingOperations<F, E, R>;
-export function findingsClient<F, E, R>(
-  client: Effect.Effect<FindingsClient<F>, unknown, R>,
+): Operations<F, E, R>;
+export function fromHttpClient<F, E, R>(
+  client: Effect.Effect<SavedViewsHttpClient<F>, unknown, R>,
   options?: FailurePolicy<E>,
-): FindingOperations<F, E | string, R> {
+): Operations<F, E | string, R> {
   const onError: (cause: unknown) => E | string =
     options?.onError ??
     ((problem) =>
       apiFailure(problem)
         ? problem.error.message
         : "The findings request failed. Please retry.");
-  function request<A>(call: (api: FindingsClient<F>) => Result<A>) {
+  function request<A>(call: (api: SavedViewsHttpClient<F>) => Result<A>) {
     return client.pipe(
       Effect.flatMap(call),
       Effect.scoped,

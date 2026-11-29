@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  AcceptedReportTurn,
-  makeReportAssistant,
-} from "@dsiem/genie-client/report-assistant";
-import { createAssistant } from "@dsiem/workbench-ui/assistant";
+import * as ReportAssistant from "@dsiem/genie-client/report-assistant";
+import * as Assistant from "@dsiem/workbench-ui/assistant";
 import { Effect, Schema } from "effect";
 import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
 import { Locator, TestHost } from "@effect/ui/testing";
@@ -12,7 +9,7 @@ import { Locator, TestHost } from "@effect/ui/testing";
 test("a failed Genie answer read retries the accepted turn without submitting again", async () => {
   const requests: string[] = [];
   let canRead = false;
-  const assistant = makeReportAssistant(
+  const assistant = ReportAssistant.make(
     { host: "https://workspace.example", token: "fixture", spaceId: "space" },
     { table: "readings", filterInstructions: "" },
     async (input, init) => {
@@ -32,13 +29,13 @@ test("a failed Genie answer read retries the accepted turn without submitting ag
       });
     },
   );
-  const report = createAssistant({
+  const report = Assistant.make({
     scope: Schema.Struct({ station: Schema.String }),
     connect: () => Effect.succeed({ configured: true }),
     suggestion: ({ station }) => `What changed at ${station}?`,
     setup: "",
     turn: {
-      receipt: AcceptedReportTurn,
+      receipt: ReportAssistant.Receipt,
       submit: ({ scope, question, continuation }) =>
         assistant
           .submit({ question, continuation, filters: scope, context: {} })

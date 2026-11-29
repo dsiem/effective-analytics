@@ -17,7 +17,16 @@ import {
   GenieQueryUnavailable,
 } from "./query-result.js";
 
-export type GenieRequest =
+export {
+  GenieOperation as Operation,
+  GenieProgress as Progress,
+} from "./protocol.js";
+export {
+  GenieQueryFailed as QueryFailed,
+  GenieQueryUnavailable as QueryUnavailable,
+} from "./query-result.js";
+
+export type Request =
   | {
       readonly kind: "submit";
       readonly path: string;
@@ -70,7 +79,7 @@ const Started = Schema.Struct({
   message: Schema.Struct({ message_id: GenieId }),
 });
 
-export interface GenieResult extends GenieOperation, GenieAnswer {}
+export interface Result extends GenieOperation, GenieAnswer {}
 
 const messageState = (status: string): GenieProgress["state"] => {
   switch (status) {
@@ -85,9 +94,9 @@ const messageState = (status: string): GenieProgress["state"] => {
   }
 };
 
-export const makeGenieClient = <E, R>(options: {
+export const make = <E, R>(options: {
   readonly spaceId: string;
-  readonly request: (request: GenieRequest) => Effect.Effect<unknown, E, R>;
+  readonly request: (request: Request) => Effect.Effect<unknown, E, R>;
   readonly attachmentConcurrency?: number;
 }) => {
   const { request } = options;
@@ -210,7 +219,7 @@ export const makeGenieClient = <E, R>(options: {
     readonly message: Effect.Success<ReturnType<typeof readMessage>>;
     readonly waitForQueries: boolean;
   }): Effect.Effect<
-    GenieResult,
+    Result,
     | E
     | GenieResponseError
     | GeniePermissionDenied

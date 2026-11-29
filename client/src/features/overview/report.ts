@@ -1,7 +1,7 @@
 import type { Overview } from "@dsiem/taxi-contracts/overview";
 import type { H, Metric, Series } from "@dsiem/workbench-ui";
 import { icon } from "../../ui/icons";
-import { compact, money, number } from "../../lib/format";
+import { formatCompactNumber, money, formatInteger } from "../../lib/format";
 import type { Model } from "./model";
 
 export const tripMetrics = <Message>(
@@ -9,7 +9,7 @@ export const tripMetrics = <Message>(
 ): ReadonlyArray<Metric<Overview["summary"], Message>> => [
   {
     label: "Total trips",
-    value: (row) => number(row.trips),
+    value: (row) => formatInteger(row.trips),
     detail: "Recorded taxi trips",
     icon: icon(h, "car-taxi-front"),
   },
@@ -53,8 +53,9 @@ export function dailySeries(
       return Number.isFinite(timestamp) ? dayLabel.format(timestamp) : row.day;
     },
     value: (row) => row[series],
-    formatValue: series === "revenue" ? (value) => money(value, 2) : number,
-    formatTick: series === "revenue" ? money : compact,
+    formatValue:
+      series === "revenue" ? (value) => money(value, 2) : formatInteger,
+    formatTick: series === "revenue" ? money : formatCompactNumber,
   };
 }
 

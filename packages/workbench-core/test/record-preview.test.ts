@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
 import * as TestClock from "effect/testing/TestClock";
-import { makeRecordPreview } from "../src/record-preview.js";
+import * as RecordPreview from "../src/record-preview.js";
 
 test("a repair list follows cursors within the requested limit and reuses small previews", async () => {
   const repairs = ["repair-1", "repair-2", "repair-3", "repair-4"].map(
@@ -12,7 +12,7 @@ test("a repair list follows cursors within the requested limit and reuses small 
   let reads = 0;
   await Effect.runPromise(
     Effect.gen(function* () {
-      const previews = yield* makeRecordPreview({
+      const previews = yield* RecordPreview.make({
         start: ({ limit }: { limit: number }) =>
           Effect.sync(() => {
             starts++;

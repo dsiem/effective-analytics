@@ -1,4 +1,4 @@
-import type { makeSavedViewStore } from "./saved-views.js";
+import type * as SavedViews from "./saved-views.js";
 import { Effect, Schema } from "effect";
 import {
   HttpApi,
@@ -91,7 +91,7 @@ export const collaborationResponse = <A, E extends StorageFailure, R>(
 export function savedViewHandlers<
   Filters,
   Encoded extends Readonly<Record<string, Schema.Json>>,
->(store: ReturnType<typeof makeSavedViewStore<Filters, Encoded>>) {
+>(store: ReturnType<typeof SavedViews.make<Filters, Encoded>>) {
   return {
     list: ({ query }: { query: SavedViewSearch }) =>
       collaborationResponse(store.list(query)),

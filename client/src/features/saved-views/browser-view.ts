@@ -17,8 +17,8 @@ import {
 import type { Html } from "@effect/ui/html";
 type H = Html.H<import("../filters/toolbar-message").ToolbarMessage>;
 import { Message as M } from "./messages";
-import { findingWrite } from "./messages";
-import { type FindingResults, writes } from "./workflow";
+import { savedViewWrite } from "./messages";
+import { type SavedViewResults, writes } from "./workflow";
 
 import {
   LeftLoadMore,
@@ -27,7 +27,7 @@ import {
 } from "../filters/toolbar-message";
 
 type PickerModel = Model & {
-  readonly results: FindingResults;
+  readonly results: SavedViewResults;
   readonly selected: Pick<SavedView, "id" | "title"> | null;
   readonly customFilters: boolean;
   readonly canSave: boolean;
@@ -69,7 +69,7 @@ function viewRow(
       actions: [
         button(h, {
           label: icon(h, savedView.pinned ? "pin" : "pin-off"),
-          onClick: findingWrite(writes.Message.Pin({ row: savedView })),
+          onClick: savedViewWrite(writes.Message.Pin({ row: savedView })),
           busy: model.mutationBusy,
           size: "icon",
           variant: "ghost",
@@ -79,14 +79,14 @@ function viewRow(
         ),
         button(h, {
           label: icon(h, "pencil"),
-          onClick: findingWrite(writes.Message.Edit({ row: savedView })),
+          onClick: savedViewWrite(writes.Message.Edit({ row: savedView })),
           busy: model.mutationBusy,
           size: "icon",
           variant: "ghost",
         }).attr("aria-label", `Edit ${savedView.title}`),
         button(h, {
           label: icon(h, "trash-2"),
-          onClick: findingWrite(writes.Message.Delete({ row: savedView })),
+          onClick: savedViewWrite(writes.Message.Delete({ row: savedView })),
           busy: model.mutationBusy,
           size: "icon",
           variant: "ghost",

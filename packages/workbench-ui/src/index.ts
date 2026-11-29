@@ -17,4 +17,4 @@ export {
   type H,
 } from "./primitives.js";
 export { chart } from "./chart.js";
-export { number, compact } from "./format.js";
+export { formatInteger, formatCompactNumber } from "./format.js";

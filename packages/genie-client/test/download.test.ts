@@ -2,10 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Clock, Deferred, Effect, Exit, Fiber, Latch, Stream } from "effect";
 import * as TestClock from "effect/testing/TestClock";
-import {
-  makeGenieDownloadClient,
-  type GenieDownloadRequest,
-} from "../src/index.js";
+import { GenieDownload } from "../src/index.js";
 
 const reference = {
   conversationId: "conversation",
@@ -49,11 +46,11 @@ const prepared = (
 });
 
 test("downloads every CSV chunk in order using scoped, credentialless storage requests", async () => {
-  const calls: GenieDownloadRequest[] = [];
+  const calls: GenieDownload.Request[] = [];
   const fetched: string[] = [];
   const signals: AbortSignal[] = [];
   let firstClosedBeforeSecond = false;
-  const client = makeGenieDownloadClient({
+  const client = GenieDownload.make({
     spaceId: "space",
     request(request) {
       return Effect.sync(() => {
@@ -135,7 +132,7 @@ test("downloads every CSV chunk in order using scoped, credentialless storage re
 test("streams signed downloads from Databricks regional storage", async () => {
   const link =
     "https://us-east-2.storage.cloud.databricks.com/results?signature=private";
-  const client = makeGenieDownloadClient({
+  const client = GenieDownload.make({
     spaceId: "space",
     request: ({ kind }) =>
       Effect.succeed(
@@ -167,7 +164,7 @@ test("polls CSV preparation immediately and waits two seconds between pending re
       const start = yield* Clock.currentTimeMillis;
       const pollTimes: number[] = [];
       const ready = prepared(signedFirst, { count: 0 });
-      const client = makeGenieDownloadClient({
+      const client = GenieDownload.make({
         spaceId: "space",
         request: ({ kind }) =>
           Effect.gen(function* () {
@@ -203,7 +200,7 @@ test("does not fetch an unrecognized URL or deliver a Databricks-truncated resul
       /Databricks truncated the CSV/,
     ],
   ] as const) {
-    const client = makeGenieDownloadClient({
+    const client = GenieDownload.make({
       spaceId: "space",
       request: ({ kind }) => Effect.succeed(kind === "start" ? accepted : data),
       fetch: async () => assert.fail("unexpected storage request"),
@@ -228,7 +225,7 @@ test(
         const finishCleanup = Deferred.makeUnsafe<void>();
         let signal: AbortSignal | null | undefined;
         let cancelled = false;
-        const client = makeGenieDownloadClient({
+        const client = GenieDownload.make({
           spaceId: "space",
           request: ({ kind }) =>
             Effect.succeed(
@@ -286,12 +283,12 @@ for (const link of ["expired", "rejected", "stalled cleanup"] as const) {
         : "refreshes a rejected signed CSV link once",
     async () => {
       const fetched: string[] = [];
-      const calls: GenieDownloadRequest["kind"][] = [];
+      const calls: GenieDownload.Request["kind"][] = [];
       const cancelStarted = Latch.makeUnsafe();
       let rejectedBodyCancelled = false;
       let rejectedSignal: AbortSignal | undefined;
       let abortedBeforeCancel = false;
-      const client = makeGenieDownloadClient({
+      const client = GenieDownload.make({
         spaceId: "space",
         request: ({ kind }) =>
           Effect.sync(() => {

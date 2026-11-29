@@ -39,7 +39,7 @@ export class FrameBrowser extends Context.Service<
       persist: boolean,
     ) => void;
   }
->()("workbench/FrameBrowser") {
+>()("@dsiem/workbench-ui/WorkspaceFrame/FrameBrowser") {
   static readonly layer = Layer.succeed(FrameBrowser, {
     readPreferences: readFramePreferences,
     persistSidebar: (open) => {

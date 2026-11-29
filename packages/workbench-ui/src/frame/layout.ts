@@ -24,7 +24,7 @@ export const init = (): Model => ({
   tooltip: null,
 });
 export class PersistSidebar extends Command.Service<PersistSidebar>()(
-  "PersistSidebar",
+  "@dsiem/workbench-ui/WorkspaceFrame/PersistSidebar",
   {
     args: { open: Schema.Boolean },
   },

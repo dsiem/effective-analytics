@@ -55,8 +55,8 @@ complete `WHERE` clause.
 
 ## Page through a warehouse preview
 
-Import `makeRecordPreview` from `@dsiem/workbench-core/record-preview` and create an
-instance during service initialization. Supply a `start(search)` function that
+Import `* as RecordPreview` from `@dsiem/workbench-core/record-preview`.
+Call `RecordPreview.make` during service initialization. Supply a `start(search)` function that
 applies the requested order and row limit, then returns the first rows, the
 total page count, a truncation flag, and a function to read subsequent chunks
 by index and cumulative row offset. Databricks' `sql.jsonPage` provides this
@@ -93,7 +93,7 @@ const hottest = h3Cells(sql, readings, {
 
 Each row carries its measure values, string H3 ID, center coordinates, GeoJSON
 boundary string and the number of matching cells before the limit. Ties sort
-by H3 index. Pass the statement to `sql.arrowStream` for columnar results or
+by H3 index. Pass the statement to `sql.arrowBatches` for columnar results or
 execute it directly for inline JSON.
 
 ## Store findings and record comments
@@ -104,18 +104,12 @@ that handles requests.
 
 ```ts
 import { Schema } from "effect";
-import {
-  initializeSavedViewTable,
-  makeSavedViewStore,
-} from "@dsiem/workbench-core/saved-views";
-import {
-  initializeRecordCommentTable,
-  makeRecordComments,
-} from "@dsiem/workbench-core/record-comments";
+import * as SavedViews from "@dsiem/workbench-core/saved-views";
+import * as RecordComments from "@dsiem/workbench-core/record-comments";
 
 const filters = Schema.Struct({ depot: Schema.String });
 const viewTable = { schema: "operations", name: "saved_views" };
-const views = makeSavedViewStore(sql, {
+const views = SavedViews.make(sql, {
   table: viewTable,
   filters,
   searchFields: ["depot"],
@@ -131,15 +125,15 @@ const noteTable = {
   keyColumn: "order_id",
   snapshotColumn: "snapshot",
 };
-const notes = makeRecordComments(sql, {
+const notes = RecordComments.make(sql, {
   table: noteTable,
   snapshot: order,
   recordId: (row) => row.reference,
 });
 ```
 
-Use `yield* initializeSavedViewTable(sql, viewTable)` and
-`yield* initializeRecordCommentTable(sql, noteTable)` before the first write.
+Use `yield* SavedViews.initializeSavedViewTable(sql, viewTable)` and
+`yield* RecordComments.initializeRecordCommentTable(sql, noteTable)` before the first write.
 A saved view has an application-assigned UUID and a version. Pass `null` to
 create it and the returned version to edit, pin or remove it. Search uses
 the encoded filter field names. Comment retries preserve the originally stored
@@ -181,8 +175,9 @@ the consuming application. The report UI has its own package and stylesheet.
 
 ## Submit a local SQL analysis
 
-Use `initializeLocalRunTable` and `makeLocalRuns` from `@dsiem/workbench-core/local-runs`
-for calculations that fit within one PostgreSQL transaction. Provide an input
+Import `* as LocalRuns` from `@dsiem/workbench-core/local-runs` for calculations
+that fit within one PostgreSQL transaction. Initialize the table with
+`LocalRuns.initializeLocalRunTable`, then call `LocalRuns.make`. Provide an input
 codec, a report codec and a calculation that returns an Effect. It can query the
 same SQL client inside that transaction. A successful submission commits the
 input and report together. Resubmitting the same UUID and input returns the

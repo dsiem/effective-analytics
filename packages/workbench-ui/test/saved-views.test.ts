@@ -5,7 +5,7 @@ import { TestClock } from "effect/testing";
 import { Html } from "@effect/ui/html";
 import { HtmlPlay, HtmlLocator } from "@effect/ui/html/testing";
 import { Locator, TestHost } from "@effect/ui/testing";
-import { createFindingWrites, makeFindingsFeature } from "../src/findings.js";
+import * as SavedViews from "../src/saved-views.js";
 const filters = Schema.Struct({ station: Schema.String });
 const row = (title: string) => ({
   id: "00000000-0000-4000-8000-000000000001",
@@ -27,14 +27,14 @@ const fixture = {
   href: () => "/stock",
 };
 
-test("findings workflows sharing an owner keep preparation and writes on the same backend", async () => {
+test("saved view workflows sharing an owner keep preparation and writes on the same backend", async () => {
   const mutations: string[] = [];
   const writes = <const Name extends string>(name: Name) =>
-    createFindingWrites({
+    SavedViews.makeWrites({
       ...fixture,
       name,
       error: Schema.String,
-      newFinding: {
+      newDraft: {
         input: Schema.Null,
         filters: () => Effect.succeed({ station: name }),
       },
@@ -71,16 +71,16 @@ test("findings workflows sharing an owner keep preparation and writes on the sam
   );
   assert.deepEqual(mutations, ["Stations", "Equipment"]);
 });
-test("independent findings panels load their own list for identical search arguments", () => {
-  const stations = makeFindingsFeature({
+test("independent saved view panels load their own list for identical search arguments", () => {
+  const stations = SavedViews.makePanel({
     ...fixture,
-    name: "StationList",
+    name: "Stations",
     list: () =>
       Effect.succeed({ rows: [row("Station finding")], nextCursor: null }),
   });
-  const equipment = makeFindingsFeature({
+  const equipment = SavedViews.makePanel({
     ...fixture,
-    name: "EquipmentList",
+    name: "Equipment",
     list: () =>
       Effect.succeed({ rows: [row("Equipment finding")], nextCursor: null }),
   });
@@ -105,8 +105,8 @@ test("independent findings panels load their own list for identical search argum
 });
 test("replacing a debounced search does not interrupt another mounted instance", async () => {
   const queries: string[] = [];
-  const Findings = makeFindingsFeature({
-    name: "StationFindings",
+  const Panel = SavedViews.makePanel({
+    name: "Stations",
     ...fixture,
     list: ({ q }) =>
       Effect.sync(() => {
@@ -116,8 +116,8 @@ test("replacing a debounced search does not interrupt another mounted instance",
   });
   await Effect.runPromise(
     Effect.gen(function* () {
-      const first = yield* HtmlPlay.make(Findings, {}),
-        second = yield* HtmlPlay.make(Findings, {});
+      const first = yield* HtmlPlay.make(Panel, {}),
+        second = yield* HtmlPlay.make(Panel, {});
       const search = HtmlLocator.label("Search findings");
       yield* first.type(search, "old");
       yield* second.type(search, "other");
@@ -141,8 +141,8 @@ test("replacing a debounced search does not interrupt another mounted instance",
 });
 test("a conflict preserves the draft and saving a copy starts a new version history", async () => {
   const attempts: { id: string; title: string; version: number | null }[] = [];
-  const Findings = makeFindingsFeature({
-    name: "StationFindings",
+  const Panel = SavedViews.makePanel({
+    name: "Stations",
     ...fixture,
     list: () =>
       Effect.succeed({ rows: [row("Current finding")], nextCursor: null }),
@@ -156,7 +156,7 @@ test("a conflict preserves the draft and saving a copy starts a new version hist
   });
   await Effect.runPromise(
     Effect.gen(function* () {
-      const play = yield* HtmlPlay.make(Findings, {});
+      const play = yield* HtmlPlay.make(Panel, {});
       yield* play.click("Edit Current finding");
       const title = HtmlLocator.label("Title");
       yield* play.type(title, " Revised finding ");

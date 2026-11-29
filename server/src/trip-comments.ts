@@ -10,10 +10,10 @@ import { TripSnapshot } from "@dsiem/taxi-contracts/trips";
 import { taxiCommentTable } from "./lakebase-schema.js";
 import type { SqlClient } from "effect/sql/SqlClient";
 import { Lakebase } from "./lakebase.js";
-import { makeRecordComments } from "@dsiem/workbench-core/record-comments";
+import * as RecordComments from "@dsiem/workbench-core/record-comments";
 
 const makeTripComments = (sql: SqlClient) =>
-  makeRecordComments(sql, {
+  RecordComments.make(sql, {
     table: taxiCommentTable,
     snapshot: TripSnapshot,
     recordId: (trip) => trip.trip_id,

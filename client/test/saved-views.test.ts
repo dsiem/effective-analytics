@@ -6,7 +6,7 @@ import { Option, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
 import {
-  findingWrite,
+  savedViewWrite,
   Message as M,
 } from "../src/features/saved-views/messages";
 import { init as initBrowser } from "../src/features/saved-views/browser-model";
@@ -136,7 +136,7 @@ test("refreshing an open list after deletion invalidates its cached pages and re
   const refreshed = refreshBrowser(browsing, row(1).id);
   assert.deepEqual(
     refreshed.commands?.map((command) => command.name),
-    ["LoadSavedViewShortcuts", "SavedViews/List/Refresh"],
+    ["LoadSavedViewShortcuts", "@dsiem/workbench-ui/SavedViews/Taxi/Refresh"],
   );
   assert.equal(commandArgs(refreshed.commands?.[0]).removedId, row(1).id);
 });
@@ -154,7 +154,7 @@ test("a saved-view draft accepts an empty title and freezes while saving", () =>
   const starting = update(init(), M.NewSavedView(), context);
   const created = update(
     starting.model,
-    findingWrite(
+    savedViewWrite(
       writes.Message.DraftPrepared({
         generation: starting.model.writes.generation,
         draft: {
@@ -171,22 +171,22 @@ test("a saved-view draft accepts an empty title and freezes while saving", () =>
   assert.ok(Schema.is(Model)(created.model));
   const named = update(
     created.model,
-    findingWrite(writes.Message.Change({ field: "title", value: "My view" })),
+    savedViewWrite(writes.Message.Change({ field: "title", value: "My view" })),
     context,
   );
   const saving = update(
     named.model,
-    findingWrite(writes.Message.Save()),
+    savedViewWrite(writes.Message.Save()),
     context,
   );
   for (const message of [
-    findingWrite(
+    savedViewWrite(
       writes.Message.Change({ field: "title", value: "Later name" }),
     ),
-    findingWrite(
+    savedViewWrite(
       writes.Message.Change({ field: "body", value: "Later finding" }),
     ),
-    findingWrite(writes.Message.Cancel()),
+    savedViewWrite(writes.Message.Cancel()),
     M.CloseSavedViewDialog(),
   ]) {
     const blocked = update(saving.model, message, context);
@@ -194,7 +194,7 @@ test("a saved-view draft accepts an empty title and freezes while saving", () =>
   }
   const failed = update(
     saving.model,
-    findingWrite(
+    savedViewWrite(
       writes.Message.WriteFailed({
         generation: saving.model.writes.generation,
         error: "Try again",
@@ -204,7 +204,7 @@ test("a saved-view draft accepts an empty title and freezes while saving", () =>
   );
   const retried = update(
     failed.model,
-    findingWrite(
+    savedViewWrite(
       writes.Message.Change({ field: "body", value: "Revised finding" }),
     ),
     context,
@@ -213,7 +213,7 @@ test("a saved-view draft accepts an empty title and freezes while saving", () =>
   assert.equal(retried.model.writes.panel.editor.draft.body, "Revised finding");
   const closed = update(
     failed.model,
-    findingWrite(writes.Message.Cancel()),
+    savedViewWrite(writes.Message.Cancel()),
     context,
   );
   assert.equal(closed.model.writes.panel._tag, "Browse");
@@ -232,16 +232,16 @@ test("saved views keep deletion open during a write and close it after success",
   };
   const opened = update(
     init(),
-    findingWrite(writes.Message.Delete({ row: savedView })),
+    savedViewWrite(writes.Message.Delete({ row: savedView })),
     context,
   );
   const busy = update(
     opened.model,
-    findingWrite(writes.Message.Confirm()),
+    savedViewWrite(writes.Message.Confirm()),
     context,
   );
   for (const message of [
-    findingWrite(writes.Message.Cancel()),
+    savedViewWrite(writes.Message.Cancel()),
     M.CloseSavedViewDialog(),
   ]) {
     const blocked = update(busy.model, message, context);
@@ -250,7 +250,7 @@ test("saved views keep deletion open during a write and close it after success",
   }
   const deleted = update(
     busy.model,
-    findingWrite(
+    savedViewWrite(
       writes.Message.Deleted({
         generation: busy.model.writes.generation,
         id: savedView.id,

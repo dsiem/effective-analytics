@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Fiber } from "effect";
 import * as TestClock from "effect/testing/TestClock";
-import { makeGenieClient, type GenieRequest } from "../src/index.js";
+import { GenieChat } from "../src/index.js";
 
 test("Genie results keep attachment order, contents, and all returned inline rows", async () => {
   const rows = Array.from({ length: 125 }, () => ["1", null]);
-  const calls: GenieRequest[] = [];
-  const client = makeGenieClient({
+  const calls: GenieChat.Request[] = [];
+  const client = GenieChat.make({
     spaceId: "test space",
     request: (request) =>
       Effect.sync(() => {
@@ -99,7 +99,7 @@ test("Genie results keep attachment order, contents, and all returned inline row
 
 const readQueryResult = (statement: unknown) => {
   const operation = { conversationId: "conversation", messageId: "message" };
-  const client = makeGenieClient({
+  const client = GenieChat.make({
     spaceId: "space",
     request: ({ kind }) =>
       Effect.succeed(
@@ -162,7 +162,7 @@ test("Chat completion reuses the completed message and retries only pending quer
   const operation = { conversationId: "conversation", messageId: "message" };
   let messageReads = 0;
   const queryReads: Record<string, number> = {};
-  const client = makeGenieClient({
+  const client = GenieChat.make({
     spaceId: "space",
     request: ({ kind, path }) =>
       Effect.sync(() => {
@@ -223,7 +223,7 @@ test("pending queries release the request slots for later attachment failures", 
   const operation = { conversationId: "conversation", messageId: "message" };
   let inFlight = 0;
   let peakInFlight = 0;
-  const client = makeGenieClient({
+  const client = GenieChat.make({
     spaceId: "space",
     request: ({ kind, path }) => {
       if (kind === "message")

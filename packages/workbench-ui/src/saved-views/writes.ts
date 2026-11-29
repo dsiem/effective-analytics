@@ -3,23 +3,23 @@ import { Layer, Effect, Schema } from "effect";
 import type { Transition as Change } from "../transition.js";
 import { UiSchema } from "@effect/ui";
 import { savedViewSchemas } from "@dsiem/workbench-core/contracts";
-import { findingEditor } from "./editor.js";
+import { makeEditor } from "./editor.js";
 
-import type { FindingOperations } from "./client.js";
+import type { Operations } from "./client.js";
 
 /** Own a versioned draft, pin requests, and deletion confirmation. */
-export function createFindingWrites<
+export function makeWrites<
   F,
   I,
   E,
   R = never,
   const Name extends string = string,
 >(
-  options: Omit<FindingOperations<F, E, R>, "list"> & {
+  options: Omit<Operations<F, E, R>, "list"> & {
     readonly name: Name;
     readonly filters: Schema.Codec<F>;
     readonly error: Schema.Codec<E>;
-    readonly newFinding: {
+    readonly newDraft: {
       readonly input: Schema.Codec<I>;
       readonly filters: (input: I) => Effect.Effect<F, E, R>;
     };
@@ -27,7 +27,7 @@ export function createFindingWrites<
 ) {
   const { SavedView: Row } = savedViewSchemas(options.filters);
   const Error = Schema.NullOr(options.error);
-  const editor = findingEditor(options.filters, Error, null);
+  const editor = makeEditor(options.filters, Error, null);
   const generation = Schema.Natural;
   const Panel = Schema.Union([
     Schema.TaggedStruct("Browse", { error: Error }),
@@ -47,7 +47,7 @@ export function createFindingWrites<
     Schema.TaggedStruct("Delete", { row: Row }),
   ]);
   const messageFields = {
-    New: { input: options.newFinding.input },
+    New: { input: options.newDraft.input },
     Copy: {},
     DraftPrepared: { generation, draft: editor.Draft },
     Edit: { row: Row },
@@ -74,11 +74,11 @@ export function createFindingWrites<
     | { readonly _tag: "WriteFailed"; readonly action: Action["_tag"] };
 
   const prepare = workflowCommand(
-    `${options.name}/PrepareFindingDraft`,
-    { input: options.newFinding.input, generation },
+    `@dsiem/workbench-ui/SavedViews/${options.name}/PrepareDraft`,
+    { input: options.newDraft.input, generation },
     Schema.Union([Message.cases.DraftPrepared, Message.cases.WriteFailed]),
     ({ input, generation }) =>
-      options.newFinding.filters(input).pipe(
+      options.newDraft.filters(input).pipe(
         Effect.match({
           onSuccess: (filters) =>
             Message.DraftPrepared({
@@ -96,7 +96,7 @@ export function createFindingWrites<
       ),
   );
   const copy = workflowCommand(
-    `${options.name}/CopyFindingDraft`,
+    `@dsiem/workbench-ui/SavedViews/${options.name}/CopyDraft`,
     { draft: editor.Draft, generation },
     Message.cases.DraftPrepared,
     ({ draft, generation }) =>
@@ -108,7 +108,7 @@ export function createFindingWrites<
       ),
   );
   const write = workflowCommand(
-    `${options.name}/WriteFinding`,
+    `@dsiem/workbench-ui/SavedViews/${options.name}/Write`,
     { action: Action, generation },
     Schema.Union([
       Message.cases.Saved,

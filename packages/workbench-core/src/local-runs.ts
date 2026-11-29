@@ -23,7 +23,7 @@ export const initializeLocalRunTable = (sql: SqlClient, table: RunTable) =>
   );
 
 /** Run a bounded calculation inside the transaction that commits its inputs and report. */
-export function makeLocalRuns<
+export function make<
   Input,
   InputJson extends Schema.Json,
   Report,

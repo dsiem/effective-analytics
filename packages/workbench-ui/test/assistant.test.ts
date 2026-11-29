@@ -4,7 +4,7 @@ import { Html } from "@effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
 import { TestHost } from "@effect/ui/testing";
 import { Deferred, Effect, Schema } from "effect";
-import { createAssistant } from "../src/assistant.js";
+import * as Assistant from "../src/assistant.js";
 import type { AssistantAnswer } from "../src/assistant-answer.js";
 
 const Survey = Schema.Struct({ station: Schema.String, days: Schema.Natural });
@@ -26,7 +26,7 @@ test("a scope change interrupts the pending question and starts a new conversati
     scope: typeof Survey.Type;
   }> = [];
   let interrupted = false;
-  const Chat = createAssistant({
+  const Chat = Assistant.make({
     scope: Survey,
     connect: () => Effect.succeed({ configured: true }),
     suggestion: (scope) => "Compare " + scope.station,
@@ -93,7 +93,7 @@ test("a scope change interrupts the pending question and starts a new conversati
 test("a failed connection retries the current scope and an answer failure preserves its draft", async () => {
   let connects = 0,
     answers = 0;
-  const Chat = createAssistant({
+  const Chat = Assistant.make({
     scope: Survey,
     setup: "",
     suggestion: (scope) => scope.station,
@@ -132,7 +132,7 @@ test("changing a root assistant's scope checks the connection and clears its con
     scope: typeof Survey.Type;
     continuation: string | null;
   }> = [];
-  const Chat = createAssistant({
+  const Chat = Assistant.make({
     scope: Survey,
     setup: "",
     suggestion: ({ station, days }) => `Compare ${station} over ${days} days`,

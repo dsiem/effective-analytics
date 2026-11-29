@@ -4,10 +4,10 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Query, UiSchema } from "@effect/ui";
 import type { Child as ViewChild } from "./primitives.js";
 import { card, panelHeader, type H } from "./primitives.js";
-import { createRunLifecycle, type RunPhase } from "./run-lifecycle.js";
-import { makeRunSubmission, type RunIdempotency } from "./run-submission.js";
+import * as RunLifecycle from "./run-lifecycle.js";
+import * as RunSubmission from "./run-submission.js";
 
-interface RunSubmission<Name extends string> {
+interface SubmitRunService<Name extends string> {
   readonly runSubmission: Name;
 }
 
@@ -17,7 +17,7 @@ const Submission = UiSchema.TaggedEnum({
   Failed: { message: Schema.String },
 });
 /** Compose a submission form, recent run links, and an independently reloadable report. */
-export function createRunPage<
+export function make<
   Draft,
   Run,
   Report,
@@ -35,9 +35,9 @@ export function createRunPage<
   readonly report: Schema.Codec<Report, unknown>;
   readonly list: Effect.Effect<readonly Run[], string, ReadR>;
   readonly loadStatus: (id: Id) => Effect.Effect<Run, string, ReadR>;
-  readonly phase: (run: Run) => RunPhase<{ readonly text: string }>;
+  readonly phase: (run: Run) => RunLifecycle.Phase<{ readonly text: string }>;
   readonly loadReport: (id: Id) => Effect.Effect<Report, string, ReadR>;
-  readonly idempotency: RunIdempotency<Draft, NoInfer<E>>;
+  readonly idempotency: RunSubmission.Idempotency<Draft, NoInfer<E>>;
   readonly submit: (
     draft: Draft,
     requestId: string,
@@ -61,13 +61,14 @@ export function createRunPage<
     report: Report,
   ) => readonly ViewChild<M>[];
 }) {
+  const prefix = `@dsiem/workbench-ui/RunPage/${options.name}` as const;
   const runs = Schema.Array(options.run);
-  class History extends Query.Service<History>()(options.name + "/history", {
+  class History extends Query.Service<History>()(`${prefix}/History`, {
     success: runs,
     error: Schema.String,
     staleTime: 0,
   }) {}
-  const lifecycle = createRunLifecycle({
+  const lifecycle = RunLifecycle.make({
     name: options.name,
     id: options.id,
     status: options.run,
@@ -95,21 +96,21 @@ export function createRunPage<
   });
   const Accepted = Schema.TaggedStruct("Accepted", { id: options.id });
   const Model = Schema.Struct({ draft: options.draft, submission: Submission });
-  const SubmitRun = Command.Service<RunSubmission<Name>>()(
-    options.name + "/SubmitRun",
+  const SubmitRun = Command.Service<SubmitRunService<Name>>()(
+    `${prefix}/Submit`,
     {
       args: { draft: options.draft },
       success: Schema.Union([M.cases.Submitted, M.cases.SubmitFailed]),
     },
   );
   const submissionLayer: Layer.Layer<
-    RunSubmission<Name>,
+    SubmitRunService<Name>,
     never,
     Exclude<SubmitR, Scope.Scope>
   > = SubmitRun.toLayer(
     Effect.gen(function* () {
       const context = yield* Effect.context<Exclude<SubmitR, Scope.Scope>>();
-      const submit = yield* makeRunSubmission({
+      const submit = yield* RunSubmission.make({
         submit: options.submit,
         idempotency: options.idempotency,
         onSettled: History.invalidate({}),
@@ -125,7 +126,7 @@ export function createRunPage<
         );
     }),
   );
-  const Refresh = Command.make("RefreshRunHistory", {}, () =>
+  const Refresh = Command.make(`${prefix}/RefreshHistory`, {}, () =>
     History.invalidate().pipe(Effect.as(Component.noop)),
   );
   const sameDraft = Schema.toEquivalence(options.draft);
@@ -135,7 +136,7 @@ export function createRunPage<
     typeof Model.Type,
     typeof M.Type,
     typeof Accepted.Type,
-    RunSubmission<Name> | Exclude<ReadR, Scope.Scope>,
+    SubmitRunService<Name> | Exclude<ReadR, Scope.Scope>,
     Html.Elements
   > = Html.component({
     restore: false,

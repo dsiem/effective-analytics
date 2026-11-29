@@ -1,4 +1,4 @@
-import { findingFields } from "@dsiem/workbench-ui/findings";
+import * as SavedViews from "@dsiem/workbench-ui/saved-views";
 import { filterSummary } from "../../domain/filter-summary";
 import { dialog } from "../../ui/dialog";
 import { icon } from "../../ui/icons";
@@ -7,13 +7,13 @@ import type { Model } from "./model";
 import type { Html } from "@effect/ui/html";
 type H = Html.H<import("../filters/toolbar-message").ToolbarMessage>;
 import { Message as M } from "./messages";
-import { findingWrite } from "./messages";
+import { savedViewWrite } from "./messages";
 import { writes } from "./workflow";
 
 const close = (h: H, label = "Close") =>
   button(h, {
     label: icon(h, "x"),
-    onClick: findingWrite(writes.Message.Cancel()),
+    onClick: savedViewWrite(writes.Message.Cancel()),
     className: " dialog-close",
     variant: "ghost",
   }).attr("aria-label", label);
@@ -45,10 +45,10 @@ function editor(h: H, model: Model) {
             : []),
         ),
       h.form
-        .on("submit", findingWrite(writes.Message.Save()))
+        .on("submit", savedViewWrite(writes.Message.Save()))
         .class("p-6 space-y-5")
         .children(
-          ...findingFields(h, {
+          ...SavedViews.fields(h, {
             id: "saved-view",
             autoFocusTitle: true,
             title: draft.title,
@@ -60,7 +60,7 @@ function editor(h: H, model: Model) {
             bodyPlaceholder:
               "What is worth returning to? Add context or a next step…",
             onChange: (field, value) =>
-              findingWrite(writes.Message.Change({ field, value })),
+              savedViewWrite(writes.Message.Change({ field, value })),
           }),
           h.div
             .class("inset-panel")
@@ -79,7 +79,7 @@ function editor(h: H, model: Model) {
           h.div.class("flex justify-end gap-2").children(
             button(h, {
               label: "Cancel",
-              onClick: findingWrite(writes.Message.Cancel()),
+              onClick: savedViewWrite(writes.Message.Cancel()),
               disabled: saving,
             }),
             button(h, {
@@ -113,12 +113,12 @@ function deleteDialog(h: H, model: Model) {
       h.div.class("dialog-footer").children(
         button(h, {
           label: "Cancel",
-          onClick: findingWrite(writes.Message.Cancel()),
+          onClick: savedViewWrite(writes.Message.Cancel()),
           disabled: panel.busy,
         }).attr("autofocus", ""),
         button(h, {
           label: panel.busy ? "Deleting…" : "Delete view",
-          onClick: findingWrite(writes.Message.Confirm()),
+          onClick: savedViewWrite(writes.Message.Confirm()),
           disabled: panel.busy,
           variant: "destructive",
         }),

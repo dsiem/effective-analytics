@@ -1,6 +1,6 @@
 import { Html } from "@effect/ui/html";
 import { Component } from "@effect/ui";
-import { workflowCommand, type WorkflowCommand } from "./workflow-command.js";
+import { workflowCommand } from "./workflow-command.js";
 import { Layer, Effect, Schema, Struct } from "effect";
 import type { Transition as Change } from "./transition.js";
 import { UiSchema } from "@effect/ui";
@@ -57,7 +57,7 @@ interface TurnWorkflow<C, Receipt, R> {
 }
 
 /** A conversation bound to the parent page's current, typed scope. */
-export function createAssistant<C, R = never, Receipt = never>(
+export function make<C, R = never, Receipt = never>(
   options: {
     readonly scope: Schema.Codec<C>;
     readonly connect: (
@@ -123,18 +123,8 @@ export function createAssistant<C, R = never, Receipt = never>(
   });
   type Model = typeof Model.Type;
   type Message = typeof Message.Type;
-  type Result = Change<
-    Model,
-    Message,
-    WorkflowCommand<
-      | "CheckAssistantConnection"
-      | "AskReportAssistant"
-      | "ReadReportAssistantAnswer"
-    >
-  >;
-
   const check = workflowCommand(
-    "CheckAssistantConnection",
+    "@dsiem/workbench-ui/Assistant/Connect",
     { scope },
     Schema.Union([Message.cases.Connected, Message.cases.Failed]),
     ({ scope }) =>
@@ -150,7 +140,7 @@ export function createAssistant<C, R = never, Receipt = never>(
       ),
   );
   const ask = workflowCommand(
-    "AskReportAssistant",
+    "@dsiem/workbench-ui/Assistant/Ask",
     {
       scope,
       question: Schema.String,
@@ -182,7 +172,7 @@ export function createAssistant<C, R = never, Receipt = never>(
   const readAnswer =
     turn &&
     workflowCommand(
-      "ReadReportAssistantAnswer",
+      "@dsiem/workbench-ui/Assistant/ReadAnswer",
       { receipt },
       Schema.Union([Message.cases.Answered, Message.cases.Failed]),
       ({ receipt }) =>
@@ -193,6 +183,13 @@ export function createAssistant<C, R = never, Receipt = never>(
           }),
         ),
     );
+
+  const commands = Layer.mergeAll(
+    check.layer,
+    ask.layer,
+    readAnswer?.layer ?? Layer.empty,
+  );
+  type Result = Change<Model, Message, Layer.Success<typeof commands>>;
 
   const ready = (
     model: Pick<Extract<Model, { _tag: "Ready" }>, "description" | "turns">,
@@ -410,11 +407,6 @@ export function createAssistant<C, R = never, Receipt = never>(
       h.section.class("report-assistant").children(view(model, h)),
   });
 
-  const commands = Layer.mergeAll(
-    check.layer,
-    ask.layer,
-    readAnswer?.layer ?? Layer.empty,
-  );
   const Assistant = Html.component({
     name: "ReportAssistant",
     restore: false,
