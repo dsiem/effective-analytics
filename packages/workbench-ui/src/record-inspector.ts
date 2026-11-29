@@ -1,4 +1,4 @@
-import { workflowCommand, type WorkflowCommand } from "./workflow-command.js";
+import { workflowCommand } from "./workflow-command.js";
 import { Effect, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { Transition as Change } from "./transition.js";
@@ -11,8 +11,9 @@ export function recordInspector<
   Cursor,
   E,
   R = never,
+  const Name extends string = string,
 >(options: {
-  readonly name: string;
+  readonly name: Name;
   readonly row: Schema.Codec<Row>;
   readonly detail: Schema.Codec<Detail>;
   readonly error: Schema.Codec<E>;
@@ -21,6 +22,7 @@ export function recordInspector<
   readonly comments?: {
     readonly note: Schema.Codec<Note>;
     readonly cursor: Schema.Codec<Cursor>;
+    readonly isReadDenied?: (error: E) => boolean;
     readonly list: (
       row: Row,
       cursor: Cursor | null,
@@ -37,34 +39,50 @@ export function recordInspector<
     readonly snapshot?: (row: Row, detail: Detail) => Row;
   };
 }) {
-  const note: Schema.Codec<Note> = options.comments?.note ?? Schema.Never;
-  const cursor: Schema.Codec<Cursor> = options.comments?.cursor ?? Schema.Never;
-  const Page = Schema.Struct({
+  const { comments, key } = options;
+  const note: Schema.Codec<Note> = comments?.note ?? Schema.Never;
+  const cursor: Schema.Codec<Cursor> = comments?.cursor ?? Schema.Never;
+  const isReadDenied = comments?.isReadDenied;
+  // Cached pages can outlive the instances using this query.
+  let commentSequence = 0;
+  const CommentRead = Schema.Struct({
+    rowId: Schema.String,
+    sequence: Schema.Int,
+  });
+  const CommentPage = Schema.Struct({
+    read: CommentRead,
     rows: Schema.Array(note),
     nextCursor: Schema.NullOr(cursor),
   });
-  const DetailQuery = Query.Service<{ readonly recordQuery: "detail" }>()(
-    options.name + "Detail",
-    {
-      args: { row: options.row },
-      success: options.detail,
-      error: options.error,
-      staleTime: 0,
-    },
-  );
-  const Comments = Query.InfiniteService<{
-    readonly recordQuery: "comments";
-  }>()(options.name + "Comments", {
+  const DeniedPage = Schema.TaggedStruct("ReadDenied", {
+    error: options.error,
+  });
+  const detailName = `${options.name}/Detail` as const;
+  const commentsName = `${options.name}/Comments` as const;
+  const DetailQuery = Query.Service<{
+    readonly recordQuery: typeof detailName;
+  }>()(detailName, {
     args: { row: options.row },
-    page: Page,
-    items: (page): readonly Note[] => page.rows,
-    key: (note) => note.id,
-    cursor,
-    next: (page) => Option.fromNullishOr(page.nextCursor),
+    success: options.detail,
     error: options.error,
     staleTime: 0,
   });
-  const { comments, key } = options;
+  const Comments = Query.InfiniteService<{
+    readonly recordQuery: typeof commentsName;
+  }>()(commentsName, {
+    args: { row: options.row },
+    page: Schema.Union([CommentPage, DeniedPage]),
+    items: (page): readonly Note[] => ("rows" in page ? page.rows : []),
+    key: (note) => note.id,
+    cursor,
+    next: (page) =>
+      "nextCursor" in page
+        ? Option.fromNullishOr(page.nextCursor)
+        : Option.none(),
+    error: options.error,
+    staleTime: 0,
+    idleTimeToLive: isReadDenied ? 0 : undefined,
+  });
   const detailLayer = DetailQuery.toLayer(
     Effect.map(
       Effect.context<R>(),
@@ -79,20 +97,30 @@ export function recordInspector<
       (context) =>
         ({ row }, cursor) =>
           comments
-            ? comments
-                .list(row, Option.getOrNull(cursor))
-                .pipe(Effect.provideContext(context))
+            ? Effect.suspend(() => {
+                const read = { rowId: key(row), sequence: ++commentSequence };
+                return comments.list(row, Option.getOrNull(cursor)).pipe(
+                  Effect.map((page) => ({ ...page, read })),
+                  Effect.provideContext(context),
+                  // A load-more failure is temporary in the cache. A terminal page
+                  // keeps the denial visible through every failed refresh.
+                  Effect.catchIf(
+                    (error) => isReadDenied?.(error) ?? false,
+                    (error) => Effect.succeed(DeniedPage.make({ error })),
+                  ),
+                );
+              })
             : Effect.never,
     ),
   );
   const refreshDetail = Command.make(
-    options.name + "RefreshDetail",
+    `${options.name}/RefreshDetail`,
     { args: { row: options.row } },
     ({ row }) =>
       DetailQuery.invalidate({ row }).pipe(Effect.as(Component.noop)),
   );
   const refreshComments = Command.make(
-    options.name + "RefreshComments",
+    `${options.name}/RefreshComments`,
     { args: { row: options.row } },
     ({ row }) => Comments.invalidate({ row }).pipe(Effect.as(Component.noop)),
   );
@@ -109,28 +137,33 @@ export function recordInspector<
     Schema.Struct({ state: Schema.Literal("retry"), ...Input.fields }),
   ]);
   const Model = Schema.Struct({
-    selectedRow: Schema.Option(options.row),
-    confirmedNotes: Schema.Record(Schema.String, Schema.Array(note)),
+    unreconciledNotes: Schema.Record(
+      Schema.String,
+      Schema.Array(Schema.Struct({ note, sequence: Schema.Int })),
+    ),
     commentDrafts: Schema.Record(Schema.String, Draft),
     postingId: Schema.Option(Schema.String),
-    postError: Schema.Option(options.error),
+    postError: Schema.Option(
+      Schema.Struct({ rowId: Schema.String, error: options.error }),
+    ),
     posted: Schema.Option(Schema.String),
   });
   type State = typeof Model.Type;
   const messageFields = {
-    Inspect: { row: options.row },
-    Close: {},
-    Edit: { body: Schema.String },
+    ClearCommentNotice: {},
+    Edit: { rowId: Schema.String, body: Schema.String },
     Post: { row: options.row },
+    CommentReadChanged: { read: Schema.Option(CommentRead) },
     PostedComment: {
       input: Input,
+      sequence: Schema.Int,
       result: Schema.Result(note, options.error),
     },
   };
   const M = UiSchema.TaggedEnum(messageFields);
   type Message = typeof M.Type;
   const post = workflowCommand(
-    "PostComment",
+    `${options.name}/PostComment`,
     {
       row: options.row,
       body: Schema.String,
@@ -146,48 +179,44 @@ export function recordInspector<
         const id = retryId ?? crypto.randomUUID();
         const input = { row, body, id };
         const result = yield* Effect.result(comments.post(row, id, body));
-        return M.PostedComment({ input, result });
+        return M.PostedComment({ input, result, sequence: ++commentSequence });
       }),
   );
 
   const init = (): State => ({
-    selectedRow: Option.none(),
-    confirmedNotes: {},
+    unreconciledNotes: {},
     commentDrafts: {},
     postingId: Option.none(),
     postError: Option.none(),
     posted: Option.none(),
   });
 
-  function update<P extends State>(
-    model: P,
+  const notesFor = (model: State, rowId: string) =>
+    Object.hasOwn(model.unreconciledNotes, rowId)
+      ? (model.unreconciledNotes[rowId] ?? [])
+      : [];
+
+  function update(
+    model: State,
     msg: Message,
   ): Change<
-    P,
+    State,
     Message,
-    WorkflowCommand<"PostComment">,
+    Layer.Success<typeof post.layer>,
     { readonly _tag: "CommentPosted"; readonly rowId: string }
   > {
-    const selected = Option.getOrUndefined(model.selectedRow);
-    const rowId = selected === undefined ? undefined : key(selected);
-    const draft =
-      rowId !== undefined && Object.hasOwn(model.commentDrafts, rowId)
-        ? model.commentDrafts[rowId]
+    const draftFor = (id: string) =>
+      Object.hasOwn(model.commentDrafts, id)
+        ? model.commentDrafts[id]
         : undefined;
     switch (msg._tag) {
-      case "Inspect":
+      case "ClearCommentNotice":
         return {
-          model: {
-            ...model,
-            selectedRow: Option.some(msg.row),
-            postError: Option.none(),
-            posted: Option.none(),
-          },
+          model: { ...model, postError: Option.none(), posted: Option.none() },
         };
-      case "Close":
-        return { model: { ...model, selectedRow: Option.none() } };
-      case "Edit":
-        if (rowId === undefined || draft?.body === msg.body) return { model };
+      case "Edit": {
+        const { rowId } = msg;
+        if (draftFor(rowId)?.body === msg.body) return { model };
         return {
           model: {
             ...model,
@@ -199,14 +228,11 @@ export function recordInspector<
             posted: Option.none(),
           },
         };
+      }
       case "Post": {
-        if (
-          rowId === undefined ||
-          key(msg.row) !== rowId ||
-          !comments ||
-          Option.isSome(model.postingId) ||
-          !draft?.body.trim()
-        )
+        const rowId = key(msg.row);
+        const draft = draftFor(rowId);
+        if (!comments || Option.isSome(model.postingId) || !draft?.body.trim())
           return { model };
         const row = draft.state === "retry" ? draft.row : msg.row;
         return {
@@ -229,6 +255,17 @@ export function recordInspector<
           ],
         };
       }
+      case "CommentReadChanged": {
+        if (Option.isNone(msg.read)) return { model };
+        const { rowId, sequence } = msg.read.value;
+        const current = notesFor(model, rowId);
+        const remaining = current.filter((entry) => entry.sequence > sequence);
+        if (remaining.length === current.length) return { model };
+        const unreconciledNotes = { ...model.unreconciledNotes };
+        if (remaining.length > 0) unreconciledNotes[rowId] = remaining;
+        else delete unreconciledNotes[rowId];
+        return { model: { ...model, unreconciledNotes } };
+      }
       case "PostedComment": {
         const id = Option.getOrUndefined(model.postingId);
         if (id === undefined || key(msg.input.row) !== id) return { model };
@@ -238,28 +275,29 @@ export function recordInspector<
             drafts[id] = { state: "retry", ...msg.input };
           else delete drafts[id];
         }
-        const next: P = {
+        const next: State = {
           ...model,
           commentDrafts: drafts,
           postingId: Option.none(),
           postError:
-            msg.result._tag === "Failure" && rowId === id
-              ? Option.some(msg.result.failure)
+            msg.result._tag === "Failure"
+              ? Option.some({ rowId: id, error: msg.result.failure })
               : Option.none(),
           posted:
             msg.result._tag === "Success" ? Option.some(id) : Option.none(),
         };
         if (msg.result._tag === "Failure") return { model: next };
         const note = msg.result.success;
-        const previous = Object.hasOwn(model.confirmedNotes, id)
-          ? (model.confirmedNotes[id] ?? [])
-          : [];
+        const previous = notesFor(model, id);
         return {
           model: {
             ...next,
-            confirmedNotes: {
-              ...next.confirmedNotes,
-              [id]: [note, ...previous.filter((item) => item.id !== note.id)],
+            unreconciledNotes: {
+              ...next.unreconciledNotes,
+              [id]: [
+                { note, sequence: msg.sequence },
+                ...previous.filter((entry) => entry.note.id !== note.id),
+              ],
             },
           },
           outMessage: { _tag: "CommentPosted", rowId: id },
@@ -268,51 +306,85 @@ export function recordInspector<
     }
   }
 
-  const args = ({ model }: { model: State }) =>
+  type Selection = { readonly selectedRow: Option.Option<Row> };
+  const args = ({ model }: { model: Selection }) =>
     Option.match(model.selectedRow, {
       onNone: () => undefined,
       onSome: (row) => ({ row }),
     });
+  type Thread = AsyncResult.AsyncResult<
+    Component.InfiniteData<typeof Comments>,
+    E
+  >;
+  type CommentData = Component.InfiniteData<typeof Comments>;
+  const deniedPage = (data: CommentData | undefined) =>
+    data?.pages.find((page) => "_tag" in page);
+  const firstPageRead = (data: CommentData | undefined) => {
+    const firstPage = data?.pages[0];
+    return firstPage && "read" in firstPage ? firstPage.read : undefined;
+  };
   const queries = {
     detail: { query: DetailQuery, args, restore: false, dropPrevious: true },
     comments: {
       query: Comments,
-      args: (ctx: { model: State }) => (comments ? args(ctx) : undefined),
+      args: (ctx: { model: Selection }) => (comments ? args(ctx) : undefined),
+      onChange: (thread: Thread) =>
+        M.CommentReadChanged({
+          read: Option.fromNullishOr(
+            AsyncResult.isSuccess(thread) &&
+              !thread.waiting &&
+              !deniedPage(thread.value)
+              ? firstPageRead(thread.value)
+              : undefined,
+          ),
+        }),
       restore: false,
       dropPrevious: true,
     },
   } as const;
   type Reads = {
     readonly detail: AsyncResult.AsyncResult<Detail, E>;
-    readonly comments: AsyncResult.AsyncResult<
-      Component.InfiniteData<typeof Comments>,
-      E
-    >;
+    readonly comments: Thread;
   };
-  function commentRows(model: State, row: Row, read: Reads["comments"]) {
+  const commentDenial = (read: Thread) =>
+    deniedPage(Option.getOrUndefined(AsyncResult.value(read)));
+
+  function commentRows(model: State, row: Row, read: Thread) {
+    const loaded = Option.getOrUndefined(AsyncResult.value(read));
+    if (isReadDenied && (!loaded || deniedPage(loaded))) return [];
     const id = key(row);
-    const confirmed = Object.hasOwn(model.confirmedNotes, id)
-      ? (model.confirmedNotes[id] ?? [])
-      : [];
-    const loaded = Option.getOrUndefined(AsyncResult.value(read))?.items ?? [];
-    if (!confirmed.length) return loaded;
-    const known = new Set(loaded.map((note) => note.id));
-    return [...confirmed.filter((note) => !known.has(note.id)), ...loaded];
+    const items = loaded?.items ?? [];
+    const firstPage = firstPageRead(loaded);
+    const confirmed = notesFor(model, id).filter(
+      (entry) => firstPage?.rowId !== id || entry.sequence > firstPage.sequence,
+    );
+    if (!confirmed.length) return items;
+    const known = new Set(items.map((note) => note.id));
+    return [
+      ...confirmed
+        .map((entry) => entry.note)
+        .filter((note) => !known.has(note.id)),
+      ...items,
+    ];
   }
   return {
-    Model,
+    editor: {
+      Model,
+      messageFields,
+      Message: M,
+      init,
+      update,
+      layer: post.layer,
+    },
     queries,
     refreshDetail,
     refreshComments,
+    commentDenial,
     commentRows,
-    layer: Layer.mergeAll(detailLayer, commentLayer, post.layer),
+    layer: Layer.merge(detailLayer, commentLayer),
     snapshot: (row: Row, detail: Reads["detail"]) =>
       comments?.snapshot && AsyncResult.isSuccess(detail)
         ? comments.snapshot(row, detail.value)
         : row,
-    messageFields,
-    Message: M,
-    init,
-    update,
   };
 }

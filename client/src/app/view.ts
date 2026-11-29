@@ -7,6 +7,7 @@ import { FilterToolbar } from "../features/filters/toolbar";
 import type { SubmitAnalysisRun } from "../features/analysis-runs/commands";
 import { AnalysisRunsPage } from "../features/analysis-runs/page";
 import { OverviewPage } from "../features/overview/page";
+import { TripCommentEditor } from "../features/trips/comment-editor";
 import { TripsPage } from "../features/trips/page";
 import { GpsPage } from "../features/gps/page";
 import {
@@ -96,8 +97,7 @@ export function view(
       case "Trips":
         return TripsPage(h, {
           props: {
-            filters: filters ?? {},
-            sort: route.search.sort,
+            query: { filters: filters ?? {}, sort: route.search.sort },
             mobile: layout.mobile,
           },
         });
@@ -134,7 +134,8 @@ export function view(
     | ApiClient
     | Router.Push
     | SubmitAnalysisRun
-    | Component.Shared.Of<typeof Conversation>;
+    | Component.Shared.Of<typeof Conversation>
+    | Component.Headless.Requirements<typeof TripCommentEditor>;
   return Conversation<Message, PageServices>(h, {
     props: { mobile: layout.mobile, filters, fallback: contextFor(route) },
     onEmit: { Opened: () => Message.OpenedGenie() },
@@ -165,7 +166,15 @@ export function view(
               FilterToolbar(h, { props: { route, metadata } }),
             ]
           : [],
-        content: [page()],
+        content: [
+          TripCommentEditor<
+            Message,
+            PageServices | Component.Shared.Of<typeof TripCommentEditor>
+          >(h, {
+            props: {},
+            view: () => page(),
+          }),
+        ],
         headerActions: explore
           ? [
               conversation.trigger(

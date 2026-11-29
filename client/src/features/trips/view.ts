@@ -100,15 +100,15 @@ function tripTable(h: H, model: Model, rows: readonly TripSummary[]) {
           key: (trip) => `trip-${trip.trip_id}`,
           cells: (trip) => tripCells(h, trip, model.commentCounts),
           virtual: {
-            dataset: String(model.loadGeneration),
+            dataset: String(model.list.loadGeneration),
             itemSize: 44,
             onScroll: ({ first, last }) =>
               M.TripsScrolled({
-                generation: model.loadGeneration,
+                generation: model.list.loadGeneration,
                 visible: { first, last },
               }),
           },
-          loading: model.preview._tag === "Loading",
+          loading: model.list.preview._tag === "Loading",
           region: (div) =>
             area.viewport(
               div
@@ -224,7 +224,7 @@ function trips(
   sort: typeof Sort.Type,
   mobile: boolean,
 ): Child<typeof M.Type>[] {
-  const { preview } = model;
+  const { preview } = model.list;
   const rows = previewRows(preview);
   const count = number(rows.length);
   const label =

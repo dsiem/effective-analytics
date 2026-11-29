@@ -1,33 +1,22 @@
-import { Match, Option, Result } from "effect";
+import { Option, Result } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { UiStruct } from "@effect/ui";
-import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { tripCommentCountLimit } from "@dsiem/taxi-contracts/trip-comments";
 
-import type { WorkflowCommand } from "@dsiem/workbench-ui/workflow-command";
 import type { Transition } from "@dsiem/workbench-ui/transition";
-import { inspection, records } from "./records";
+import { records, type TripQuery } from "./records";
 import * as TripsCommands from "./commands";
-import { Message as M, type Message } from "./messages";
-import {
-  emptyCommentCounts,
-  type Model,
-  type Sort,
-  previewRows,
-} from "./model";
+import type { GridAction, Message } from "./messages";
+import { emptyCommentCounts, type Model, previewRows } from "./model";
 
-type Change = Transition<
-  Model,
-  Message,
-  TripsCommands.LoadCommentCounts | WorkflowCommand<"PostComment">
->;
+type Change = Transition<Model, Message, TripsCommands.LoadCommentCounts>;
 
 function countComments(model: Model, retry = false): Change {
   const counts = model.commentCounts;
   if (counts.data.waiting || (AsyncResult.isFailure(counts.data) && !retry))
     return { model };
   const loaded = Option.getOrUndefined(AsyncResult.value(counts.data));
-  const rows = previewRows(model.preview);
+  const rows = previewRows(model.list.preview);
   if (Option.isNone(model.visible)) return { model };
   const { first, last } = model.visible.value;
   const tripIds = rows
@@ -59,112 +48,81 @@ function invalidateCommentCounts(
   };
 }
 
-export function updateTrips(
-  model: Model,
-  message: Exclude<
-    Message,
-    {
-      _tag:
-        | "ReloadRecords"
-        | "SortTrips"
-        | "MoreComments"
-        | "RetryComments"
-        | "RetryDetail";
-    }
-  >,
-): Change {
-  function inspect(
-    message: ReturnType<typeof M.InspectTrip | typeof M.InspectComments>,
-  ): Change {
-    const changed = inspection.update(
-      model,
-      inspection.Message.Inspect({ row: message.trip }),
-    );
-    return {
-      model: {
-        ...changed.model,
-        inspectorFocus: message._tag === "InspectTrip" ? "details" : "comments",
-      },
-    };
-  }
-  const updateInspection = (
-    message: typeof inspection.Message.Type,
-  ): Change => {
-    const changed = inspection.update(model, message);
-    if (changed.outMessage)
-      return countComments({
-        ...changed.model,
-        commentCounts: invalidateCommentCounts(changed.model.commentCounts),
-      });
-    return {
-      model: changed.model,
-      ...(changed.commands ? { commands: changed.commands } : {}),
-    };
-  };
-  return Match.value(message).pipe(
-    Match.tags({
-      RecordBatch: (message) => {
-        const next = records.update(model, message);
-        return next === model ? { model } : countComments(next);
-      },
-      RecordsFinished: (message) => ({ model: records.update(model, message) }),
-
-      LoadedCommentCounts: (message) => {
-        const counts = model.commentCounts;
-        if (!counts.data.waiting || message.version !== counts.version)
-          return { model };
-        const data = Result.match(message.result, {
-          onFailure: (error) =>
-            typeof error === "string"
-              ? AsyncResult.failWithPrevious(error, {
-                  previous: Option.some(counts.data),
-                })
-              : AsyncResult.fail(error),
-          onSuccess: (received) =>
-            AsyncResult.success({
-              ...Option.getOrUndefined(AsyncResult.value(counts.data)),
-              ...received,
-            }),
-        });
-        return countComments({
+export function updateTrips(model: Model, message: GridAction): Change {
+  switch (message._tag) {
+    case "InspectTrip":
+    case "InspectComments":
+      return {
+        model: {
           ...model,
-          commentCounts: { version: counts.version, data },
-        });
-      },
-      RetryCommentCounts: () => {
-        return AsyncResult.isFailure(model.commentCounts.data)
-          ? countComments(model, true)
-          : { model };
-      },
-      TripsScrolled: (message) => {
-        const { generation, visible } = message;
-        if (
-          generation !== model.loadGeneration ||
-          model.preview._tag === "Idle"
-        )
-          return { model };
-        return countComments(
-          UiStruct.evolve(model, { visible: () => Option.some(visible) }),
-        );
-      },
-      InspectTrip: inspect,
-      InspectComments: inspect,
-    }),
-    Match.orElse(updateInspection),
-  );
+          selectedRow: Option.some(message.trip),
+          inspectorFocus:
+            message._tag === "InspectTrip" ? "details" : "comments",
+        },
+      };
+    case "Close":
+      return { model: { ...model, selectedRow: Option.none() } };
+    case "CommentWriterChanged":
+      if (message.lastPost === model.lastPost) return { model };
+      return countComments({
+        ...model,
+        lastPost: message.lastPost,
+        commentCounts: invalidateCommentCounts(model.commentCounts),
+      });
+    case "RecordBatch":
+    case "RecordsFinished": {
+      const list = records.update(model.list, message);
+      return list === model.list
+        ? { model }
+        : countComments({ ...model, list });
+    }
+    case "LoadedCommentCounts": {
+      const counts = model.commentCounts;
+      if (!counts.data.waiting || message.version !== counts.version)
+        return { model };
+      const data = Result.match(message.result, {
+        onFailure: (error) =>
+          typeof error === "string"
+            ? AsyncResult.failWithPrevious(error, {
+                previous: Option.some(counts.data),
+              })
+            : AsyncResult.fail(error),
+        onSuccess: (received) =>
+          AsyncResult.success({
+            ...Option.getOrUndefined(AsyncResult.value(counts.data)),
+            ...received,
+          }),
+      });
+      return countComments({
+        ...model,
+        commentCounts: { version: counts.version, data },
+      });
+    }
+    case "RetryCommentCounts": {
+      return AsyncResult.isFailure(model.commentCounts.data)
+        ? countComments(model, true)
+        : { model };
+    }
+    case "TripsScrolled": {
+      const { generation, visible } = message;
+      if (
+        generation !== model.list.loadGeneration ||
+        model.list.preview._tag === "Idle"
+      )
+        return { model };
+      return countComments(
+        UiStruct.evolve(model, { visible: () => Option.some(visible) }),
+      );
+    }
+  }
 }
 
-export function reloadTrips(
-  model: Model,
-  { filters, sort }: { filters: Filters; sort: typeof Sort.Type },
-): Change {
-  return records.load<Model>(
-    {
-      ...model,
-      visible: Option.none(),
-      selectedRow: Option.none(),
-      commentCounts: emptyCommentCounts(model.commentCounts.version),
-    },
-    { filters, sort },
-  );
+export function reloadTrips(model: Model, query: typeof TripQuery.Type): Model {
+  return {
+    ...model,
+    list: records.load(model.list, query),
+    visible: Option.none(),
+    selectedRow: Option.none(),
+    commentCounts: emptyCommentCounts(model.commentCounts.version),
+  };
 }

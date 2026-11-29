@@ -6,15 +6,22 @@ import { TripSummary } from "@dsiem/taxi-contracts/trips";
 import { inspection, records } from "./records";
 import { Sort, VisibleTrips } from "./model";
 
-export const messages = {
+const pageActions = {
   ReloadRecords: {},
-  ...records.messageFields,
-  ...inspection.messageFields,
+  Edit: inspection.editor.messageFields.Edit,
+  Post: inspection.editor.messageFields.Post,
+  CommentReadChanged: inspection.editor.messageFields.CommentReadChanged,
   MoreComments: {},
   RetryComments: {},
   RetryDetail: {},
-  TripsScrolled: { visible: VisibleTrips, generation: Schema.Int },
   SortTrips: { sort: Sort },
+};
+
+const gridActions = {
+  ...records.messageFields,
+  CommentWriterChanged: { lastPost: Schema.Int },
+  Close: {},
+  TripsScrolled: { visible: VisibleTrips, generation: Schema.Int },
   InspectTrip: { trip: TripSummary },
   InspectComments: { trip: TripSummary },
   RetryCommentCounts: {},
@@ -24,5 +31,9 @@ export const messages = {
   },
 };
 
-export const Message = UiSchema.TaggedEnum(messages);
+export const Message = UiSchema.TaggedEnum({ ...pageActions, ...gridActions });
+export type GridAction = Extract<
+  typeof Message.Type,
+  { _tag: keyof typeof gridActions }
+>;
 export type Message = typeof Message.Type;

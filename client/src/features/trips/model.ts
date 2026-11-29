@@ -1,8 +1,8 @@
 import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";
-import { TripSort } from "@dsiem/taxi-contracts/trips";
-import { records, inspection } from "./records";
+import { TripSnapshot, TripSort } from "@dsiem/taxi-contracts/trips";
+import { records } from "./records";
 import { Notice } from "../../lib/request-state";
 
 export const Sort = TripSort;
@@ -19,20 +19,22 @@ export const emptyCommentCounts = (
 ): typeof CommentCounts.Type => ({ version, data: AsyncResult.initial() });
 export const Model = Schema.Struct({
   inspectorFocus: Schema.Literals(["details", "comments"]),
-  ...records.Model.fields,
-  ...inspection.Model.fields,
+  list: records.Model,
+  selectedRow: Schema.Option(TripSnapshot),
+  lastPost: Schema.Int,
   visible: Schema.Option(VisibleTrips),
   commentCounts: CommentCounts,
 });
 
 export type Model = typeof Model.Type;
-export const previewRows = (preview: Model["preview"]) =>
+export const previewRows = (preview: Model["list"]["preview"]) =>
   preview._tag === "Idle" ? [] : preview.rows;
 
 export const init = (): Model => ({
   inspectorFocus: "details",
-  ...records.init(),
-  ...inspection.init(),
+  list: records.init(),
+  selectedRow: Option.none(),
+  lastPost: 0,
   visible: Option.none(),
   commentCounts: emptyCommentCounts(0),
 });

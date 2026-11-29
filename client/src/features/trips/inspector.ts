@@ -1,3 +1,4 @@
+import { observedRead } from "../../lib/request-state";
 import { inspection } from "./records";
 import { commentList } from "@dsiem/workbench-ui/record-explorer";
 import { Option } from "effect";
@@ -31,15 +32,16 @@ type Reads = {
   detail: Parameters<typeof inspection.snapshot>[1];
   comments: Parameters<typeof inspection.commentRows>[2];
 };
-export function inspectorView(h: H, model: Model, reads: Reads) {
+export function inspectorView(
+  h: H,
+  model: Model,
+  editor: typeof inspection.editor.Model.Type,
+  reads: Reads,
+) {
   const selected = Option.getOrUndefined(model.selectedRow);
   if (!selected) return null;
   const { detail: tripDetails, comments: thread } = reads;
-  const loadError = Option.getOrUndefined(AsyncResult.error(tripDetails));
-  const loadedTrip =
-    typeof loadError === "object"
-      ? undefined
-      : Option.getOrUndefined(AsyncResult.value(tripDetails));
+  const { value: loadedTrip, error: loadError } = observedRead(tripDetails);
   const trip = loadedTrip ?? selected;
   const details = loadedTrip?.details;
   const location = (point: typeof Coordinates.Type | null) =>
@@ -57,20 +59,28 @@ export function inspectorView(h: H, model: Model, reads: Reads) {
     "Unknown",
     "Voided trip",
   ];
-  const draft = model.commentDrafts[trip.trip_id];
+  const draft = editor.commentDrafts[trip.trip_id];
   const threadData = Option.getOrUndefined(AsyncResult.value(thread));
+  const denial = inspection.commentDenial(thread);
   const readError =
     Option.getOrUndefined(AsyncResult.error(thread)) ??
+    denial?.error ??
     (threadData?.more._tag === "Failed" ? threadData.more.error : undefined);
-  const postError = Option.getOrUndefined(model.postError);
+  const postError = Option.getOrUndefined(
+    Option.filter(
+      editor.postError,
+      (failure) => failure.rowId === trip.trip_id,
+    ),
+  )?.error;
   const loadingComments = thread.waiting || threadData?.more._tag === "Loading";
-  const denied = typeof readError === "object";
   const rows =
-    denied || (thread.waiting && threadData)
+    thread.waiting && threadData
       ? []
-      : inspection.commentRows(model, selected, thread);
+      : inspection.commentRows(editor, selected, thread);
   const more =
-    threadData?.more._tag === "Available" || threadData?.more._tag === "Failed";
+    !denial &&
+    (threadData?.more._tag === "Available" ||
+      threadData?.more._tag === "Failed");
   const info = (label: string, value: string) =>
     h.div.children(h.dt.children(label), h.dd.children(value));
   const disclosure = (label: string, children: Child<typeof M.Type>[]) =>
@@ -84,13 +94,7 @@ export function inspectorView(h: H, model: Model, reads: Reads) {
     loadingComments && !rows.length
       ? [loading(h, "Loading comments…")]
       : readError && !rows.length
-        ? [
-            error(
-              h,
-              readError,
-              !denied && more ? M.MoreComments() : M.RetryComments(),
-            ),
-          ]
+        ? [error(h, readError, more ? M.MoreComments() : M.RetryComments())]
         : [
             ...(!rows.length
               ? [
@@ -267,7 +271,9 @@ export function inspectorView(h: H, model: Model, reads: Reads) {
           h.textarea
             .id("trip-comment")
             .value(draft?.body ?? "")
-            .on("input", ({ value }) => M.Edit({ body: value }))
+            .on("input", ({ value }) =>
+              M.Edit({ rowId: trip.trip_id, body: value }),
+            )
             .attrs({
               placeholder: "Add a comment…",
               rows: "1",
@@ -285,7 +291,7 @@ export function inspectorView(h: H, model: Model, reads: Reads) {
                 ),
               ]
             : []),
-          ...(Option.contains(model.posted, trip.trip_id)
+          ...(Option.contains(editor.posted, trip.trip_id)
             ? [
                 h.p
                   .attr("role", "status")
@@ -296,9 +302,9 @@ export function inspectorView(h: H, model: Model, reads: Reads) {
           button(h, {
             type: "submit",
             variant: "primary",
-            disabled: Option.isSome(model.postingId) || !draft?.body.trim(),
+            disabled: Option.isSome(editor.postingId) || !draft?.body.trim(),
             label:
-              Option.getOrUndefined(model.postingId) === trip.trip_id
+              Option.getOrUndefined(editor.postingId) === trip.trip_id
                 ? "Posting…"
                 : "Post comment",
           }),

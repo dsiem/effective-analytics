@@ -299,19 +299,29 @@ For a discussion thread, supply `comments.list(row, cursor)` and
 `comments.post(row, id, body)`. Return a cursor with each page that has older
 comments. Persist the supplied posting ID to support retries after an uncertain
 response. The explorer retains drafts by row while the page is mounted.
+For typed failures, supply `comments.classifyError(error)` and return
+`{ message, denied }`. A denied read hides previously loaded comments until
+an authorized read succeeds. If your data sources use Effect services,
+provide those services where you mount the explorer.
 
 Render the returned component with `stock(h, { props: {} })`.
+Separately named explorers can appear side by side. When rendering the same
+explorer definition twice in one parent, give each child its own render key.
 Its list subscription streams batches for the current sort. Selecting a row
-enables its detail and comment queries. The virtual list measures rows of
-different heights. Set `fixedRowHeight` in CSS pixels when every row has
-the same height. Cells clip content to that height.
+enables its detail and comment queries. The explorer renders all rows by
+default. Set `fixedRowHeight` in CSS pixels to virtualize a table whose rows
+all have the same height. Cells clip content to that height.
 
 For a custom record screen, use `recordList` for progressive results and
-`recordInspector` for detail and discussion. The list consumes a scoped stream.
+`recordInspector` for detail and discussion. Keep the list model in its own
+field and pass that field to `load`, `update`, and `subscriptions`.
 The inspector exposes a row-keyed detail query and an infinite query for comments.
-The owning component declares those queries and provides their Layers. Drafts
-and submission IDs belong to the editing workflow, so a failed post can be
-retried on the same row. Give each explorer a unique name for its cache entries.
+Pass the same stable `name` to the list and inspector for one explorer.
+Each explorer's name identifies its list subscription, queries and post command.
+The route declares the read queries and provides the inspector's read Layer.
+Keep `inspection.editor.Model` and `inspection.editor.layer` in the component
+that owns the drafts and submission IDs. Give the editor the row key and body
+when editing, and the row snapshot when posting.
 [Taxi record integration](../../client/src/features/trips/page.ts)
 
 ## Submit a run and open its history

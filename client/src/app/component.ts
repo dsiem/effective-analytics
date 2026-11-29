@@ -8,6 +8,7 @@ import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
+import { inspection } from "../features/trips/records";
 import { SubmitAnalysisRun } from "../features/analysis-runs/commands";
 import { conversationCommands } from "../features/genie/conversation";
 import { Message } from "./message";
@@ -98,6 +99,7 @@ export const Workbench = Html.component({
         frameCommands,
         conversationCommands,
         SubmitAnalysisRun.layer,
+        inspection.editor.layer,
       ),
     ),
   );

@@ -1,12 +1,12 @@
 import { Command, Component, Router, Subscription } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Layer, Option, Schema, Stream } from "effect";
-import { Filters } from "@dsiem/taxi-contracts/filters";
 import { AppRoute } from "../../app/route";
-import { Sort, init, Model } from "./model";
+import { init, Model } from "./model";
 import { Message } from "./messages";
-import { inspection, records } from "./records";
+import { inspection, records, TripQuery } from "./records";
 import { LoadCommentCounts } from "./commands";
+import { TripCommentEditor } from "./comment-editor";
 import { reloadTrips, updateTrips } from "./update";
 import { tripsView } from "./view";
 import { inspectorView } from "./inspector";
@@ -14,63 +14,81 @@ import { inspectorView } from "./inspector";
 export const TripsPage = Html.component({
   name: "TripsPage",
   restore: false,
-  props: Schema.Struct({
-    filters: Filters,
-    sort: Sort,
-    mobile: Schema.Boolean,
-  }),
+  props: Schema.Struct({ query: TripQuery, mobile: Schema.Boolean }),
   model: Model,
   message: Message,
+  reads: {
+    comments: {
+      owner: TripCommentEditor,
+      onChange: ({ lastPost }) => Message.CommentWriterChanged({ lastPost }),
+    },
+  },
   queries: inspection.queries,
 })
   .make({
     init,
     update: ($, message) => {
-      const { filters, sort } = $.props;
-      if (message._tag === "MoreComments") return $.loadMore("comments");
-      if (message._tag === "RetryDetail" || message._tag === "RetryComments") {
-        const command =
-          message._tag === "RetryDetail"
-            ? inspection.refreshDetail
-            : inspection.refreshComments;
-        return Option.isSome($.model.selectedRow)
-          ? $.run(command.make({ row: $.model.selectedRow.value }))
-          : $.model;
-      }
-      if (message._tag === "SortTrips")
-        return $.run(
-          Command.asNoop(
-            Router.push(
-              AppRoute,
-              AppRoute.Trips({ search: { ...filters, sort: message.sort } }),
+      const { query } = $.props;
+      switch (message._tag) {
+        case "Edit":
+        case "Post":
+        case "CommentReadChanged":
+          return $.send(TripCommentEditor, message);
+        case "ReloadRecords":
+          return reloadTrips($.model, query);
+        case "MoreComments":
+          return $.loadMore("comments");
+        case "RetryDetail":
+        case "RetryComments": {
+          const command =
+            message._tag === "RetryDetail"
+              ? inspection.refreshDetail
+              : inspection.refreshComments;
+          return Option.isSome($.model.selectedRow)
+            ? $.run(command.make({ row: $.model.selectedRow.value }))
+            : $.model;
+        }
+        case "SortTrips":
+          return $.run(
+            Command.asNoop(
+              Router.push(
+                AppRoute,
+                AppRoute.Trips({
+                  search: { ...query.filters, sort: message.sort },
+                }),
+              ),
             ),
-          ),
-        );
-      const next =
-        message._tag === "ReloadRecords"
-          ? reloadTrips($.model, { filters, sort })
-          : updateTrips($.model, message);
-      return $.set(next.model).run(...(next.commands ?? []));
+          );
+      }
+      const next = updateTrips($.model, message);
+      const step = $.set(next.model).run(...(next.commands ?? []));
+      return message._tag === "InspectTrip" ||
+        message._tag === "InspectComments"
+        ? step.send(
+            TripCommentEditor,
+            inspection.editor.Message.ClearCommentNotice(),
+          )
+        : step;
     },
-    subscriptions: ({ model, props }) => [
+    subscriptions: ({ model, props: { query } }) => [
       Subscription.make(
         "trip-query",
         [
-          props.filters.zip ?? null,
-          props.filters.from ?? null,
-          props.filters.to ?? null,
-          props.sort,
+          query.filters.from ?? null,
+          query.filters.to ?? null,
+          query.filters.zip ?? null,
+          query.sort,
         ],
         () => Stream.succeed(Message.ReloadRecords()),
       ),
-      ...records.subscriptions(model),
+      ...records.subscriptions(model.list),
     ],
     view: (h, model) =>
       h.div
         .class("contents")
         .children(
-          tripsView(h, model, h.props),
-          inspectorView(h, model, h.queries),
+          tripsView(h, model, { ...h.props.query, mobile: h.props.mobile }),
+          inspectorView(h, model, h.reads.comments.editor, h.queries),
         ),
   })
   .pipe(
