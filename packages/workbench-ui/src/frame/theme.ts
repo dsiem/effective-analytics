@@ -43,13 +43,27 @@ export function update(
         : { model };
   }
 }
-export const themeStorageKey = "databricks-effect-app.theme.v1";
+export const themeStorageKey = "@dsiem/workbench-ui/WorkspaceFrame/Theme/v1";
 export const systemThemeQuery = "(prefers-color-scheme: dark)";
 
+export function persistThemePreference(preference: ThemePreference) {
+  try {
+    localStorage.setItem(themeStorageKey, preference);
+  } catch {
+    // The selected theme still applies when storage is read-only or unavailable.
+  }
+}
+
 export function readThemePreference(): ThemePreference {
+  const isPreference = Schema.is(ThemePreference);
   try {
     const stored = localStorage.getItem(themeStorageKey);
-    if (Schema.is(ThemePreference)(stored)) return stored;
+    if (stored !== null) return isPreference(stored) ? stored : "System";
+    const legacy = localStorage.getItem("databricks-effect-app.theme.v1");
+    if (isPreference(legacy)) {
+      persistThemePreference(legacy);
+      return legacy;
+    }
   } catch {
     // The system preference still works when browser storage is unavailable.
   }
