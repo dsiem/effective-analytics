@@ -1,4 +1,4 @@
-import { Component, Head, Router } from "@effect/ui";
+import { Command, Component, Head, Router } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import {
   frameSubscriptions,
@@ -14,7 +14,16 @@ import { conversationCommands } from "../features/genie/conversation";
 import { Message } from "./message";
 import { Model } from "./model";
 import { Metadata, Viewer } from "./queries";
-import { AppRoute, nextRunAccessVisit } from "./route";
+import { LoadSavedViewShortcuts } from "../features/saved-views/commands";
+import * as SavedViews from "../features/saved-views/model";
+import { leaveExplore, updateSavedViews } from "../features/saved-views/update";
+import { writes } from "../features/saved-views/workflow";
+import {
+  appliedFilters,
+  AppRoute,
+  nextRunAccessVisit,
+  showsExplore,
+} from "./route";
 import { pageTitle, view } from "./view";
 
 const layoutMessage = (message: Layout.Message) =>
@@ -41,6 +50,7 @@ export const Workbench = Html.component({
     init: ($) => {
       const theme = Theme.restore(Theme.init(), $.props.themePreference);
       return $.set({
+        savedViews: SavedViews.init(),
         route: $.props.route,
         navigationSequence: 0,
         runAccessVisit: 0,
@@ -52,8 +62,7 @@ export const Workbench = Html.component({
       const model = $.model;
       switch (message._tag) {
         case "ChangedRoute": {
-          const layout = Layout.closeNavigation(model.layout);
-          return $.evolve({
+          const step = $.evolve({
             route: message.route,
             navigationSequence: message.navigationSequence,
             runAccessVisit: nextRunAccessVisit(
@@ -61,8 +70,29 @@ export const Workbench = Html.component({
               model.route,
               message.route,
             ),
-            layout,
+            layout: Layout.closeNavigation(model.layout),
           });
+          return showsExplore(model.route) && !showsExplore(message.route)
+            ? step
+                .evolve({ savedViews: leaveExplore(model.savedViews) })
+                .run(Command.interrupt(LoadSavedViewShortcuts))
+            : step;
+        }
+        case "SavedViewAction": {
+          const next = updateSavedViews(model.savedViews, message.action, {
+            filters: showsExplore(model.route)
+              ? Option.getOrNull(appliedFilters(model.route))
+              : null,
+          });
+          return $.evolve({ savedViews: next.model }).run(
+            ...(next.commands ?? []).map((command) =>
+              Command.map(command, (action) =>
+                Component.isNoop(action)
+                  ? action
+                  : Message.SavedViewAction({ action }),
+              ),
+            ),
+          );
         }
         case "OpenedGenie":
           return $.evolve({ layout: Layout.closeNavigation(model.layout) });
@@ -100,6 +130,8 @@ export const Workbench = Html.component({
         conversationCommands,
         SubmitAnalysisRun.layer,
         inspection.editor.layer,
+        LoadSavedViewShortcuts.layer,
+        writes.layer,
       ),
     ),
   );

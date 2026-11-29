@@ -1,4 +1,4 @@
-import { workflowCommand, type WorkflowCommand } from "../workflow-command.js";
+import { workflowCommand } from "../workflow-command.js";
 import { Layer, Effect, Schema } from "effect";
 import type { Transition as Change } from "../transition.js";
 import { UiSchema } from "@effect/ui";
@@ -8,8 +8,15 @@ import { findingEditor } from "./editor.js";
 import type { FindingOperations } from "./client.js";
 
 /** Own a versioned draft, pin requests, and deletion confirmation. */
-export function createFindingWrites<F, I, E, R = never>(
+export function createFindingWrites<
+  F,
+  I,
+  E,
+  R = never,
+  const Name extends string = string,
+>(
   options: Omit<FindingOperations<F, E, R>, "list"> & {
+    readonly name: Name;
     readonly filters: Schema.Codec<F>;
     readonly error: Schema.Codec<E>;
     readonly newFinding: {
@@ -65,17 +72,9 @@ export function createFindingWrites<F, I, E, R = never>(
     | { readonly _tag: "Pinned"; readonly pinned: boolean }
     | { readonly _tag: "Deleted"; readonly id: string }
     | { readonly _tag: "WriteFailed"; readonly action: Action["_tag"] };
-  type Transition = Change<
-    Model,
-    Message,
-    WorkflowCommand<
-      "PrepareFindingDraft" | "CopyFindingDraft" | "WriteFinding"
-    >,
-    Out
-  >;
 
   const prepare = workflowCommand(
-    "PrepareFindingDraft",
+    `${options.name}/PrepareFindingDraft`,
     { input: options.newFinding.input, generation },
     Schema.Union([Message.cases.DraftPrepared, Message.cases.WriteFailed]),
     ({ input, generation }) =>
@@ -97,7 +96,7 @@ export function createFindingWrites<F, I, E, R = never>(
       ),
   );
   const copy = workflowCommand(
-    "CopyFindingDraft",
+    `${options.name}/CopyFindingDraft`,
     { draft: editor.Draft, generation },
     Message.cases.DraftPrepared,
     ({ draft, generation }) =>
@@ -109,7 +108,7 @@ export function createFindingWrites<F, I, E, R = never>(
       ),
   );
   const write = workflowCommand(
-    "WriteFinding",
+    `${options.name}/WriteFinding`,
     { action: Action, generation },
     Schema.Union([
       Message.cases.Saved,
@@ -150,6 +149,9 @@ export function createFindingWrites<F, I, E, R = never>(
       }
     },
   );
+
+  const layer = Layer.mergeAll(prepare.layer, copy.layer, write.layer);
+  type Transition = Change<Model, Message, Layer.Success<typeof layer>, Out>;
 
   const browse = (error: E | null = null): Panel => ({ _tag: "Browse", error });
   const init = (): Model => ({ generation: 0, panel: browse() });
@@ -309,7 +311,7 @@ export function createFindingWrites<F, I, E, R = never>(
     }
   }
   return {
-    layer: Layer.mergeAll(prepare.layer, copy.layer, write.layer),
+    layer,
     Model,
     Message,
     messageFields,

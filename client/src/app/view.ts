@@ -163,7 +163,15 @@ export function view(
         toolbar: explore
           ? [
               ...(filters ? exploreHeading(h, route) : []),
-              FilterToolbar(h, { props: { route, metadata } }),
+              FilterToolbar(h, {
+                props: {
+                  route,
+                  visit: model.navigationSequence,
+                  metadata,
+                  saved: model.savedViews,
+                },
+                onEmit: (action) => Message.SavedViewAction({ action }),
+              }),
             ]
           : [],
         content: [

@@ -1,10 +1,10 @@
 import { DialogTrigger } from "@effect/ui-kit";
-import { Component, Subscription } from "@effect/ui";
+import { Component } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { filterPanel } from "@dsiem/workbench-ui/filters";
 import { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
 
-import { Layer, Option, Result, Schema, Stream } from "effect";
+import { Option, Result, Schema } from "effect";
 import {
   scopeSearch,
   appliedFilters,
@@ -18,69 +18,58 @@ import { icon } from "../../ui/icons";
 import { button } from "../../ui/primitives";
 import { searchId } from "../saved-views/picker";
 import { AsyncResult } from "effect/reactivity";
-import {
-  FocusSavedView,
-  LoadSavedViewShortcuts,
-} from "../saved-views/commands";
+import { FocusSavedView } from "../saved-views/commands";
 import { deleteDialogView, editorView } from "../saved-views/dialogs-view";
 import { Message as Saved } from "../saved-views/messages";
 import * as SavedViews from "../saved-views/model";
-import { updateSavedViews } from "../saved-views/update";
 import { savedViewsView } from "../saved-views/view";
-import { search, writes } from "../saved-views/workflow";
+import { search } from "../saved-views/workflow";
 import { dateBounds } from "./dates";
 import { Message as Edit } from "./messages";
 import * as Draft from "./model";
 import { validateDraft } from "./update";
 import { filterFields } from "./view";
 
-import {
-  ToolbarMessage,
-  ChangedScope,
-  FindingsChanged,
-} from "./toolbar-message";
+import { ToolbarMessage, FindingsChanged } from "./toolbar-message";
+const EditSession = Schema.Struct({ visit: Schema.Int, draft: Draft.Model });
+const currentDraft = (
+  edit: typeof EditSession.Type | null,
+  { route, visit }: { route: AppRoute; visit: number },
+) => (edit?.visit === visit ? edit.draft : Draft.init(scopeSearch(route)));
+
 export const FilterToolbar = Html.component({
   name: "FilterToolbar",
   props: Schema.Struct({
     route: AppRoute,
+    visit: Schema.Int,
     metadata: Schema.NullOr(DatasetMetadata),
+    saved: SavedViews.Model,
   }),
   model: Schema.Struct({
     focusAfterPage: Schema.Boolean,
-    draft: Draft.Model,
-    saved: SavedViews.Model,
+    edit: Schema.NullOr(EditSession),
   }),
   message: ToolbarMessage,
+  events: Saved,
   queries: {
     findings: {
       query: search.query,
       onChange: () => FindingsChanged.make({}),
-      args: ({ model }) =>
-        model.saved.browser.pickerOpen &&
-        model.saved.browser.pickerMode !== "Quick"
-          ? { q: model.saved.browser.query.trim() }
+      args: ({ props }) =>
+        props.saved.browser.pickerOpen &&
+        props.saved.browser.pickerMode !== "Quick"
+          ? { q: props.saved.browser.query.trim() }
           : undefined,
       debounce: "180 millis",
       dropPrevious: true,
     },
   },
-  restore: ({ draft, saved }) => ({
-    focusAfterPage: false,
-    draft,
-    saved: { ...SavedViews.init(), selection: saved.selection },
-  }),
+  restore: false,
 })
   .make({
-    init: ({ props }) => ({
-      focusAfterPage: false,
-      draft: Draft.init(scopeSearch(props.route)),
-      saved: SavedViews.init(),
-    }),
+    init: () => ({ focusAfterPage: false, edit: null }),
     update: ($, message) => {
-      const { route, metadata } = $.props;
-      const filters = Option.getOrNull(appliedFilters(route));
-      if (message._tag === "ChangedScope")
-        return $.evolve({ draft: Draft.init(scopeSearch(route)) });
+      const { route, visit, metadata } = $.props;
       switch (message._tag) {
         case "LoadMoreViews":
           return $.evolve({ focusAfterPage: true }).loadMore("findings");
@@ -93,7 +82,7 @@ export const FilterToolbar = Html.component({
           );
           if (result?.more._tag === "Loading") return $.model;
           const settled = $.evolve({ focusAfterPage: false });
-          return result?.more._tag === "End" && $.model.saved.browser.pickerOpen
+          return result?.more._tag === "End" && $.props.saved.browser.pickerOpen
             ? settled.run(FocusSavedView.make({ id: searchId }))
             : settled;
         }
@@ -101,46 +90,46 @@ export const FilterToolbar = Html.component({
           return $.run(search.refresh.make());
         case "FilterChanged":
           return $.evolve({
-            draft: {
-              error: "",
-              filterDraft: {
-                ...$.model.draft.filterDraft,
-                [message.field]: message.value,
+            edit: {
+              visit,
+              draft: {
+                error: "",
+                filterDraft: {
+                  ...currentDraft($.model.edit, $.props).filterDraft,
+                  [message.field]: message.value,
+                },
               },
             },
           });
         case "ResetFilters":
-          return $.evolve({ draft: Draft.init() }).run(
+          return $.evolve({ edit: null }).run(
             goTo(restoreScope(route, {}, true)),
           );
         case "ApplyFilters": {
-          const result = validateDraft($.model.draft.filterDraft, metadata);
+          const draft = currentDraft($.model.edit, $.props);
+          const result = validateDraft(draft.filterDraft, metadata);
           return Result.isFailure(result)
-            ? $.evolve({ draft: { ...$.model.draft, error: result.failure } })
-            : $.evolve({ draft: Draft.init(result.success) }).run(
+            ? $.evolve({
+                edit: { visit, draft: { ...draft, error: result.failure } },
+              })
+            : $.evolve({ edit: null }).run(
                 goTo(restoreScope(route, result.success, true)),
               );
         }
       }
-      const next = updateSavedViews($.model.saved, message, {
-        filters: filters ?? {},
-      });
-      const step = $.evolve({ saved: next.model }).run(
-        ...(next.commands ?? []),
-      );
-      return next.outMessage
-        ? step
-            .evolve({ draft: Draft.init(next.outMessage.filters) })
-            .run(goTo(restoreScope(route, next.outMessage.filters, false)))
-        : step;
+      const step = $.emit(message);
+      if (message._tag === "RestoreView" || message._tag === "ClearView") {
+        const filters =
+          message._tag === "RestoreView" ? message.savedView.filters : {};
+        return step
+          .evolve({ edit: null })
+          .run(goTo(restoreScope(route, filters, false)));
+      }
+      return step;
     },
-    subscriptions: ({ props }) => [
-      Subscription.make("scope", AppRoute.print(props.route), () =>
-        Stream.succeed(ChangedScope.make({})),
-      ),
-    ],
-    view: (h, { draft, saved }) => {
-      const { route, metadata } = h.props;
+    view: (h, { edit }) => {
+      const draft = currentDraft(edit, h.props);
+      const { route, metadata, saved } = h.props;
       const filters = Option.getOrNull(appliedFilters(route));
       const dirty =
         !filters ||
@@ -201,8 +190,4 @@ export const FilterToolbar = Html.component({
       );
     },
   })
-  .pipe(
-    Component.provide(
-      Layer.mergeAll(LoadSavedViewShortcuts.layer, search.layer, writes.layer),
-    ),
-  );
+  .pipe(Component.provide(search.layer));

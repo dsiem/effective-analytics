@@ -1,6 +1,9 @@
 import { settledFormDialog } from "./form-dialog";
-import { expect, test } from "@playwright/test";
-import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
+import { expect, test, type Request } from "@playwright/test";
+import type {
+  SavedView,
+  SavedViewInput,
+} from "@dsiem/taxi-contracts/saved-views";
 
 const original: SavedView = {
   id: "472a6613-2337-4af1-a416-e9b6b61064dd",
@@ -124,3 +127,81 @@ test("pinning sends only the pin and version, preserving newer saved view conten
   expect(payload).toEqual({ pinned: true, version: 1 });
   await expect(page.getByText(original.body, { exact: true })).toBeVisible();
 });
+
+for (const outcome of ["accepted", "unconfirmed"] as const) {
+  test(`an ${outcome} save settles while Explore is closed`, async ({
+    page,
+  }) => {
+    const attempts: SavedViewInput[] = [];
+    let releaseSave = () => {};
+    const pending = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    await page.route("**/api/saved-views", async (route) => {
+      if (route.request().method() === "GET")
+        return route.fulfill({ json: { rows: [], nextCursor: null } });
+      const draft = route.request().postDataJSON();
+      attempts.push(draft);
+      if (attempts.length === 1) {
+        await pending;
+        if (outcome === "unconfirmed") return route.abort("failed");
+      }
+      return route.fulfill({ json: { ...original, ...draft, version: 1 } });
+    });
+    await page.goto("/analysis");
+    await page.getByRole("link", { name: "Trip explorer" }).click();
+    await page.getByLabel("Pickup ZIP code").fill("10001");
+    await page.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(page).toHaveURL(/zip=10001/);
+    await page.getByRole("button", { name: "Save view", exact: true }).click();
+    const dialog = await settledFormDialog(
+      page,
+      "What would you call this view?",
+    );
+    const title = dialog.getByRole("textbox", { name: "View name" });
+    const body = dialog.getByRole("textbox", { name: "Finding (optional)" });
+    const save = dialog.getByRole("button", { name: "Save view", exact: true });
+    await title.fill("Morning pickups");
+    await body.fill("Compare this ZIP next week");
+    await save.click();
+    try {
+      await expect.poll(() => attempts.length).toBe(1);
+      await page.goBack();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/analysis$/);
+      await expect(dialog).toBeHidden();
+      const isSave = (request: Request) =>
+        request.method() === "PUT" &&
+        new URL(request.url()).pathname === "/api/saved-views";
+      const settled =
+        outcome === "accepted"
+          ? page.waitForEvent("requestfinished", isSave)
+          : page.waitForEvent("requestfailed", isSave);
+      releaseSave();
+      await settled;
+    } finally {
+      releaseSave();
+    }
+    await page.goForward();
+    await page.goForward();
+    if (outcome === "unconfirmed") {
+      await expect(dialog.getByRole("alert")).toBeVisible();
+      await expect(title).toHaveValue("Morning pickups");
+      await expect(body).toHaveValue("Compare this ZIP next week");
+      await save.click();
+    }
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByText("Saved “Morning pickups”", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Saved views", exact: true }),
+    ).toContainText("Morning pickups");
+    expect(attempts).toHaveLength(outcome === "accepted" ? 1 : 2);
+    expect(attempts[0]).toMatchObject({
+      id: expect.any(String),
+      filters: { zip: "10001" },
+    });
+    if (outcome === "unconfirmed") expect(attempts[1]).toEqual(attempts[0]);
+  });
+}

@@ -2,9 +2,11 @@ import { pagePaths } from "@dsiem/taxi-contracts/page-paths";
 import { Schema } from "effect";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
+import * as SavedViews from "../features/saved-views/model";
 import { AppRoute } from "./route";
 
 export const Model = Schema.Struct({
+  savedViews: SavedViews.Model,
   route: AppRoute,
   navigationSequence: Schema.Int,
   runAccessVisit: Schema.Int,
