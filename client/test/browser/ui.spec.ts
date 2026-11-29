@@ -120,9 +120,12 @@ test("mobile trip records scroll through the desktop columns with the Comments h
   await expect.poll(shadowCount).toBe(2);
   const initial = await comments.boundingBox();
   if (!initial) throw new Error("No visible trip actions header cell");
+  await scroll.hover();
+  await page.mouse.wheel(1000, 0);
+  await expect.poll(shadowCount).toBe(1);
+
   const offsets = await scroll.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
-    element.scrollLeft = element.scrollWidth;
     return { left: element.scrollLeft, top: element.scrollTop };
   });
   expect(offsets.top).toBeGreaterThan(0);
@@ -168,7 +171,9 @@ test("trip records use the remaining viewport height as the window grows", async
     return route.fulfill(tripPreviewResponse(rows));
   });
   await page.route("**/api/trip-comment-counts**", (route) =>
-    route.fulfill({ json: {} }),
+    route.fulfill({
+      json: Object.fromEntries(rows.map(({ trip_id }) => [trip_id, 0])),
+    }),
   );
   await page.goto("/trips");
 
@@ -192,6 +197,13 @@ test("trip records use the remaining viewport height as the window grows", async
   expect(
     await scroll.evaluate((element) => element.scrollHeight),
   ).toBeGreaterThan(initialHeight + 300);
+  await expect(scroll).toHaveCSS("scrollbar-width", "auto");
+
+  await scroll.hover();
+  await page.mouse.wheel(0, 240);
+  await expect
+    .poll(() => scroll.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0);
 });
 
 test("reselecting the current mobile sort preserves the list and history", async ({
