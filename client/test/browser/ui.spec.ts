@@ -348,9 +348,10 @@ for (const width of [360, 390, 768, 1024, 1440]) {
 test("sidebar shows the proxy user and keeps the profile available when collapsed", async ({
   page,
 }) => {
+  const email = "avery.morgan.with.a.long.address@example.com";
   await page.setExtraHTTPHeaders({
     "X-Forwarded-Preferred-Username": "Avery Morgan",
-    "X-Forwarded-Email": "avery@example.com",
+    "X-Forwarded-Email": email,
     "X-Forwarded-User": "viewer-1",
   });
   await page.goto("/genie");
@@ -358,9 +359,15 @@ test("sidebar shows the proxy user and keeps the profile available when collapse
   await expect(
     profile.getByText("Avery Morgan", { exact: true }),
   ).toBeVisible();
-  await expect(
-    profile.getByText("avery@example.com", { exact: true }),
-  ).toBeVisible();
+  await expect(profile.getByText(email, { exact: true })).toBeVisible();
+  await expect(profile).toHaveAttribute("title", `Avery Morgan · ${email}`);
+  await expect
+    .poll(() =>
+      page
+        .locator("#main-navigation")
+        .evaluate((sidebar) => sidebar.scrollWidth - sidebar.clientWidth),
+    )
+    .toBe(0);
   await expect(
     page.locator("header").getByText("Databricks", { exact: true }),
   ).toHaveCount(0);
@@ -372,9 +379,7 @@ test("sidebar shows the proxy user and keeps the profile available when collapse
     .click();
   await expect(profile.getByText("AM", { exact: true })).toBeVisible();
   await profile.hover();
-  await expect(page.getByRole("tooltip")).toHaveText(
-    "Avery Morgan · avery@example.com",
-  );
+  await expect(page.getByRole("tooltip")).toHaveText(`Avery Morgan · ${email}`);
 });
 
 test("sidebar omits the optional profile when no user identity is available", async ({
