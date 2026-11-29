@@ -5,11 +5,12 @@ import { AsyncResult } from "effect/reactivity";
 import { UiSchema } from "@effect/ui";
 import { type Child, type H, card, panelHeader } from "./primitives.js";
 import { recordGrid } from "./record-grid.js";
-import { recordInspector } from "./record-inspector.js";
+import { recordDetail } from "./record-detail.js";
+import { commentThread } from "./comment-thread.js";
 import { recordList } from "./record-list.js";
 import type { TableColumn } from "./report.js";
 export { recordList, type RecordPage } from "./record-list.js";
-export { recordInspector } from "./record-inspector.js";
+export { recordDetail, commentThread };
 export { recordGrid } from "./record-grid.js";
 
 const Note = Schema.Struct({
@@ -87,11 +88,8 @@ export interface Options<
   Detail extends object,
   Sort extends string,
   Name extends string = string,
-  CommentError = string,
   LoadR = never,
   DetailR = LoadR,
-  ReadR = LoadR,
-  PostR = ReadR,
 > {
   readonly name: Name;
   readonly row: Schema.Codec<Row>;
@@ -108,32 +106,16 @@ export interface Options<
   readonly inspector: <M>(h: H<M>, detail: Detail) => readonly Child<M>[];
   readonly load: (sort: Sort) => Effect.Effect<readonly Row[], string, LoadR>;
   readonly inspect: (row: Row) => Effect.Effect<Detail, string, DetailR>;
-  readonly comments?: CommentSource<Row, CommentError, ReadR, PostR>;
 }
 
-export function make<
+function explorerParts<
   Row extends object,
   Detail extends object,
   Sort extends string,
   const Name extends string = string,
-  CommentError = string,
   LoadR = never,
   DetailR = LoadR,
-  ReadR = LoadR,
-  PostR = ReadR,
->(
-  options: Options<
-    Row,
-    Detail,
-    Sort,
-    Name,
-    CommentError,
-    LoadR,
-    DetailR,
-    ReadR,
-    PostR
-  >,
-) {
+>(options: Options<Row, Detail, Sort, Name, LoadR, DetailR>) {
   const { fixedRowHeight } = options;
   if (
     fixedRowHeight !== undefined &&
@@ -152,146 +134,73 @@ export function make<
     error: Schema.String,
     load: options.load,
   });
-  const { comments } = options;
-  function withNotice<Error>(
-    source: CommentRequests<Row, Error, ReadR, PostR>,
-    classifyError: (error: Error) => Notice,
-  ) {
-    return {
-      note: Note,
-      cursor: Schema.String,
-      ...(comments?.classifyError
-        ? { isReadDenied: (notice: Notice) => notice.denied }
-        : {}),
-      list: (row: Row, cursor: string | null) =>
-        source.list(row, cursor).pipe(Effect.mapError(classifyError)),
-      post: (row: Row, id: string, body: string) =>
-        source.post(row, id, body).pipe(Effect.mapError(classifyError)),
-    };
-  }
-  const commentSource =
-    comments?.classifyError !== undefined
-      ? withNotice(comments, comments.classifyError)
-      : comments && withNotice(comments, ordinaryNotice);
-  const inspection = recordInspector<
-    Row,
-    Detail,
-    typeof Note.Type,
-    string,
-    Notice,
-    DetailR | ReadR | PostR,
-    Name
-  >({
+  const detail = recordDetail({
     name: options.name,
     row: options.row,
     detail: options.detail,
-    error: Notice,
-    key: options.key,
-    inspect: (row) =>
-      options.inspect(row).pipe(Effect.mapError(ordinaryNotice)),
-    ...(commentSource ? { comments: commentSource } : {}),
+    error: Schema.String,
+    inspect: options.inspect,
   });
-  const { editor } = inspection;
   const { columns } = options;
-  const M = UiSchema.TaggedEnum({
+  const messageFields = {
     ...list.messageFields,
-    ...editor.messageFields,
     Inspect: { row: options.row },
     Close: {},
     Sort: { sort: sortCodec },
     RetryList: {},
-    MoreComments: {},
-    RetryComments: {},
     RetryDetail: {},
-  });
+  };
+  const M = UiSchema.TaggedEnum(messageFields);
   const Model = Schema.Struct({
     list: list.Model,
-    editor: editor.Model,
     selectedRow: Schema.Option(options.row),
     sort: sortCodec,
   });
   type Model = typeof Model.Type;
   type Message = typeof M.Type;
-  const load = (model: Model, sort: Sort): Model => ({
-    ...model,
-    list: list.load(model.list, sort),
+  const init = (): Model => ({
+    list: list.load(list.init(), options.sorts[0]),
     selectedRow: Option.none(),
-    sort,
+    sort: options.sorts[0],
   });
   function update(
     model: Model,
-    msg: Exclude<
-      Message,
-      { _tag: "MoreComments" | "RetryDetail" | "RetryComments" }
-    >,
-  ) {
-    switch (msg._tag) {
+    message: Exclude<Message, { _tag: "RetryDetail" }>,
+  ): Model {
+    switch (message._tag) {
       case "Sort":
-        return Option.isSome(model.editor.postingId)
-          ? { model }
-          : { model: load(model, msg.sort) };
-      case "RetryList":
-        return { model: load(model, model.sort) };
+      case "RetryList": {
+        const sort = message._tag === "Sort" ? message.sort : model.sort;
+        return {
+          list: list.load(model.list, sort),
+          selectedRow: Option.none(),
+          sort,
+        };
+      }
       case "RecordBatch":
       case "RecordsFinished":
-        return { model: { ...model, list: list.update(model.list, msg) } };
+        return { ...model, list: list.update(model.list, message) };
       case "Inspect":
+        return { ...model, selectedRow: Option.some(message.row) };
       case "Close":
-        if (Option.isSome(model.editor.postingId)) return { model };
-        return {
-          model: {
-            ...model,
-            editor: editor.update(model.editor, M.ClearCommentNotice()).model,
-            selectedRow:
-              msg._tag === "Inspect" ? Option.some(msg.row) : Option.none(),
-          },
-        };
-      case "Edit":
-        if (Option.isSome(model.editor.postingId)) return { model };
-        break;
+        return { ...model, selectedRow: Option.none() };
     }
-    const next = editor.update(model.editor, msg);
-    return { model: { ...model, editor: next.model }, commands: next.commands };
   }
-  type Reads = {
-    detail: Parameters<typeof inspection.snapshot>[1];
-    comments: Parameters<typeof inspection.commentRows>[2];
-  };
-  function view(model: Model, h: H<Message>, reads: Reads) {
-    const action = (text: string, message: Message, disabled = false) =>
-      h.button
-        .attr("type", "button")
-        .attr("tabindex", "0")
-        .disabled(disabled)
-        .on("click", message)
-        .children(text);
-    const status = (text: string) => h.p.attr("role", "status").children(text);
-    const alert = (text: string) => h.p.attr("role", "alert").children(text);
+  function view<Extra = never>(
+    model: Model,
+    h: H<Message | Extra>,
+    details: AsyncResult.AsyncResult<Detail, string>,
+    navigationLocked = false,
+    discussion?: (row: Row) => readonly Child<Message | Extra>[],
+  ) {
+    const { action, status, alert } = controls(h);
     const selected = Option.getOrUndefined(model.selectedRow);
-    const draft =
-      selected &&
-      Object.hasOwn(model.editor.commentDrafts, options.key(selected))
-        ? model.editor.commentDrafts[options.key(selected)]
-        : undefined;
-    const posting = Option.isSome(model.editor.postingId);
-    const page = Option.getOrUndefined(AsyncResult.value(reads.comments));
-    const notes = selected
-      ? inspection.commentRows(model.editor, selected, reads.comments)
-      : [];
-    const reading = reads.comments.waiting || page?.more._tag === "Loading";
-    const denial = inspection.commentDenial(reads.comments);
-    const moreFailure = !denial && page?.more._tag === "Failed";
-    const readError =
-      Option.getOrUndefined(AsyncResult.error(reads.comments)) ??
-      denial?.error ??
-      (moreFailure ? page.more.error : undefined);
-    const postError = Option.getOrUndefined(model.editor.postError);
     const sort = h.label.children(
       "Sort by ",
       h.select
         .attr("aria-label", "Sort records")
         .value(model.sort)
-        .disabled(posting)
+        .disabled(navigationLocked)
         .on("change", ({ value }) => M.Sort({ sort: decodeSort(value) }))
         .children(
           options.sorts.map((value) =>
@@ -302,7 +211,7 @@ export function make<
         ),
     );
     const records = model.list.preview;
-    const details = reads.detail;
+
     return h.main.class("record-explorer").children(
       ...(options.heading?.(h) ?? []),
       card(h, [
@@ -340,7 +249,11 @@ export function make<
                   cells: (row) => {
                     const cells = [
                       ...columns.map((column) => column.cell(row)),
-                      action(inspectLabel(row), M.Inspect({ row }), posting),
+                      action(
+                        inspectLabel(row),
+                        M.Inspect({ row }),
+                        navigationLocked,
+                      ),
                     ];
                     return fixedRowHeight === undefined
                       ? cells
@@ -357,7 +270,11 @@ export function make<
           : records._tag === "Failed"
             ? [
                 alert(records.error),
-                action("Retry loading records", M.RetryList()),
+                action(
+                  "Retry loading records",
+                  M.RetryList(),
+                  navigationLocked,
+                ),
               ]
             : [status("Loading records…")]),
       ]),
@@ -369,110 +286,265 @@ export function make<
               .children(
                 panelHeader(h, {
                   title: inspectLabel(selected),
-                  actions: [action("Close details", M.Close(), posting)],
+                  actions: [
+                    action("Close details", M.Close(), navigationLocked),
+                  ],
                 }),
                 ...(details._tag === "Success"
                   ? options.inspector(h, details.value)
                   : details._tag === "Failure"
                     ? [
                         alert(
-                          Option.getOrUndefined(AsyncResult.error(details))
-                            ?.message ?? "Unable to load details.",
+                          Option.getOrUndefined(AsyncResult.error(details)) ??
+                            "Unable to load details.",
                         ),
                         action("Retry loading details", M.RetryDetail()),
                       ]
                     : [status("Loading details…")]),
-                ...(comments
-                  ? [
-                      h.h3.children("Comments"),
-                      commentList(h, notes),
-                      ...(reading
-                        ? [status("Loading comments…")]
-                        : readError
-                          ? [
-                              alert(readError.message),
-                              action(
-                                "Retry loading comments",
-                                moreFailure
-                                  ? M.MoreComments()
-                                  : M.RetryComments(),
-                              ),
-                            ]
-                          : page?.more._tag === "Available"
-                            ? [action("Load older comments", M.MoreComments())]
-                            : notes.length
-                              ? []
-                              : [h.p.children("No comments yet.")]),
-                      h.form
-                        .on(
-                          "submit",
-                          M.Post({
-                            row: inspection.snapshot(selected, details),
-                          }),
-                          { preventDefault: true },
-                        )
-                        .children(
-                          h.label.children(
-                            "Add a comment",
-                            h.textarea
-                              .value(draft?.body ?? "")
-                              .on("input", ({ value: body }) =>
-                                M.Edit({ rowId: options.key(selected), body }),
-                              )
-                              .attr("maxlength", "4000")
-                              .disabled(posting),
-                          ),
-                          ...(!posting &&
-                          postError?.rowId === options.key(selected)
-                            ? [alert(postError.error.message)]
-                            : []),
-                          h.button
-                            .attr("type", "submit")
-                            .disabled(posting || !(draft?.body ?? "").trim())
-                            .children(posting ? "Posting…" : "Post comment"),
-                        ),
-                    ]
-                  : []),
+                ...(discussion?.(selected) ?? []),
               ),
           ]
         : []),
     );
   }
+  const select = ({ model }: { model: Model }) =>
+    Option.getOrUndefined(model.selectedRow);
+  return {
+    Model,
+    Message: M,
+    messageFields,
+    init,
+    update,
+    view,
+    select,
+    detail,
+    list,
+  };
+}
 
+function controls<M>(h: H<M>) {
+  return {
+    action: (text: string, message: M, disabled = false) =>
+      h.button
+        .attr("type", "button")
+        .attr("tabindex", "0")
+        .disabled(disabled)
+        .on("click", message)
+        .children(text),
+    status: (text: string) => h.p.attr("role", "status").children(text),
+    alert: (text: string) => h.p.attr("role", "alert").children(text),
+  };
+}
+
+export function make<
+  Row extends object,
+  Detail extends object,
+  Sort extends string,
+  const Name extends string = string,
+  LoadR = never,
+  DetailR = LoadR,
+>(
+  options: Options<Row, Detail, Sort, Name, LoadR, DetailR> & {
+    readonly comments?: never;
+  },
+) {
+  const base = explorerParts(options);
+  return Html.component({
+    name: options.name,
+    restore: false,
+    model: base.Model,
+    message: base.Message,
+    queries: { detail: base.detail.query(base.select) },
+  })
+    .make({
+      init: base.init,
+      update: ($, msg) =>
+        msg._tag === "RetryDetail"
+          ? Option.isSome($.model.selectedRow)
+            ? $.run(base.detail.refresh($.model.selectedRow.value))
+            : $.model
+          : base.update($.model, msg),
+      subscriptions: ({ model }) => base.list.subscriptions(model.list),
+      view: (h, model) => base.view(model, h, h.queries.detail),
+    })
+    .pipe(Component.provide(base.detail.layer));
+}
+
+export function makeWithComments<
+  Row extends object,
+  Detail extends object,
+  Sort extends string,
+  const Name extends string = string,
+  CommentError = string,
+  LoadR = never,
+  DetailR = LoadR,
+  ReadR = never,
+  PostR = never,
+>(
+  options: Options<Row, Detail, Sort, Name, LoadR, DetailR> & {
+    readonly comments: CommentSource<Row, CommentError, ReadR, PostR>;
+  },
+) {
+  const base = explorerParts(options);
+  const { comments } = options;
+  function withNotice<Error>(
+    source: CommentRequests<Row, Error, ReadR, PostR>,
+    classifyError: (error: Error) => Notice,
+  ) {
+    return {
+      note: Note,
+      cursor: Schema.String,
+      ...(comments.classifyError
+        ? { isReadDenied: (notice: Notice) => notice.denied }
+        : {}),
+      list: (row: Row, cursor: string | null) =>
+        source.list(row, cursor).pipe(Effect.mapError(classifyError)),
+      post: (row: Row, id: string, body: string) =>
+        source.post(row, id, body).pipe(Effect.mapError(classifyError)),
+    };
+  }
+  const source = comments.classifyError
+    ? withNotice(comments, comments.classifyError)
+    : withNotice(comments, ordinaryNotice);
+  const thread = commentThread({
+    name: options.name,
+    row: options.row,
+    key: options.key,
+    error: Notice,
+    ...source,
+  });
+  const { editor } = thread;
+  const Model = Schema.Struct({ ...base.Model.fields, editor: editor.Model });
+  const M = UiSchema.TaggedEnum({
+    ...base.messageFields,
+    ...editor.messageFields,
+    MoreComments: {},
+    RetryComments: {},
+  });
+  type Message = typeof M.Type;
+  function discussion(
+    h: H<Message>,
+    model: typeof editor.Model.Type,
+    selected: Row,
+    read: Parameters<typeof thread.rows>[2],
+  ) {
+    const { action, status, alert } = controls(h);
+    const rowId = options.key(selected);
+    const draft = Object.hasOwn(model.commentDrafts, rowId)
+      ? model.commentDrafts[rowId]
+      : undefined;
+    const posting = Option.isSome(model.postingId);
+    const page = Option.getOrUndefined(AsyncResult.value(read));
+    const notes = thread.rows(model, selected, read);
+    const reading = read.waiting || page?.more._tag === "Loading";
+    const denial = thread.denial(read);
+    const moreFailure = !denial && page?.more._tag === "Failed";
+    const readError =
+      Option.getOrUndefined(AsyncResult.error(read)) ??
+      denial?.error ??
+      (moreFailure ? page.more.error : undefined);
+    const postError = Option.getOrUndefined(model.postError);
+    return [
+      h.h3.children("Comments"),
+      commentList(h, notes),
+      ...(reading
+        ? [status("Loading comments…")]
+        : readError
+          ? [
+              alert(readError.message),
+              action(
+                "Retry loading comments",
+                moreFailure ? M.MoreComments() : M.RetryComments(),
+              ),
+            ]
+          : page?.more._tag === "Available"
+            ? [action("Load older comments", M.MoreComments())]
+            : notes.length
+              ? []
+              : [h.p.children("No comments yet.")]),
+      h.form
+        .on("submit", M.Post({ row: selected }), { preventDefault: true })
+        .children(
+          h.label.children(
+            "Add a comment",
+            h.textarea
+              .value(draft?.body ?? "")
+              .on("input", ({ value: body }) => M.Edit({ rowId, body }))
+              .attr("maxlength", "4000")
+              .disabled(posting),
+          ),
+          ...(!posting && postError?.rowId === rowId
+            ? [alert(postError.error.message)]
+            : []),
+          h.button
+            .attr("type", "submit")
+            .disabled(posting || !(draft?.body ?? "").trim())
+            .children(posting ? "Posting…" : "Post comment"),
+        ),
+    ];
+  }
   return Html.component({
     name: options.name,
     restore: false,
     model: Model,
     message: M,
-    queries: inspection.queries,
+    queries: {
+      detail: base.detail.query(base.select),
+      comments: thread.query(base.select),
+    },
   })
     .make({
-      init: () =>
-        load(
-          {
-            list: list.init(),
-            editor: editor.init(),
-            selectedRow: Option.none(),
-            sort: options.sorts[0],
-          },
-          options.sorts[0],
-        ),
+      init: () => ({ ...base.init(), editor: editor.init() }),
       update: ($, msg) => {
-        if (msg._tag === "MoreComments") return $.loadMore("comments");
-        if (msg._tag === "RetryDetail" || msg._tag === "RetryComments") {
-          const command =
-            msg._tag === "RetryDetail"
-              ? inspection.refreshDetail
-              : inspection.refreshComments;
-          return Option.isSome($.model.selectedRow)
-            ? $.run(command.make({ row: $.model.selectedRow.value }))
-            : $.model;
+        const model = $.model;
+        const posting = Option.isSome(model.editor.postingId);
+        switch (msg._tag) {
+          case "MoreComments":
+            return $.loadMore("comments");
+          case "RetryComments":
+            return Option.isSome(model.selectedRow)
+              ? $.run(thread.refresh(model.selectedRow.value))
+              : model;
+          case "RetryDetail":
+            return Option.isSome(model.selectedRow)
+              ? $.run(base.detail.refresh(model.selectedRow.value))
+              : model;
+          case "Inspect":
+          case "Close":
+            return posting
+              ? model
+              : {
+                  ...base.update(model, msg),
+                  editor: editor.update(model.editor, M.ClearCommentNotice())
+                    .model,
+                };
+          case "Sort":
+          case "RetryList":
+            return posting
+              ? model
+              : { ...base.update(model, msg), editor: model.editor };
+          case "RecordBatch":
+          case "RecordsFinished":
+            return { ...base.update(model, msg), editor: model.editor };
+          case "Edit":
+            if (posting) return model;
         }
-        const result = update($.model, msg);
-        return $.set(result.model).run(...(result.commands ?? []));
+        const next = editor.update(model.editor, msg);
+        return $.evolve({ editor: next.model }).run(...(next.commands ?? []));
       },
-      subscriptions: ({ model }) => list.subscriptions(model.list),
-      view: (h, model) => view(model, h, h.queries),
+      subscriptions: ({ model }) => base.list.subscriptions(model.list),
+      view: (h, model) =>
+        base.view<Message>(
+          model,
+          h,
+          h.queries.detail,
+          Option.isSome(model.editor.postingId),
+          (row) => discussion(h, model.editor, row, h.queries.comments),
+        ),
     })
-    .pipe(Component.provide(Layer.merge(inspection.layer, editor.layer)));
+    .pipe(
+      Component.provide(
+        Layer.mergeAll(base.detail.layer, thread.layer, editor.layer),
+      ),
+    );
 }

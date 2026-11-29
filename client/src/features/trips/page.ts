@@ -4,12 +4,15 @@ import { Layer, Option, Schema, Stream } from "effect";
 import { AppRoute } from "../../app/route";
 import { init, Model } from "./model";
 import { Message } from "./messages";
-import { inspection, records, TripQuery } from "./records";
+import { records, tripComments, tripDetail, TripQuery } from "./records";
 import { LoadCommentCounts } from "./commands";
 import { TripCommentEditor } from "./comment-editor";
 import { reloadTrips, updateTrips } from "./update";
 import { tripsView } from "./view";
 import { inspectorView } from "./inspector";
+
+const selectedTrip = ({ model }: { model: Model }) =>
+  Option.getOrUndefined(model.selectedRow);
 
 export const TripsPage = Html.component({
   name: "TripsPage",
@@ -23,7 +26,10 @@ export const TripsPage = Html.component({
       onChange: ({ lastPost }) => Message.CommentWriterChanged({ lastPost }),
     },
   },
-  queries: inspection.queries,
+  queries: {
+    detail: tripDetail.query(selectedTrip),
+    comments: tripComments.query(selectedTrip),
+  },
 })
   .make({
     init,
@@ -40,13 +46,13 @@ export const TripsPage = Html.component({
           return $.loadMore("comments");
         case "RetryDetail":
         case "RetryComments": {
-          const command =
+          const selected = selectedTrip($);
+          if (!selected) return $.model;
+          return $.run(
             message._tag === "RetryDetail"
-              ? inspection.refreshDetail
-              : inspection.refreshComments;
-          return Option.isSome($.model.selectedRow)
-            ? $.run(command.make({ row: $.model.selectedRow.value }))
-            : $.model;
+              ? tripDetail.refresh(selected)
+              : tripComments.refresh(selected),
+          );
         }
         case "SortTrips":
           return $.run(
@@ -66,7 +72,7 @@ export const TripsPage = Html.component({
         message._tag === "InspectComments"
         ? step.send(
             TripCommentEditor,
-            inspection.editor.Message.ClearCommentNotice(),
+            tripComments.editor.Message.ClearCommentNotice(),
           )
         : step;
     },
@@ -92,5 +98,11 @@ export const TripsPage = Html.component({
         ),
   })
   .pipe(
-    Component.provide(Layer.merge(LoadCommentCounts.layer, inspection.layer)),
+    Component.provide(
+      Layer.mergeAll(
+        LoadCommentCounts.layer,
+        tripDetail.layer,
+        tripComments.layer,
+      ),
+    ),
   );

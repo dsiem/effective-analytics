@@ -307,7 +307,8 @@ const stock = RecordExplorer.make({
 });
 ```
 
-For a discussion thread, supply `comments.list(row, cursor)` and
+For a discussion thread, call `RecordExplorer.makeWithComments` with the same
+options and supply `comments.list(row, cursor)` and
 `comments.post(row, id, body)`. Return a cursor with each page that has older
 comments. Persist the supplied posting ID to support retries after an uncertain
 response. The explorer retains drafts by row while the page is mounted.
@@ -320,22 +321,64 @@ Render the returned component with `stock(h, { props: {} })`.
 Separately named explorers can appear side by side. When rendering the same
 explorer definition twice in one parent, give each child its own render key.
 Its list subscription streams batches for the current sort. Selecting a row
-enables its detail and comment queries. The explorer renders all rows by
-default. Set `fixedRowHeight` in CSS pixels to virtualize a table whose rows
+enables its detail query and, when configured, its comment query. The explorer
+renders all rows by default. Set `fixedRowHeight` in CSS pixels to virtualize a table whose rows
 all have the same height. Cells clip content to that height.
 
 For a custom record screen, use `recordList` for progressive results and
-`recordInspector` for detail and discussion. Keep the list model in its own
-field and pass that field to `load`, `update`, and `subscriptions`.
-When streaming pages, the final page's `hasMoreMatches` tells the list
-whether additional records matched beyond the preview limit.
-The inspector exposes a row-keyed detail query and an infinite query for comments.
-Pass the same stable `name` to the list and inspector for one explorer.
-Each explorer's name identifies its list subscription, queries and post command.
-The route declares the read queries and provides the inspector's read Layer.
-Keep `inspection.editor.Model` and `inspection.editor.layer` in the component
-that owns the drafts and submission IDs. Give the editor the row key and body
-when editing, and the row snapshot when posting.
+`recordDetail` for on-demand detail. Add `commentThread` only when the screen
+needs discussion. Each factory is exported from
+`@dsiem/workbench-ui/record-explorer`.
+
+```ts
+const detail = RecordExplorer.recordDetail({
+  name: "Inventory",
+  row: BinSummary,
+  detail: BinDetail,
+  error: Schema.String,
+  inspect: (bin) => inventory.lookup(bin.name),
+});
+const thread = RecordExplorer.commentThread({
+  name: "Inventory",
+  row: BinSummary,
+  key: (bin) => bin.name,
+  note: Comment,
+  cursor: Schema.String,
+  error: Schema.String,
+  list: (bin, cursor) => inventory.comments(bin.name, cursor),
+  post: (bin, id, body) => inventory.postComment(bin, id, body),
+});
+
+const select = ({
+  model,
+}: {
+  model: { selectedRow: Option.Option<typeof BinSummary.Type> };
+}) => Option.getOrUndefined(model.selectedRow);
+
+const queries = {
+  detail: detail.query(select),
+  comments: thread.query(select),
+};
+```
+
+Pass `queries` to `Html.component` and provide `detail.layer` and `thread.layer` on the page. Each
+`query(select)` takes a function returning the selected row or `undefined`.
+Use `detail.refresh(row)` or `thread.refresh(row)` with `$.run` to retry a
+read. `thread.rows(editorModel, row, read)` combines loaded comments with
+confirmed posts, and `thread.denial(read)` identifies a denied read. Use the
+thread's `editor.Model`, `editor.Message`, `editor.init`, `editor.update`,
+and `editor.layer` to own drafts and posting. Send an edit with the row key
+and body, and post with the row snapshot. A retry retains the original ID,
+body, and snapshot.
+
+When drafts and pending posts must survive a page remount, keep the editor in a
+longer-lived component. Forward edit, post, and read-reconciliation messages
+from the page to that owner. Give independent workflows
+distinct names so their queries and commands do not collide. A list, detail,
+and thread for the same workflow can share a name. Keep the list model in its
+own field and pass it to `load`, `update`, and `subscriptions`. When streaming
+pages, the final page's `hasMoreMatches` tells the list whether additional
+records matched beyond the preview limit.
 [Taxi record integration](../../client/src/features/trips/page.ts)
 
 ## Submit a run and open its history

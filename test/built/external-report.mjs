@@ -136,6 +136,9 @@ try {
     "utf8",
   );
   assert.match(css, /\.metric-grid|\.metrics/);
+  assert.equal(typeof RecordExplorer.recordDetail, "function");
+  assert.equal(typeof RecordExplorer.commentThread, "function");
+  assert.equal(typeof RecordExplorer.makeWithComments, "function");
   assert.equal(typeof QueryPage.make, "function");
   assert.equal(typeof bindJob, "function");
   assert.equal(typeof SavedViewStore.make, "function");
