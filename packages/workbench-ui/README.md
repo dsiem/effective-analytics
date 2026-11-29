@@ -390,6 +390,11 @@ Each new visit triggers a fresh status check. Keep the counter stable when
 only the filters change. Handle the page's `Accepted` event in the workspace
 to open the new run.
 
+Give `summary` the schema for one history row. The page passes those rows to
+`historyEntry`. Give `status` the schema returned by `loadStatus` for a selected
+ID. Both `phase` and `result` receive that value. If the two reads return the
+same shape, pass its schema to both options.
+
 ```ts
 import * as RunPage from "@dsiem/workbench-ui/run-page";
 
@@ -397,6 +402,14 @@ const inventory = RunPage.make({
   ...inventoryOptions,
   name: "InventoryAnalysis",
   id: Schema.String,
+  summary: InventoryRunSummary,
+  status: InventoryRunDetails,
+  list: inventoryApi.history,
+  historyEntry: (row) => ({
+    href: runHref(row.id),
+    label: row.label,
+    detail: row.date,
+  }),
   loadStatus: (id) => inventoryApi.run(id),
   phase: (run) => {
     switch (run.state) {

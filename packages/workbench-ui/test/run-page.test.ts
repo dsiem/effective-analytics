@@ -18,7 +18,8 @@ test("a returning form joins the pending run and retries an uncertain outcome wi
     draft: Schema.String,
     initial: "daily",
     id: Schema.String,
-    run: Schema.String,
+    summary: Schema.String,
+    status: Schema.String,
     report: Schema.String,
     list: Effect.sync(() => [...history]),
     loadStatus: (id) => Effect.succeed(id),
@@ -67,7 +68,7 @@ test("a returning form joins the pending run and retries an uncertain outcome wi
         ),
     })
     .pipe(Component.provide(inventory.submissionLayer));
-  const submit = HtmlLocator.role("button", { name: "Run analysis" });
+  const submit = HtmlLocator.role("button", { name: "Start run" });
   await Effect.runPromise(
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(Workspace, { showForm: true });
@@ -119,7 +120,8 @@ test("a mounted run page follows its parent's selection and emits acceptance", a
     id: Schema.String,
     draft: Schema.String,
     initial: "start",
-    run: Schema.String,
+    summary: Schema.String,
+    status: Schema.String,
     report: Schema.String,
     list: Effect.succeed([]),
     loadStatus: (id) => Effect.succeed(id),
@@ -179,7 +181,7 @@ test("a mounted run page follows its parent's selection and emits acceptance", a
       yield* play.expect(report("B")).toExist();
       play.root.setProps({ selected: null, visit: 2 });
       yield* play.expect(report("B")).toBeAbsent();
-      yield* play.click(HtmlLocator.role("button", { name: "Run analysis" }));
+      yield* play.click(HtmlLocator.role("button", { name: "Start run" }));
       yield* play.expect(Locator.text("Accepted C")).toExist();
       assert.deepEqual(reads, ["A", "B"]);
       assert.equal(released, true);
@@ -202,7 +204,8 @@ test("reopening the same run checks access again and retries status and report i
     draft: Schema.String,
     initial: "",
     id: Schema.String,
-    run: Schema.String,
+    summary: Schema.String,
+    status: Schema.String,
     report: Schema.String,
     list: Effect.succeed([]),
     loadStatus: () =>

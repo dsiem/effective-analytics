@@ -6,12 +6,15 @@ import { analysisHeadingRef } from "../../app/focus";
 import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type {
-  AnalysisInput,
+  JobRunId,
   JobRunState,
   JobRunSummary,
+} from "@dsiem/workbench-core/contracts";
+import type {
+  RouteReliabilityInput,
   RouteReliabilityReport,
   RouteReliabilityRow,
-} from "@dsiem/taxi-contracts/analysis-runs";
+} from "@dsiem/taxi-contracts/route-reliability";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { AppRoute } from "../../app/route";
 import { formatInteger } from "../../lib/format";
@@ -22,13 +25,12 @@ import { Message as M } from "./messages";
 import type { Model } from "./model";
 import { type RunStatusRead, type HistoryRead } from "./queries";
 import type { Notice } from "../../lib/request-state";
-import type { JobRunId } from "@dsiem/taxi-contracts/analysis-runs";
 
 type H = Html.H<typeof M.Type>;
 
 type SelectedRun = {
-  readonly id: typeof JobRunId.Type;
-  readonly detail: RunStatusRead;
+  readonly id: JobRunId;
+  readonly status: RunStatusRead;
   readonly report: AsyncResult.AsyncResult<
     typeof RouteReliabilityReport.Type,
     Notice
@@ -108,7 +110,7 @@ const ReuseInputs = Html.component({
 function reuseInputs(
   h: H,
   model: Model,
-  input: AnalysisInput,
+  input: RouteReliabilityInput,
   succeeded: boolean,
 ) {
   return ReuseInputs(h, {
@@ -322,9 +324,13 @@ function selectedRun(
   selected: SelectedRun,
   filters: Filters,
 ) {
-  const { detail, report } = selected;
-  const { value: run, timestamp, error: detailError } = observedRead(detail);
-  const checkingStatus = AsyncResult.isWaiting(detail);
+  const { status: statusRead, report } = selected;
+  const {
+    value: run,
+    timestamp,
+    error: statusError,
+  } = observedRead(statusRead);
+  const checkingStatus = AsyncResult.isWaiting(statusRead);
   const reportData = AsyncResult.isSuccess(report) ? report.value : undefined;
   const reportError = Option.getOrUndefined(AsyncResult.error(report));
   const input = reportData?.input ?? run?.input;
@@ -411,8 +417,8 @@ function selectedRun(
           ),
         ]
       : []),
-    ...(detailError ? [alert(h, detailError)] : []),
-    ...((!run && detailError) || run?.state === "unknown"
+    ...(statusError ? [alert(h, statusError)] : []),
+    ...((!run && statusError) || run?.state === "unknown"
       ? [
           button(h, {
             label: "Check status",

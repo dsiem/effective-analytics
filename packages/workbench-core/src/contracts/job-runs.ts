@@ -34,7 +34,7 @@ export type JobRunSummary = typeof JobRunSummary.Type;
 export const jobSubmission = <Input extends Schema.Top>(input: Input) =>
   Schema.Struct({ input, requestId: UUIDv4 });
 
-export const jobRun = <Input extends Schema.Top>(input: Input) =>
+export const jobRunDetails = <Input extends Schema.Top>(input: Input) =>
   Schema.Struct({
     ...JobRunSummary.fields,
     input: Schema.NullOr(input),

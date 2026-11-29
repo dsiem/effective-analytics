@@ -1,7 +1,9 @@
 import { Route, Router, Command } from "@effect/ui";
 import { Effect, Schema, Struct } from "effect";
-import { JobRunIdFromString } from "@dsiem/taxi-contracts/analysis-runs";
-import type { JobRunId } from "@dsiem/taxi-contracts/analysis-runs";
+import {
+  JobRunIdFromString,
+  type JobRunId,
+} from "@dsiem/workbench-core/contracts";
 import { Filters } from "@dsiem/taxi-contracts/filters";
 import { pagePaths } from "@dsiem/taxi-contracts/page-paths";
 import { TripSort } from "@dsiem/taxi-contracts/trips";

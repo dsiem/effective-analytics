@@ -19,7 +19,8 @@ const Submission = UiSchema.TaggedEnum({
 /** Compose a submission form, recent run links, and an independently reloadable report. */
 export function make<
   Draft,
-  Run,
+  Summary,
+  Status,
   Report,
   Id extends NonNullable<unknown>,
   E,
@@ -31,11 +32,16 @@ export function make<
   readonly draft: Schema.Codec<Draft, unknown>;
   readonly initial: Draft;
   readonly id: Schema.Codec<Id, unknown>;
-  readonly run: Schema.Codec<Run, unknown>;
+  readonly summary: Schema.Codec<Summary, unknown>;
+  readonly status: Schema.Codec<Status, unknown>;
   readonly report: Schema.Codec<Report, unknown>;
-  readonly list: Effect.Effect<readonly Run[], string, ReadR>;
-  readonly loadStatus: (id: Id) => Effect.Effect<Run, string, ReadR>;
-  readonly phase: (run: Run) => RunLifecycle.Phase<{ readonly text: string }>;
+  readonly list: Effect.Effect<readonly NoInfer<Summary>[], string, ReadR>;
+  readonly loadStatus: (
+    id: Id,
+  ) => Effect.Effect<NoInfer<Status>, string, ReadR>;
+  readonly phase: (
+    status: NoInfer<Status>,
+  ) => RunLifecycle.Phase<{ readonly text: string }>;
   readonly loadReport: (id: Id) => Effect.Effect<Report, string, ReadR>;
   readonly idempotency: RunSubmission.Idempotency<Draft, NoInfer<E>>;
   readonly submit: (
@@ -50,28 +56,27 @@ export function make<
     changed: (draft: Draft) => M,
     busy: boolean,
   ) => readonly ViewChild<M>[];
-  readonly historyEntry: (run: Run) => {
+  readonly historyEntry: (summary: NoInfer<Summary>) => {
     href: string;
     label: string;
     detail: string;
   };
   readonly result: <M>(
     h: H<M>,
-    run: Run,
+    status: NoInfer<Status>,
     report: Report,
   ) => readonly ViewChild<M>[];
 }) {
   const prefix = `@dsiem/workbench-ui/RunPage/${options.name}` as const;
-  const runs = Schema.Array(options.run);
   class History extends Query.Service<History>()(`${prefix}/History`, {
-    success: runs,
+    success: Schema.Array(options.summary),
     error: Schema.String,
     staleTime: 0,
   }) {}
   const lifecycle = RunLifecycle.make({
     name: options.name,
     id: options.id,
-    status: options.run,
+    status: options.status,
     statusError: Schema.String,
     report: options.report,
     reportError: Schema.String,
@@ -208,7 +213,7 @@ export function make<
                 h.button
                   .attr("type", "submit")
                   .disabled(busy)
-                  .children(busy ? "Running…" : "Run analysis"),
+                  .children(busy ? "Running…" : "Start run"),
                 model.submission._tag === "Failed" &&
                   h.p.attr("role", "alert").children(model.submission.message),
               ),
@@ -226,8 +231,8 @@ export function make<
                       .on("click", M.RetryStatus())
                       .children("Retry status"),
                   ),
-              onSuccess: ({ value: run }) => {
-                const phase = options.phase(run);
+              onSuccess: ({ value: status }) => {
+                const phase = options.phase(status);
                 if (phase._tag !== "Ready")
                   return h.p.attr("role", "status").children(phase.text);
                 return AsyncResult.match(h.queries.report, {
@@ -245,7 +250,7 @@ export function make<
                   onSuccess: ({ value }) =>
                     h.div
                       .class("contents")
-                      .children(options.result(h, run, value)),
+                      .children(options.result(h, status, value)),
                 });
               },
             }),
@@ -266,8 +271,8 @@ export function make<
               onSuccess: ({ value }) =>
                 value.length
                   ? h.ol.class("run-history").children(
-                      value.map((run) => {
-                        const entry = options.historyEntry(run);
+                      value.map((summary) => {
+                        const entry = options.historyEntry(summary);
                         return h.li
                           .key(entry.href)
                           .children(

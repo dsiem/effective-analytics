@@ -2,12 +2,11 @@ import { Command, Component, Query } from "@effect/ui";
 import * as RunLifecycle from "@dsiem/workbench-ui/run-lifecycle";
 import { Effect, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
+import { JobRunId, JobRunSummary } from "@dsiem/workbench-core/contracts";
 import {
-  AnalysisRun,
-  JobRunId,
-  JobRunSummary,
+  RouteReliabilityRunDetails,
   RouteReliabilityReport,
-} from "@dsiem/taxi-contracts/analysis-runs";
+} from "@dsiem/taxi-contracts/route-reliability";
 import { clientRequests, request } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import {
@@ -40,7 +39,7 @@ export class RunHistory extends Query.Service<RunHistory>()(
   );
 }
 
-const Status = Schema.Result(AnalysisRun, AccessDenied);
+const Status = Schema.Result(RouteReliabilityRunDetails, AccessDenied);
 export type RunStatusRead = AsyncResult.AsyncResult<typeof Status.Type, string>;
 
 export const runLifecycle = RunLifecycle.make({
