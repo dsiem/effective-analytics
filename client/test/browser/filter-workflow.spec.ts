@@ -2,56 +2,59 @@ import { tripPreviewResponse } from "../trip-fixture";
 import { expect, test } from "@playwright/test";
 import { airportView } from "../saved-view-fixture";
 
-for (const width of [360, 768, 1024, 1440]) {
-  for (const populated of [false, true]) {
-    test(`filter controls stay within their fields at ${width}px (${populated ? "populated" : "empty"})`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.route("**/api/metadata", (route) =>
-        route.fulfill({
-          json: { from: "2016-01-01", to: "2016-02-29", trips: 100 },
-        }),
-      );
-      await page.goto(
-        `/trips${populated ? "?from=2016-01-10&to=2016-02-20&zip=10001" : ""}`,
-      );
-      const form = page.getByRole("form", {
-        name: "Filters",
-        exact: true,
+for (const width of [360, 390, 768, 1024, 1440]) {
+  test(`workspace and filter fields fit a ${width}px viewport`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const form = page.getByRole("form", { name: "Filters", exact: true });
+
+    for (const [label, url] of [
+      ["empty filters", "/trips"],
+      ["populated filters", "/trips?from=2016-01-10&to=2016-02-20&zip=10001"],
+    ] as const) {
+      await test.step(label, async () => {
+        await page.goto(url);
+        await expect(
+          page.getByRole("heading", { name: "Trip records", exact: true }),
+        ).toBeVisible();
+        await expect(form.getByLabel("Pickup start date")).toBeVisible();
+        await expect(
+          form.getByRole("button", { name: "Apply", exact: true }),
+        ).toBeVisible();
+        const fields = await form.locator(".field").evaluateAll((elements) =>
+          elements.map((field) => {
+            const input = field.querySelector("input");
+            const outer = field.getBoundingClientRect();
+            const inner = input?.getBoundingClientRect();
+            return {
+              label: field.querySelector("label")?.textContent,
+              left: outer.left,
+              right: outer.right,
+              inputLeft: inner?.left ?? 0,
+              inputRight: inner?.right ?? 0,
+              inputWidth: inner?.width ?? 0,
+            };
+          }),
+        );
+        expect(fields.length).toBeGreaterThan(0);
+        for (const field of fields) {
+          expect(field.inputLeft, JSON.stringify(field)).toBeGreaterThanOrEqual(
+            field.left - 1,
+          );
+          expect(field.inputRight, JSON.stringify(field)).toBeLessThanOrEqual(
+            field.right + 1,
+          );
+          expect(field.inputWidth).toBeGreaterThan(80);
+        }
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
       });
-      await expect(form.getByLabel("Pickup start date")).toBeVisible();
-      const fields = await form.locator(".field").evaluateAll((elements) =>
-        elements.map((field) => {
-          const input = field.querySelector("input");
-          const outer = field.getBoundingClientRect();
-          const inner = input?.getBoundingClientRect();
-          return {
-            label: field.querySelector("label")?.textContent,
-            left: outer.left,
-            right: outer.right,
-            inputLeft: inner?.left ?? 0,
-            inputRight: inner?.right ?? 0,
-            inputWidth: inner?.width ?? 0,
-          };
-        }),
-      );
-      for (const field of fields) {
-        expect(field.inputLeft, JSON.stringify(field)).toBeGreaterThanOrEqual(
-          field.left - 1,
-        );
-        expect(field.inputRight, JSON.stringify(field)).toBeLessThanOrEqual(
-          field.right + 1,
-        );
-        expect(field.inputWidth).toBeGreaterThan(80);
-      }
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
-    });
-  }
+    }
+  });
 }
 
 test.beforeEach(async ({ page }) => {

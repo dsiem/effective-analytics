@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { dataKey } from "../../src/features/gps/model";
 import { gpsFixture } from "../gps-fixture";
 
@@ -23,11 +23,7 @@ test.beforeEach(async ({ page }) => {
     }),
   );
 });
-const ready = async (
-  page: import("@playwright/test").Page,
-  endpoint = "pickups",
-  query = "",
-) => {
+const ready = async (page: Page, endpoint = "pickups", query = "") => {
   const map = page.getByRole("region", {
     name: `GPS ${endpoint} density map`,
     exact: true,
@@ -39,6 +35,22 @@ const ready = async (
   );
   return map;
 };
+
+async function clickCenteredArea(page: Page, map: Locator, tooltip: string) {
+  const bounds = await map.boundingBox();
+  if (!bounds) throw new Error("Missing GPS map");
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  // Selection eases the camera; keep hovering until the selected cell settles.
+  await expect(async () => {
+    await page.mouse.move(x + 1, y);
+    await page.mouse.move(x, y);
+    await expect(page.locator(".gps-tooltip")).toContainText(tooltip, {
+      timeout: 500,
+    });
+  }).toPass();
+  await page.mouse.click(x, y);
+}
 
 test("GPS map selects areas by keyboard and pointer and switches endpoints without replacing the camera", async ({
   page,
@@ -54,38 +66,36 @@ test("GPS map selects areas by keyboard and pointer and switches endpoints witho
     name: "Area 1, 60 pickups",
     exact: true,
   });
+  const selected = page.getByRole("heading", {
+    name: "Selected area",
+    exact: true,
+  });
+  const clear = page.getByRole("button", { name: "Clear", exact: true });
   await area.focus();
   await page.keyboard.press("Enter");
-  await expect(
-    page.getByRole("heading", { name: "Selected area", exact: true }),
-  ).toBeVisible();
+  await expect(selected).toBeVisible();
   await expect(area).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("$11.25", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await clear.click();
+  await expect(selected).toHaveCount(0);
   await ready(page);
-  const bounds = await map.boundingBox();
-  if (!bounds) throw new Error("Missing GPS map");
-  // Selection eases the camera; keep hovering until the selected cell settles.
-  await expect(async () => {
-    await page.mouse.move(
-      bounds.x + bounds.width / 2 + 1,
-      bounds.y + bounds.height / 2,
-    );
-    await page.mouse.move(
-      bounds.x + bounds.width / 2,
-      bounds.y + bounds.height / 2,
-    );
-    await expect(page.locator(".gps-tooltip")).toContainText("60 pickups", {
-      timeout: 500,
-    });
-  }).toPass();
-  await page.mouse.click(
-    bounds.x + bounds.width / 2,
-    bounds.y + bounds.height / 2,
-  );
-  await expect(
-    page.getByRole("heading", { name: "Selected area", exact: true }),
-  ).toBeVisible();
+  await clickCenteredArea(page, map, "60 pickups");
+  await expect(selected).toBeVisible();
+  await expect(area).toHaveAttribute("aria-pressed", "true");
+
+  const second = page.getByRole("button", {
+    name: "Area 2, 20 pickups",
+    exact: true,
+  });
+  await second.click();
+  await expect(page.getByText("$13.00", { exact: true })).toBeVisible();
+  await clear.click();
+  await expect(selected).toHaveCount(0);
+  await ready(page);
+  await clickCenteredArea(page, map, "20 pickups");
+  await expect(second).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("$13.00", { exact: true })).toBeVisible();
+
   const pickups = page.getByRole("radio", { name: "Pickups", exact: true });
   await pickups.focus();
   await page.keyboard.press("ArrowRight");
@@ -94,9 +104,7 @@ test("GPS map selects areas by keyboard and pointer and switches endpoints witho
     page.getByRole("radio", { name: "Drop-offs", exact: true }),
   ).toHaveAttribute("aria-checked", "true");
   expect(await canvas?.evaluate((element) => element.isConnected)).toBe(true);
-  await expect(
-    page.getByRole("heading", { name: "Selected area", exact: true }),
-  ).toHaveCount(0);
+  await expect(selected).toHaveCount(0);
 });
 
 test("date and pickup ZIP filters refresh drop-offs while keeping the map and clearing the selection", async ({
@@ -276,35 +284,6 @@ for (const width of [390, 1440])
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
   });
-
-test("picking the second map cell selects its own identity and tooltip", async ({
-  page,
-}) => {
-  await page.goto("/trip-map");
-  const map = await ready(page);
-  const second = page.getByRole("button", {
-    name: "Area 2, 20 pickups",
-    exact: true,
-  });
-  await second.click();
-  await expect(page.getByText("$13.00", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Clear", exact: true }).click();
-  await ready(page);
-  const bounds = await map.boundingBox();
-  if (!bounds) throw new Error("Missing GPS map");
-  const x = bounds.x + bounds.width / 2;
-  const y = bounds.y + bounds.height / 2;
-  await expect(async () => {
-    await page.mouse.move(x + 1, y);
-    await page.mouse.move(x, y);
-    await expect(page.locator(".gps-tooltip")).toContainText("20 pickups", {
-      timeout: 500,
-    });
-  }).toPass();
-  await page.mouse.click(x, y);
-  await expect(second).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("$13.00", { exact: true })).toBeVisible();
-});
 
 test("unmounting during a map request discards it and a remount can load again", async ({
   page,
