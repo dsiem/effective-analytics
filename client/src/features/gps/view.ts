@@ -23,37 +23,34 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
   const loading = AsyncResult.isWaiting(model.activity);
   const key = frameKey(query, endpoint, selected, revision);
   const ready = !loading && model.renderedKey === key;
-  return h.div
-    .class("relative")
-    .attr("aria-busy", String(loading))
-    .children(
+  return h.div.class("relative").children(
+    h.div
+      .id(gpsHostId)
+      .key(gpsHostId)
+      .class("map-panel gps-panel")
+      .attrs({
+        role: "region",
+        "aria-label": `GPS ${endpointName(endpoint)} density map`,
+        "aria-busy": String(loading),
+        "data-gps-ready": String(ready),
+        "data-gps-key": ready ? dataKey(query, endpoint) : "",
+      })
+      .onMount(
+        GpsMount({
+          query,
+          endpoint,
+          revision,
+          selected,
+          filters,
+          key,
+          waiting: model.activity.waiting,
+        }),
+      ),
+    loading &&
       h.div
-        .id(gpsHostId)
-        .key(gpsHostId)
-        .class("map-panel gps-panel")
-        .attrs({
-          role: "region",
-          "aria-label": `GPS ${endpointName(endpoint)} density map`,
-          "data-gps-ready": String(ready),
-          "data-gps-key": ready ? dataKey(query, endpoint) : "",
-        })
-        .onMount(
-          GpsMount({
-            query,
-            endpoint,
-            revision,
-            selected,
-            filters,
-            key,
-            waiting: model.activity.waiting,
-          }),
-        ),
-      loading &&
-        h.div
-          .class("map-updating")
-          .attr("role", "status")
-          .children(`Updating ${endpointName(endpoint)}…`),
-    );
+        .class("loading map-loading")
+        .children(h.p.attr("role", "status").children("Loading…")),
+  );
 }
 
 function mapCard(h: H, model: Model, inputs: ViewInputs) {
