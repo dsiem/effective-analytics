@@ -10,6 +10,7 @@ import {
   Redacted,
   Schema,
 } from "effect";
+import { HttpServerRequest } from "effect/http";
 import * as TestClock from "effect/testing/TestClock";
 import {
   defaultTripLimit,
@@ -91,7 +92,10 @@ test("a trip chunk that fails encoding leaves its successor unavailable", async 
   );
 });
 
-function runTrips<A, E>(program: Effect.Effect<A, E, Analytics>) {
+function runTrips<A, E>(
+  program: Effect.Effect<A, E, Analytics>,
+  env: Record<string, string> = {},
+) {
   return Effect.runPromise(
     program.pipe(
       Effect.provide(
@@ -114,6 +118,7 @@ function runTrips<A, E>(program: Effect.Effect<A, E, Analytics>) {
           DATABRICKS_HOST: "https://workspace.invalid",
           DATABRICKS_WAREHOUSE_ID: "warehouse",
           TRIP_SNAPSHOT_TABLE: "custom.taxi.trips",
+          ...env,
         }),
       ),
       Effect.scoped,
@@ -595,4 +600,85 @@ test("trip pages preserve warehouse order across ties and nulls", async (t) => {
       assert.equal(exact.hasMoreMatches, false);
     },
   );
+});
+
+test("user previews require their owner and use the current request's bearer to read each chunk", async (t) => {
+  const first = inlineResult([tripRow("first")]);
+  const second = inlineResult([tripRow("second")]);
+  const calls: Array<[string, string | null]> = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const request = new Request(input, init);
+      calls.push([request.method, request.headers.get("authorization")]);
+      return Response.json(
+        request.method === "POST"
+          ? {
+              statement_id: "pages",
+              status: { state: "SUCCEEDED" },
+              manifest: {
+                ...first.manifest,
+                total_chunk_count: 2,
+                total_row_count: 2,
+              },
+              result: first.result,
+            }
+          : { ...second.result, chunk_index: 1, row_offset: 1 },
+      );
+    },
+  );
+  const asViewer = (id: string, token: string) =>
+    Effect.provideService(
+      HttpServerRequest.HttpServerRequest,
+      HttpServerRequest.fromWeb(
+        new Request("https://app.invalid", {
+          headers: {
+            "x-forwarded-user": id,
+            "x-forwarded-access-token": token,
+          },
+        }),
+      ),
+    );
+  await runTrips(
+    Effect.gen(function* () {
+      const analytics = yield* Analytics;
+      const read = analytics.trips({ limit: 2 });
+      const [alice, bob] = yield* Effect.all(
+        [
+          read.pipe(asViewer("alice", "alice-first")),
+          read.pipe(asViewer("bob", "bob-first")),
+        ],
+        { concurrency: 2 },
+      );
+      const a = decodePage(alice).nextCursor;
+      const b = decodePage(bob).nextCursor;
+      assert.ok(a && b);
+      assert.notEqual(a, b);
+      const resume = analytics.tripPage(a);
+      assert.equal(
+        (yield* Effect.flip(resume.pipe(asViewer("bob", "bob-next"))))._tag,
+        "InvalidRequest",
+      );
+      assert.equal((yield* Effect.flip(resume))._tag, "PermissionDenied");
+      assert.equal(
+        decodePage(yield* resume.pipe(asViewer("alice", "alice-next"))).rows[0]
+          ?.trip_id,
+        "second",
+      );
+      yield* resume.pipe(asViewer("alice", "alice-retry"));
+    }),
+    { DATABRICKS_AUTH_MODES: JSON.stringify({ trips: "user" }) },
+  );
+  assert.deepEqual(
+    new Set(calls.slice(0, 2)),
+    new Set([
+      ["POST", "Bearer alice-first"],
+      ["POST", "Bearer bob-first"],
+    ]),
+  );
+  assert.deepEqual(calls.slice(2), [
+    ["GET", "Bearer alice-next"],
+    ["GET", "Bearer alice-retry"],
+  ]);
 });

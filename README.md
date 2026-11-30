@@ -59,9 +59,10 @@ Set up the workbench and run it locally with your Databricks CLI login.
 | Route analysis                | [Route reliability SQL](jobs/route-reliability.sql)                                                             |
 | Workspace resources           | [Databricks bundle](databricks.yml)                                                                             |
 
-The deployed app uses its service principal for data access. Saved views and
-comments are shared across viewers. If your users have different permissions,
-enforce record access in the API handlers. [API handlers](server/src/routes.ts)
+Each Databricks binding can use the app service principal (the default) or the
+signed-in user. For example, the trip explorer can read trips with the viewer’s
+Unity Catalog permissions and store comments with the app’s Lakebase role.
+[Configure execution identities](DEPLOYMENT.md#choose-the-identity-for-each-primitive)
 
 Run `pnpm run check` to verify a change. [Browser and deployment checks](DEPLOYMENT.md#verify-the-app)
 

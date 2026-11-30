@@ -10,7 +10,7 @@ export const warehouseJsonReport =
     tableName,
     report,
   }: {
-    readonly warehouse: typeof Warehouse.Service;
+    readonly warehouse: ReturnType<typeof Warehouse.Service>;
     readonly tableName: string;
     readonly report: Schema.Decoder<Report>;
   }) =>

@@ -1,5 +1,6 @@
 import { Effect, Layer } from "effect";
 import { embeddedPostgres } from "./embedded-postgres.js";
+import { Settings } from "../src/settings.js";
 import { Lakebase } from "../src/lakebase.js";
 import { initializeAppSchema } from "../src/lakebase-schema.js";
 import { SavedViews } from "../src/saved-views.js";
@@ -15,11 +16,8 @@ export const lakebaseFixture = Effect.gen(function* () {
   }).pipe(
     Effect.provide(
       Layer.mergeAll(SavedViews.layer, TripComments.layer).pipe(
-        Layer.provide(
-          Layer.succeed(Lakebase, {
-            use: (run) => run(sql),
-          }),
-        ),
+        Layer.provide(Layer.succeed(Lakebase, () => (run) => run(sql))),
+        Layer.provide(Settings.layer),
       ),
     ),
   );

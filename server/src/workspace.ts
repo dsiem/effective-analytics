@@ -20,11 +20,13 @@ import { scopedFetchBody } from "@dsiem/genie-client";
 import { Credentials } from "@dsiem/sql-warehouse";
 import {
   OperationTimeout,
+  type PermissionDenied,
   type ServiceUnavailable,
   type WorkspaceRequestError,
   UpstreamError,
   unavailable,
 } from "./errors.js";
+import { type AuthMode, currentDatabricksUser } from "./databricks-auth.js";
 import { Settings } from "./settings.js";
 
 const run = promisify(execFile);
@@ -42,17 +44,19 @@ export class Workspace extends Context.Service<
   {
     readonly accessToken: Effect.Effect<
       Redacted.Redacted<string>,
-      ServiceUnavailable<"auth">
+      ServiceUnavailable<"auth"> | PermissionDenied
     >;
     readonly request: (
       path: string,
       method?: "GET" | "POST",
       body?: unknown,
+      token?: Redacted.Redacted<string>,
     ) => Effect.Effect<unknown, WorkspaceRequestError>;
     readonly requestEvents: <A, E, R>(
       path: string,
       body: unknown,
       read: ReadEventStream<A, E, R>,
+      token?: Redacted.Redacted<string>,
     ) => Effect.Effect<A, WorkspaceRequestError | E, R>;
   }
 >()("app/Workspace") {
@@ -91,16 +95,24 @@ export class Workspace extends Context.Service<
           Exit.isSuccess(exit) ? "30 seconds" : 0,
         ),
       );
-      const accessToken = Redacted.value(settings.token)
-        ? Effect.succeed(settings.token)
-        : settings.clientId && Redacted.value(settings.clientSecret)
-          ? Credentials.clientCredentials({
-              host: settings.host,
-              clientId: settings.clientId,
-              clientSecret: settings.clientSecret,
-              scope: "all-apis",
-            }).pipe(Effect.mapError(authError))
-          : cli;
+      const accessToken =
+        !settings.appName && Redacted.value(settings.token)
+          ? Effect.succeed(settings.token)
+          : settings.clientId && Redacted.value(settings.clientSecret)
+            ? Credentials.clientCredentials({
+                host: settings.host,
+                clientId: settings.clientId,
+                clientSecret: settings.clientSecret,
+                scope: "all-apis",
+              }).pipe(Effect.mapError(authError))
+            : settings.appName
+              ? Effect.fail(
+                  unavailable(
+                    "auth",
+                    "The app service principal credentials are unavailable.",
+                  ),
+                )
+              : cli;
       const requestFailure = (cause: unknown) =>
         unavailable(
           "workspace",
@@ -115,6 +127,7 @@ export class Workspace extends Context.Service<
           response: HttpClientResponse.HttpClientResponse,
           scope: Scope.Closeable,
         ) => Effect.Effect<A, E, R>,
+        delegatedToken?: Redacted.Redacted<string>,
         accept?: "text/event-stream",
       ) =>
         Effect.gen(function* () {
@@ -125,7 +138,7 @@ export class Workspace extends Context.Service<
                 "Set DATABRICKS_HOST to your workspace URL.",
               ),
             );
-          const token = yield* accessToken;
+          const token = delegatedToken ?? (yield* accessToken);
           return yield* Effect.gen(function* () {
             const scope = yield* Scope.fork(yield* Scope.Scope);
             const jsonRequest = HttpClientRequest.make(method)(
@@ -192,14 +205,20 @@ export class Workspace extends Context.Service<
         path: string,
         method: "GET" | "POST" = "GET",
         body?: unknown,
+        token?: Redacted.Redacted<string>,
       ) =>
-        withResponse(path, method, body, (response) =>
-          Effect.mapError(response.json, requestFailure),
+        withResponse(
+          path,
+          method,
+          body,
+          (response) => Effect.mapError(response.json, requestFailure),
+          token,
         );
       const requestEvents = <A, E, R>(
         path: string,
         body: unknown,
         read: ReadEventStream<A, E, R>,
+        token?: Redacted.Redacted<string>,
       ) =>
         withResponse(
           path,
@@ -209,9 +228,33 @@ export class Workspace extends Context.Service<
             read(
               Stream.mapError(scopedFetchBody(response, scope), requestFailure),
             ),
+          token,
           "text/event-stream",
         );
       return { accessToken, request, requestEvents };
     }),
   ).pipe(Layer.provide(FetchHttpClient.layer));
 }
+
+export const workspaceFor = (
+  mode: AuthMode,
+  workspace: typeof Workspace.Service,
+): typeof Workspace.Service => {
+  if (mode === "app") return workspace;
+  const accessToken = currentDatabricksUser.pipe(
+    Effect.map((user) => user.token),
+  );
+  return {
+    accessToken,
+    request: (path, method, body) =>
+      accessToken.pipe(
+        Effect.flatMap((token) => workspace.request(path, method, body, token)),
+      ),
+    requestEvents: (path, body, read) =>
+      accessToken.pipe(
+        Effect.flatMap((token) =>
+          workspace.requestEvents(path, body, read, token),
+        ),
+      ),
+  };
+};

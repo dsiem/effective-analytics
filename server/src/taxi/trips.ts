@@ -89,47 +89,47 @@ const tripDetailsField = (sql: Sql) =>
 const decodeTripRow = Schema.decodeUnknownEffect(WarehouseTripSummary);
 
 export const makeTrips = (taxi: TaxiSnapshot) =>
-  Effect.gen(function* () {
-    const { trips, tripPage } = yield* makeTripPages(
-      ({ limit, sort, ...filters }) =>
-        Effect.gen(function* () {
-          const { sql, source, run } = yield* taxi;
-          const first = sql.jsonPage(
-            source.records({
-              filters,
-              fields: tripSummaryFields(sql),
-              orderBy: tripOrder(sql, sort),
-              limit: sql.param("INT", String(limit + 1)),
-            }),
-            { rowLimit: limit },
-          );
-          return yield* ResultPage.withRead(
-            ResultPage.mapRowsEffect(first, decodeTripRow),
-            run,
-          );
-        }),
-    );
-    const tripDetails = (tripId: Trip["trip_id"]) =>
+  makeTripPages(
+    ({ limit, sort, ...filters }) =>
       Effect.gen(function* () {
-        const { sql, source, read } = yield* taxi;
-        const [row] = yield* read(
-          WarehouseTrip,
+        const { sql, source, run } = yield* taxi.connection;
+        const first = sql.jsonPage(
           source.records({
-            filters: {},
-            fields: {
-              ...tripSummaryFields(sql),
-              details: tripDetailsField(sql),
-            },
-            where: sql`trip_id = ${tripId}`,
-            limit: sql.param("INT", "1"),
+            filters,
+            fields: tripSummaryFields(sql),
+            orderBy: tripOrder(sql, sort),
+            limit: sql.param("INT", String(limit + 1)),
           }),
+          { rowLimit: limit },
         );
-        return (
-          row ??
-          (yield* new TripNotFound({
-            message: "This trip is no longer in the current snapshot.",
-          }))
+        return yield* ResultPage.withRead(
+          ResultPage.mapRowsEffect(first, decodeTripRow),
+          run,
         );
-      }).pipe(Effect.withSpan("analytics.tripDetails"));
-    return { trips, tripPage, tripDetails };
-  });
+      }),
+    taxi.auth,
+  );
+
+export const makeTripDetails =
+  (taxi: TaxiSnapshot) => (tripId: Trip["trip_id"]) =>
+    Effect.gen(function* () {
+      const { sql, source, read } = yield* taxi.connection;
+      const [row] = yield* read(
+        WarehouseTrip,
+        source.records({
+          filters: {},
+          fields: {
+            ...tripSummaryFields(sql),
+            details: tripDetailsField(sql),
+          },
+          where: sql`trip_id = ${tripId}`,
+          limit: sql.param("INT", "1"),
+        }),
+      );
+      return (
+        row ??
+        (yield* new TripNotFound({
+          message: "This trip is no longer in the current snapshot.",
+        }))
+      );
+    }).pipe(Effect.withSpan("analytics.tripDetails"));

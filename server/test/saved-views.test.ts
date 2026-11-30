@@ -163,14 +163,16 @@ const withRows = <A, E>(
       });
       return yield* Effect.flatMap(SavedViews, use).pipe(
         Effect.provide(SavedViews.layer),
-        Effect.provideService(Lakebase, {
-          use: (run) =>
+        Effect.provide(Settings.layer),
+        Effect.provideService(
+          Lakebase,
+          () => (run) =>
             run(
               Object.assign(sql, {
                 json: (value: unknown) => sql`${JSON.stringify(value)}`,
               }),
             ),
-        }),
+        ),
       );
     }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
   );

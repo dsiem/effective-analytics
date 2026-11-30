@@ -17,7 +17,7 @@ import { Warehouse } from "../src/warehouse.js";
 import { Workspace } from "../src/workspace.js";
 import { warehouseFetch } from "./warehouse-fixture.js";
 
-const analyticsApp = () => {
+const analyticsApp = (env: Record<string, string> = {}) => {
   const services = Layer.mergeAll(
     Analytics.layer,
     AnalysisRuns.layer,
@@ -38,6 +38,7 @@ const analyticsApp = () => {
           GENIE_SPACE_ID: "fixture-space",
           DATABRICKS_WAREHOUSE_ID: "warehouse",
           TRIP_SNAPSHOT_TABLE: "catalog.schema.trips",
+          ...env,
         }),
       ),
     ),
@@ -174,4 +175,115 @@ test("a warehouse statement deadline returns the existing timeout response", asy
     },
   });
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("SQL bindings select independent identities and delegated queries cannot hit another viewer's cache", async (t) => {
+  const warehouse = warehouseFetch();
+  const outbound: Array<string | null> = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const request = new Request(input, init);
+      const auth = request.headers.get("authorization");
+      outbound.push(auth);
+      if (auth === "Bearer denied") return new Response(null, { status: 403 });
+      return warehouse(request);
+    },
+  );
+  const app = analyticsApp({
+    DATABRICKS_AUTH_MODES: JSON.stringify({
+      metadata: "user",
+      tripMap: "user",
+      tripDetails: "user",
+    }),
+  });
+  t.after(app.dispose);
+  const get = (path: string, user: string, token?: string) =>
+    app.handler(
+      new Request("http://localhost/api/" + path, {
+        headers: {
+          "x-forwarded-user": user,
+          ...(token === undefined ? {} : { "x-forwarded-access-token": token }),
+        },
+      }),
+    );
+  assert.equal((await get("metadata", "alice", "allowed")).status, 200);
+  assert.equal((await get("metadata", "bob", "denied")).status, 403);
+  assert.equal((await get("metadata", "alice")).status, 403);
+  assert.deepEqual(outbound, ["Bearer allowed", "Bearer denied"]);
+  const overview = await get("overview", "alice", "allowed");
+  assert.equal(overview.status, 200);
+  assert.deepEqual(outbound.slice(2), Array(4).fill("Bearer fixture"));
+  assert.equal((await get("trip-map", "alice", "allowed")).status, 200);
+  assert.deepEqual(outbound.slice(6), [
+    "Bearer allowed",
+    "Bearer allowed",
+    null,
+  ]);
+  assert.equal((await get("trip-map", "bob", "denied")).status, 403);
+  assert.equal(
+    (await get("trip-details?tripId=one", "alice", "denied")).status,
+    403,
+  );
+  assert.equal(outbound.at(-1), "Bearer denied");
+
+  const userOverview = analyticsApp({
+    DATABRICKS_AUTH_MODES: JSON.stringify({ overview: "user" }),
+  });
+  t.after(userOverview.dispose);
+  for (const [token, expectedStatus] of [
+    ["allowed", 200],
+    ["denied", 403],
+  ] as const) {
+    outbound.length = 0;
+    const response = await userOverview.handler(
+      new Request("http://localhost/api/overview", {
+        headers: {
+          "x-forwarded-user": token,
+          "x-forwarded-access-token": token,
+        },
+      }),
+    );
+    assert.equal(response.status, expectedStatus);
+    assert.ok(outbound.length > 0);
+    assert.deepEqual(new Set(outbound), new Set([`Bearer ${token}`]));
+  }
+});
+
+test("polling and cleanup of a delegated SQL statement retain its request identity", async (t) => {
+  const calls: Array<[string, string | null]> = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      calls.push([path, request.headers.get("authorization")]);
+      if (path.endsWith("/cancel")) return Response.json({});
+      if (request.method === "GET") return new Response(null, { status: 403 });
+      return Response.json({
+        statement_id: "pending",
+        status: { state: "PENDING" },
+      });
+    },
+  );
+  const app = analyticsApp({
+    DATABRICKS_AUTH_MODES: JSON.stringify({ metadata: "user" }),
+  });
+  t.after(app.dispose);
+  const response = await app.handler(
+    new Request("http://localhost/api/metadata", {
+      headers: {
+        "x-forwarded-user": "alice",
+        "x-forwarded-access-token": "viewer-token",
+      },
+    }),
+  );
+  assert.equal(response.status, 403);
+  assert.deepEqual(calls, [
+    ["/api/2.0/sql/statements", "Bearer viewer-token"],
+    ["/api/2.0/sql/statements/pending", "Bearer viewer-token"],
+    ["/api/2.0/sql/statements/pending/cancel", "Bearer viewer-token"],
+  ]);
 });

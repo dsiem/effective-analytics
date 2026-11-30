@@ -16,6 +16,37 @@ import { Warehouse } from "../src/warehouse.js";
 import { Workspace } from "../src/workspace.js";
 import { warehouseFetch } from "./warehouse-fixture.js";
 
+const services = (withReport = true, authModes = "{}") =>
+  Layer.mergeAll(
+    Analytics.layer,
+    AnalysisRuns.layer,
+    Genie.layer,
+    SavedViews.layer,
+    TripComments.layer,
+  ).pipe(
+    Layer.provideMerge(Lakebase.layer),
+    Layer.provideMerge(Warehouse.layer),
+    Layer.provideMerge(Workspace.layer),
+    Layer.provideMerge(Settings.layer),
+    Layer.provide(
+      Layer.succeed(
+        ConfigProvider.ConfigProvider,
+        ConfigProvider.fromEnvRecord({
+          DATABRICKS_HOST: "https://workspace.invalid",
+          DATABRICKS_AUTH_MODES: authModes,
+          DATABRICKS_TOKEN: "fixture",
+          GENIE_SPACE_ID: "fixture-space",
+          DATABRICKS_WAREHOUSE_ID: withReport ? "warehouse" : "",
+          TRIP_SNAPSHOT_TABLE: withReport ? "custom.taxi-schema.trips" : "",
+          ANALYSIS_JOB_ID: "456",
+          ANALYSIS_RESULTS_TABLE: withReport
+            ? "custom.taxi-schema.route_reliability_runs"
+            : "",
+        }),
+      ),
+    ),
+  );
+
 test("analysis runs record the requester across retries, scope history and results, and read an empty report", async (t) => {
   const input = {
     baselineWeek: "2016-01-04",
@@ -106,35 +137,6 @@ test("analysis runs record the requester across retries, scope history and resul
         throw new Error(`Unexpected request to ${url.pathname}`);
     }
   };
-  const services = (withReport = true) =>
-    Layer.mergeAll(
-      Analytics.layer,
-      AnalysisRuns.layer,
-      Genie.layer,
-      SavedViews.layer,
-      TripComments.layer,
-    ).pipe(
-      Layer.provideMerge(Lakebase.layer),
-      Layer.provideMerge(Warehouse.layer),
-      Layer.provideMerge(Workspace.layer),
-      Layer.provideMerge(Settings.layer),
-      Layer.provide(
-        Layer.succeed(
-          ConfigProvider.ConfigProvider,
-          ConfigProvider.fromEnvRecord({
-            DATABRICKS_HOST: "https://workspace.invalid",
-            DATABRICKS_TOKEN: "fixture",
-            GENIE_SPACE_ID: "fixture-space",
-            DATABRICKS_WAREHOUSE_ID: withReport ? "warehouse" : "",
-            TRIP_SNAPSHOT_TABLE: withReport ? "custom.taxi-schema.trips" : "",
-            ANALYSIS_JOB_ID: "456",
-            ANALYSIS_RESULTS_TABLE: withReport
-              ? "custom.taxi-schema.route_reliability_runs"
-              : "",
-          }),
-        ),
-      ),
-    );
   const app = HttpRouter.toWebHandler(
     Routes.pipe(
       Layer.provide(services()),
@@ -271,5 +273,118 @@ test("analysis runs record the requester across retries, scope history and resul
     )(await response.json());
     assert.match(error.message, action);
     assert.doesNotMatch(error.message, /private diagnostic/);
+  }
+});
+
+test("job control and report SQL independently authorize the current HTTP request", async (t) => {
+  const calls: Array<[string, string | null]> = [];
+  const submitTokens: string[] = [];
+  const analysis = {
+    baselineWeek: "2016-01-04",
+    comparisonWeek: "2016-01-11",
+    minimumTrips: 50,
+  };
+  const sql = warehouseFetch(async () => [
+    { report_json: JSON.stringify({ input: analysis, rows: [] }) },
+  ]);
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      calls.push([path, request.headers.get("authorization")]);
+      if (path.endsWith("/run-now")) {
+        const submission = Schema.decodeUnknownSync(
+          Schema.Struct({ idempotency_token: Schema.NonEmptyString }),
+        )(await request.json());
+        submitTokens.push(submission.idempotency_token);
+        return Response.json({ run_id: 123 });
+      }
+      if (path.endsWith("/runs/get"))
+        return Response.json({
+          job_id: 456,
+          run_id: 123,
+          status: {
+            state: "TERMINATED",
+            termination_details: { code: "SUCCESS" },
+          },
+        });
+      return sql(request);
+    },
+  );
+  for (const delegated of ["analysisJob", "analysisReport"]) {
+    const app = HttpRouter.toWebHandler(
+      Routes.pipe(
+        Layer.provide(services(true, JSON.stringify({ [delegated]: "user" }))),
+        Layer.provideMerge(HttpServer.layerServices),
+      ),
+      { disableLogger: true },
+    );
+    t.after(app.dispose);
+    const base = "http://localhost/api/analysis-runs";
+    const headers = (id: string, token: string) => ({
+      "x-forwarded-user": id,
+      "x-forwarded-access-token": token,
+      "x-forwarded-email": "display@example.test",
+      "content-type": "application/json",
+    });
+    calls.length = 0;
+    const response = await app.handler(
+      new Request(base + "/123/result", {
+        headers: headers("alice", "fresh-token"),
+      }),
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(calls, [
+      [
+        "/api/2.2/jobs/runs/get",
+        delegated === "analysisJob" ? "Bearer fresh-token" : "Bearer fixture",
+      ],
+      [
+        "/api/2.0/sql/statements",
+        delegated === "analysisReport"
+          ? "Bearer fresh-token"
+          : "Bearer fixture",
+      ],
+    ]);
+    calls.length = 0;
+    const denied = await app.handler(
+      new Request(base + "/123/result", {
+        headers: {
+          authorization: "Bearer browser-token",
+          "x-forwarded-user": "alice",
+        },
+      }),
+    );
+    assert.equal(denied.status, 403);
+    assert.deepEqual(
+      calls,
+      delegated === "analysisJob"
+        ? []
+        : [["/api/2.2/jobs/runs/get", "Bearer fixture"]],
+    );
+    if (delegated === "analysisJob") {
+      for (const [id, token] of [
+        ["alice", "old"],
+        ["alice", "rotated"],
+        ["bob", "new"],
+      ] as const) {
+        const started = await app.handler(
+          new Request(base, {
+            method: "POST",
+            headers: headers(id, token),
+            body: JSON.stringify({
+              input: analysis,
+              requestId: "52545413-6df3-4669-9e53-200b323b4001",
+            }),
+          }),
+        );
+        assert.equal(started.status, 202);
+      }
+      assert.equal(submitTokens.length, 3);
+      assert.equal(submitTokens[0], submitTokens[1]);
+      assert.notEqual(submitTokens[0], submitTokens[2]);
+    }
   }
 });

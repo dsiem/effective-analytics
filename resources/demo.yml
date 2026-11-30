@@ -10,6 +10,7 @@ scripts:
   deploy-taxi-demo:
     # Forward resolved values, including --var overrides, to nested bundle commands.
     env:
+      BUNDLE_VAR_auth_modes: ${var.auth_modes}
       BUNDLE_VAR_app_name: ${var.app_name}
       BUNDLE_VAR_data_name: ${var.data_name}
       BUNDLE_VAR_data_catalog: ${var.data_catalog}
@@ -19,8 +20,12 @@ scripts:
       BUNDLE_VAR_warehouse_name: ${var.warehouse_name}
     content: node scripts/deploy-taxi-demo.mjs
   app-local:
+    env:
+      DATABRICKS_AUTH_MODES: ${var.auth_modes}
     content: node scripts/dev.mjs --bundle
   app-local-proxy:
+    env:
+      DATABRICKS_AUTH_MODES: ${var.auth_modes}
     content: node scripts/dev.mjs --bundle-proxy
   setup-lakebase:
     content: node scripts/setup-bundle-lakebase.mjs

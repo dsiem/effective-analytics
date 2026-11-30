@@ -23,12 +23,15 @@ export const make = <
   ConsistencyError,
   SourceR = never,
   EncodingR = never,
+  OwnerError = never,
+  OwnerR = never,
 >({
   start,
   encodePage,
   cacheable,
   invalidCursor,
   inconsistentPage,
+  owner,
 }: {
   readonly start: (
     search: Search,
@@ -41,6 +44,8 @@ export const make = <
     page: PreviewPage<Row>,
   ) => Effect.Effect<Body, EncodingError, EncodingR>;
   readonly cacheable: (search: Search) => boolean;
+  /** A user-bound source bypasses shared result caches and permits only its owner to follow cursors. */
+  readonly owner?: Effect.Effect<string, OwnerError, OwnerR>;
   readonly invalidCursor: () => CursorError;
   readonly inconsistentPage: () => ConsistencyError;
 }) =>
@@ -50,6 +55,7 @@ export const make = <
     type Read = Effect.Effect<Body, ReadError, SourceR | EncodingR>;
     type Page = SourcePage<Row, SourceError, SourceR>;
     type Session = {
+      readonly owner: string | undefined;
       readonly search: Search;
       readonly reads: ReadonlyMap<number, Read>;
     };
@@ -131,16 +137,22 @@ export const make = <
     );
     const open = (search: Search) =>
       Effect.gen(function* () {
-        const { body, continuation } = yield* cacheable(search)
+        const requestOwner = owner ? yield* owner : undefined;
+        const { body, continuation } = yield* requestOwner === undefined &&
+        cacheable(search)
           ? Cache.get(previews, search)
           : load(search, false);
         if (continuation)
-          yield* Cache.set(sessions, continuation.id, continuation.session);
+          yield* Cache.set(sessions, continuation.id, {
+            ...continuation.session,
+            owner: requestOwner,
+          });
         return body;
       });
 
     const page = (cursor: string) =>
       Effect.gen(function* () {
+        const requestOwner = owner ? yield* owner : undefined;
         const match = /^([\da-f-]{36})\.([1-9]\d{0,9})$/.exec(cursor);
         if (!match?.[1]) return yield* Effect.fail(invalidCursor());
         const id = match[1];
@@ -149,7 +161,9 @@ export const make = <
           yield* Cache.getSuccess(sessions, id),
         );
         const read = session?.reads.get(index);
-        if (!session || !read) return yield* Effect.fail(invalidCursor());
+        if (!session || !read || session.owner !== requestOwner)
+          return yield* Effect.fail(invalidCursor());
+        if (requestOwner !== undefined) return yield* read;
         const { search } = session;
         const cached = yield* Cache.getSuccess(previews, search);
         const continuation = Option.getOrUndefined(cached)?.continuation;

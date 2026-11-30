@@ -43,6 +43,51 @@ and grant access. [Lakebase permissions](https://docs.databricks.com/aws/en/dev-
 
    In Databricks Apps, open the app when its status is **Running**.
 
+## Choose the identity for each primitive
+
+Set `auth_modes` and `user_api_scopes` in the target’s bundle variable overrides,
+then deploy the app. For example, this configuration uses the viewer’s permissions
+for overview queries, trip previews and trip details. Other bindings default to
+the app service principal.
+
+```json
+{
+  "auth_modes": "{\"overview\":\"user\",\"trips\":\"user\",\"tripDetails\":\"user\"}",
+  "user_api_scopes": ["sql"]
+}
+```
+
+For a direct server launch, set `DATABRICKS_AUTH_MODES` to the JSON object
+string, for example `'{"overview":"user","tripComments":"app"}'`. Each key accepts
+`app` or `user`. The server rejects unknown keys and invalid values at startup.
+
+| Bindings                                                  | Databricks calls                                                                                                                                               |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `metadata`, `overview`, `trips`, `tripDetails`, `tripMap` | Dataset metadata, chart queries, trip previews and continuations, record details, and map queries respectively.                                                |
+| `analysisJob`, `analysisReport`                           | Jobs submission, history and status use the first binding. Reading the SQL report uses the second. The job task executes as its configured `run_as` principal. |
+| `genieChat`, `genieAgent`, `genieDownload`                | Chat conversations, Agent conversations, and CSV export respectively. The selected principal needs access to the conversation or result it acts on.            |
+| `savedViews`, `tripComments`                              | Reads and writes for each Lakebase store.                                                                                                                      |
+
+User mode consumes the signed-in viewer’s token and ID from the trusted Databricks
+Apps proxy. Keep this server behind a proxy that authenticates viewers and
+overwrites the forwarded headers. Missing user authorization returns a permission
+error. App mode uses the hosted service principal, or the configured workspace
+credentials during local development. [Forwarded headers](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/http-headers)
+
+Enable user authorization in the workspace, request the scopes needed by the
+chosen bindings, and grant viewers access to the corresponding resources.
+Warehouse queries use `sql`, Genie uses `genie`, and CSV chunk retrieval also
+uses SQL. Lakebase requires `postgres`, a configured `LAKEBASE_ENDPOINT` and
+a user-backed PostgreSQL role named for the viewer's email with the necessary
+table grants. [App authorization and supported scopes](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth)
+· [Lakebase roles](https://docs.databricks.com/api/postgres/v1/role)
+
+The Jobs API requires the `jobs` scope. Databricks’ published list of Apps user
+authorization scopes currently omits it. A workspace that cannot grant it will
+deny delegated Jobs calls. In that workspace, `analysisJob: app` and
+`analysisReport: user` allow a viewer-authorized report read.
+[Jobs API scope](https://docs.databricks.com/api/jobs/v2/run-now)
+
 ## Choose the taxi snapshot dates
 
 Set `snapshot_start_date` and `snapshot_end_date` in the target's
@@ -165,7 +210,7 @@ After a release, run the check to verify SQL queries, trip maps, Lakebase, and
 both Genie modes. The check polls the deployed app for up to 10 minutes and
 calls its APIs once it reaches `RUNNING`. A local check uses the target's CLI
 login. The GitHub workflow supplies a short-lived OAuth token from its federated
-identity. The app runs Genie with its service principal. The check creates and
+identity. The app uses the identities configured for each Genie mode. The check creates and
 deletes a temporary saved view and submits one read-only question per mode.
 
 ```sh

@@ -3,6 +3,13 @@ bundle:
   databricks_cli_version: ">= 1.26.0, < 2.0.0"
 
 variables:
+  auth_modes:
+    description: JSON object selecting app or user authorization per connected primitive.
+    default: "{}"
+  user_api_scopes:
+    description: OAuth scopes the app requests on behalf of signed-in users.
+    type: complex
+    default: []
   app_name:
     description: Unique app name (lowercase letters, digits, hyphens; at most 30 characters).
     default: ${bundle.name}-${bundle.target}

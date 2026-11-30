@@ -4,7 +4,8 @@ import {
   RouteReliabilityReport,
 } from "@dsiem/taxi-contracts/route-reliability";
 import { bindJob } from "@dsiem/workbench-core/jobs";
-import { Workspace } from "./workspace.js";
+import { currentDatabricksUser } from "./databricks-auth.js";
+import { Workspace, workspaceFor } from "./workspace.js";
 import { warehouseJsonReport } from "./jobs/sql-json-report.js";
 import { Settings } from "./settings.js";
 import { Warehouse } from "./warehouse.js";
@@ -23,11 +24,11 @@ const parameters = Schema.Struct({
 );
 
 const makeAnalysisRuns = Effect.gen(function* () {
-  const { analysisJobId, analysisResultsTable } = yield* Settings;
+  const { auth, analysisJobId, analysisResultsTable } = yield* Settings;
   const warehouse = yield* Warehouse;
-  return bindJob(
+  const job = bindJob(
     {
-      request: (yield* Workspace).request,
+      request: workspaceFor(auth.analysisJob, yield* Workspace).request,
       statusOf: (error) =>
         error._tag === "UpstreamError" ? error.upstreamStatus : undefined,
     },
@@ -35,12 +36,31 @@ const makeAnalysisRuns = Effect.gen(function* () {
       jobId: analysisJobId || null,
       parameters,
       readReport: warehouseJsonReport({
-        warehouse,
+        warehouse: warehouse(auth.analysisReport),
         tableName: analysisResultsTable,
         report: RouteReliabilityReport,
       }),
     },
   );
+  if (auth.analysisJob === "app") return job;
+  return {
+    ...job,
+    submit: (
+      submission: Parameters<typeof job.submit>[0],
+      requestedBy: string | null,
+    ) =>
+      currentDatabricksUser.pipe(
+        Effect.flatMap(({ id }) =>
+          job.submit(
+            {
+              ...submission,
+              requestId: JSON.stringify([id, submission.requestId]),
+            },
+            requestedBy,
+          ),
+        ),
+      ),
+  };
 });
 
 export class AnalysisRuns extends Context.Service<

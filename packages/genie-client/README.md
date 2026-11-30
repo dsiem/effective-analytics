@@ -87,7 +87,26 @@ Filter values and snapshots come from the current view.
 
 ## Serve a report conversation
 
-Import `* as ReportAssistant` from `@dsiem/genie-client/report-assistant` for a local single-user server. `ReportAssistant.make` accepts HTTPS workspace settings and dataset instructions. Call the returned function with the question, filters, report snapshot and previous continuation. It submits once, polls for completion, and returns text plus up to 100 rows per inline table. A signed continuation identifies the next turn within that server process. For a recoverable workflow, call `assistant.submit(input)` and store the returned signed receipt before waiting. Call `assistant.resume(receipt)` to fetch the answer, including after a page reload. Resuming only reads the accepted operation. The receipt is valid for the lifetime of the assistant instance. Treat it as a bearer credential. The existing callable interface still submits and waits in one step. Its `AnswerUnavailable` error includes the receipt in `accepted`. An invalid follow-up token returns `ExpiredContinuation`, and an unconfirmed submission has no receipt. The taxi workspace uses the same underlying operation IDs with its own viewer-bound authorization.
+Import `* as ReportAssistant` from `@dsiem/genie-client/report-assistant` in the server that runs the report assistant. `ReportAssistant.make` accepts HTTPS workspace settings and dataset instructions. Call the returned function with the question, filters, report snapshot and previous continuation. It submits once, polls for completion, and returns text plus up to 100 rows per inline table. A signed continuation identifies the next turn within that server process. For a recoverable workflow, call `assistant.submit(input)` and store the returned signed receipt before waiting. Call `assistant.resume(receipt)` to fetch the answer, including after a page reload. Resuming only reads the accepted operation. The receipt is valid for the lifetime of the assistant instance. Treat app-mode receipts as bearer credentials. The existing callable interface still submits and waits in one step. Its `AnswerUnavailable` error includes the receipt in `accepted`. An invalid follow-up token returns `ExpiredContinuation`, and an unconfirmed submission has no receipt. The taxi workspace uses the same underlying operation IDs with its own viewer-bound authorization.
+
+Each assistant instance can use a different identity. Keep the instance for the
+lifetime of the server so its signed receipts survive across requests. For a
+fixed local token, pass `{ host, spaceId, token }`. For an app service principal,
+pass `{ host, spaceId, auth: { mode: "app", accessToken } }`, where `accessToken`
+is an Effect yielding a redacted OAuth token. For delegated access, provide an
+Effect that reads the trusted viewer ID and access token from the current
+request.
+
+```ts
+const assistant = ReportAssistant.make(
+  { host, spaceId, auth: { mode: "user", currentUser } },
+  { table: "readings", filterInstructions: "" },
+);
+```
+
+`currentUser` yields `{ id: string, token: Redacted.Redacted<string> }`.
+Both submit and resume resolve it for the calling request. The instance binds signed
+receipts and continuations to the viewer ID, so the same viewer can resume with a fresh token.
 
 ## Agent mode
 

@@ -1,6 +1,7 @@
-import { Effect, Option } from "effect";
+import { Cache, type Duration, Effect, Exit, Option } from "effect";
 import { dataset } from "@dsiem/workbench-core";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
+import type { AuthMode } from "../databricks-auth.js";
 import { unavailable } from "../errors.js";
 import type { Warehouse } from "../warehouse.js";
 
@@ -11,8 +12,8 @@ export const taxiQueryUnavailable = (cause?: unknown) =>
     cause,
   );
 
-export const makeTaxiSnapshot = (
-  warehouse: typeof Warehouse.Service,
+const connect = (
+  warehouse: ReturnType<typeof Warehouse.Service>,
   tripSnapshotTable: string,
 ) => {
   const [catalog, schema, table] = tripSnapshotTable.split(".");
@@ -47,5 +48,26 @@ export const makeTaxiSnapshot = (
     }),
   });
 };
+
+export const makeTaxiSnapshot = (
+  warehouse: typeof Warehouse.Service,
+  table: string,
+  auth: AuthMode,
+) => ({
+  auth,
+  connection: connect(warehouse(auth), table),
+});
+
+export const cacheAppQuery = <K, A, E>(
+  auth: AuthMode,
+  lookup: (key: K) => Effect.Effect<A, E>,
+  options: { capacity: number; timeToLive: Duration.Input },
+) =>
+  auth === "user"
+    ? Effect.succeed(lookup)
+    : Cache.makeWith(lookup, {
+        capacity: options.capacity,
+        timeToLive: (exit) => (Exit.isSuccess(exit) ? options.timeToLive : 0),
+      }).pipe(Effect.map((cache) => (key: K) => Cache.get(cache, key)));
 
 export type TaxiSnapshot = ReturnType<typeof makeTaxiSnapshot>;

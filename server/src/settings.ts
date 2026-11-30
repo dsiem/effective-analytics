@@ -1,4 +1,5 @@
 import { Config, Context, Layer, Redacted, Schema } from "effect";
+import { authModes } from "./databricks-auth.js";
 
 const text = (name: string, fallback = "") =>
   Config.String(name).pipe(Config.withDefault(fallback));
@@ -21,6 +22,7 @@ const tableName = (name: string) =>
     name,
   ).pipe(Config.withDefault(""));
 const config = Config.all({
+  auth: authModes,
   appName: text("DATABRICKS_APP_NAME"),
   host: Config.schema(
     Schema.String.check(

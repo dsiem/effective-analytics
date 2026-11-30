@@ -6,7 +6,8 @@ import type {
   SavedViewSearch,
 } from "@dsiem/taxi-contracts/saved-views";
 import type { SqlClient } from "effect/sql/SqlClient";
-import { Lakebase } from "./lakebase.js";
+import { Settings } from "./settings.js";
+import { Lakebase, type UseLakebase } from "./lakebase.js";
 import * as SavedViewStore from "@dsiem/workbench-core/saved-views";
 
 import { taxiSavedViewTable } from "./lakebase-schema.js";
@@ -17,15 +18,15 @@ const makeSavedViews = (sql: SqlClient) =>
     searchFields: ["from", "to", "zip"],
   });
 
-const makeSavedViewsService = (database: typeof Lakebase.Service) => ({
+const makeSavedViewsService = (use: UseLakebase) => ({
   list: (search: SavedViewSearch) =>
-    database.use((sql) => makeSavedViews(sql).list(search)),
+    use((sql) => makeSavedViews(sql).list(search)),
   save: (input: SavedViewInput) =>
-    database.use((sql) => makeSavedViews(sql).save(input)),
+    use((sql) => makeSavedViews(sql).save(input)),
   pin: (id: string, input: SavedViewPin) =>
-    database.use((sql) => makeSavedViews(sql).pin(id, input)),
+    use((sql) => makeSavedViews(sql).pin(id, input)),
   remove: (id: string, version: number) =>
-    database.use((sql) => makeSavedViews(sql).remove(id, version)),
+    use((sql) => makeSavedViews(sql).remove(id, version)),
 });
 
 export class SavedViews extends Context.Service<
@@ -34,6 +35,10 @@ export class SavedViews extends Context.Service<
 >()("app/SavedViews") {
   static readonly layer = Layer.effect(
     SavedViews,
-    Effect.map(Lakebase, makeSavedViewsService),
+    Effect.gen(function* () {
+      const database = yield* Lakebase;
+      const { auth } = yield* Settings;
+      return makeSavedViewsService(database(auth.savedViews));
+    }),
   );
 }

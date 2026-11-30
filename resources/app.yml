@@ -3,9 +3,12 @@ resources:
     app:
       name: ${var.app_name}
       description: NYC taxi analytics, Genie, and Lakebase saved views, composed with Effect.
+      user_api_scopes: ${var.user_api_scopes}
       source_code_path: ..
       config:
         env:
+          - name: DATABRICKS_AUTH_MODES
+            value: ${var.auth_modes}
           - name: DATABRICKS_WAREHOUSE_ID
             value_from: lakehouse
           - name: TRIP_SNAPSHOT_TABLE

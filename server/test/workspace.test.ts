@@ -288,3 +288,45 @@ test(
     assert.equal(requests, 1);
   },
 );
+
+test("hosted app mode uses the app service principal even when a local token is configured", async (t) => {
+  const tokens: string[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      if (path === "/oidc/v1/token") {
+        assert.equal(
+          request.headers.get("authorization"),
+          "Basic " + Buffer.from("app-id:app-secret").toString("base64"),
+        );
+        return Response.json({
+          access_token: "principal-token",
+          token_type: "Bearer",
+          expires_in: 3600,
+        });
+      }
+      tokens.push(request.headers.get("authorization") ?? "");
+      return Response.json({});
+    },
+  );
+  await Effect.runPromise(
+    Workspace.pipe(
+      Effect.flatMap((workspace) => workspace.request("/api/example")),
+      Effect.provide(Workspace.layer.pipe(Layer.provide(Settings.layer))),
+      Effect.provideService(
+        ConfigProvider.ConfigProvider,
+        ConfigProvider.fromEnvRecord({
+          DATABRICKS_HOST: "https://workspace.invalid",
+          DATABRICKS_APP_NAME: "hosted",
+          DATABRICKS_CLIENT_ID: "app-id",
+          DATABRICKS_CLIENT_SECRET: "app-secret",
+          DATABRICKS_TOKEN: "local-only",
+        }),
+      ),
+    ),
+  );
+  assert.deepEqual(tokens, ["Bearer principal-token"]);
+});

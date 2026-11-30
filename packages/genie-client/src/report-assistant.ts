@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { Effect, Schema } from "effect";
+import { Effect, Redacted, Schema } from "effect";
 import { analysisQuestion } from "./analysis-context.js";
 import * as GenieChat from "./chat.js";
 
@@ -9,12 +9,32 @@ export const Receipt = Schema.Struct({
 });
 export type Receipt = typeof Receipt.Type;
 
-export function make(
-  { spaceId, token, host }: { spaceId: string; token: string; host: string },
+type Auth<E, R> =
+  | {
+      readonly mode: "app";
+      readonly accessToken: Effect.Effect<Redacted.Redacted<string>, E, R>;
+    }
+  | {
+      readonly mode: "user";
+      readonly currentUser: Effect.Effect<
+        {
+          readonly id: string;
+          readonly token: Redacted.Redacted<string>;
+        },
+        E,
+        R
+      >;
+    };
+
+export function make<E = never, R = never>(
+  config: { readonly spaceId: string; readonly host: string } & (
+    | { readonly token: string; readonly auth?: never }
+    | { readonly auth: Auth<E, R>; readonly token?: never }
+  ),
   dataset: { table: string; filterInstructions: string },
   send: typeof fetch = fetch,
 ) {
-  const origin = new URL(host);
+  const origin = new URL(config.host);
   if (
     origin.protocol !== "https:" ||
     origin.username ||
@@ -25,31 +45,52 @@ export function make(
   )
     throw new Error("DATABRICKS_HOST must be an HTTPS workspace origin.");
 
-  const request = ({ path, method, body }: GenieChat.Request) =>
-    Effect.tryPromise({
-      try: async (signal) => {
-        const response = await send(new URL(path, origin), {
-          method,
-          headers: {
-            authorization: `Bearer ${token}`,
-            "content-type": "application/json",
-          },
-          ...(body ? { body: JSON.stringify(body) } : {}),
-          signal,
-          redirect: "error",
-        });
-        if (!response.ok)
-          throw new Error(`Genie returned HTTP ${response.status}`);
-        return response.json() as Promise<unknown>;
-      },
-      catch: () => ({
-        message: "Could not reach the Genie space. Check workspace access.",
-      }),
-    });
+  const credential = Effect.gen(function* () {
+    if (config.auth === undefined)
+      return { id: null, token: Redacted.make(config.token) };
+    if (config.auth.mode === "app")
+      return { id: null, token: yield* config.auth.accessToken };
+    const user = yield* config.auth.currentUser;
+    if (!user.id.trim() || !Redacted.value(user.token).trim())
+      return yield* Effect.fail({
+        _tag: "MissingUserCredential" as const,
+        message: "Sign in to use this report assistant.",
+      });
+    return user;
+  });
   const key = randomBytes(32);
-  const sign = (id: string) =>
-    createHmac("sha256", key).update(id).digest("base64url");
-  const client = GenieChat.make({ spaceId, request });
+  const forRequest = Effect.map(credential, ({ id: subject, token }) => {
+    const request = ({ path, method, body }: GenieChat.Request) =>
+      Effect.tryPromise({
+        try: async (signal) => {
+          const response = await send(new URL(path, origin), {
+            method,
+            headers: {
+              authorization: `Bearer ${Redacted.value(token)}`,
+              "content-type": "application/json",
+            },
+            ...(body ? { body: JSON.stringify(body) } : {}),
+            signal,
+            redirect: "error",
+            credentials: "omit",
+          });
+          if (!response.ok)
+            throw new Error(`Genie returned HTTP ${response.status}`);
+          return response.json() as Promise<unknown>;
+        },
+        catch: () => ({
+          message: "Could not reach the Genie space. Check workspace access.",
+        }),
+      });
+    const sign = (id: string) =>
+      createHmac("sha256", key)
+        .update(JSON.stringify([subject, id]))
+        .digest("base64url");
+    return {
+      client: GenieChat.make({ spaceId: config.spaceId, request }),
+      sign,
+    };
+  });
   const submit = (input: {
     question: string;
     continuation: string | null;
@@ -57,6 +98,7 @@ export function make(
     context: Schema.JsonObject;
   }) =>
     Effect.gen(function* () {
+      const { client, sign } = yield* forRequest;
       const content = analysisQuestion(dataset, {
         content: input.question,
         filters: input.filters,
@@ -103,6 +145,7 @@ export function make(
 
   const resume = (accepted: Receipt) =>
     Effect.gen(function* () {
+      const { client, sign } = yield* forRequest;
       if (
         !Schema.is(Receipt)(accepted) ||
         !timingSafeEqual(

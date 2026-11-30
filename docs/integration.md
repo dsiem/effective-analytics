@@ -148,8 +148,7 @@ from the Databricks proxy. The browser keeps the signed grant with the
 conversation IDs. Follow-ups, polling, result retrieval, Stop, and CSV export
 require that viewer's grant. The viewer-bound Genie service verifies grants before
 calling Databricks. CSV downloads wait for transfer capacity before sending
-headers and hold it until the body closes. Databricks runs the queries with the
-app service principal. Local development uses the configured workspace identity.
+headers and hold it until the body closes. The server selects the configured identity for Chat, Agent and CSV independently.
 [Viewer authorization](../server/src/genie/access.ts) ·
 [Forwarded Databricks headers](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/http-headers)
 
@@ -159,9 +158,9 @@ app service principal. Local development uses the configured workspace identity.
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Setup identity        | Provisions the bundle resources, runs the seed and grant jobs, and initializes the Lakebase schema.                                   |
 | Release identity      | Deploys the bundle and starts the app.                                                                                                |
-| App service principal | Uses the warehouse, runs Genie requests, connects to Lakebase, and calls Jobs with `CAN_MANAGE_RUN`.                                  |
+| App service principal | Executes bindings configured for app authorization.                                                                                   |
 | Analysis job `run_as` | Reads the snapshot and writes the report. The principal needs access to the SQL file, the warehouse, and the input and output tables. |
-| Viewer                | Supplies the identity shown by `/api/me` and recorded on comments and analysis runs.                                                  |
+| Viewer                | Executes bindings configured for user authorization and supplies the attribution on comments and analysis runs.                       |
 
 The bundle lists the app's workspace resource permissions and uses `value_from`
 to supply resource IDs to the server. The grant job gives the app access to
@@ -176,18 +175,24 @@ and grant it access to the job inputs and outputs. Databricks uses the job
 creator by default. [Job definition](../resources/jobs.yml) ·
 [Databricks Jobs permissions](https://docs.databricks.com/aws/en/jobs/privileges)
 
-The sample uses shared app authorization. The viewer headers provide attribution
-and analytics results are cached by query inputs. For a feature that needs
-per-viewer Unity Catalog permissions, use Databricks user authorization and
-provide the proxy's user token to the server-side query for that request. Require
-that credential on the route. Disable shared caching there or key it by the
-authorization context. Test identical filters for two viewers with different
-grants. [Viewer lookup](../server/src/current-user.ts) · [Overview cache](../server/src/taxi/overview.ts) ·
-[Databricks user authorization](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth)
+The server binds an identity to each connected primitive. For example, the
+Analysis Runs result handler checks the job using `analysisJob` and reads its
+SQL report using `analysisReport`. A page inherits these choices through its
+ordinary API calls. User-mode SQL reads bypass shared result caches. A trip
+cursor belongs to its viewer and uses the current request's authorization for
+the next page. [Configuration and scopes](../DEPLOYMENT.md#choose-the-identity-for-each-primitive)
 
-Keep the Lakebase connection pool scoped to the server runtime. The sample
-initializes it on first use and retries failed discovery on the next operation.
-With Lakebase OAuth, each new connection uses a fresh database credential.
+Bind identity at the server operation that owns the Databricks call. Construct
+a workspace transport with `workspaceFor(mode, workspace)`, or select the SQL
+client with `warehouse(mode)`. Both resolve the delegated credential when the
+operation runs. A continuation can therefore use the viewer’s refreshed token
+on the next request. When sending a CSV response, bind the credential for its
+chunk reads before handing the stream to HTTP. [Workspace transport](../server/src/workspace.ts)
+· [Warehouse clients](../server/src/warehouse.ts) · [Genie CSV export](../server/src/genie/service.ts)
+
+Select a Lakebase client with `database(mode)` when constructing a store.
+Lakebase shares a lazy pool for app authorization. A delegated operation opens
+a scoped client with the viewer’s PostgreSQL role and database credential.
 Initialize the schema during target setup. [Lakebase service](../server/src/lakebase.ts) ·
 [Lakebase setup](../scripts/setup-lakebase.ts)
 

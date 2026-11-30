@@ -69,7 +69,7 @@ test("Warehouse can read a different table without a trip snapshot", async (t) =
       assert.match(metadata.failure.message, /TRIP_SNAPSHOT_TABLE/);
       assert.deepEqual(statements, []);
 
-      const warehouse = yield* Warehouse;
+      const warehouse = (yield* Warehouse)("app");
       assert.ok(Option.isSome(warehouse));
       const { sql, queries } = warehouse.value;
       const { read } = queries({

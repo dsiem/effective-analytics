@@ -12,7 +12,7 @@ import {
   Schema,
   Stream,
 } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { FetchHttpClient, HttpServerRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 import { unavailable, UpstreamError } from "../src/errors.js";
 import { Genie } from "../src/genie/service.js";
@@ -941,3 +941,143 @@ test(
     );
   },
 );
+
+for (const [chatAuth, agentAuth, csvAuth] of [
+  ["app", "user", "app"],
+  ["user", "app", "user"],
+  ["user", "app", "app"],
+] as const) {
+  test(`Chat uses ${chatAuth}, Agent uses ${agentAuth}, and CSV uses ${csvAuth}`, async () => {
+    const calls: Array<[string, string | null]> = [];
+    const withRequest = (id: string, token?: string) =>
+      Effect.provideService(
+        HttpServerRequest.HttpServerRequest,
+        HttpServerRequest.fromWeb(
+          new Request("https://app.example/api/genie", {
+            headers: {
+              "x-forwarded-user": id,
+              ...(token && { "x-forwarded-access-token": token }),
+            },
+          }),
+        ),
+      );
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const genie = yield* (yield* Genie).forViewer("alice");
+        const missing = yield* Effect.flip(
+          genie.submit({
+            content: "Test",
+            mode: chatAuth === "user" ? "chat" : "agent",
+          }),
+        ).pipe(withRequest("alice"));
+        assert.equal(missing._tag, "PermissionDenied");
+        assert.deepEqual(calls, []);
+        const [chat, agent] = yield* Effect.all(
+          [
+            genie
+              .submit({ content: "A" })
+              .pipe(withRequest("alice", "chat-token")),
+            genie
+              .submit({ mode: "agent", content: "B" })
+              .pipe(withRequest("alice", "agent-token")),
+          ],
+          { concurrency: "unbounded" },
+        );
+        const chatBearer =
+          chatAuth === "user" ? "Bearer chat-token" : "Bearer app-token";
+        const agentBearer =
+          agentAuth === "user" ? "Bearer agent-token" : "Bearer app-token";
+        assert.deepEqual(Object.fromEntries(calls), {
+          "start-conversation": chatBearer,
+          responses: agentBearer,
+        });
+        const csv = yield* genie
+          .downloadCsv({ ...chat, attachmentId: "query" }, chat.grant)
+          .pipe(withRequest("alice", "csv-token"));
+        // The stream can outlive the route's request fiber. A missing link
+        // forces a workspace metadata call after the stream starts.
+        yield* Effect.flip(Stream.runDrain(csv)).pipe(
+          withRequest("bob", "unrelated-token"),
+        );
+        const csvBearer =
+          csvAuth === "user" ? "Bearer csv-token" : "Bearer app-token";
+        assert.deepEqual(calls.slice(2), [
+          ["downloads", csvBearer],
+          ["download", csvBearer],
+          ["0", csvBearer],
+        ]);
+        yield* Effect.flip(
+          genie.cancel(
+            {
+              conversationId: agent.conversationId,
+              responseId: agent.messageId,
+            },
+            agent.grant,
+          ),
+        ).pipe(withRequest("alice", "rotated"));
+        assert.deepEqual(calls.at(-1), [
+          "cancel",
+          agentAuth === "user" ? "Bearer rotated" : "Bearer app-token",
+        ]);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Genie.layer.pipe(
+            Layer.provide(Workspace.layer),
+            Layer.provide(Settings.layer),
+          ),
+        ),
+        Effect.provideService(
+          ConfigProvider.ConfigProvider,
+          ConfigProvider.fromEnvRecord({
+            DATABRICKS_HOST: "https://workspace.example",
+            DATABRICKS_TOKEN: "app-token",
+            GENIE_SPACE_ID: "space",
+            DATABRICKS_AUTH_MODES: JSON.stringify({
+              genieChat: chatAuth,
+              genieAgent: agentAuth,
+              genieDownload: csvAuth,
+            }),
+          }),
+        ),
+        Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
+          const req = new Request(url, init);
+          const name = new URL(req.url).pathname.split("/").at(-1) ?? "";
+          calls.push([name, req.headers.get("authorization")]);
+          switch (name) {
+            case "start-conversation":
+              return Response.json({
+                conversation_id: "conversation",
+                message: { message_id: "message" },
+              });
+            case "responses":
+              return new Response(
+                'event: response.created\ndata: {"type":"response.created","response":{"id":"response","conversation_id":"conversation"}}\n\n',
+                { headers: { "content-type": "text/event-stream" } },
+              );
+            case "downloads":
+              return Response.json({
+                download_id: "download",
+                download_id_signature: "sig",
+              });
+            case "download":
+              return Response.json({
+                statement_response: {
+                  status: { state: "SUCCEEDED" },
+                  statement_id: "statement",
+                  manifest: {
+                    format: "CSV",
+                    total_chunk_count: 1,
+                    truncated: false,
+                    schema: { columns: [] },
+                  },
+                },
+              });
+            default:
+              return new Response(null, { status: 403 });
+          }
+        }),
+      ),
+    );
+  });
+}

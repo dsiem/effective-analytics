@@ -71,6 +71,10 @@ test("accepts a platform workspace hostname as well as a full URL", async () => 
 });
 
 for (const [key, value] of [
+  ["DATABRICKS_AUTH_MODES", '{"trpiDetails":"user"}'],
+  ["DATABRICKS_AUTH_MODES", '{"overview":"viewer"}'],
+  ["DATABRICKS_AUTH_MODES", "null"],
+  ["DATABRICKS_AUTH_MODES", "user"],
   ["PGPORT", "-1"],
   ["PGPORT", "65536"],
   ["PGPORT", "invalid"],

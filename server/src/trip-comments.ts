@@ -9,7 +9,8 @@ import type {
 import { TripSnapshot } from "@dsiem/taxi-contracts/trips";
 import { taxiCommentTable } from "./lakebase-schema.js";
 import type { SqlClient } from "effect/sql/SqlClient";
-import { Lakebase } from "./lakebase.js";
+import { Settings } from "./settings.js";
+import { Lakebase, type UseLakebase } from "./lakebase.js";
 import * as RecordComments from "@dsiem/workbench-core/record-comments";
 
 const makeTripComments = (sql: SqlClient) =>
@@ -26,24 +27,22 @@ const asTripComment = ({ record: trip, ...fields }: Stored): TripComment => ({
   trip,
 });
 
-const makeTripCommentsService = (database: typeof Lakebase.Service) => ({
+const makeTripCommentsService = (use: UseLakebase) => ({
   counts: ({ tripIds }: TripCommentCountSearch) =>
-    database.use((sql) => makeTripComments(sql).counts(tripIds)),
+    use((sql) => makeTripComments(sql).counts(tripIds)),
   list: ({ tripId, ...rest }: TripCommentSearch) =>
-    database
-      .use((sql) => makeTripComments(sql).list({ recordId: tripId, ...rest }))
-      .pipe(
-        Effect.map(({ rows, nextCursor }) => ({
-          rows: rows.map(asTripComment),
-          nextCursor,
-        })),
-      ),
+    use((sql) =>
+      makeTripComments(sql).list({ recordId: tripId, ...rest }),
+    ).pipe(
+      Effect.map(({ rows, nextCursor }) => ({
+        rows: rows.map(asTripComment),
+        nextCursor,
+      })),
+    ),
   add: ({ trip, ...draft }: TripCommentInput, author: UserIdentity | null) =>
-    database
-      .use((sql) =>
-        makeTripComments(sql).add({ ...draft, record: trip }, author),
-      )
-      .pipe(Effect.map(asTripComment)),
+    use((sql) =>
+      makeTripComments(sql).add({ ...draft, record: trip }, author),
+    ).pipe(Effect.map(asTripComment)),
 });
 
 export class TripComments extends Context.Service<
@@ -52,6 +51,10 @@ export class TripComments extends Context.Service<
 >()("app/TripComments") {
   static readonly layer = Layer.effect(
     TripComments,
-    Effect.map(Lakebase, makeTripCommentsService),
+    Effect.gen(function* () {
+      const database = yield* Lakebase;
+      const { auth } = yield* Settings;
+      return makeTripCommentsService(database(auth.tripComments));
+    }),
   );
 }

@@ -13,10 +13,10 @@ import type {
 } from "../errors.js";
 import { Settings } from "../settings.js";
 import { Warehouse } from "../warehouse.js";
-import { makeOverview } from "./overview.js";
+import { makeMetadata, makeOverview } from "./overview.js";
 import { makeTaxiSnapshot } from "./snapshot.js";
 import { makeTripMap } from "./trip-map.js";
-import { makeTrips } from "./trips.js";
+import { makeTripDetails, makeTrips } from "./trips.js";
 
 type WarehouseError =
   | ServiceUnavailable<"warehouse">
@@ -51,11 +51,16 @@ export class Analytics extends Context.Service<
     Analytics,
     Effect.gen(function* () {
       const warehouse = yield* Warehouse;
-      const { tripSnapshotTable } = yield* Settings;
-      const snapshot = makeTaxiSnapshot(warehouse, tripSnapshotTable);
-      const { metadata, overview } = yield* makeOverview(snapshot);
-      const { trips, tripPage, tripDetails } = yield* makeTrips(snapshot);
-      const tripMap = yield* makeTripMap(snapshot);
+      const { auth, tripSnapshotTable } = yield* Settings;
+      const snapshots = {
+        app: makeTaxiSnapshot(warehouse, tripSnapshotTable, "app"),
+        user: makeTaxiSnapshot(warehouse, tripSnapshotTable, "user"),
+      };
+      const metadata = yield* makeMetadata(snapshots[auth.metadata]);
+      const overview = yield* makeOverview(snapshots[auth.overview]);
+      const { trips, tripPage } = yield* makeTrips(snapshots[auth.trips]);
+      const tripDetails = makeTripDetails(snapshots[auth.tripDetails]);
+      const tripMap = yield* makeTripMap(snapshots[auth.tripMap]);
       return { metadata, overview, trips, tripPage, tripDetails, tripMap };
     }),
   );

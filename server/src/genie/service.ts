@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Schema } from "effect";
+import { Context, Effect, Layer, type Redacted, Schema } from "effect";
 import { HttpClient } from "effect/http";
 import {
   GeniePermissionDenied,
@@ -33,7 +33,8 @@ import {
 } from "../errors.js";
 import { Settings } from "../settings.js";
 import { taxiQuestion } from "../taxi/genie.js";
-import { Workspace } from "../workspace.js";
+import { currentDatabricksUser } from "../databricks-auth.js";
+import { Workspace, workspaceFor } from "../workspace.js";
 import { withGenieAccess } from "./access.js";
 
 const permissionCopy = {
@@ -134,6 +135,8 @@ const makeGenieOperations = Effect.gen(function* () {
       ),
     );
   const workspace = yield* Workspace;
+  const chatWorkspace = workspaceFor(settings.auth.genieChat, workspace);
+  const agentWorkspace = workspaceFor(settings.auth.genieAgent, workspace);
   const admitSubmission = makeAdmission({
     service: "genie",
     concurrency: settings.genieConcurrency,
@@ -142,31 +145,39 @@ const makeGenieOperations = Effect.gen(function* () {
   const client = GenieChat.make({
     spaceId,
     request: ({ kind, path, method, body }) =>
-      workspace
+      chatWorkspace
         .request(path, method, body)
         .pipe(Effect.mapError(mapWorkspacePermission(permissionCopy[kind]))),
   });
 
-  const downloads = GenieDownload.make({
-    spaceId,
-    allowDatabricksStorageProxy: !!settings.appName,
-    request: ({ path, method }) =>
-      workspace.request(path, method).pipe(
-        Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
-        Effect.mapError((error) =>
-          error instanceof ServiceUnavailable
-            ? unavailable(error.service, error.message)
-            : mapWorkspacePermission(permissionCopy["query-result"])(error),
+  const downloads = (token?: Redacted.Redacted<string>) =>
+    GenieDownload.make({
+      spaceId,
+      allowDatabricksStorageProxy: !!settings.appName,
+      request: ({ path, method }) =>
+        workspace.request(path, method, undefined, token).pipe(
+          Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+          Effect.mapError((error) =>
+            error instanceof ServiceUnavailable
+              ? unavailable(error.service, error.message)
+              : mapWorkspacePermission(permissionCopy["query-result"])(error),
+          ),
         ),
-      ),
-  });
+    });
   const admitDownload = makeAdmission({
     service: "genie_csv",
     concurrency: settings.genieConcurrency,
     timeout: genieResultTimeoutMs,
   });
   const downloadCsv = (reference: GenieQueryPath) =>
-    downloads.download(reference).pipe(
+    Effect.gen(function* () {
+      // Chunk-link refreshes run when the response body is consumed.
+      const token =
+        settings.auth.genieDownload === "user"
+          ? (yield* currentDatabricksUser).token
+          : undefined;
+      return yield* downloads(token).download(reference);
+    }).pipe(
       Effect.mapError((error) =>
         error instanceof GenieDownload.DownloadError
           ? new UpstreamError({
@@ -181,7 +192,7 @@ const makeGenieOperations = Effect.gen(function* () {
   const agent = GenieAgent.make({
     agentId: spaceId,
     requestJson: ({ kind, path, method }) =>
-      workspace
+      agentWorkspace
         .request(path, method)
         .pipe(
           Effect.mapError(
@@ -193,7 +204,7 @@ const makeGenieOperations = Effect.gen(function* () {
           ),
         ),
     requestEvents: ({ path, body }, read) =>
-      workspace
+      agentWorkspace
         .requestEvents(path, body, read)
         .pipe(
           Effect.mapError((error) =>

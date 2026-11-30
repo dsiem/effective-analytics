@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import { Cause, Effect, Exit, Layer, Runtime } from "effect";
-import { HttpRouter, HttpServer } from "effect/http";
+import { Headers, HttpRouter, HttpServer } from "effect/http";
 import { NetAddress } from "effect/net";
 import { AnalysisRuns } from "./analysis-runs.js";
 import { Analytics } from "./taxi/analytics.js";
@@ -67,6 +67,11 @@ const ReportDevPort = Layer.effectDiscard(
 NodeRuntime.runMain(
   Layer.launch(
     sendToDev ? ReportDevPort.pipe(Layer.provide(AppLive)) : AppLive,
+  ).pipe(
+    Effect.updateService(Headers.CurrentRedactedNames, (names) => [
+      ...names,
+      "x-forwarded-access-token",
+    ]),
   ),
   {
     teardown: (exit, finish) =>

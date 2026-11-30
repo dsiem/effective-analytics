@@ -1,4 +1,4 @@
-import { Cache, DateTime, Effect, Exit, Schema, Stream } from "effect";
+import { DateTime, Effect, Schema, Stream } from "effect";
 import { h3Cells } from "@dsiem/workbench-core/spark";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import {
@@ -8,14 +8,15 @@ import {
   mapCellLimit,
   TripMap,
 } from "@dsiem/taxi-contracts/map-dataset";
-import type { TaxiSnapshot } from "./snapshot.js";
+import { cacheAppQuery, type TaxiSnapshot } from "./snapshot.js";
 
 export const makeTripMap = (taxi: TaxiSnapshot) =>
   Effect.gen(function* () {
-    const gpsCache = yield* Cache.makeWith(
+    const lookup = yield* cacheAppQuery(
+      taxi.auth,
       (search: Filters & { readonly endpoint: GpsEndpoint }) =>
         Effect.gen(function* () {
-          const { sql, source, read } = yield* taxi;
+          const { sql, source, read } = yield* taxi.connection;
           const { endpoint } = search;
           const longitude =
             endpoint === "pickup"
@@ -96,11 +97,11 @@ export const makeTripMap = (taxi: TaxiSnapshot) =>
         }),
       {
         capacity: 16,
-        timeToLive: (exit) => (Exit.isSuccess(exit) ? "5 minutes" : 0),
+        timeToLive: "5 minutes",
       },
     );
     return (search: typeof GpsSearch.Type) =>
-      Cache.get(gpsCache, {
+      lookup({
         ...search,
         endpoint: search.endpoint ?? "pickup",
       });

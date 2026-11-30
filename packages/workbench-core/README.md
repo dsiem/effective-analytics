@@ -71,6 +71,12 @@ key. The service retains up to 256 continuation sessions for 15 minutes in the
 issuing process. Supply the errors your transport expects for an expired
 cursor and for a chunk whose size changes on retry.
 
+For a user-authorized SQL client, pass an `owner` Effect that returns the
+authenticated viewer’s stable ID for the current request. The preview then
+bypasses shared result caches and checks cursor ownership on every read.
+Supply a SQL credential provider that reads the current request so a replay
+uses the viewer’s current token. [Trip preview binding](../../server/src/taxi/trip-pages.ts)
+
 ## Rank locations by a measure
 
 Databricks SQL datasets can use `h3Cells` from `@dsiem/workbench-core/spark` to

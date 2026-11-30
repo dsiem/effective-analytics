@@ -386,4 +386,5 @@ export const AppApi = HttpApi.make("taxi")
       counts: TripCommentCountSearch,
     }).middleware(RequestValidationErrors),
   )
-  .middleware(ApiNoStore);
+  .middleware(ApiNoStore)
+  .annotate(HttpApi.RedactedNames, { headers: ["x-forwarded-access-token"] });

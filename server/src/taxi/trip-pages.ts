@@ -7,6 +7,7 @@ import {
   type TripSort,
   type TripSummary,
 } from "@dsiem/taxi-contracts/trips";
+import { currentDatabricksUser, type AuthMode } from "../databricks-auth.js";
 import { InvalidRequest, unavailable } from "../errors.js";
 
 const encoder = new TextEncoder();
@@ -25,10 +26,14 @@ export const makeTripPages = <E>(
   start: (
     search: Search,
   ) => Effect.Effect<RecordPreview.SourcePage<TripSummary, E>, E>,
+  mode: AuthMode = "app",
 ) =>
   RecordPreview.make({
     start,
     encodePage,
+    ...(mode === "user"
+      ? { owner: Effect.map(currentDatabricksUser, (user) => user.id) }
+      : {}),
     cacheable: (search) => search.limit <= defaultTripLimit,
     invalidCursor: () =>
       new InvalidRequest({
