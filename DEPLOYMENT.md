@@ -35,7 +35,7 @@ and grant access. [Lakebase permissions](https://docs.databricks.com/aws/en/dev-
 
 3. Set up the taxi demo once per target. The command creates the data resources
    and seeds the taxi snapshot. It deploys Genie and sets up Unity Catalog and
-   Lakebase access before it starts the app.
+   Lakebase access before it deploys the app release.
 
    ```sh
    databricks bundle run deploy-taxi-demo -t dev
@@ -68,10 +68,15 @@ file. Rejected counts include pickups outside the selected date range.
 
 ## Release an app update
 
-For routine updates, deploy the bundle and start the app.
+Update the bundle resources and sync the source files to the workspace.
 
 ```sh
 databricks bundle deploy -t dev
+```
+
+Deploy the synced source to the app. The CLI starts app compute first if needed.
+
+```sh
 databricks bundle run app -t dev
 ```
 
