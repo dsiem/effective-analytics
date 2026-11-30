@@ -1,10 +1,11 @@
+import { availableParallelism } from "node:os";
 import { defineConfig } from "@playwright/test";
 
 const port = process.env.PLAYWRIGHT_PORT ?? "3011";
 
 export default defineConfig({
   testDir: "client/test/browser",
-  ...(process.env.CI ? { workers: 2 } : {}),
+  ...(process.env.CI ? { workers: Math.min(4, availableParallelism()) } : {}),
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     trace: "retain-on-failure",

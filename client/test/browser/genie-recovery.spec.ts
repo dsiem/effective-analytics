@@ -495,12 +495,14 @@ test("Agent mode shows live progress and resumes with the accepted response afte
     }),
   );
 
+  await page.clock.install();
   await page.goto("/genie");
   await page.getByRole("radio", { name: "Agent", exact: true }).check();
   await send(page);
   await expect(
     page.getByRole("status").filter({ hasText: "Running SQL" }),
   ).toBeVisible();
+  await page.clock.fastForward(5_000);
   await expect(
     page.getByRole("status").filter({ hasText: "Preparing the report" }),
   ).toBeVisible({ timeout: 8_000 });

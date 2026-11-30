@@ -306,6 +306,7 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   expect(submissions[1]).toMatchObject({ input });
   expect(reportReads).toBe(0);
 
+  await page.clock.install();
   await page.reload();
   await expect(
     page.getByRole("status").filter({ hasText: "Running" }),
@@ -314,6 +315,7 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
     page.getByText("Started by Avery Morgan", { exact: true }),
   ).toBeVisible();
   state = "succeeded";
+  await page.clock.fastForward(3_000);
   await expect(page.getByRole("cell", { name: "+3.5 min" })).toBeVisible({
     timeout: 10_000,
   });
