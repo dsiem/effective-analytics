@@ -669,10 +669,10 @@ test("changing the trip sort starts a fresh query and keeps the filters", async 
   await page.keyboard.press("Escape");
   await expect(options).toBeHidden();
   await expect(sort).toBeFocused();
-  for (const [value, label] of [
-    ["fare", "Highest fare"],
-    ["distance", "Longest distance"],
-    ["newest", "Latest pickup"],
+  for (const { value, label } of [
+    { value: "fare", label: "Highest fare" },
+    { value: "distance", label: "Longest distance" },
+    { value: "newest", label: "Latest pickup" },
   ]) {
     await sort.click();
     await options.getByRole("option", { name: label }).click();
