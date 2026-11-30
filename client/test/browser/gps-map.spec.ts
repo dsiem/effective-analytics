@@ -28,7 +28,7 @@ const ready = async (page: Page, endpoint = "pickups", query = "") => {
     name: `GPS ${endpoint} density map`,
     exact: true,
   });
-  await expect(map).toHaveAttribute("data-gps-ready", "true");
+  await map.and(page.locator('[data-gps-ready="true"]')).waitFor();
   await expect(map).toHaveAttribute(
     "data-gps-key",
     dataKey(query, endpoint === "pickups" ? "pickup" : "dropoff"),

@@ -455,12 +455,8 @@ test("virtual rows keep their place at large text sizes and preserve keyboard ac
   });
   await expect(scroller.getByRole("table")).toBeVisible();
 
-  const firstVisibleRowAt = (scrollTop: number) =>
-    scroller.evaluate(async (element, top) => {
-      element.scrollTop = top;
-      await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-      });
+  const firstVisibleRow = () =>
+    scroller.evaluate((element) => {
       const header = element.querySelector("th")?.getBoundingClientRect();
       const bottom = element.getBoundingClientRect().bottom;
       const rows = Array.from(element.querySelectorAll("tr[aria-rowindex]"));
@@ -469,8 +465,11 @@ test("virtual rows keep their place at large text sizes and preserve keyboard ac
         return header && bounds.bottom > header.bottom && bounds.top < bottom;
       });
       if (!first) throw new Error("No trip row is visible");
-      return Number(first.getAttribute("aria-rowindex"));
-    }, scrollTop);
+      return {
+        index: Number(first.getAttribute("aria-rowindex")),
+        scrollTop: element.scrollTop,
+      };
+    });
 
   const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
   await scroller.focus();
@@ -501,10 +500,16 @@ test("virtual rows keep their place at large text sizes and preserve keyboard ac
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "32px";
   });
-  const before = await firstVisibleRowAt(483);
-  const after = await firstVisibleRowAt(484);
-  expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
-  await scroller.focus();
+  await scroller.hover();
+  const start = await scrollTop();
+  await page.mouse.wheel(0, 480);
+  await expect.poll(scrollTop).toBeGreaterThan(start + 400);
+  const before = await firstVisibleRow();
+  await page.mouse.wheel(0, 1);
+  await expect.poll(scrollTop).toBe(before.scrollTop + 1);
+  const after = await firstVisibleRow();
+  expect(after.scrollTop).toBe(before.scrollTop + 1);
+  expect(Math.abs(after.index - before.index)).toBeLessThanOrEqual(1);
 });
 
 for (const { name, width, height, count, fontSize } of [
