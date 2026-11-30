@@ -52,9 +52,9 @@ test("overview charts and browser history work through the runtime", async ({
   await expect(
     page
       .getByRole("img", { name: "Fare revenue by pickup date" })
-      .locator("circle title")
+      .locator("circle")
       .first(),
-  ).toHaveText("Jan 1: $200.00");
+  ).toHaveAttribute("aria-label", "Jan 1: $200.00");
   await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
   await expect(
     page.getByRole("table", { name: "Matching trips", exact: true }),
@@ -68,6 +68,90 @@ test("overview charts and browser history work through the runtime", async ({
   await expect(
     page.getByRole("heading", { name: "Trip records", exact: true }),
   ).toBeVisible();
+});
+
+test("chart inspection shows precise values across the plot", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/overview**", (route) =>
+    route.fulfill({
+      json: {
+        ...overview,
+        daily: Array.from({ length: 14 }, (_, index) => ({
+          day: `2016-01-${String(index + 1).padStart(2, "0")}`,
+          trips: 1200 + index,
+          revenue: 2300.25 + index,
+        })),
+        hourly: [{ hour: 0, trips: 0, avg_fare: 0 }, ...overview.hourly],
+      },
+    }),
+  );
+  await page.goto("/");
+
+  const daily = page.locator(".daily-chart .chart-frame");
+  const showDay = async (index: number) => {
+    const plot = daily.locator(".chart-hit-area");
+    await plot.scrollIntoViewIfNeeded();
+    const bounds = await plot.boundingBox();
+    if (!bounds) throw new Error("Missing daily plot");
+    await page.mouse.move(
+      bounds.x + Math.max(2, (index / 13) * (bounds.width - 2)),
+      bounds.y + bounds.height / 2,
+    );
+  };
+  const dailyTooltip = daily.getByRole("tooltip");
+  await showDay(7);
+  await expect(dailyTooltip).toHaveText("Jan 8: 1,207");
+  await expect(daily.locator(".chart-guide")).toHaveAttribute(
+    "visibility",
+    "visible",
+  );
+  await showDay(13);
+  await expect(dailyTooltip).toHaveText("Jan 14: 1,213");
+  await expect(dailyTooltip).toBeInViewport({ ratio: 1 });
+
+  const revenueTab = page.getByRole("tab", { name: "Revenue", exact: true });
+  await revenueTab.click();
+  await expect(dailyTooltip).toBeHidden();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await showDay(7);
+  await expect(dailyTooltip).toHaveText("Jan 8: $2,307.25");
+  await revenueTab.hover();
+  await expect(dailyTooltip).toBeHidden();
+  const revenue = page.getByRole("slider", {
+    name: "Inspect Fare revenue by pickup date",
+  });
+  await revenue.focus();
+  await expect(dailyTooltip).toHaveText("Jan 1: $2,300.25");
+  await page.keyboard.press("ArrowRight");
+  await expect(revenue).toHaveAttribute("aria-valuetext", "Jan 2: $2,301.25");
+  await expect(dailyTooltip).toHaveText("Jan 2: $2,301.25");
+  await showDay(7);
+  await expect(dailyTooltip).toHaveText("Jan 8: $2,307.25");
+  await expect(revenue).toHaveAttribute("aria-valuetext", "Jan 8: $2,307.25");
+  await revenueTab.hover();
+  await page.keyboard.press("ArrowLeft");
+  await expect(dailyTooltip).toHaveText("Jan 7: $2,306.25");
+  await page.keyboard.press("Escape");
+  await expect(dailyTooltip).toBeHidden();
+
+  await revenueTab.focus();
+  const hourly = page.locator(".chart-frame").filter({
+    has: page.getByRole("img", { name: "Trips by pickup hour" }),
+  });
+  const hourlyPlot = hourly.locator(".chart-hit-area");
+  await hourlyPlot.hover({ position: { x: 4, y: 18 } });
+  const hourlyTooltip = hourly.getByRole("tooltip");
+  await expect(hourlyTooltip).toHaveText("12 am: 0");
+  await hourlyTooltip.hover();
+  await expect(hourlyTooltip).toHaveText("12 am: 0");
+  await page.keyboard.press("Escape");
+  await expect(hourlyTooltip).toBeHidden();
+  await hourlyPlot.hover({ position: { x: 4, y: 18 } });
+  await expect(hourlyTooltip).toHaveText("12 am: 0");
+  await page.getByRole("heading", { name: "Trips by pickup hour" }).hover();
+  await expect(hourlyTooltip).toBeHidden();
 });
 
 test("Overview cancels pending requests when filters change or the route closes", async ({

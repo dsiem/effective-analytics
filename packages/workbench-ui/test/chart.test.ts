@@ -28,7 +28,9 @@ for (const values of [[-10, 0, 20], [-10, -5], [0, 0], [0.05, 0.1], [3]]) {
         data: values.map((value) => ({ label: String(value), value })),
       }),
     );
-    const bars = elements(rendered).filter((element) => element.tag === "rect");
+    const bars = elements(rendered).filter(
+      (element) => element.attrs.class === "chart-bar",
+    );
     assert.equal(bars.length, values.length);
     for (const bar of bars) {
       const x = Number(bar.attrs?.x);
@@ -51,7 +53,7 @@ test("chart bars extend above and below the same zero baseline", () => {
     }),
   );
   const [negative, zero, positive] = elements(rendered).filter(
-    (element) => element.tag === "rect",
+    (element) => element.attrs.class === "chart-bar",
   );
   const baseline = Number(zero?.attrs?.y);
   assert.equal(Number(zero?.attrs?.height), 0);
@@ -73,8 +75,11 @@ test("chart points preserve currency precision and use the supplied tick formatt
       formatTick: (value) => `USD ${value}`,
     }),
   );
-  assert.equal(elements(rendered)[0]?.attrs["aria-label"], "Revenue");
   const nodes = elements(rendered);
+  assert.equal(
+    nodes.find((node) => node.tag === "svg")?.attrs["aria-label"],
+    "Revenue",
+  );
   assert.ok(
     nodes.some(
       (node) =>

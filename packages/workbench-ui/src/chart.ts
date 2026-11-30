@@ -3,29 +3,128 @@ import { Effect, Schema, Stream } from "effect";
 import { formatCompactNumber, formatInteger } from "./format.js";
 import type { H } from "./primitives.js";
 
-// The snapshot's SVG vocabulary omits <title>. Keep native hover text and the SVG namespace.
-function setSvgTitle(node: SVGElement, { label }: { readonly label: string }) {
-  let title = node.querySelector<SVGTitleElement>(":scope > title");
-  if (!title) {
-    title = node.ownerDocument.createElementNS(
-      "http://www.w3.org/2000/svg",
-      "title",
-    );
-    node.prepend(title);
-  }
-  title.textContent = label;
-}
-const SvgTitle = Mount.make(
-  "SvgTitle",
-  {
-    args: { label: Schema.String },
-    paint: setSvgTitle,
-  },
-  (node: SVGElement, _args, changes) =>
-    Stream.runForEach(changes, (args) =>
-      Effect.sync(() => setSvgTitle(node, args)),
-    ).pipe(Effect.as(Component.noop)),
+const plotLeft = 56;
+const plotTop = 35;
+const plotBottom = 215;
+
+const Reading = Schema.Struct({
+  x: Schema.Number,
+  label: Schema.String,
+  value: Schema.String,
+});
+const readingText = ({ label, value }: typeof Reading.Type) =>
+  `${label}: ${value}`;
+
+const ChartHover = Mount.make(
+  "ChartHover",
+  { args: { readings: Schema.Array(Reading) } },
+  (frame: HTMLDivElement, initial, changes) =>
+    Effect.gen(function* () {
+      const plot = frame.querySelector<SVGRectElement>(".chart-hit-area");
+      const guide = frame.querySelector<SVGLineElement>(".chart-guide");
+      const control = frame.querySelector("input");
+      const tooltip = frame.querySelector<HTMLDivElement>(".chart-tooltip");
+      if (!plot || !guide || !control || !tooltip) return Component.noop;
+
+      let readings = initial.readings;
+      let pointerIndex: number | undefined;
+      let activeIndex: number | undefined;
+      const controlIsFocused = () =>
+        frame.ownerDocument.activeElement === control;
+      const listeners = new AbortController();
+      const options = { signal: listeners.signal };
+
+      const show = (index: number | undefined) => {
+        activeIndex = index;
+        const reading = index === undefined ? undefined : readings[index];
+        tooltip.hidden = !reading;
+        guide.setAttribute("visibility", reading ? "visible" : "hidden");
+        if (!reading) return;
+
+        guide.setAttribute("x1", String(reading.x));
+        guide.setAttribute("x2", String(reading.x));
+        tooltip.toggleAttribute(
+          "data-align-left",
+          reading.x >= plotLeft + plot.width.baseVal.value / 2,
+        );
+        tooltip.textContent = readingText(reading);
+      };
+
+      const updateControl = () => {
+        const reading = readings[control.valueAsNumber];
+        if (reading)
+          control.setAttribute("aria-valuetext", readingText(reading));
+      };
+
+      const inspectWithKeyboard = () => {
+        updateControl();
+        show(control.valueAsNumber);
+      };
+      const leaveChart = () => {
+        pointerIndex = undefined;
+        if (!controlIsFocused()) show(undefined);
+      };
+
+      plot.addEventListener(
+        "pointermove",
+        (event) => {
+          if (event.pointerType === "touch") return;
+          const first = readings[0];
+          const last = readings.at(-1);
+          const bounds = plot.getBoundingClientRect();
+          if (!first || !last || bounds.width <= 0) return;
+          const x =
+            plotLeft +
+            ((event.clientX - bounds.left) / bounds.width) *
+              plot.width.baseVal.value;
+          const centerSpan = last.x - first.x;
+          const nearest =
+            centerSpan === 0
+              ? 0
+              : Math.round(
+                  ((x - first.x) / centerSpan) * (readings.length - 1),
+                );
+          pointerIndex = Math.max(0, Math.min(readings.length - 1, nearest));
+          if (controlIsFocused() && control.valueAsNumber !== pointerIndex) {
+            control.valueAsNumber = pointerIndex;
+            updateControl();
+          }
+          if (pointerIndex !== activeIndex) show(pointerIndex);
+        },
+        options,
+      );
+      frame.addEventListener("pointerleave", leaveChart, options);
+      frame.addEventListener("pointercancel", leaveChart, options);
+      control.addEventListener("focus", inspectWithKeyboard, options);
+      control.addEventListener("input", inspectWithKeyboard, options);
+      control.addEventListener("blur", () => show(pointerIndex), options);
+      frame.ownerDocument.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key !== "Escape" || activeIndex === undefined) return;
+          pointerIndex = undefined;
+          show(undefined);
+        },
+        options,
+      );
+
+      yield* Effect.addFinalizer(() => Effect.sync(() => listeners.abort()));
+      yield* Stream.runForEach(changes, ({ readings: next }) =>
+        Effect.sync(() => {
+          readings = next;
+          pointerIndex = undefined;
+          updateControl();
+          show(
+            controlIsFocused() && activeIndex !== undefined
+              ? control.valueAsNumber
+              : undefined,
+          );
+        }),
+      );
+      return Component.noop;
+    }).pipe(Effect.scoped),
 );
+
 export const chart = <Message>(
   h: H<Message>,
   {
@@ -62,26 +161,32 @@ export const chart = <Message>(
     { length: Math.round(range / step) + 1 },
     (_, index) => min + index * step,
   );
-  const plotWidth = width - 88;
+  const plotWidth = width - plotLeft - 32;
   const x = (i: number) =>
-    56 +
+    plotLeft +
     (kind === "bar" || data.length === 1
       ? ((i + 0.5) * plotWidth) / data.length
       : (i * plotWidth) / (data.length - 1));
-  const y = (value: number) => 215 - ((value - min) / range) * 180;
+  const y = (value: number) =>
+    plotBottom - ((value - min) / range) * (plotBottom - plotTop);
   const baseline = y(0);
   const barWidth = Math.max(1, plotWidth / Math.max(1, data.length) - 5);
-  const points = data.map((row, i) => `${x(i)},${y(row.value)}`).join(" ");
-  return h.svg
+  const readings = data.map((row, i) => ({
+    x: x(i),
+    y: y(row.value),
+    label: row.label,
+    value: formatValue(row.value),
+  }));
+  const points = readings.map(({ x, y }) => `${x},${y}`).join(" ");
+  const svg = h.svg
     .attr("viewBox", `0 0 ${width} 260`)
     .attr("role", "img")
     .attr("aria-label", title)
     .class("chart")
-    .onMount(SvgTitle({ label: title }))
     .children(
       ...ticks.flatMap((value) => [
         h.line
-          .attr("x1", "56")
+          .attr("x1", String(plotLeft))
           .attr("x2", String(width - 20))
           .attr("y1", String(y(value)))
           .attr("y2", String(y(value)))
@@ -95,7 +200,7 @@ export const chart = <Message>(
           .children(formatTick(value)),
       ]),
       h.line
-        .attr("x1", "56")
+        .attr("x1", String(plotLeft))
         .attr("x2", String(width - 20))
         .attr("y1", String(baseline))
         .attr("y2", String(baseline))
@@ -116,43 +221,75 @@ export const chart = <Message>(
               .attr("stroke-width", "2.5"),
           ]
         : []),
-      ...data.map((row, i) =>
+      ...readings.map((reading) =>
         kind === "bar"
           ? h.rect
-              .attr("x", String(x(i) - barWidth / 2))
-              .attr("y", String(Math.min(baseline, y(row.value))))
+              .attr("x", String(reading.x - barWidth / 2))
+              .attr("y", String(Math.min(baseline, reading.y)))
               .attr("width", String(barWidth))
-              .attr("height", String(Math.abs(baseline - y(row.value))))
+              .attr("height", String(Math.abs(baseline - reading.y)))
               .attr("rx", "3")
               .class("chart-bar")
               .attr("fill", "var(--chart-color, #4f46e5)")
-              .attr("aria-label", `${row.label}: ${formatValue(row.value)}`)
-              .onMount(
-                SvgTitle({ label: `${row.label}: ${formatValue(row.value)}` }),
-              )
+              .attr("aria-label", readingText(reading))
           : h.circle
-              .attr("cx", String(x(i)))
-              .attr("cy", String(y(row.value)))
+              .attr("cx", String(reading.x))
+              .attr("cy", String(reading.y))
               .attr("r", data.length > 8 ? "2.5" : "4")
               .class("chart-point")
               .attr("fill", "var(--chart-color, #4f46e5)")
-              .attr("aria-label", `${row.label}: ${formatValue(row.value)}`)
-              .onMount(
-                SvgTitle({ label: `${row.label}: ${formatValue(row.value)}` }),
-              ),
+              .attr("aria-label", readingText(reading)),
       ),
-      ...data.flatMap((row, index) =>
+      ...readings.flatMap((reading, index) =>
         index % Math.max(1, Math.ceil(data.length / 6)) === 0
           ? [
               h.svgText
-                .attr("x", String(x(index)))
+                .attr("x", String(reading.x))
                 .attr("y", "245")
                 .class("chart-tick")
                 .attr("font-size", "12")
                 .attr("text-anchor", "middle")
-                .children(row.label),
+                .children(reading.label),
             ]
           : [],
       ),
+      ...(readings.length
+        ? [
+            h.g
+              .key("chart-interaction")
+              .attr("aria-hidden", "true")
+              .children(
+                h.line
+                  .class("chart-guide")
+                  .attr("y1", String(plotTop))
+                  .attr("y2", String(plotBottom))
+                  .attr("visibility", "hidden"),
+                h.rect
+                  .class("chart-hit-area")
+                  .attr("x", String(plotLeft))
+                  .attr("y", String(plotTop))
+                  .attr("width", String(plotWidth))
+                  .attr("height", String(plotBottom - plotTop))
+                  .attr("fill", "transparent")
+                  .attr("pointer-events", "all"),
+              ),
+          ]
+        : []),
     );
+  const frame = h.div.class("chart-frame");
+  const first = readings[0];
+  if (!first) return frame.children(svg);
+
+  return frame.onMount(ChartHover({ readings })).children(
+    svg,
+    h.input
+      .class("chart-inspector")
+      .attr("type", "range")
+      .attr("min", "0")
+      .attr("max", String(readings.length - 1))
+      .attr("value", "0")
+      .attr("aria-label", `Inspect ${title}`)
+      .attr("aria-valuetext", readingText(first)),
+    h.div.class("chart-tooltip").attr("role", "tooltip").attr("hidden", ""),
+  );
 };
