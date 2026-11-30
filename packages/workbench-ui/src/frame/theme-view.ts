@@ -40,7 +40,7 @@ const Appearance = Html.component({
           checked: value === preference,
         })),
         side: collapsed ? "right" : "top",
-        align: collapsed ? "end" : "start",
+        align: "end",
         sideOffset: collapsed ? 20 : 8,
       },
       onEmit: {
@@ -59,26 +59,13 @@ const Appearance = Html.component({
           menu
             .trigger({
               element: h.button
-                .class("btn btn-ghost appearance-trigger")
+                .class("btn btn-ghost btn-icon appearance-trigger")
                 // Menu focuses its popup on press. WebKit would then focus the sidebar dialog.
                 .on("mousedown", () => undefined, { preventDefault: "always" })
                 .attr("aria-label", `Theme: ${preference}`)
                 .attr("title", `Appearance: ${preference}`),
             })
-            .children(
-              h.span
-                .class("appearance-content")
-                .children(
-                  icon(h, icons[preference]),
-                  h.span.class("sidebar-label").children("Appearance"),
-                  h.span
-                    .class("appearance-value sidebar-label")
-                    .children(preference),
-                  h.span
-                    .class("appearance-chevron sidebar-label")
-                    .children(icon(h, "chevron-down")),
-                ),
-            ),
+            .children(icon(h, icons[preference])),
           menu.positioner(h.div).children(
             menu.popup(h.div.class("action-menu")).children(
               menu.radioGroup(h.div).children(

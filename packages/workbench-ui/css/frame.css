@@ -1,39 +1,4 @@
 @layer components {
-  .appearance-trigger {
-    width: 100%;
-    min-height: 2.5rem;
-    padding: 0.625rem 0.75rem;
-  }
-  .appearance-content {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    width: 100%;
-  }
-  .appearance-value {
-    margin-left: auto;
-    color: var(--muted);
-    font-size: 0.6875rem;
-    font-weight: 400;
-  }
-  .appearance-chevron {
-    display: flex;
-    margin-left: -0.375rem;
-    transform: rotate(180deg);
-  }
-  .appearance-chevron .icon {
-    width: 0.75rem;
-    height: 0.75rem;
-  }
-  .collapsed .appearance-trigger {
-    display: flex;
-    width: 2.5rem;
-    padding: 0.625rem;
-    margin-inline: auto;
-  }
-  .collapsed .appearance-content {
-    justify-content: center;
-  }
   .workspace {
     --workspace-gutter: 0.75rem;
     --workspace-radius: 1rem;
@@ -203,15 +168,43 @@
     margin-top: auto;
     padding: 0.75rem;
   }
+  .sidebar-account {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin-top: 0.5rem;
+  }
+  .appearance-selector {
+    flex-shrink: 0;
+  }
+  .appearance-trigger {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .sidebar-profile {
+    flex: 1;
+    min-width: 0;
+  }
   .profile {
     display: flex;
     align-items: center;
     gap: 0.625rem;
     width: 100%;
-    margin-top: 0.5rem;
-    padding: 0.75rem;
-    border-top: 1px solid var(--workspace-edge);
+    padding-block: 0.75rem;
+    padding-inline-start: 0.25rem;
+    border-radius: 0.5rem;
     text-align: start;
+    cursor: pointer;
+  }
+  .profile:hover,
+  .profile[data-popup-open] {
+    background: var(--subtle);
+  }
+  .profile-details {
+    width: max-content;
+    max-width: min(16rem, calc(100vw - 2rem));
+    padding: 0.75rem;
+    overflow-wrap: anywhere;
   }
   .avatar {
     display: inline-flex;
@@ -240,6 +233,9 @@
   }
   .collapsed :is(.sidebar-group, .sidebar-bottom) {
     padding-inline: 0.375rem;
+  }
+  .collapsed .sidebar-account {
+    flex-direction: column;
   }
   .collapsed .profile {
     justify-content: center;
@@ -291,6 +287,10 @@
     .sidebar-dialog {
       --workspace-gutter: 0.375rem;
       --workspace-radius: 0.875rem;
+    }
+    .appearance-trigger {
+      width: 2.75rem;
+      height: 2.75rem;
     }
     .workspace-header .btn,
     .sidebar-close {

@@ -168,22 +168,37 @@ for (const storage of ["invalid", "blocked"] as const) {
   });
 }
 
-test("Appearance stays in the sidebar when expanded or collapsed", async ({
+test("Appearance is one compact icon beside the profile and in the collapsed sidebar", async ({
   page,
 }) => {
+  await page.route("**/api/me", (route) =>
+    route.fulfill({
+      json: { name: "Avery Morgan", email: "avery.morgan@example.com" },
+    }),
+  );
   await page.goto("/trips");
+  const sidebar = page.getByRole("navigation", { name: "Main navigation" });
   const theme = page.getByRole("button", {
     name: "Theme: System",
     exact: true,
   });
+  const profile = sidebar.getByRole("button", {
+    name: "Signed in as Avery Morgan",
+  });
+  await expect(theme).toHaveCount(1);
   await expect(
-    page.locator("header").getByRole("button", { name: /Theme:/ }),
-  ).toHaveCount(0);
-  await expect(
-    page
-      .getByRole("navigation", { name: "Main navigation" })
-      .getByRole("button", { name: "Theme: System", exact: true }),
-  ).toHaveText("AppearanceSystem");
+    sidebar.getByRole("button", { name: "Theme: System" }),
+  ).toHaveText("");
+  await expect(theme).toHaveAttribute("title", "Appearance: System");
+  await expect(profile).toBeVisible();
+  const profileBox = (await profile.boundingBox())!;
+  const themeBox = (await theme.boundingBox())!;
+  expect(themeBox.width).toBe(40);
+  expect(themeBox.x).toBeGreaterThanOrEqual(profileBox.x + profileBox.width);
+  expect(themeBox.y).toBeGreaterThanOrEqual(profileBox.y);
+  expect(themeBox.y + themeBox.height).toBeLessThanOrEqual(
+    profileBox.y + profileBox.height,
+  );
   await page
     .getByRole("button", { name: "Collapse sidebar", exact: true })
     .click();
@@ -191,11 +206,9 @@ test("Appearance stays in the sidebar when expanded or collapsed", async ({
   expect((await theme.boundingBox())?.width).toBe(40);
   await theme.click();
   await expect(page.getByRole("menu")).toBeFocused();
-  const sidebar = await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .boundingBox();
+  const sidebarBox = (await sidebar.boundingBox())!;
   const menu = await page.getByRole("menu").boundingBox();
-  expect(menu?.x).toBeGreaterThan((sidebar?.x ?? 0) + (sidebar?.width ?? 0));
+  expect(menu?.x).toBeGreaterThan(sidebarBox.x + sidebarBox.width);
   await page.keyboard.press("Escape");
   await expect(theme).toBeFocused();
 });
@@ -203,7 +216,7 @@ test("Appearance stays in the sidebar when expanded or collapsed", async ({
 test("mobile Appearance menu closes before the navigation drawer and survives resizing", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/trips");
   const opener = page.getByRole("button", {
     name: "Open navigation",
@@ -215,8 +228,14 @@ test("mobile Appearance menu closes before the navigation drawer and survives re
     name: "Theme: System",
     exact: true,
   });
+  await expect(theme).toHaveText("");
+  expect((await theme.boundingBox())?.width).toBe(44);
   await theme.click();
-  await expect(page.getByRole("menu")).toBeFocused();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeFocused();
+  const menuBox = (await menu.boundingBox())!;
+  expect(menuBox.x).toBeGreaterThanOrEqual(0);
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(320);
   await page.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
   const dark = page.getByRole("button", { name: "Theme: Dark", exact: true });
   await expect(dark).toBeFocused();

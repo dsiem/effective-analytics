@@ -5,6 +5,7 @@ import type { H } from "../primitives.js";
 import { icon, type IconName } from "./icons.js";
 import { button } from "./button.js";
 import { dialog } from "./dialog.js";
+import { Profile } from "./profile.js";
 import * as Layout from "./layout.js";
 import * as Theme from "./theme.js";
 import { themeSelector } from "./theme-view.js";
@@ -46,31 +47,15 @@ export type FrameOptions<M, R = never> = FrameNavigation & {
 
 function sidebar<M, R = never>(h: H<M>, options: FrameOptions<M, R>) {
   const { layout, brand, user, onLayout } = options;
-  const initials =
-    user?.name
-      .split(/\s+/)
-      .map((part) => part[0])
-      .slice(0, 2)
-      .join("")
-      .toUpperCase() ?? "";
   const tip = (
     id: string,
     text: string,
-    element:
-      | Html.Element<M, never, Html.EventsOf<"a">, HTMLAnchorElement, "a">
-      | Html.Element<
-          M,
-          never,
-          Html.EventsOf<"button">,
-          HTMLButtonElement,
-          "button"
-        >,
+    element: Html.Element<M, never, Html.EventsOf<"a">, HTMLAnchorElement, "a">,
   ) =>
     Tooltip(h, {
       key: id,
       props: {
         open: layout.tooltip === id,
-        describesTrigger: id === "profile",
         side: "right",
         sideOffset: 8,
       },
@@ -91,26 +76,6 @@ function sidebar<M, R = never>(h: H<M>, options: FrameOptions<M, R>) {
           ),
     });
   const collapsed = !layout.sidebar && !layout.mobile;
-  const profileLabel = user
-    ? user.name + (user.email ? " · " + user.email : "")
-    : "";
-  const profile =
-    user &&
-    h.button
-      .attr("type", "button")
-      .attr("aria-label", "Signed in as " + user.name)
-      .attr("title", collapsed ? undefined : profileLabel)
-      .class("profile")
-      .children(
-        h.span.class("avatar").children(initials),
-        h.div
-          .class("sidebar-label min-w-0")
-          .children(
-            h.p.class("text-sm font-medium truncate").children(user.name),
-            user.email &&
-              h.p.class("muted text-xs truncate").children(user.email),
-          ),
-      );
   return h.nav
     .id("main-navigation")
     .attr("aria-label", options.navigationLabel ?? "Main navigation")
@@ -158,10 +123,13 @@ function sidebar<M, R = never>(h: H<M>, options: FrameOptions<M, R>) {
       h.div
         .class("sidebar-bottom")
         .children(
-          themeSelector(h, options.theme, collapsed, options.onTheme),
           options.footer ?? [],
-          profile &&
-            (collapsed ? tip("profile", profileLabel, profile) : profile),
+          h.div
+            .class("sidebar-account")
+            .children(
+              user && Profile(h, { props: { ...user, collapsed } }),
+              themeSelector(h, options.theme, collapsed, options.onTheme),
+            ),
         ),
     );
 }
