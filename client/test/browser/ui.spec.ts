@@ -152,6 +152,43 @@ test("mobile trip records scroll through the desktop columns with the Comments h
   await expect(headers).toHaveText(desktopColumns);
 });
 
+for (const width of [390, 1440]) {
+  test(`trip records keep the breadcrumb in place at ${width}px wide`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    let finish = () => {};
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await page.route("**/api/trips**", async (route) => {
+      await pending;
+      return route.fulfill(tripPreviewResponse([trip]));
+    });
+    await page.route("**/api/trip-comment-counts**", (route) =>
+      route.fulfill({ json: { [trip.trip_id]: 0 } }),
+    );
+    await page.goto("/trips");
+
+    const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+    const breadcrumbX = () =>
+      breadcrumb.evaluate((element) => element.getBoundingClientRect().x);
+    await expect(
+      page.getByRole("status").filter({ hasText: "Loading…" }),
+    ).toBeVisible();
+    const loadingBreadcrumbX = await breadcrumbX();
+    finish();
+
+    await expect(
+      page.getByRole("table", { name: "Matching trips" }),
+    ).toBeVisible();
+    expect(await breadcrumbX()).toBeCloseTo(loadingBreadcrumbX, 0);
+
+    await page.setViewportSize({ width, height: 680 });
+    expect(await breadcrumbX()).toBeCloseTo(loadingBreadcrumbX, 0);
+  });
+}
+
 test("trip records use the remaining viewport height as the window grows", async ({
   page,
 }) => {

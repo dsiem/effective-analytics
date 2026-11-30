@@ -33,10 +33,10 @@
   }
   .workspace-header,
   .workspace-content {
-    margin-inline: auto;
     padding-inline: var(--workspace-content-padding);
   }
   .workspace-content {
+    margin-inline: auto;
     max-width: 100rem;
   }
   .workspace-header {
