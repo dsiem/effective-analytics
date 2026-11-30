@@ -99,6 +99,52 @@ test("GPS map selects areas by keyboard and pointer and switches endpoints witho
   ).toHaveCount(0);
 });
 
+test("outline mode keeps hexagon interiors interactive without replacing the map", async ({
+  page,
+}) => {
+  await page.goto("/trip-map");
+  const map = await ready(page);
+  const canvas = await map.locator("canvas").first().elementHandle();
+  const toggle = page.getByRole("button", { name: "Show density" });
+  const legend = page.getByText("Fewer", { exact: false });
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(legend).toBeVisible();
+  await toggle.focus();
+  const tooltip = page.getByRole("tooltip", { name: "Show hexagon outlines" });
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(
+    page.getByRole("tooltip", { name: "Show density colors" }),
+  ).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(legend).toHaveCount(0);
+  await ready(page);
+  await expect(map.getByRole("button", { name: "Zoom in" })).toBeEnabled();
+  await page.getByRole("button", { name: "Area 1, 60 pickups" }).click();
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await ready(page);
+  const bounds = await map.boundingBox();
+  if (!bounds) throw new Error("Missing GPS map");
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  await expect(async () => {
+    await page.mouse.move(x + 1, y);
+    await page.mouse.move(x, y);
+    await expect(page.locator(".gps-tooltip")).toContainText("60 pickups", {
+      timeout: 500,
+    });
+  }).toPass();
+  await page.mouse.click(x, y);
+  await expect(
+    page.getByRole("heading", { name: "Selected area" }),
+  ).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(legend).toBeVisible();
+  await ready(page);
+  expect(await canvas.evaluate((element) => element.isConnected)).toBe(true);
+});
+
 test("date and pickup ZIP filters refresh drop-offs while keeping the map and clearing the selection", async ({
   page,
 }) => {

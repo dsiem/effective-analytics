@@ -10,6 +10,7 @@ const MapData = Schema.Struct({
   query: Schema.String,
   filters: Filters,
   endpoint: GpsEndpoint,
+  showDensity: Schema.Boolean,
   revision: Schema.Int,
   key: Schema.String,
   waiting: Schema.Boolean,

@@ -166,14 +166,21 @@ export function mountGpsMap(
               data: resource?.rows ?? [],
               getPolygon: (cell) => cell.boundary.coordinates[0] ?? [],
               filled: true,
-              stroked: false,
+              stroked: !data.showDensity,
               pickable: true,
               opacity: 0.28,
               getFillColor: (cell) =>
-                colors.activity(Math.min(1, (cell.trips / maximum) ** 0.32)),
+                data.showDensity
+                  ? colors.activity(Math.min(1, (cell.trips / maximum) ** 0.32))
+                  : [0, 0, 0, 0],
+              getLineColor: colors.outline,
+              getLineWidth: 1,
+              lineWidthUnits: "pixels",
               autoHighlight: true,
               highlightColor: [190, 150, 70, 90],
-              updateTriggers: { getFillColor: [colors, maximum] },
+              updateTriggers: {
+                getFillColor: [colors, maximum, data.showDensity],
+              },
             }),
             new PolygonLayer({
               id: "gps-selection-halo",
