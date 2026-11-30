@@ -48,10 +48,10 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .nvmrc
-      - name: Release the app
-        run: |
-          databricks bundle deploy -t "$BUNDLE_TARGET"
-          databricks bundle run app -t "$BUNDLE_TARGET"
+      - name: Update bundle resources and sync source
+        run: databricks bundle deploy -t "$BUNDLE_TARGET"
+      - name: Deploy the app release
+        run: databricks bundle run app -t "$BUNDLE_TARGET"
       - name: Check hosted APIs
         timeout-minutes: 18
         run: |
