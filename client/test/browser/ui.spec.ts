@@ -398,22 +398,21 @@ for (const width of [360, 390, 768, 1024, 1440]) {
   });
 }
 
-test("sidebar shows the proxy user and keeps the profile available when collapsed", async ({
+test("sidebar reveals the full profile with the keyboard and from the collapsed rail", async ({
   page,
 }) => {
+  const name = "Avery Morgan with a long display name";
   const email = "avery.morgan.with.a.long.address@example.com";
   await page.setExtraHTTPHeaders({
-    "X-Forwarded-Preferred-Username": "Avery Morgan",
+    "X-Forwarded-Preferred-Username": name,
     "X-Forwarded-Email": email,
     "X-Forwarded-User": "viewer-1",
   });
   await page.goto("/genie");
-  const profile = page.getByLabel("Signed in as Avery Morgan", { exact: true });
-  await expect(
-    profile.getByText("Avery Morgan", { exact: true }),
-  ).toBeVisible();
+  const profile = page.getByRole("button", { name: `Signed in as ${name}` });
+  const details = page.getByRole("dialog", { name, exact: true });
+  await expect(profile.getByText(name, { exact: true })).toBeVisible();
   await expect(profile.getByText(email, { exact: true })).toBeVisible();
-  await expect(profile).toHaveAttribute("title", `Avery Morgan · ${email}`);
   await expect
     .poll(() =>
       page
@@ -427,12 +426,53 @@ test("sidebar shows the proxy user and keeps the profile available when collapse
   await expect(
     page.getByText("Databricks sample data", { exact: true }),
   ).toHaveCount(0);
+  await profile.focus();
+  await profile.press("Enter");
+  await expect(details.getByText(email, { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(details).toHaveCount(0);
+  await expect(profile).toBeFocused();
   await page
     .getByRole("button", { name: "Collapse sidebar", exact: true })
     .click();
   await expect(profile.getByText("AM", { exact: true })).toBeVisible();
   await profile.hover();
-  await expect(page.getByRole("tooltip")).toHaveText(`Avery Morgan · ${email}`);
+  await expect(details.getByText(email, { exact: true })).toBeVisible();
+});
+
+test.describe("profile in the mobile drawer", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 568 } });
+
+  test("a tap shows the full identity and wraps long text inside the viewport", async ({
+    page,
+  }) => {
+    const name = "Avery Morgan with a long display name";
+    const email = `${"a".repeat(60)}@example.com`;
+    await page.route("**/api/me", (route) =>
+      route.fulfill({ json: { name, email } }),
+    );
+    await page.goto("/genie");
+    await page.getByRole("button", { name: "Open navigation" }).tap();
+    const drawer = page.getByRole("dialog", { name: "Sidebar", exact: true });
+    const profile = drawer.getByRole("button", {
+      name: `Signed in as ${name}`,
+    });
+    await profile.tap();
+    const details = page.getByRole("dialog", { name, exact: true });
+    const address = details.getByText(email, { exact: true });
+    await expect(address).toBeVisible();
+    expect(
+      await address.evaluate(
+        ({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth,
+      ),
+    ).toBe(true);
+    const bounds = await details.boundingBox();
+    expect(bounds?.x).toBeGreaterThanOrEqual(0);
+    expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(320);
+    await page.keyboard.press("Escape");
+    await expect(details).toHaveCount(0);
+    await expect(profile).toBeVisible();
+  });
 });
 
 test("sidebar omits the optional profile when no user identity is available", async ({

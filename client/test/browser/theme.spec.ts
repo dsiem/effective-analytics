@@ -168,7 +168,7 @@ for (const storage of ["invalid", "blocked"] as const) {
   });
 }
 
-test("Appearance stays in the sidebar when expanded or collapsed", async ({
+test("Appearance stays in the header when the desktop sidebar collapses", async ({
   page,
 }) => {
   await page.goto("/trips");
@@ -176,71 +176,73 @@ test("Appearance stays in the sidebar when expanded or collapsed", async ({
     name: "Theme: System",
     exact: true,
   });
-  await expect(
-    page.locator("header").getByRole("button", { name: /Theme:/ }),
-  ).toHaveCount(0);
+  await expect(theme).toHaveCount(1);
   await expect(
     page
-      .getByRole("navigation", { name: "Main navigation" })
+      .locator("header")
       .getByRole("button", { name: "Theme: System", exact: true }),
-  ).toHaveText("AppearanceSystem");
+  ).toHaveText("");
+  await expect(theme).toHaveAttribute("title", "Appearance: System");
   await page
     .getByRole("button", { name: "Collapse sidebar", exact: true })
     .click();
   await expect(theme).toBeVisible();
-  expect((await theme.boundingBox())?.width).toBe(40);
   await theme.click();
-  await expect(page.getByRole("menu")).toBeFocused();
-  const sidebar = await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .boundingBox();
-  const menu = await page.getByRole("menu").boundingBox();
-  expect(menu?.x).toBeGreaterThan((sidebar?.x ?? 0) + (sidebar?.width ?? 0));
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeFocused();
+  const triggerBox = (await theme.boundingBox())!;
+  const menuBox = (await menu.boundingBox())!;
+  expect(menuBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
   await page.keyboard.press("Escape");
   await expect(theme).toBeFocused();
 });
 
-test("mobile Appearance menu closes before the navigation drawer and survives resizing", async ({
+test("mobile Appearance sits beside the drawer close button and dismisses first", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/trips");
-  const opener = page.getByRole("button", {
-    name: "Open navigation",
-    exact: true,
-  });
-  await opener.click();
   const drawer = page.getByRole("dialog", { name: "Sidebar", exact: true });
   const theme = page.getByRole("button", {
     name: "Theme: System",
     exact: true,
   });
+  await expect(drawer).toHaveCount(0);
+  await expect(theme).toHaveCount(0);
+  const opener = page.getByRole("button", {
+    name: "Open navigation",
+    exact: true,
+  });
+  await opener.click();
+  await expect(
+    drawer.getByRole("button", { name: "Theme: System" }),
+  ).toBeVisible();
+  const close = drawer.getByRole("button", { name: "Close navigation" });
+  const themeBox = (await theme.boundingBox())!;
+  const closeBox = (await close.boundingBox())!;
+  expect(themeBox.width).toBe(44);
+  expect(themeBox.x + themeBox.width).toBeLessThanOrEqual(closeBox.x);
+  expect(themeBox.y).toBe(closeBox.y);
   await theme.click();
-  await expect(page.getByRole("menu")).toBeFocused();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeFocused();
+  const menuBox = (await menu.boundingBox())!;
+  expect(menuBox.x).toBeGreaterThanOrEqual(0);
+  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(320);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(theme).toBeFocused();
+  await theme.click();
   await page.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
   const dark = page.getByRole("button", { name: "Theme: Dark", exact: true });
-  await expect(dark).toBeFocused();
-  await expect(drawer.getByRole("navigation")).toBeVisible();
-  await dark.click();
-  await expect(page.getByRole("menu")).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).not.toBeVisible();
-  await expect(drawer.getByRole("navigation")).toBeVisible();
   await expect(dark).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
   await expect(opener).toBeFocused();
-  await opener.click();
-  await expect(page.getByRole("menu")).not.toBeVisible();
-  await dark.click();
-  await expect(page.getByRole("menu")).toBeFocused();
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(dark).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("menu")).not.toBeVisible();
+  await expect(dark).toHaveCount(0);
   await opener.click();
   await expect(dark).toBeVisible();
-  await page
-    .getByRole("button", { name: "Close navigation", exact: true })
-    .click();
-  await expect(opener).toBeFocused();
 });
