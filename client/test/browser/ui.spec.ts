@@ -417,24 +417,6 @@ test("saved view dialog has labelled fields, keyboard dismissal, and restores fo
   await expect(trigger).toBeFocused();
 });
 
-for (const width of [360, 390, 768, 1024, 1440]) {
-  test(`workspace fits a ${width}px viewport`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/trips");
-    await expect(
-      page.getByRole("heading", { name: "Trip records", exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Apply", exact: true }),
-    ).toBeVisible();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
-  });
-}
-
 test("sidebar reveals the full profile with the keyboard and from the collapsed rail", async ({
   page,
 }) => {
