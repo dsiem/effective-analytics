@@ -1,9 +1,8 @@
-import type { Color } from "@deck.gl/core";
+const lowActivity =
+  "color-mix(in oklab, var(--chart-color) 20%, var(--surface))";
+const highActivity = "var(--chart-color)";
 
-export const activityColors = [20, 40, 60, 80, 100].map(
-  (amount) =>
-    `color-mix(in oklab, var(--chart-color) ${amount}%, var(--surface))`,
-);
+export const activityGradient = `linear-gradient(to right in srgb, ${lowActivity}, ${highActivity})`;
 
 // Resolve the legend's CSS colors, including color-mix and theme tokens, to
 // the numeric RGBA values that WebGL accepts.
@@ -15,7 +14,7 @@ export function mapColors(element: HTMLElement) {
   const probe = document.createElement("span");
   probe.hidden = true;
   element.append(probe);
-  const resolve = (color: string): Color => {
+  const resolve = (color: string): [number, number, number, number] => {
     probe.style.color = color;
     context.clearRect(0, 0, 1, 1);
     context.fillStyle = getComputedStyle(probe).color;
@@ -29,10 +28,21 @@ export function mapColors(element: HTMLElement) {
     return [r, g, b, a];
   };
   try {
+    const low = resolve(lowActivity);
+    const high = resolve(highActivity);
     return {
       surface: resolve("var(--surface)"),
-      subtle: resolve("var(--subtle)"),
-      activity: activityColors.map(resolve),
+      highActivity: high,
+      activity(level: number): ReturnType<typeof resolve> {
+        const mix = (start: number, end: number) =>
+          Math.round(start + (end - start) * level);
+        return [
+          mix(low[0], high[0]),
+          mix(low[1], high[1]),
+          mix(low[2], high[2]),
+          mix(low[3], high[3]),
+        ];
+      },
     };
   } finally {
     probe.remove();

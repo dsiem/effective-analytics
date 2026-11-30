@@ -3,7 +3,7 @@ import { GpsEndpoint } from "@dsiem/taxi-contracts/map-dataset";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { ask } from "../../domain/analysis";
-import { activityColors } from "../../lib/map-colors";
+import { activityGradient } from "../../lib/map-colors";
 import { card, error } from "../../ui/primitives";
 import { mapInsights } from "./insights-view";
 import { dataKey, endpointName, frameKey, type Model } from "./model";
@@ -104,9 +104,9 @@ function mapCard(h: H, model: Model, inputs: ViewInputs) {
             .class("flex items-center gap-1")
             .children(
               "Fewer",
-              ...activityColors.map((color) =>
-                h.span.class("h-2 w-5 rounded-sm").style({ background: color }),
-              ),
+              h.span
+                .class("h-2 w-28 rounded-sm")
+                .style({ background: activityGradient }),
               "More",
             ),
         ),

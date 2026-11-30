@@ -5,9 +5,6 @@ import type {
   TripMap,
 } from "@dsiem/taxi-contracts/map-dataset";
 
-export const activityBucket = (trips: number, maximum: number) =>
-  Math.min(4, Math.floor((trips / maximum) ** 0.32 * 5));
-
 export interface MapResource {
   readonly summary: MapSummary;
   readonly rows: ReadonlyArray<GpsCell>;
