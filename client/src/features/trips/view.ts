@@ -2,7 +2,7 @@ import { AsyncResult } from "effect/reactivity";
 import { recordGrid } from "@dsiem/workbench-ui/record-explorer";
 import { UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
-import { makeSelect, Menu, ScrollArea } from "@effect/ui-kit";
+import { makeSelect, Menu } from "@effect/ui-kit";
 import { Option, Schema } from "effect";
 import type { TripSummary } from "@dsiem/taxi-contracts/trips";
 import { money, formatInteger } from "../../lib/format";
@@ -10,6 +10,7 @@ import { icon } from "../../ui/icons";
 import { alert, badge, button, type Child, card } from "../../ui/primitives";
 import { type Model, previewRows, Sort } from "./model";
 import { Message as M } from "./messages";
+import { TrackTripColumns } from "./scroll";
 
 type H = Html.H<typeof M.Type>;
 
@@ -77,40 +78,34 @@ function tripCells(h: H, trip: TripSummary, counts: Model["commentCounts"]) {
 }
 
 function tripTable(h: H, model: Model, rows: readonly TripSummary[]) {
-  return ScrollArea(h, {
-    view: (area) =>
-      area.root(h.div.class("trip-scroll-area")).children(
-        recordGrid(h, rows, {
-          caption: "Matching trips",
-          headers: [
-            "Pickup time",
-            "Route · ZIP codes",
-            "Drop-off time",
-            "Distance",
-            "Duration",
-            "Fare",
-            "Comments",
-          ],
-          key: (trip) => `trip-${trip.trip_id}`,
-          cells: (trip) => tripCells(h, trip, model.commentCounts),
-          virtual: {
-            dataset: String(model.list.loadGeneration),
-            itemSize: 44,
-            onScroll: ({ first, last }) =>
-              M.TripsScrolled({
-                generation: model.list.loadGeneration,
-                visible: { first, last },
-              }),
-          },
-          loading: model.list.preview._tag === "Loading",
-          region: (div) =>
-            area.viewport(
-              div
-                .attr("role", "region")
-                .attr("aria-label", "Scrollable trip records"),
-            ),
+  return recordGrid(h, rows, {
+    caption: "Matching trips",
+    headers: [
+      "Pickup time",
+      "Route · ZIP codes",
+      "Drop-off time",
+      "Distance",
+      "Duration",
+      "Fare",
+      "Comments",
+    ],
+    key: (trip) => `trip-${trip.trip_id}`,
+    cells: (trip) => tripCells(h, trip, model.commentCounts),
+    virtual: {
+      dataset: String(model.list.loadGeneration),
+      itemSize: 44,
+      onScroll: ({ first, last }) =>
+        M.TripsScrolled({
+          generation: model.list.loadGeneration,
+          visible: { first, last },
         }),
-      ),
+    },
+    loading: model.list.preview._tag === "Loading",
+    region: (div) =>
+      div
+        .attr("role", "region")
+        .attr("aria-label", "Scrollable trip records")
+        .onMount(TrackTripColumns()),
   });
 }
 

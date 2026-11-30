@@ -2,9 +2,7 @@
   .trip-records .table-scroll {
     --trip-row-height: 2.75rem;
     max-height: 60dvh;
-    /* Override ScrollArea's inline styles to use native scrollbars. */
-    overflow: auto !important;
-    scrollbar-width: auto !important;
+    overflow: auto;
     overflow-anchor: none;
   }
   .trip-records .table-scroll::-webkit-scrollbar {
@@ -20,6 +18,11 @@
     border-radius: 9999px;
     background: var(--border-strong);
   }
+  @supports not selector(::-webkit-scrollbar) {
+    .trip-records .table-scroll {
+      scrollbar-color: var(--border-strong) var(--surface-soft);
+    }
+  }
   @media (min-height: 44rem) {
     .workspace-main:has(.trip-grid-wrap) {
       display: flex;
@@ -32,8 +35,7 @@
     }
     .workspace-content:has(.trip-grid-wrap),
     .trip-records,
-    .trip-grid-wrap,
-    .trip-scroll-area {
+    .trip-grid-wrap {
       display: flex;
       flex-direction: column;
       min-height: 0;
