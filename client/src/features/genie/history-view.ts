@@ -167,11 +167,34 @@ function suggestions(h: H, page: GenieContext["page"]) {
   );
 }
 
+export function turnProgress(turn: Turn) {
+  switch (turn.state) {
+    case "submitting":
+      return "Sending your question…";
+    case "waiting": {
+      if (turn.operation.mode !== "agent") return "Processing query…";
+      const phases = {
+        analyzing: "Analyzing your question…",
+        "running-sql": "Running SQL…",
+        "preparing-report": "Preparing the report…",
+      };
+      return turn.phase ? phases[turn.phase] : "Waiting for Agent response…";
+    }
+    case "stopping":
+      return "Stopping Agent response…";
+    case "retrieving":
+      return turn.operation.mode === "agent"
+        ? "Loading Agent report…"
+        : "Loading query results…";
+  }
+}
+
 function response(
   h: H,
   turn: Turn,
   clipboard: string,
   working: boolean,
+  showProgress: boolean,
 ): Child<Action>[] {
   switch (turn.state) {
     case "complete":
@@ -213,35 +236,17 @@ function response(
           className: " mt-3",
         }),
       ];
-    case "waiting": {
-      const progress = {
-        analyzing: "Analyzing your question…",
-        "running-sql": "Running SQL…",
-        "preparing-report": "Preparing the report…",
-      };
-      return [
-        h.p
-          .class("muted text-sm py-2")
-          .attr("role", "status")
-          .children(turn.phase ? progress[turn.phase] : "Processing query…"),
-      ];
-    }
     case "cancelled":
       return [
         h.p.class("muted text-sm py-2").children("Agent response stopped."),
       ];
+    case "waiting":
     case "stopping":
-      return [
-        h.p.class("muted text-sm py-2").children("Stopping Agent response…"),
-      ];
     case "retrieving":
-      if (turn.operation.mode === "agent")
-        return [
-          h.p.class("muted text-sm py-2").children("Loading Agent report…"),
-        ];
-      return [h.p.class("muted text-sm py-2").children("Processing query…")];
     case "submitting":
-      return [h.p.class("muted text-sm py-2").children("Processing query…")];
+      return showProgress
+        ? [h.p.class("muted text-sm py-2").children(turnProgress(turn))]
+        : [];
   }
 }
 
@@ -250,7 +255,10 @@ function conversationTurn(
   turn: Turn,
   model: Pick<Model, "clipboard" | "clearingConversation">,
   working: boolean,
+  activeId: string | undefined,
 ) {
+  const showProgress = turn.id !== activeId;
+  const reply = response(h, turn, model.clipboard, working, showProgress);
   return h.div.key(turn.id).children(
     h.div
       .class("question-bubble")
@@ -269,14 +277,18 @@ function conversationTurn(
             ]
           : []),
       ),
-    h.p
-      .class("text-xs font-semibold mb-2 flex items-center gap-2")
-      .children(icon(h, "sparkles"), "Genie"),
-    ...response(h, turn, model.clipboard, working),
-    ...(stoppableOperation(turn)
+    ...(reply.length
+      ? [
+          h.p
+            .class("text-xs font-semibold mb-2 flex items-center gap-2")
+            .children(icon(h, "sparkles"), "Genie"),
+          ...reply,
+        ]
+      : []),
+    ...(turn.id !== activeId && stoppableOperation(turn)
       ? [
           button(h, {
-            label: "Stop",
+            label: "Stop pending answer",
             onClick: M.StopTurn({ id: turn.id }),
             disabled: model.clearingConversation,
             variant: "ghost",
@@ -293,6 +305,7 @@ export function history(
   page: GenieContext["page"],
   enabled: boolean,
   working: boolean,
+  activeId: string | undefined,
 ) {
   return h.div.class("genie-messages").children(
     ...(model.persistenceError ? [alert(h, model.persistenceError)] : []),
@@ -301,7 +314,9 @@ export function history(
       .attr("aria-live", "polite")
       .class("space-y-6")
       .children(
-        model.turns.map((turn) => conversationTurn(h, turn, model, working)),
+        model.turns.map((turn) =>
+          conversationTurn(h, turn, model, working, activeId),
+        ),
       ),
   );
 }

@@ -295,7 +295,15 @@ test("a Records follow-up sends the applied filters after viewing a chart", asyn
   await helper
     .getByRole("button", { name: "Send question", exact: true })
     .click();
-  await expect(helper).toContainText("Processing query");
+  await expect(
+    helper.getByRole("status").filter({ hasText: "Processing query" }),
+  ).toBeVisible();
+  await expect(
+    helper.getByRole("button", { name: "Send question", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    helper.getByRole("button", { name: "Stop Agent response", exact: true }),
+  ).toHaveCount(0);
   await helper.getByRole("button", { name: "Close Genie" }).click();
   await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
   await expect(page).toHaveURL(/\/trips\?/);
