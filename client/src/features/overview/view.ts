@@ -199,18 +199,7 @@ function overviewData(
                     { header: "Pickup ZIP", cell: (zone) => zone.zip },
                     {
                       header: "Trips",
-                      cell: (zone) =>
-                        h.span.class("ranked-volume").children(
-                          h.span.children(formatInteger(zone.trips)),
-                          h.span
-                            .class("ranked-track")
-                            .attr("aria-hidden", "true")
-                            .children(
-                              h.span.style({
-                                width: `${(100 * zone.trips) / (leadingZones[0]?.trips || 1)}%`,
-                              }),
-                            ),
-                        ),
+                      cell: (zone) => formatInteger(zone.trips),
                     },
                     {
                       header: "Fare revenue",

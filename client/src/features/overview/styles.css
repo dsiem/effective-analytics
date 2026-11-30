@@ -62,27 +62,6 @@
     color: var(--foreground);
     font-weight: 600;
   }
-  .ranked-volume {
-    display: inline-grid;
-    align-items: center;
-    grid-template-columns: 3.25rem minmax(1.5rem, 3.5rem);
-    gap: 0.5rem;
-    width: 100%;
-    font-variant-numeric: tabular-nums;
-  }
-  .ranked-track {
-    display: block;
-    height: 0.3125rem;
-    width: 100%;
-    background: var(--subtle);
-    overflow: hidden;
-    border-radius: 0.1875rem;
-  }
-  .ranked-track > span {
-    display: block;
-    height: 100%;
-    background: var(--chart-color);
-  }
   .zip-ranking .table-scroll td:first-child {
     font-weight: 600;
   }
@@ -129,12 +108,6 @@
   @media (max-width: 767px) {
     .dashboard-grid {
       gap: 1rem;
-    }
-    .zip-ranking .ranked-volume {
-      display: block;
-    }
-    .zip-ranking .ranked-track {
-      display: none;
     }
     .zip-ranking .table-scroll :is(th, td) {
       padding-inline: 0.625rem;

@@ -6,7 +6,8 @@ import type { Trip } from "@dsiem/taxi-contracts/trips";
 
 // Deliberately offline review data: production continues to use the warehouse.
 const daily = Array.from({ length: 31 }, (_, index) => {
-  const trips = Math.round(2400 + Math.sin(index * 0.8) * 520 + index * 18);
+  const trips =
+    100 * Math.round(2400 + Math.sin(index * 0.8) * 520 + index * 18);
   return {
     day: `2016-01-${String(index + 1).padStart(2, "0")}`,
     trips,
@@ -25,11 +26,13 @@ const overview: Overview = {
   daily,
   hourly: Array.from({ length: 24 }, (_, hour) => ({
     hour,
-    trips: Math.round(
-      800 +
-        2400 * Math.exp(-((hour - 18) ** 2) / 28) +
-        1300 * Math.exp(-((hour - 9) ** 2) / 12),
-    ),
+    trips:
+      100 *
+      Math.round(
+        800 +
+          2400 * Math.exp(-((hour - 18) ** 2) / 28) +
+          1300 * Math.exp(-((hour - 9) ** 2) / 12),
+      ),
     avg_fare: 13.42,
   })),
   zones: [
@@ -43,12 +46,10 @@ const overview: Overview = {
     "10023",
     "10011",
     "11430",
-  ].map((zip, index) => ({
-    zip,
-    trips: 12400 - index * 1100,
-    revenue: (12400 - index * 1100) * 13.42,
-    avg_fare: 13.42,
-  })),
+  ].map((zip, index) => {
+    const trips = 1_421_858 - index * 110_000;
+    return { zip, trips, revenue: trips * 13.42, avg_fare: 13.42 };
+  }),
   queriedAt: "2026-11-14T10:00:00Z",
 };
 const trips: Trip[] = Array.from({ length: 8 }, (_, index) => ({
@@ -194,8 +195,12 @@ for (const colorScheme of ["light", "dark"] as const) {
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`/${query}`);
+      const ranking = page.getByRole("table", {
+        name: "Top pickup ZIP codes",
+        exact: true,
+      });
       await expect(
-        page.getByRole("table", { name: "Top pickup ZIP codes", exact: true }),
+        ranking.getByRole("cell", { name: "1,421,858", exact: true }),
       ).toBeVisible();
       await primaryIsDistinct(page);
       await fitsViewport(page);
