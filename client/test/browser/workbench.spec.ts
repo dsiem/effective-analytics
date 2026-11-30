@@ -148,6 +148,15 @@ test("Records browses all 10,000 returned rows without growing the table DOM", a
   const scroller = page.getByRole("region", {
     name: "Scrollable trip records",
   });
+  await scroller.hover();
+  let expectedOffset = 0;
+  for (const delta of [320, 320, 320, -320, -320, -320]) {
+    expectedOffset += delta;
+    await page.mouse.wheel(0, delta);
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollTop))
+      .toBe(expectedOffset);
+  }
   await scroller.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
