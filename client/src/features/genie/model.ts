@@ -97,11 +97,17 @@ export const Model = Schema.Struct({
 
 export type Model = typeof Model.Type;
 
-export const busy = (model: Model) =>
-  model.clearingConversation ||
-  model.turns.some((turn) =>
-    ["submitting", "waiting", "stopping", "retrieving"].includes(turn.state),
+export const activeTurn = (model: Model) =>
+  model.turns.findLast(
+    (turn) =>
+      turn.state === "submitting" ||
+      turn.state === "waiting" ||
+      turn.state === "stopping" ||
+      turn.state === "retrieving",
   );
+
+export const busy = (model: Model) =>
+  model.clearingConversation || activeTurn(model) !== undefined;
 
 export const stoppableOperation = (turn: Turn) =>
   (turn.state === "waiting" ||

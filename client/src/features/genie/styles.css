@@ -136,10 +136,29 @@
   .genie-composer textarea:disabled {
     color: var(--muted);
   }
-  .genie-composer .btn {
+  .genie-composer .btn-icon {
     min-height: 1.875rem;
     width: 1.875rem;
     padding: 0;
+  }
+  .genie-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.625rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+  .genie-progress .spinner {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .genie-stop-mark {
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 0.125rem;
+    background: currentColor;
   }
   .genie-mode {
     display: inline-flex;
@@ -248,6 +267,10 @@
   @media (pointer: coarse) {
     .genie-composer textarea {
       font-size: 1rem;
+    }
+    .genie-composer .btn {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
     }
   }
   @media (pointer: coarse) and (max-width: 767px) {

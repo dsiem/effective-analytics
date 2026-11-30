@@ -7,8 +7,8 @@ import { dialog } from "../../ui/dialog";
 import { icon } from "../../ui/icons";
 import { alert, button, type Child } from "../../ui/primitives";
 import { PanelReturnFocus } from "./focus";
-import { history } from "./history-view";
-import { busy, type Model } from "./model";
+import { history, turnProgress } from "./history-view";
+import { activeTurn, type Model, stoppableOperation } from "./model";
 import type { Html } from "@effect/ui/html";
 import type { Action } from "./messages";
 type H = Html.H<Action>;
@@ -115,12 +115,30 @@ function composer(
   h: H,
   model: Model,
   enabled: boolean,
-  working: boolean,
+  turn: ReturnType<typeof activeTurn>,
   modal: boolean,
   floating: boolean,
 ) {
   const draft = model.genieDraft;
+  const stop = turn && stoppableOperation(turn) && M.StopTurn({ id: turn.id });
+  const stopping = turn?.state === "stopping";
+  const showStop = Boolean(stop) || stopping;
+  const actionLabel = showStop ? "Stop Agent response" : "Send question";
+  const progress = model.clearingConversation
+    ? "Clearing conversation…"
+    : turn && turnProgress(turn);
   return h.div.class("genie-composer").children(
+    h.div
+      .attr("role", "status")
+      .children(
+        progress &&
+          h.p
+            .class("genie-progress")
+            .children(
+              h.span.class("spinner").attr("aria-hidden", "true"),
+              progress,
+            ),
+      ),
     h.form
       .on("submit", M.SubmittedQuestion(), { preventDefault: true })
       .children(
@@ -164,22 +182,34 @@ function composer(
                 ),
               ),
             ),
-          working
-            ? h.span
-                .class("muted text-[11px]")
-                .children(
-                  model.clearingConversation
-                    ? "Clearing conversation…"
-                    : "Working on your question…",
-                )
-            : null,
-          button(h, {
-            type: "submit",
-            variant: "primary",
-            size: "icon",
-            disabled: !enabled || working || !draft.trim(),
-            label: icon(h, "arrow-up"),
-          }).attr("aria-label", "Send question"),
+          button(
+            h,
+            showStop
+              ? {
+                  type: "button",
+                  variant: "primary",
+                  size: "icon",
+                  disabled: model.clearingConversation,
+                  busy: stopping,
+                  ...(stop ? { onClick: stop } : {}),
+                  label: h.span
+                    .class("genie-stop-mark")
+                    .attr("aria-hidden", "true"),
+                }
+              : {
+                  type: "submit",
+                  variant: "primary",
+                  size: "icon",
+                  disabled:
+                    !enabled ||
+                    !!turn ||
+                    model.clearingConversation ||
+                    !draft.trim(),
+                  label: icon(h, "arrow-up"),
+                },
+          )
+            .attr("aria-label", actionLabel)
+            .attr("title", showStop ? actionLabel : undefined),
         ),
       ),
     h.p
@@ -196,13 +226,14 @@ function assistantView(
 ) {
   const context = Option.getOrElse(model.genieSelection, () => pageContext);
   const enabled = filters !== null;
-  const working = busy(model);
+  const active = activeTurn(model);
+  const working = model.clearingConversation || active !== undefined;
   const modal = floating && mobile;
   const content = (heading = h.h2.id("genie-title")): Child<Action>[] => [
     header(h, model, { floating, title: heading.children("Genie"), working }),
     scope(h, model, { context, filters }),
-    history(h, model, context.page, enabled, working),
-    composer(h, model, enabled, working, modal, floating),
+    history(h, model, context.page, enabled, working, active?.id),
+    composer(h, model, enabled, active, modal, floating),
   ];
   if (!floating) return h.div.class("genie-full").children(content());
   const classes = `genie-panel ${model.genieExpanded ? "expanded" : ""}`;
