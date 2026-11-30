@@ -259,26 +259,16 @@ test("selected GPS area reaches Genie with the correct endpoint and coverage", a
 for (const width of [390, 1440])
   test(`Map fits ${width}px in light and dark themes`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
+    await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/trip-map");
     await ready(page);
+    const html = page.locator("html");
+    await expect(html).not.toHaveClass(/dark/);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
-    if (width < 768)
-      await page
-        .getByRole("button", { name: "Open navigation", exact: true })
-        .click();
-    await page
-      .getByRole("button", { name: "Theme: System", exact: true })
-      .click();
-    await page
-      .getByRole("menuitemradio", { name: "Dark", exact: true })
-      .click();
-    await expect(page.locator("html")).toHaveClass(/dark/);
-    if (width < 768)
-      await page
-        .getByRole("button", { name: "Close navigation", exact: true })
-        .click();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(html).toHaveClass(/dark/);
     await ready(page);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
