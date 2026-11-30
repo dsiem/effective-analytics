@@ -455,21 +455,35 @@ test("virtual rows keep their place at large text sizes and preserve keyboard ac
   });
   await expect(scroller.getByRole("table")).toBeVisible();
 
-  const firstVisibleRow = () =>
-    scroller.evaluate((element) => {
-      const header = element.querySelector("th")?.getBoundingClientRect();
-      const bottom = element.getBoundingClientRect().bottom;
-      const rows = Array.from(element.querySelectorAll("tr[aria-rowindex]"));
-      const first = rows.find((row) => {
-        const bounds = row.getBoundingClientRect();
-        return header && bounds.bottom > header.bottom && bounds.top < bottom;
-      });
-      if (!first) throw new Error("No trip row is visible");
-      return {
-        index: Number(first.getAttribute("aria-rowindex")),
-        scrollTop: element.scrollTop,
-      };
-    });
+  const firstVisibleRow = async (minimumScrollTop: number) => {
+    let sample = { index: 0, scrollTop: 0 };
+    await expect
+      .poll(
+        async () => {
+          sample = await scroller.evaluate((element) => {
+            const header = element.querySelector("th")?.getBoundingClientRect();
+            const bottom = element.getBoundingClientRect().bottom;
+            const rows = Array.from(
+              element.querySelectorAll("tr[aria-rowindex]"),
+            );
+            const first = rows.find((row) => {
+              const bounds = row.getBoundingClientRect();
+              return (
+                header && bounds.bottom > header.bottom && bounds.top < bottom
+              );
+            });
+            return {
+              index: Number(first?.getAttribute("aria-rowindex") ?? 0),
+              scrollTop: element.scrollTop,
+            };
+          });
+          return sample.scrollTop >= minimumScrollTop ? sample.index : 0;
+        },
+        { message: "A trip row should be visible at the new scroll position" },
+      )
+      .toBeGreaterThan(0);
+    return sample;
+  };
 
   const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
   await scroller.focus();
@@ -503,11 +517,9 @@ test("virtual rows keep their place at large text sizes and preserve keyboard ac
   await scroller.hover();
   const start = await scrollTop();
   await page.mouse.wheel(0, 480);
-  await expect.poll(scrollTop).toBeGreaterThan(start + 400);
-  const before = await firstVisibleRow();
+  const before = await firstVisibleRow(start + 400);
   await page.mouse.wheel(0, 1);
-  await expect.poll(scrollTop).toBe(before.scrollTop + 1);
-  const after = await firstVisibleRow();
+  const after = await firstVisibleRow(before.scrollTop + 1);
   expect(after.scrollTop).toBe(before.scrollTop + 1);
   expect(Math.abs(after.index - before.index)).toBeLessThanOrEqual(1);
 });
