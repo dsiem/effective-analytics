@@ -1,11 +1,13 @@
-const lowActivity =
-  "color-mix(in oklab, var(--chart-color) 20%, var(--surface))";
-const highActivity = "var(--chart-color)";
+const activityStops = [
+  "light-dark(#c8e7f8, #29417b)",
+  "light-dark(#438fa8, #429cae)",
+  "light-dark(#bb581c, #f4a345)",
+];
+const highActivity = "light-dark(#741630, #fff1a8)";
 
-export const activityGradient = `linear-gradient(to right in srgb, ${lowActivity}, ${highActivity})`;
+export const activityGradient = `linear-gradient(to right in srgb, ${[...activityStops, highActivity].join(", ")})`;
 
-// Resolve the legend's CSS colors, including color-mix and theme tokens, to
-// the numeric RGBA values that WebGL accepts.
+// Resolve the legend's theme colors to the numeric RGBA values WebGL accepts.
 export function mapColors(element: HTMLElement) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
@@ -28,19 +30,24 @@ export function mapColors(element: HTMLElement) {
     return [r, g, b, a];
   };
   try {
-    const low = resolve(lowActivity);
+    const stops = activityStops.map(resolve);
     const high = resolve(highActivity);
     return {
       surface: resolve("var(--surface)"),
       highActivity: high,
       activity(level: number): ReturnType<typeof resolve> {
+        const position = level * stops.length;
+        const index = Math.floor(position);
+        const weight = position - index;
+        const from = stops[index] ?? high;
+        const to = stops[index + 1] ?? high;
         const mix = (start: number, end: number) =>
-          Math.round(start + (end - start) * level);
+          Math.round(start + (end - start) * weight);
         return [
-          mix(low[0], high[0]),
-          mix(low[1], high[1]),
-          mix(low[2], high[2]),
-          mix(low[3], high[3]),
+          mix(from[0], to[0]),
+          mix(from[1], to[1]),
+          mix(from[2], to[2]),
+          mix(from[3], to[3]),
         ];
       },
     };
