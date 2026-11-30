@@ -65,6 +65,7 @@ export function mountGpsMap(
                 source: "streets",
                 paint: {
                   "raster-saturation": -1,
+                  "raster-contrast": 0.28,
                   "raster-brightness-max-transition": {
                     duration: 0,
                     delay: 0,
@@ -167,7 +168,7 @@ export function mountGpsMap(
               filled: true,
               stroked: false,
               pickable: true,
-              opacity: 0.35,
+              opacity: 0.28,
               getFillColor: (cell) =>
                 colors.activity(Math.min(1, (cell.trips / maximum) ** 0.32)),
               autoHighlight: true,
