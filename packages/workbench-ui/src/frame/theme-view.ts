@@ -16,7 +16,6 @@ const Appearance = Html.component({
   name: "Appearance",
   restore: false,
   props: Schema.Struct({
-    collapsed: Schema.Boolean,
     preference: Theme.ThemePreference,
   }),
   model: Schema.Boolean,
@@ -30,7 +29,7 @@ const Appearance = Html.component({
     Picked: ($, event) => $.set(false).emit(event),
   },
   view: (h, open) => {
-    const { preference, collapsed } = h.props;
+    const { preference } = h.props;
     return Menu(h, {
       props: {
         open,
@@ -39,9 +38,9 @@ const Appearance = Html.component({
           label: value,
           checked: value === preference,
         })),
-        side: collapsed ? "right" : "top",
-        align: collapsed ? "end" : "start",
-        sideOffset: collapsed ? 20 : 8,
+        side: "bottom",
+        align: "end",
+        sideOffset: 8,
       },
       onEmit: {
         RequestedOpen: () => Message.Opened(),
@@ -59,26 +58,13 @@ const Appearance = Html.component({
           menu
             .trigger({
               element: h.button
-                .class("btn btn-ghost appearance-trigger")
-                // Menu focuses its popup on press. WebKit would then focus the sidebar dialog.
+                .class("btn btn-ghost btn-icon appearance-trigger")
+                // WebKit's default mousedown focus overrides the menu's focus.
                 .on("mousedown", () => undefined, { preventDefault: "always" })
                 .attr("aria-label", `Theme: ${preference}`)
                 .attr("title", `Appearance: ${preference}`),
             })
-            .children(
-              h.span
-                .class("appearance-content")
-                .children(
-                  icon(h, icons[preference]),
-                  h.span.class("sidebar-label").children("Appearance"),
-                  h.span
-                    .class("appearance-value sidebar-label")
-                    .children(preference),
-                  h.span
-                    .class("appearance-chevron sidebar-label")
-                    .children(icon(h, "chevron-down")),
-                ),
-            ),
+            .children(icon(h, icons[preference])),
           menu.positioner(h.div).children(
             menu.popup(h.div.class("action-menu")).children(
               menu.radioGroup(h.div).children(
@@ -112,11 +98,10 @@ const Appearance = Html.component({
 export const themeSelector = <M>(
   h: H<M>,
   theme: Theme.Model,
-  collapsed: boolean,
   onMessage: (message: Theme.Message) => M,
 ) =>
   Appearance(h, {
-    props: { preference: theme.preference, collapsed },
+    props: { preference: theme.preference },
     onEmit: ({ preference }) =>
       onMessage(Theme.Message.SelectedPreference({ preference })),
   });

@@ -5,6 +5,7 @@ import type { H } from "../primitives.js";
 import { icon, type IconName } from "./icons.js";
 import { button } from "./button.js";
 import { dialog } from "./dialog.js";
+import { Profile } from "./profile.js";
 import * as Layout from "./layout.js";
 import * as Theme from "./theme.js";
 import { themeSelector } from "./theme-view.js";
@@ -46,31 +47,15 @@ export type FrameOptions<M, R = never> = FrameNavigation & {
 
 function sidebar<M, R = never>(h: H<M>, options: FrameOptions<M, R>) {
   const { layout, brand, user, onLayout } = options;
-  const initials =
-    user?.name
-      .split(/\s+/)
-      .map((part) => part[0])
-      .slice(0, 2)
-      .join("")
-      .toUpperCase() ?? "";
   const tip = (
     id: string,
     text: string,
-    element:
-      | Html.Element<M, never, Html.EventsOf<"a">, HTMLAnchorElement, "a">
-      | Html.Element<
-          M,
-          never,
-          Html.EventsOf<"button">,
-          HTMLButtonElement,
-          "button"
-        >,
+    element: Html.Element<M, never, Html.EventsOf<"a">, HTMLAnchorElement, "a">,
   ) =>
     Tooltip(h, {
       key: id,
       props: {
         open: layout.tooltip === id,
-        describesTrigger: id === "profile",
         side: "right",
         sideOffset: 8,
       },
@@ -91,53 +76,37 @@ function sidebar<M, R = never>(h: H<M>, options: FrameOptions<M, R>) {
           ),
     });
   const collapsed = !layout.sidebar && !layout.mobile;
-  const profileLabel = user
-    ? user.name + (user.email ? " · " + user.email : "")
-    : "";
-  const profile =
-    user &&
-    h.button
-      .attr("type", "button")
-      .attr("aria-label", "Signed in as " + user.name)
-      .attr("title", collapsed ? undefined : profileLabel)
-      .class("profile")
-      .children(
-        h.span.class("avatar").children(initials),
-        h.div
-          .class("sidebar-label min-w-0")
-          .children(
-            h.p.class("text-sm font-medium truncate").children(user.name),
-            user.email &&
-              h.p.class("muted text-xs truncate").children(user.email),
-          ),
-      );
+  const brandLink = h.a
+    .attr("href", brand.href)
+    .class("sidebar-brand")
+    .attr("autofocus", layout.mobile ? "" : undefined)
+    .attr("aria-label", brand.ariaLabel ?? brand.name)
+    .children(
+      h.span.class("icon-tile").children(icon(h, brand.icon)),
+      h.div
+        .class("sidebar-label")
+        .children(
+          h.p.class("font-semibold text-sm").children(brand.name),
+          h.p.class("muted text-xs").children(brand.description),
+        ),
+    );
   return h.nav
     .id("main-navigation")
     .attr("aria-label", options.navigationLabel ?? "Main navigation")
     .class("sidebar", collapsed && "collapsed")
     .children(
-      h.a
-        .attr("href", brand.href)
-        .class("sidebar-brand")
-        .attr("autofocus", layout.mobile ? "" : undefined)
-        .attr("aria-label", brand.ariaLabel ?? brand.name)
-        .children(
-          h.span.class("icon-tile").children(icon(h, brand.icon)),
-          h.div
-            .class("sidebar-label")
-            .children(
-              h.p.class("font-semibold text-sm").children(brand.name),
-              h.p.class("muted text-xs").children(brand.description),
-            ),
-        ),
-      layout.mobile &&
-        button(h, {
-          label: icon(h, "x"),
-          onClick: onLayout(Layout.Message.CloseNavigation()),
-          className: "sidebar-close",
-          size: "icon",
-          variant: "ghost",
-        }).attr("aria-label", "Close navigation"),
+      layout.mobile
+        ? h.div.class("sidebar-top").children(
+            brandLink,
+            themeSelector(h, options.theme, options.onTheme),
+            button(h, {
+              label: icon(h, "x"),
+              onClick: onLayout(Layout.Message.CloseNavigation()),
+              size: "icon",
+              variant: "ghost",
+            }).attr("aria-label", "Close navigation"),
+          )
+        : brandLink,
       h.div.class("sidebar-group").children(
         h.p.class("sidebar-section-label sidebar-label").children("Workspace"),
         options.links.map((item) => {
@@ -158,10 +127,8 @@ function sidebar<M, R = never>(h: H<M>, options: FrameOptions<M, R>) {
       h.div
         .class("sidebar-bottom")
         .children(
-          themeSelector(h, options.theme, collapsed, options.onTheme),
           options.footer ?? [],
-          profile &&
-            (collapsed ? tip("profile", profileLabel, profile) : profile),
+          user && Profile(h, { props: { ...user, collapsed } }),
         ),
     );
 }
@@ -221,6 +188,7 @@ export function workspaceFrame<M, R = never>(
             ),
           ),
         options.headerActions ?? [],
+        !layout.mobile && themeSelector(h, options.theme, options.onTheme),
       ),
       content
         .class("workspace-content")

@@ -1,39 +1,4 @@
 @layer components {
-  .appearance-trigger {
-    width: 100%;
-    min-height: 2.5rem;
-    padding: 0.625rem 0.75rem;
-  }
-  .appearance-content {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    width: 100%;
-  }
-  .appearance-value {
-    margin-left: auto;
-    color: var(--muted);
-    font-size: 0.6875rem;
-    font-weight: 400;
-  }
-  .appearance-chevron {
-    display: flex;
-    margin-left: -0.375rem;
-    transform: rotate(180deg);
-  }
-  .appearance-chevron .icon {
-    width: 0.75rem;
-    height: 0.75rem;
-  }
-  .collapsed .appearance-trigger {
-    display: flex;
-    width: 2.5rem;
-    padding: 0.625rem;
-    margin-inline: auto;
-  }
-  .collapsed .appearance-content {
-    justify-content: center;
-  }
   .workspace {
     --workspace-gutter: 0.75rem;
     --workspace-radius: 1rem;
@@ -103,13 +68,19 @@
     height: 0.75rem;
   }
   .workspace-path [aria-current] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-weight: 600;
   }
   .workspace-path + * {
     margin-inline-start: auto;
   }
-  .workspace-header .btn:not(.workspace-navigation) .icon {
+  .workspace-header .btn:not(.workspace-navigation, .appearance-trigger) .icon {
     color: var(--color-brand-600);
+  }
+  .appearance-selector {
+    flex-shrink: 0;
   }
   .workspace-content {
     padding-block: var(--workspace-content-top) var(--workspace-content-padding);
@@ -208,10 +179,21 @@
     align-items: center;
     gap: 0.625rem;
     width: 100%;
-    margin-top: 0.5rem;
-    padding: 0.75rem;
-    border-top: 1px solid var(--workspace-edge);
+    padding-block: 0.75rem;
+    padding-inline: 0.5rem;
+    border-radius: 0.5rem;
     text-align: start;
+    cursor: pointer;
+  }
+  .profile:hover .avatar,
+  .profile[data-popup-open] .avatar {
+    border-color: var(--border-hover);
+  }
+  .profile-details {
+    width: max-content;
+    max-width: min(24rem, calc(100vw - 2rem));
+    padding: 0.75rem;
+    overflow-wrap: anywhere;
   }
   .avatar {
     display: inline-flex;
@@ -262,10 +244,17 @@
     height: auto;
     padding: 0.375rem;
   }
-  .sidebar-close {
-    position: absolute;
-    top: 0.875rem;
-    right: 0.75rem;
+  .sidebar-top {
+    display: flex;
+    align-items: center;
+    padding-inline-end: 0.375rem;
+  }
+  .sidebar-top .sidebar-brand {
+    flex: 1;
+    min-width: 0;
+    padding-inline-end: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   @media (max-width: 1023px) {
     .workspace {
@@ -293,11 +282,11 @@
       --workspace-radius: 0.875rem;
     }
     .workspace-header .btn,
-    .sidebar-close {
+    .sidebar-top .btn {
       min-height: 2.75rem;
     }
     .workspace-navigation,
-    .sidebar-close {
+    .sidebar-top .btn-icon {
       width: 2.75rem;
     }
     .workspace-content {
