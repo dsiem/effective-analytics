@@ -315,8 +315,8 @@ for (const colorScheme of ["light", "dark"] as const) {
         .fill("January fare review");
       await capture(page, info, "save-view", false);
       await page.goto(`/trip-map${query}`);
-      const map = page.locator(".map-panel");
-      await expect(map).toHaveAttribute("data-gps-ready", "true");
+      const map = page.locator('.map-panel[data-gps-ready="true"]');
+      await map.waitFor();
       // The map mount must keep the panel's responsive height.
       expect((await map.boundingBox())?.height).toBeGreaterThanOrEqual(350);
       await expect(
