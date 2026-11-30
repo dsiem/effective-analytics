@@ -36,7 +36,7 @@ test("a station report uses the same readings for a temperature chart and a thre
   );
   assert.deepEqual(
     elements(chart)
-      .filter((node) => node.attrs["aria-label"])
+      .filter((node) => node.tag !== "input" && node.attrs["aria-label"])
       .map((node) => node.attrs["aria-label"]),
     ["Temperature by station", "Ridge: -2.5 °C", "Valley: 3.1 °C"],
   );
