@@ -130,6 +130,36 @@
   .gps-tooltip {
     z-index: 4;
   }
+  .gps-layer-control {
+    position: absolute;
+    top: 78px;
+    left: 10px;
+    z-index: 1;
+  }
+  .gps-layer-button {
+    display: grid;
+    width: 31px;
+    min-height: 31px;
+    padding: 0;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .gps-layer-tooltip {
+    position: absolute;
+    top: 50%;
+    left: 100%;
+    transform: translateY(-50%);
+    z-index: 5;
+    visibility: hidden;
+    white-space: nowrap;
+  }
+  .gps-layer-control:hover .gps-layer-tooltip,
+  .gps-layer-control:has(:focus-visible) .gps-layer-tooltip {
+    visibility: visible;
+  }
   @media (min-width: 1280px) {
     .gps-layout {
       grid-template-columns: minmax(0, 1fr) 19rem;

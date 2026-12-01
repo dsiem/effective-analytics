@@ -3,7 +3,8 @@ import { GpsEndpoint } from "@dsiem/taxi-contracts/map-dataset";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { ask } from "../../domain/analysis";
-import { activityColors } from "../../lib/map-colors";
+import { activityGradient } from "../../lib/map-colors";
+import { icon } from "../../ui/icons";
 import { card, error } from "../../ui/primitives";
 import { mapInsights } from "./insights-view";
 import { dataKey, endpointName, frameKey, type Model } from "./model";
@@ -39,6 +40,7 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
         GpsMount({
           query,
           endpoint,
+          showDensity: model.showDensity,
           revision,
           selected,
           filters,
@@ -46,6 +48,25 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
           waiting: model.activity.waiting,
         }),
       ),
+    h.span.class("gps-layer-control").children(
+      h.button
+        .class("tab gps-layer-button")
+        .attrs({
+          type: "button",
+          "aria-label": "Show density",
+          "aria-pressed": String(model.showDensity),
+          "aria-describedby": "gps-layer-tooltip",
+        })
+        .on("click", M.ToggledDensity())
+        .children(icon(h, "layers")),
+      h.span
+        .id("gps-layer-tooltip")
+        .attr("role", "tooltip")
+        .class("tooltip-panel gps-layer-tooltip")
+        .children(
+          model.showDensity ? "Show hexagon outlines" : "Show density colors",
+        ),
+    ),
     loading &&
       h.div
         .class("loading map-loading")
@@ -97,15 +118,16 @@ function mapCard(h: H, model: Model, inputs: ViewInputs) {
         .class("panel-footer border-t gps-legend")
         .children(
           h.span.children("Nearby GPS locations grouped into small areas"),
-          h.span
-            .class("flex items-center gap-1")
-            .children(
-              "Fewer",
-              ...activityColors.map((color) =>
-                h.span.class("h-2 w-5 rounded-sm").style({ background: color }),
+          model.showDensity &&
+            h.span
+              .class("flex items-center gap-1")
+              .children(
+                "Fewer",
+                h.span
+                  .class("h-2 w-28 rounded-sm")
+                  .style({ background: activityGradient }),
+                "More",
               ),
-              "More",
-            ),
         ),
     ],
     "overflow-hidden",
