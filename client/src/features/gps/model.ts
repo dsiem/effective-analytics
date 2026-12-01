@@ -9,6 +9,7 @@ import { Notice } from "../../lib/request-state";
 export const Model = Schema.Struct({
   query: Schema.String,
   endpoint: GpsEndpoint,
+  showDensity: Schema.Boolean,
   activity: AsyncResult.Schema({ success: MapSummary, error: Notice }),
   revision: Schema.Int,
   selected: Schema.Option(Schema.String),
@@ -30,6 +31,7 @@ export const frameKey = (
 export const init = (query = ""): Model => ({
   query,
   endpoint: "pickup",
+  showDensity: true,
   activity: AsyncResult.initial(true),
   revision: 0,
   selected: Option.none(),

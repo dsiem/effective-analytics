@@ -30,7 +30,8 @@
     color: var(--foreground);
   }
   .tab[aria-selected="true"],
-  .tab[aria-checked="true"] {
+  .tab[aria-checked="true"],
+  .tab[aria-pressed="true"] {
     background: var(--surface);
     color: var(--foreground);
     border-color: var(--border);

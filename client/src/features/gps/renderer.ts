@@ -18,7 +18,7 @@ import {
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { failure } from "../../lib/command-result";
 import { mapColors } from "../../lib/map-colors";
-import { activityBucket, pickedIndex, type MapResource } from "./dataset";
+import { pickedIndex, type MapResource } from "./dataset";
 import { mapLoads } from "./load";
 import { Message as M } from "./messages";
 import { dataKey } from "./model";
@@ -65,6 +65,7 @@ export function mountGpsMap(
                 source: "streets",
                 paint: {
                   "raster-saturation": -1,
+                  "raster-contrast": 0.28,
                   "raster-brightness-max-transition": {
                     duration: 0,
                     delay: 0,
@@ -147,8 +148,6 @@ export function mountGpsMap(
           : -1;
         const selected =
           selectedIndex >= 0 ? [resource?.ring(selectedIndex) ?? []] : [];
-        const color = (trips: number) =>
-          colors.activity[activityBucket(trips, maximum)] ?? colors.subtle;
         map.setPaintProperty(
           "streets",
           "raster-brightness-max",
@@ -167,13 +166,21 @@ export function mountGpsMap(
               data: resource?.rows ?? [],
               getPolygon: (cell) => cell.boundary.coordinates[0] ?? [],
               filled: true,
-              stroked: false,
+              stroked: !data.showDensity,
               pickable: true,
-              opacity: 0.35,
-              getFillColor: (cell) => color(cell.trips),
+              opacity: 0.28,
+              getFillColor: (cell) =>
+                data.showDensity
+                  ? colors.activity(Math.min(1, (cell.trips / maximum) ** 0.32))
+                  : [0, 0, 0, 0],
+              getLineColor: colors.outline,
+              getLineWidth: 1,
+              lineWidthUnits: "pixels",
               autoHighlight: true,
               highlightColor: [190, 150, 70, 90],
-              updateTriggers: { getFillColor: [colors, maximum] },
+              updateTriggers: {
+                getFillColor: [colors, maximum, data.showDensity],
+              },
             }),
             new PolygonLayer({
               id: "gps-selection-halo",
@@ -192,7 +199,7 @@ export function mountGpsMap(
               getPolygon: (ring) => ring,
               filled: false,
               stroked: true,
-              getLineColor: colors.activity[4] ?? colors.surface,
+              getLineColor: colors.highActivity,
               getLineWidth: 2,
               lineWidthUnits: "pixels",
               updateTriggers: { getLineColor: [colors] },

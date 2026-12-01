@@ -27,6 +27,8 @@ export function updateGps(
       return model;
     case "ClickedRetry":
       return reloadGps(model);
+    case "ToggledDensity":
+      return { ...model, showDensity: !model.showDensity };
     case "SelectedEndpoint":
       return message.endpoint === model.endpoint
         ? model
