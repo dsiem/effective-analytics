@@ -185,6 +185,37 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+for (const width of [390, 1280]) {
+  test(`revenue axis labels fit the chart at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/${query}`);
+    await page.getByRole("tab", { name: "Revenue", exact: true }).click();
+    const chart = page.getByRole("img", {
+      name: "Fare revenue by pickup date",
+    });
+    await expect(chart.getByText("$0", { exact: true })).toBeVisible();
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+
+    const overflowingTicks = await chart.evaluate((svg) => {
+      const bounds = svg.getBoundingClientRect();
+      return [...svg.querySelectorAll(".chart-tick")]
+        .filter((tick) => {
+          const label = tick.getBoundingClientRect();
+          return (
+            label.left < bounds.left ||
+            label.right > bounds.right ||
+            label.top < bounds.top ||
+            label.bottom > bounds.bottom
+          );
+        })
+        .map((tick) => tick.textContent);
+    });
+    expect(overflowingTicks).toEqual([]);
+  });
+}
+
 for (const colorScheme of ["light", "dark"] as const) {
   for (const width of [390, 1440]) {
     test(`populated workspace and overlays in ${colorScheme} at ${width}px`, async ({
