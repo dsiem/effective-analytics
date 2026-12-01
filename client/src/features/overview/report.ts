@@ -39,6 +39,14 @@ const dayLabel = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
+const compactCurrency = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 1,
+});
+
 export function dailySeries(
   series: Model["series"],
 ): Series<Overview["daily"][number]> {
@@ -55,7 +63,10 @@ export function dailySeries(
     value: (row) => row[series],
     formatValue:
       series === "revenue" ? (value) => money(value, 2) : formatInteger,
-    formatTick: series === "revenue" ? money : formatCompactNumber,
+    formatTick:
+      series === "revenue"
+        ? (value) => compactCurrency.format(value)
+        : formatCompactNumber,
   };
 }
 
