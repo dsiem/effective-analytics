@@ -47,13 +47,10 @@
   .map-panel .map-tooltip .maplibregl-popup-tip {
     display: none;
   }
-  .map-updating {
+  .map-loading {
     position: absolute;
     inset: 0;
     z-index: 1;
-    display: grid;
-    place-items: center;
-    color: var(--muted);
     background: color-mix(in srgb, var(--surface) 85%, transparent);
   }
   .rank {

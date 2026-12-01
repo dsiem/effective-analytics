@@ -150,21 +150,15 @@ function busiestAreas(h: H, model: Model, key: string) {
 }
 
 export function mapInsights(h: H, model: Model) {
-  const updating = AsyncResult.isWaiting(model.activity);
+  const loading = AsyncResult.isWaiting(model.activity);
   const key = dataKey(model.query, model.endpoint, model.revision);
   return h.aside
     .class("gps-insights")
     .attr("aria-label", "GPS map insights")
-    .attr("aria-busy", String(updating))
+    .attr("aria-busy", String(loading))
     .children(
-      updating
-        ? [
-            card(
-              h,
-              [h.p.class("muted text-sm").children("Updating map…")],
-              "p-5",
-            ),
-          ]
+      loading
+        ? []
         : [
             tripCoverage(
               h,

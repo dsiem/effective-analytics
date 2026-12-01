@@ -201,6 +201,7 @@ test("date and pickup ZIP filters refresh drop-offs while keeping the map and cl
   await page.getByLabel("Pickup end date", { exact: true }).fill("2016-01-10");
   await page.getByLabel("Pickup ZIP code", { exact: true }).fill("10001");
   const query = "from=2016-01-10&to=2016-01-10&zip=10001";
+  const loading = page.getByRole("status").filter({ hasText: /^Loading…$/ });
   try {
     const [request] = await Promise.all([
       page.waitForRequest((request) => {
@@ -221,6 +222,14 @@ test("date and pickup ZIP filters refresh drop-offs while keeping the map and cl
     const updatingMap = page.locator("#gps-density-map");
     await expect(updatingMap).toHaveAttribute("data-gps-ready", "false");
     await expect(updatingMap).toHaveAttribute("inert", "");
+    await expect(loading).toBeVisible();
+    expect(
+      await loading
+        .locator("..")
+        .evaluate(
+          (indicator) => getComputedStyle(indicator, "::before").content,
+        ),
+    ).toBe('""');
     await expect(selected).toHaveCount(0);
     await expect(area).toHaveCount(0);
 
@@ -236,6 +245,7 @@ test("date and pickup ZIP filters refresh drop-offs while keeping the map and cl
     release();
   }
   await ready(page, "drop-offs", query);
+  await expect(loading).toHaveCount(0);
   expect(await canvas.evaluate((element) => element.isConnected)).toBe(true);
   await expect(area).toHaveAttribute("aria-pressed", "false");
 });

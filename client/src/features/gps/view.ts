@@ -24,57 +24,54 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
   const loading = AsyncResult.isWaiting(model.activity);
   const key = frameKey(query, endpoint, selected, revision);
   const ready = !loading && model.renderedKey === key;
-  return h.div
-    .class("relative")
-    .attr("aria-busy", String(loading))
-    .children(
-      h.div
-        .id(gpsHostId)
-        .key(gpsHostId)
-        .class("map-panel gps-panel")
-        .attrs({
-          role: "region",
-          "aria-label": `GPS ${endpointName(endpoint)} density map`,
-          "data-gps-ready": String(ready),
-          "data-gps-key": ready ? dataKey(query, endpoint) : "",
-        })
-        .onMount(
-          GpsMount({
-            query,
-            endpoint,
-            showDensity: model.showDensity,
-            revision,
-            selected,
-            filters,
-            key,
-            waiting: model.activity.waiting,
-          }),
-        ),
-      h.span.class("gps-layer-control").children(
-        h.button
-          .class("tab gps-layer-button")
-          .attrs({
-            type: "button",
-            "aria-label": "Show density",
-            "aria-pressed": String(model.showDensity),
-            "aria-describedby": "gps-layer-tooltip",
-          })
-          .on("click", M.ToggledDensity())
-          .children(icon(h, "layers")),
-        h.span
-          .id("gps-layer-tooltip")
-          .attr("role", "tooltip")
-          .class("tooltip-panel gps-layer-tooltip")
-          .children(
-            model.showDensity ? "Show hexagon outlines" : "Show density colors",
-          ),
+  return h.div.class("relative").children(
+    h.div
+      .id(gpsHostId)
+      .key(gpsHostId)
+      .class("map-panel gps-panel")
+      .attrs({
+        role: "region",
+        "aria-label": `GPS ${endpointName(endpoint)} density map`,
+        "aria-busy": String(loading),
+        "data-gps-ready": String(ready),
+        "data-gps-key": ready ? dataKey(query, endpoint) : "",
+      })
+      .onMount(
+        GpsMount({
+          query,
+          endpoint,
+          showDensity: model.showDensity,
+          revision,
+          selected,
+          filters,
+          key,
+          waiting: model.activity.waiting,
+        }),
       ),
-      loading &&
-        h.div
-          .class("map-updating")
-          .attr("role", "status")
-          .children(`Updating ${endpointName(endpoint)}…`),
-    );
+    h.span.class("gps-layer-control").children(
+      h.button
+        .class("tab gps-layer-button")
+        .attrs({
+          type: "button",
+          "aria-label": "Show density",
+          "aria-pressed": String(model.showDensity),
+          "aria-describedby": "gps-layer-tooltip",
+        })
+        .on("click", M.ToggledDensity())
+        .children(icon(h, "layers")),
+      h.span
+        .id("gps-layer-tooltip")
+        .attr("role", "tooltip")
+        .class("tooltip-panel gps-layer-tooltip")
+        .children(
+          model.showDensity ? "Show hexagon outlines" : "Show density colors",
+        ),
+    ),
+    loading &&
+      h.div
+        .class("loading map-loading")
+        .children(h.p.attr("role", "status").children("Loading…")),
+  );
 }
 
 function mapCard(h: H, model: Model, inputs: ViewInputs) {
