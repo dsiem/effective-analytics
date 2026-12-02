@@ -1,7 +1,7 @@
 import { workflowCommand } from "../workflow-command.js";
 import { Layer, Effect, Schema } from "effect";
 import type { Transition as Change } from "../transition.js";
-import { UiSchema } from "@effect/ui";
+import { UiSchema } from "effect/ui";
 import { savedViewSchemas } from "@dsiem/workbench-core/contracts";
 import { makeEditor } from "./editor.js";
 

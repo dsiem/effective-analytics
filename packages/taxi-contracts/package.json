@@ -19,6 +19,6 @@
     "@dsiem/workbench-core": "workspace:*"
   },
   "peerDependencies": {
-    "effect": "~4.1.4"
+    "effect": "~4.2.0"
   }
 }

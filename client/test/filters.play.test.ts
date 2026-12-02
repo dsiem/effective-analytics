@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Router } from "@effect/ui";
-import { HtmlLocator } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
+import { Router } from "effect/ui";
+import { HtmlLocator } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { Effect } from "effect";
 import { playWorkbench, runPlay } from "./app-play";
 

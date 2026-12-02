@@ -1,5 +1,5 @@
-import { Component } from "@effect/ui";
-import { Html, HtmlCommand } from "@effect/ui/html";
+import { Component } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
 import { Layer, Option, Schema } from "effect";
 import { Filters } from "@dsiem/taxi-contracts/filters";
 import { JobRunId } from "@dsiem/workbench-core/contracts";

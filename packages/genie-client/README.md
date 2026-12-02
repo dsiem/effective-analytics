@@ -1,7 +1,7 @@
 # Genie Client for Effect
 
 Use Databricks Genie in Chat and Agent mode from Node.js 22.19+ with Effect
-`~4.1.4`. `@dsiem/genie-client` is a private workspace package.
+`~4.2.0`. `@dsiem/genie-client` is a private workspace package.
 [Databricks Genie API](https://docs.databricks.com/api/genie/v1/conversation)
 
 This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.

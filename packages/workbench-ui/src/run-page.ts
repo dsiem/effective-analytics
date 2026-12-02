@@ -1,7 +1,7 @@
-import { Html } from "@effect/ui/html";
+import { Html } from "effect/ui/html";
 import { Cause, Effect, Layer, Option, Schema, type Scope } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, Query, UiSchema } from "@effect/ui";
+import { Command, Component, Query, UiSchema } from "effect/ui";
 import type { Child as ViewChild } from "./primitives.js";
 import { card, panelHeader, type H } from "./primitives.js";
 import * as RunLifecycle from "./run-lifecycle.js";

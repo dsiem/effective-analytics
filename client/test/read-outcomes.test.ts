@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { Effect } from "effect";
-import { HtmlLocator } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
+import { HtmlLocator } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { playWorkbench, runPlay } from "./app-play";
 import { enrichedTrip, tripSummaryFor } from "./trip-fixture";
 

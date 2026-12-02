@@ -1,5 +1,5 @@
-import { Popover } from "@effect/ui-kit";
-import type { Html } from "@effect/ui/html";
+import { Popover } from "effect/ui/kit";
+import type { Html } from "effect/ui/html";
 import { icon } from "./icons";
 import { button, type Child, type H } from "./primitives";
 
@@ -47,13 +47,17 @@ export function viewPicker<M>(
             icon(h, "chevron-down"),
           ),
         popover
-          .portal(h.dialog.attr("aria-label", options.label))
+          .portal(h.div)
           ?.children(
             popover
               .positioner(h.div)
               .children(
                 popover
-                  .popup(h.div.class("view-picker-panel"))
+                  .popup(
+                    h.div
+                      .class("view-picker-panel")
+                      .attr("aria-label", options.label),
+                  )
                   .children(
                     options.children((input) => popover.initialFocus(input)),
                   ),

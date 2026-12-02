@@ -1,5 +1,4 @@
-import { Input } from "@effect/ui-kit";
-import type { InputElement } from "@effect/ui-kit/Input";
+import { Input, type InputElement } from "effect/ui/kit";
 import type { H } from "./primitives.js";
 
 export function field<Message>(

@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { Command, type Component, UiSchema } from "@effect/ui";
+import { Command, type Component, UiSchema } from "effect/ui";
 import type { Transition } from "../transition.js";
 
 export const ThemePreference = Schema.Literals(["Dark", "Light", "System"]);

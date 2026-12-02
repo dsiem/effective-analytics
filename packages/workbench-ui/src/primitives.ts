@@ -1,6 +1,6 @@
 import { recordGrid } from "./record-grid.js";
-import type { View } from "@effect/ui";
-import type { Html } from "@effect/ui/html";
+import type { View } from "effect/ui";
+import type { Html } from "effect/ui/html";
 
 export type H<Message> = Html.H<Message>;
 export type Child<M = never> = View.Content<M> | string;

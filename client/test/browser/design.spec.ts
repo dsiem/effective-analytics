@@ -318,7 +318,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(
         inspector.getByText("Jordan Lee", { exact: true }),
       ).toBeVisible();
-      const sheet = await inspector.locator(".sheet").boundingBox();
+      const sheet = await inspector.boundingBox();
       expect(
         Math.abs((sheet?.x ?? 0) + (sheet?.width ?? 0) - width),
       ).toBeLessThan(20);

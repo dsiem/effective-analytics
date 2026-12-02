@@ -1,7 +1,7 @@
 import { Layer, Effect, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Component, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Component, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
 import type { H as HtmlBuilder } from "../primitives.js";
 import { fields } from "./fields.js";
 import { makeSearch } from "./search.js";

@@ -1,5 +1,5 @@
 import { Effect, Schema, Stream } from "effect";
-import { Subscription, UiSchema } from "@effect/ui";
+import { Subscription, UiSchema } from "effect/ui";
 
 export interface RecordPage<Row> {
   readonly rows: readonly Row[];

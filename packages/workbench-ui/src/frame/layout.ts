@@ -1,4 +1,4 @@
-import { Command, type Component, UiSchema } from "@effect/ui";
+import { Command, type Component, UiSchema } from "effect/ui";
 import { Schema } from "effect";
 import type { Transition } from "../transition.js";
 

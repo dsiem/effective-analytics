@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Html } from "@effect/ui/html";
-import { Story } from "@effect/ui/testing";
+import { Html } from "effect/ui/html";
+import { Story } from "effect/ui/testing";
 import {
   SubmitQuestion,
   PersistConversation,

@@ -1,4 +1,4 @@
-import { Command, Component, Query } from "@effect/ui";
+import { Command, Component, Query } from "effect/ui";
 import * as RunLifecycle from "@dsiem/workbench-ui/run-lifecycle";
 import { Effect, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";

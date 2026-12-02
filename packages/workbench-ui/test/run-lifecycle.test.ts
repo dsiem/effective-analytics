@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Component } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
-import { TestHost } from "@effect/ui/testing";
+import { Component } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { TestHost } from "effect/ui/testing";
 import { Effect, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import * as TestClock from "effect/testing/TestClock";

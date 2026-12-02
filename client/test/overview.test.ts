@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TestHost } from "@effect/ui/testing";
-import { Component } from "@effect/ui";
-import { Html, BrowserHost } from "@effect/ui/html";
+import { TestHost } from "effect/ui/testing";
+import { Component } from "effect/ui";
+import { Html, BrowserHost } from "effect/ui/html";
 import { Filters } from "@dsiem/taxi-contracts/filters";
 import {
   Conversation,

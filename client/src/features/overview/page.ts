@@ -1,5 +1,5 @@
-import { Component } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Component } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { Schema } from "effect";
 import { Filters } from "@dsiem/taxi-contracts/filters";
 import { Conversation, OverviewContext } from "../genie/conversation";

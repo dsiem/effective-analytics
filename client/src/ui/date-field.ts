@@ -1,6 +1,6 @@
-import { type Component, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { Calendar, Popover } from "@effect/ui-kit";
+import { type Component, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Calendar, Popover } from "effect/ui/kit";
 import { DateTime, Option, Schema } from "effect";
 import { calendarDay } from "../lib/format";
 import { icon } from "./icons";
@@ -197,13 +197,15 @@ const DateControl = Html.component({
                       .trigger({ element: trigger })
                       .children(icon(h, "calendar-days")),
                     month &&
-                      popover
-                        .portal(
-                          h.dialog.attr("aria-label", props.calendarLabel),
-                        )
-                        ?.children(
-                          popover.positioner(h.div).children(
-                            popover.popup(h.div.class("date-panel")).children(
+                      popover.portal(h.div)?.children(
+                        popover.positioner(h.div).children(
+                          popover
+                            .popup(
+                              h.div
+                                .class("date-panel")
+                                .attr("aria-label", props.calendarLabel),
+                            )
+                            .children(
                               Calendar(h, {
                                 props: {
                                   value: Option.match(
@@ -250,8 +252,8 @@ const DateControl = Html.component({
                                   className: "calendar-clear",
                                 }),
                             ),
-                          ),
                         ),
+                      ),
                   ),
               }),
         ),

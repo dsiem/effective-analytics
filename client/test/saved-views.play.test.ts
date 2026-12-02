@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { HtmlLocator } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
+import { HtmlLocator } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { Effect } from "effect";
 import { playWorkbench, runPlay } from "./app-play";
 const save = HtmlLocator.role("button", { name: "Save view" });

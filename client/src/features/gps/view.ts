@@ -1,4 +1,4 @@
-import { makeRadioGroup } from "@effect/ui-kit/RadioGroup";
+import { makeRadioGroup } from "effect/ui/kit";
 import { GpsEndpoint } from "@dsiem/taxi-contracts/map-dataset";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -9,7 +9,7 @@ import { card, error } from "../../ui/primitives";
 import { mapInsights } from "./insights-view";
 import { dataKey, endpointName, frameKey, type Model } from "./model";
 import { GpsMount, gpsHostId, type MapData } from "./mount";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { Message as M } from "./messages";
 
 type H = Html.H<M>;
@@ -32,7 +32,7 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
       .attrs({
         role: "region",
         "aria-label": `GPS ${endpointName(endpoint)} density map`,
-        "aria-busy": String(loading),
+        "aria-busy": loading ? "true" : "false",
         "data-gps-ready": String(ready),
         "data-gps-key": ready ? dataKey(query, endpoint) : "",
       })
@@ -54,7 +54,7 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
         .attrs({
           type: "button",
           "aria-label": "Show density",
-          "aria-pressed": String(model.showDensity),
+          "aria-pressed": model.showDensity ? "true" : "false",
           "aria-describedby": "gps-layer-tooltip",
         })
         .on("click", M.ToggledDensity())

@@ -1,4 +1,4 @@
-import { Component, Mount } from "@effect/ui";
+import { Component, Mount } from "effect/ui";
 import { Effect, Schema, Stream } from "effect";
 import { formatCompactNumber, formatInteger } from "./format.js";
 import type { H } from "./primitives.js";

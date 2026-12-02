@@ -1,11 +1,11 @@
-import { Router } from "@effect/ui";
-import { Html, BrowserHost } from "@effect/ui/html";
+import { Router } from "effect/ui";
+import { Html, BrowserHost } from "effect/ui/html";
 import {
   HtmlPlay,
   TestGlobalEvents,
   TestMediaQueries,
-} from "@effect/ui/html/testing";
-import { TestHost } from "@effect/ui/testing";
+} from "effect/ui/html/testing";
+import { TestHost } from "effect/ui/testing";
 import { FrameBrowser } from "@dsiem/workbench-ui/workspace-frame";
 import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";

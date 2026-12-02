@@ -1,6 +1,6 @@
 import { Option, Result } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { UiStruct } from "@effect/ui";
+import { UiStruct } from "effect/ui";
 import { tripCommentCountLimit } from "@dsiem/taxi-contracts/trip-comments";
 
 import type { Transition } from "@dsiem/workbench-ui/transition";

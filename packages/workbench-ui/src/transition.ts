@@ -1,4 +1,4 @@
-import type { Command } from "@effect/ui";
+import type { Command } from "effect/ui";
 
 export interface Transition<Model, Message, R = never, Out = never> {
   readonly model: Model;

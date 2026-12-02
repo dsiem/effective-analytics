@@ -3,8 +3,8 @@ import { test } from "node:test";
 import * as ReportAssistant from "@dsiem/genie-client/report-assistant";
 import * as Assistant from "@dsiem/workbench-ui/assistant";
 import { Effect, Schema } from "effect";
-import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
-import { Locator, TestHost } from "@effect/ui/testing";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 
 test("a failed Genie answer read retries the accepted turn without submitting again", async () => {
   const requests: string[] = [];

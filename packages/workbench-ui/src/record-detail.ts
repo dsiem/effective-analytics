@@ -1,5 +1,5 @@
 import { selectedRecord } from "./selected-record.js";
-import { Command, Component, Query } from "@effect/ui";
+import { Command, Component, Query } from "effect/ui";
 import { Effect, Schema } from "effect";
 
 /** Bind a detail read to the caller's current selection. */

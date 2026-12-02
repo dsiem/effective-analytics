@@ -1,5 +1,5 @@
-import { Dialog } from "@effect/ui-kit";
-import type { View } from "@effect/ui";
+import { Dialog } from "effect/ui/kit";
+import type { View } from "effect/ui";
 import type { H } from "../primitives.js";
 
 export function dialog<Message, C extends View.Children<Message>>(
@@ -21,7 +21,7 @@ export function dialog<Message, C extends View.Children<Message>>(
     },
     view: (parts) => {
       const panel = parts.popup(h.div.class(options.className));
-      const portal = parts.portal(h.dialog.class("modal-host"));
+      const portal = parts.portal(h.div.class("modal-host"));
       return h.div
         .class("contents")
         .children(

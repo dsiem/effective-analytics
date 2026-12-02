@@ -1,4 +1,4 @@
-import { Button } from "@effect/ui-kit";
+import { Button } from "effect/ui/kit";
 import type { Child, H } from "../primitives.js";
 
 export interface ButtonOptions<Message> {

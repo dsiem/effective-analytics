@@ -1,9 +1,9 @@
 import type { SavedViewServices } from "./workflow";
 import { searchId } from "./picker";
-import type { Component } from "@effect/ui";
+import type { Component } from "effect/ui";
 import { AsyncResult } from "effect/reactivity";
 import { Result, Option } from "effect";
-import { UiStruct } from "@effect/ui";
+import { UiStruct } from "effect/ui";
 import type { Transition } from "@dsiem/workbench-ui/transition";
 import type { Model } from "./browser-model";
 import * as SavedViewsCommands from "./commands";

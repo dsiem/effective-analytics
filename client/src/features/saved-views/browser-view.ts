@@ -14,7 +14,7 @@ import {
   shortcutGroups,
   visibleSavedViews,
 } from "./picker";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 type H = Html.H<import("../filters/toolbar-message").ToolbarMessage>;
 import { Message as M } from "./messages";
 import { savedViewWrite } from "./messages";
@@ -197,6 +197,10 @@ function matchingViews(
 
 export function savedViewBrowser(h: H, model: PickerModel) {
   const selected = model.selected;
+  const searching =
+    model.pickerMode === "Quick"
+      ? AsyncResult.isWaiting(model.shortcuts)
+      : AsyncResult.isWaiting(model.results);
   const rows = visibleSavedViews(
     model,
     Option.getOrUndefined(AsyncResult.value(model.results))?.items ?? [],
@@ -240,11 +244,7 @@ export function savedViewBrowser(h: H, model: PickerModel) {
               type: "search",
               placeholder: "Search name, finding, date, or ZIP…",
               "aria-label": "Search all saved views",
-              "aria-busy": String(
-                model.pickerMode === "Quick"
-                  ? AsyncResult.isWaiting(model.shortcuts)
-                  : AsyncResult.isWaiting(model.results),
-              ),
+              "aria-busy": searching ? "true" : "false",
               maxlength: "200",
               autocomplete: "off",
               "aria-describedby": "saved-view-search-help",

@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { Command } from "@effect/ui";
+import { Command } from "effect/ui";
 import { RouteReliabilityInput } from "@dsiem/taxi-contracts/route-reliability";
 import { ApiError, apiErrorCodes } from "@dsiem/taxi-contracts/api";
 import * as RunSubmission from "@dsiem/workbench-ui/run-submission";

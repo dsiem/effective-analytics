@@ -1,4 +1,4 @@
-import { Route, Router, Command } from "@effect/ui";
+import { Route, Router, Command } from "effect/ui";
 import { Effect, Schema, Struct } from "effect";
 import {
   JobRunIdFromString,

@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect, Layer, Schema } from "effect";
 import { TestClock } from "effect/testing";
-import { Html } from "@effect/ui/html";
-import { HtmlPlay, HtmlLocator } from "@effect/ui/html/testing";
-import { Locator, TestHost } from "@effect/ui/testing";
+import { Html } from "effect/ui/html";
+import { HtmlPlay, HtmlLocator } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import * as SavedViews from "../src/saved-views.js";
 const filters = Schema.Struct({ station: Schema.String });
 const row = (title: string) => ({

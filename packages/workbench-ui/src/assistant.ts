@@ -1,9 +1,9 @@
-import { Html } from "@effect/ui/html";
-import { Component } from "@effect/ui";
+import { Html } from "effect/ui/html";
+import { Component } from "effect/ui";
 import { workflowCommand } from "./workflow-command.js";
 import { Layer, Effect, Schema, Struct } from "effect";
 import type { Transition as Change } from "./transition.js";
-import { UiSchema } from "@effect/ui";
+import { UiSchema } from "effect/ui";
 import type { Child as ViewChild } from "./primitives.js";
 import { AssistantAnswer } from "./assistant-answer.js";
 import { table, type H } from "./primitives.js";

@@ -1,5 +1,5 @@
 import { Result, Effect, Schema } from "effect";
-import { Command } from "@effect/ui";
+import { Command } from "effect/ui";
 import { TripSnapshot } from "@dsiem/taxi-contracts/trips";
 import { clientRequests } from "../../lib/api-client";
 import { result } from "../../lib/command-result";

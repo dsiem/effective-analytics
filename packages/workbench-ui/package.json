@@ -102,8 +102,6 @@
     "@dsiem/workbench-core": "workspace:*"
   },
   "peerDependencies": {
-    "effect": "~4.1.6",
-    "@effect/ui": "0.0.0",
-    "@effect/ui-kit": "0.0.0"
+    "effect": "~4.2.0"
   }
 }

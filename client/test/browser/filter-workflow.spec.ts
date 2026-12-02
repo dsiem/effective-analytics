@@ -86,7 +86,7 @@ test("browser history closes the Saved Views picker when it leaves Explore", asy
   const picker = page.getByRole("dialog", { name: "Saved views", exact: true });
   await trigger.click();
   await expect(picker.getByRole("searchbox")).toBeVisible();
-  await expect(trigger).toHaveCount(0);
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
 
   await page.goBack();
   await expect(page).toHaveURL("/analysis");

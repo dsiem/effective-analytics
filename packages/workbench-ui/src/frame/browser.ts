@@ -1,5 +1,5 @@
 import { Context, Effect, Layer } from "effect";
-import { HtmlSubscription } from "@effect/ui/html";
+import { HtmlSubscription } from "effect/ui/html";
 import * as Layout from "./layout.js";
 import * as Theme from "./theme.js";
 

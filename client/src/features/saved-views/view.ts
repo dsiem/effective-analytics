@@ -2,7 +2,7 @@ import { type Filters, sameFilters } from "@dsiem/taxi-contracts/filters";
 import { savedViewBrowser } from "./browser-view";
 import type { Model } from "./model";
 import { appliedView } from "./selection";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 type H = Html.H<import("../filters/toolbar-message").ToolbarMessage>;
 
 import { AsyncResult } from "effect/reactivity";

@@ -1,8 +1,8 @@
 import { AsyncResult } from "effect/reactivity";
 import { recordGrid } from "@dsiem/workbench-ui/record-explorer";
-import { UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { makeSelect, Menu } from "@effect/ui-kit";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { makeSelect, Menu } from "effect/ui/kit";
 import { Option, Schema } from "effect";
 import type { TripSummary } from "@dsiem/taxi-contracts/trips";
 import { money, formatInteger } from "../../lib/format";

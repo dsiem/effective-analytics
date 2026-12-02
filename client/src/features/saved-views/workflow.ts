@@ -27,9 +27,9 @@ export const writes = SavedViews.makeWrites({
 export type SavedViewServices =
   | import("effect/Layer").Success<typeof writes.layer>
   | import("./commands").LoadSavedViewShortcuts
-  | import("@effect/ui").Query.Cache;
+  | import("effect/ui").Query.Cache;
 export type SavedViewResults =
   import("effect/reactivity/AsyncResult").AsyncResult<
-    import("@effect/ui").Component.InfiniteData<typeof search.query>,
+    import("effect/ui").Component.InfiniteData<typeof search.query>,
     typeof Notice.Type
   >;

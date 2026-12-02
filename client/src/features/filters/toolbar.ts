@@ -1,6 +1,6 @@
-import { DialogTrigger } from "@effect/ui-kit";
-import { Component } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { DialogTrigger } from "effect/ui/kit";
+import { Component } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { filterPanel } from "@dsiem/workbench-ui/filters";
 import { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
 

@@ -14,7 +14,7 @@ import {
   Conversation,
   ConversationSurface,
 } from "../features/genie/conversation";
-import type { Component, Router } from "@effect/ui";
+import type { Component, Router } from "effect/ui";
 import type { ApiClient } from "../lib/api-client";
 import type { GenieContext } from "@dsiem/taxi-contracts/genie";
 import { icon } from "../ui/icons";
