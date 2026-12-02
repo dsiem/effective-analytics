@@ -10,11 +10,13 @@ import { build, preview } from "vite";
 test("an external application can compose the packed workbench modules with only their peers", async (t) => {
   const consumer = await mkdtemp(join(tmpdir(), "workbench-consumer-"));
   t.after(() => rm(consumer, { recursive: true, force: true }));
+  // Use the completed build while the server smoke test reads the same files.
   for (const name of ["workbench-core", "workbench-ui"]) {
     execFileSync("pnpm", [
       "--filter",
       "@dsiem/" + name,
       "pack",
+      "--ignore-scripts",
       "--out",
       join(consumer, name + ".tgz"),
     ]);

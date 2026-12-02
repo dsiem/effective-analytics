@@ -16,6 +16,7 @@ try {
     "--filter",
     "@dsiem/sql-warehouse",
     "pack",
+    "--ignore-scripts",
     "--out",
     tarball,
   ]);
