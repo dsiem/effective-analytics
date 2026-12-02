@@ -251,3 +251,16 @@ and data names for each target.
 
    For app updates, run the [Deploy workflow](.github/workflows/deploy.yml)
    and select the target.
+
+## Publish the read-only demo on GitHub Pages
+
+In the repository's **Settings → Pages**, set **Source** to **GitHub Actions**.
+The [GitHub Pages demo workflow](.github/workflows/pages.yml) publishes the
+fixture-backed build on pushes to `main`.
+
+To preview the Pages build locally, run:
+
+```sh
+pnpm run build:pages
+pnpm exec vite preview --config vite.pages.config.mjs
+```

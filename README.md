@@ -10,6 +10,7 @@ and Databricks Jobs to run analyses.
 
 This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.
 
+[Try the read-only Pages demo](https://dsiem.github.io/effective-analytics-workbench/) ·
 [Deploy the workbench](DEPLOYMENT.md) ·
 [Use your own data](#use-your-own-data) ·
 [Integration patterns](docs/integration.md) ·

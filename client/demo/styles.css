@@ -1,0 +1,9 @@
+@import "../src/styles.css";
+@source "../src";
+@source "../../packages/workbench-ui/src";
+
+.demo-notice {
+  padding: 0.4rem 1rem;
+  text-align: center;
+  font-size: 0.8rem;
+}
