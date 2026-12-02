@@ -1,6 +1,6 @@
 import { Clock, Data, Effect, Result, Stream } from "effect";
 import { genieAccessHeaders } from "@dsiem/taxi-contracts/api";
-import { Subscription } from "@effect/ui";
+import { Subscription } from "effect/ui";
 import type { GenieAgentPhase } from "@dsiem/taxi-contracts/genie";
 import { type ApiClient, request } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import { Effect } from "effect";
-import { HtmlLocator } from "@effect/ui/html/testing";
+import { HtmlLocator } from "effect/ui/html/testing";
 import { playWorkbench, runPlay } from "./app-play";
 
 test("refreshing recent runs keeps the list visible through a timeout and clears it across retries after a denial", () => {

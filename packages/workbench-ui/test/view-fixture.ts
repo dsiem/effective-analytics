@@ -1,5 +1,5 @@
-import { View } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { View } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { Schema } from "effect";
 export const render = (view: (h: Html.H<never>) => View.Content<never>) =>
   Html.component({ name: "Fixture", model: Schema.Null, message: Schema.Never })

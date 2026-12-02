@@ -1,4 +1,4 @@
-import { Query } from "@effect/ui";
+import { Query } from "effect/ui";
 import { UserIdentity } from "@dsiem/workbench-core/contracts";
 import { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
 import { Duration, Effect, Schema } from "effect";

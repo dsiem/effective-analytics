@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { Command } from "@effect/ui";
+import { Command } from "effect/ui";
 import { ApiError, genieAccessHeaders } from "@dsiem/taxi-contracts/api";
 import {
   GenieOperation,

@@ -2,11 +2,11 @@ import {
   VirtualList,
   VirtualListProps,
   VirtualListEvents,
-} from "@effect/ui-kit/VirtualList";
-import { Html } from "@effect/ui/html";
+} from "effect/ui/kit";
+import { Html } from "effect/ui/html";
 import type { Child, H } from "./primitives.js";
 
-import { Virtualizer } from "@effect/ui";
+import { Virtualizer } from "effect/ui";
 import { Schema } from "effect";
 
 // A retained row can receive Tab offscreen. Let the virtualizer reveal it and

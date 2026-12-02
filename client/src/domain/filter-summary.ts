@@ -1,4 +1,4 @@
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { dateLabel } from "../lib/format";
 import { badge } from "../ui/primitives";

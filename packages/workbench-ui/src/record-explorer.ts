@@ -1,8 +1,8 @@
-import { Html } from "@effect/ui/html";
-import { Component } from "@effect/ui";
+import { Html } from "effect/ui/html";
+import { Component } from "effect/ui";
 import { Effect, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { UiSchema } from "@effect/ui";
+import { UiSchema } from "effect/ui";
 import { type Child, type H, card, panelHeader } from "./primitives.js";
 import { recordGrid } from "./record-grid.js";
 import { recordDetail } from "./record-detail.js";

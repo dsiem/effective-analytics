@@ -1,6 +1,6 @@
-import type { View } from "@effect/ui";
-import type { Html } from "@effect/ui/html";
-import { DialogTrigger, Tooltip } from "@effect/ui-kit";
+import type { View } from "effect/ui";
+import type { Html } from "effect/ui/html";
+import { DialogTrigger, Tooltip } from "effect/ui/kit";
 import type { H } from "../primitives.js";
 import { icon, type IconName } from "./icons.js";
 import { button } from "./button.js";
@@ -162,7 +162,7 @@ export function workspaceFrame<M, R = never>(
       })
     : navigation
         .attrs({
-          "aria-expanded": String(layout.sidebar),
+          "aria-expanded": layout.sidebar ? "true" : "false",
           "aria-controls": "main-navigation",
         })
         .on("click", toggle);

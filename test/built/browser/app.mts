@@ -1,7 +1,7 @@
 import { CursorPage } from "@dsiem/workbench-core/contracts";
 import * as RunPage from "@dsiem/workbench-ui/run-page";
-import { Command, Route, Router, UiSchema } from "@effect/ui";
-import { BrowserRouter, BrowserHost, Html } from "@effect/ui/html";
+import { Command, Route, Router, UiSchema } from "effect/ui";
+import { BrowserRouter, BrowserHost, Html } from "effect/ui/html";
 import { Effect, Layer, Schema } from "effect";
 
 const Stock = Schema.Struct({ category: Schema.String, units: Schema.Number });

@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { UiSchema } from "@effect/ui";
+import { UiSchema } from "effect/ui";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { Message as Saved } from "../features/saved-views/messages";

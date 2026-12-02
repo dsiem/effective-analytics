@@ -1,6 +1,6 @@
 import { AsyncResult } from "effect/reactivity";
 import { Result, Option } from "effect";
-import { UiStruct } from "@effect/ui";
+import { UiStruct } from "effect/ui";
 import type { Message } from "./messages";
 import { dataKey, frameKey, type Model } from "./model";
 

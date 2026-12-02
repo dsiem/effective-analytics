@@ -7,7 +7,7 @@ import type {
 import { formatCompactNumber, money, formatInteger } from "../../lib/format";
 import { button, card } from "../../ui/primitives";
 import { dataKey, endpointName, type Model } from "./model";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { Message as M } from "./messages";
 
 type H = Html.H<M>;
@@ -111,7 +111,9 @@ function busiestAreas(h: H, model: Model, key: string) {
             .on("click", M.GpsSelect({ key, id: cell.id }))
             .attr(
               "aria-pressed",
-              String(cell.id === Option.getOrUndefined(model.selected)),
+              cell.id === Option.getOrUndefined(model.selected)
+                ? "true"
+                : "false",
             )
             .attr(
               "aria-label",
@@ -155,7 +157,7 @@ export function mapInsights(h: H, model: Model) {
   return h.aside
     .class("gps-insights")
     .attr("aria-label", "GPS map insights")
-    .attr("aria-busy", String(loading))
+    .attr("aria-busy", loading ? "true" : "false")
     .children(
       loading
         ? []

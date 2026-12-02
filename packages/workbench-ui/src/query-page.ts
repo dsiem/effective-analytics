@@ -1,5 +1,5 @@
-import { Command, Component, Query, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Command, Component, Query, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { Cause, Effect, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { Child, H } from "./primitives.js";

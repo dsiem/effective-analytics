@@ -1,4 +1,4 @@
-import { Story } from "@effect/ui/testing";
+import { Story } from "effect/ui/testing";
 import { GpsPage } from "../src/features/gps/page";
 import assert from "node:assert/strict";
 import { test } from "node:test";

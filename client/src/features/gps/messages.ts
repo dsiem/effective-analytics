@@ -1,6 +1,6 @@
 import { Notice } from "../../lib/request-state";
 import { Schema } from "effect";
-import { UiSchema } from "@effect/ui";
+import { UiSchema } from "effect/ui";
 import {
   GpsEndpoint,
   MapCellSummary,

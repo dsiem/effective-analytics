@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Context, Deferred, Effect, Layer, Schema } from "effect";
-import { UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { HtmlLocator, HtmlPlay } from "@effect/ui/html/testing";
-import { Locator, TestHost } from "@effect/ui/testing";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
+import { Locator, TestHost } from "effect/ui/testing";
 import * as RecordExplorer from "../src/record-explorer.js";
 
 const Repair = Schema.Struct({ ticket: Schema.String, revision: Schema.Int });

@@ -4,7 +4,7 @@ import { dialog } from "../../ui/dialog";
 import { icon } from "../../ui/icons";
 import { alert, button } from "../../ui/primitives";
 import type { Model } from "./model";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 type H = Html.H<import("../filters/toolbar-message").ToolbarMessage>;
 import { Message as M } from "./messages";
 import { savedViewWrite } from "./messages";

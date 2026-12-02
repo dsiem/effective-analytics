@@ -1,6 +1,6 @@
 import { Notice } from "../../lib/request-state";
 import { Schema } from "effect";
-import { UiSchema } from "@effect/ui";
+import { UiSchema } from "effect/ui";
 import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";
 import { TripSummary } from "@dsiem/taxi-contracts/trips";
 import { records, tripComments } from "./records";

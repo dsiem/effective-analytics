@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { View } from "@effect/ui";
+import { View } from "effect/ui";
 import { metricGrid, recordTable, seriesChart } from "../src/index.js";
 import { render, elements } from "./view-fixture.js";
 const matching = (node: View.Content<never>, tag: string) =>

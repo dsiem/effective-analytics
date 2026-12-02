@@ -1,5 +1,5 @@
-import { Command, Component, Head, Router } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Command, Component, Head, Router } from "effect/ui";
+import { Html } from "effect/ui/html";
 import {
   frameSubscriptions,
   frameCommands,

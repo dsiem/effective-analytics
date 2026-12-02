@@ -9,7 +9,7 @@ import { alert, button, type Child } from "../../ui/primitives";
 import { PanelReturnFocus } from "./focus";
 import { history, turnProgress } from "./history-view";
 import { activeTurn, type Model, stoppableOperation } from "./model";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import type { Action } from "./messages";
 type H = Html.H<Action>;
 import { Message as M } from "./messages";

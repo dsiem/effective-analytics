@@ -1,4 +1,4 @@
-import { Command, Component, Query } from "@effect/ui";
+import { Command, Component, Query } from "effect/ui";
 import { Effect } from "effect";
 import type { AsyncResult } from "effect/reactivity";
 import { Filters } from "@dsiem/taxi-contracts/filters";

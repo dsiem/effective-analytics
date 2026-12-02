@@ -1,6 +1,6 @@
 # SQL Warehouse Adapter for Effect
 
-Query a Databricks SQL warehouse from Node.js 22.19+ with Effect `~4.1.4`. The adapter provides Effect's `SqlClient` for rows and `DatabricksClient` for inline JSON and Apache Arrow results.
+Query a Databricks SQL warehouse from Node.js 22.19+ with Effect `~4.2.0`. The adapter provides Effect's `SqlClient` for rows and `DatabricksClient` for inline JSON and Apache Arrow results.
 
 This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.
 
@@ -8,7 +8,7 @@ This project is independently maintained and is not affiliated with or endorsed 
 
 Run `pnpm install --frozen-lockfile` and
 `pnpm --filter @dsiem/sql-warehouse pack --pack-destination /tmp` at the repository
-root. In your application, run `npm install /tmp/dsiem-sql-warehouse-0.1.0.tgz effect@4.1.4`.
+root. In your application, run `npm install /tmp/dsiem-sql-warehouse-0.1.0.tgz effect@4.2.0`.
 
 ## A small query helper
 

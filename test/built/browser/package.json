@@ -5,8 +5,6 @@
   "dependencies": {
     "@dsiem/workbench-core": "file:./workbench-core.tgz",
     "@dsiem/workbench-ui": "file:./workbench-ui.tgz",
-    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@1b89db4",
-    "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@1b89db4",
-    "effect": "4.1.6"
+    "effect": "4.2.0"
   }
 }

@@ -7,7 +7,7 @@ import { icon } from "../../ui/icons";
 import { alert, button, type Child, table } from "../../ui/primitives";
 import { markdown } from "./markdown-view";
 import { type Model, stoppableOperation, type Turn } from "./model";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import type { Action } from "./messages";
 type H = Html.H<Action>;
 import { Message as M } from "./messages";

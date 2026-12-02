@@ -1,5 +1,5 @@
-import { Html } from "@effect/ui/html";
-import { TestHost } from "@effect/ui/testing";
+import { Html } from "effect/ui/html";
+import { TestHost } from "effect/ui/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Clock, Deferred, Effect, Latch, Schema } from "effect";

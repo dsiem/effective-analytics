@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { Command } from "@effect/ui";
+import { Command } from "effect/ui";
 import { SavedView } from "@dsiem/taxi-contracts/saved-views";
 import { clientRequests } from "../../lib/api-client";
 import { result } from "../../lib/command-result";
@@ -50,10 +50,14 @@ export const FocusSavedView = Command.make(
   "FocusSavedView",
   { args: { id: Schema.String } },
   ({ id }) =>
-    Effect.sync(() => {
-      document.getElementById(id)?.focus();
-      return M.CompletedFocusSavedViewSearch();
-    }),
+    Effect.callback<void>((resume) => {
+      // Wait for a closing dialog to release the picker's inert state.
+      const frame = requestAnimationFrame(() => {
+        document.getElementById(id)?.focus();
+        resume(Effect.void);
+      });
+      return Effect.sync(() => cancelAnimationFrame(frame));
+    }).pipe(Effect.as(M.CompletedFocusSavedViewSearch())),
 );
 export class LoadSavedViewShortcuts extends Command.Service<LoadSavedViewShortcuts>()(
   "LoadSavedViewShortcuts",

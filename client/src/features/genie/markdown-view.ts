@@ -1,4 +1,4 @@
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import type { MarkedToken, Token } from "marked";
 import { type Child, table } from "../../ui/primitives";
 

@@ -1,6 +1,6 @@
-import { Html } from "@effect/ui/html";
+import { Html } from "effect/ui/html";
 export const composerRef = Html.ref("genie-composer", "textarea");
-import { Mount } from "@effect/ui";
+import { Mount } from "effect/ui";
 import { Effect, Stream } from "effect";
 
 export const PanelReturnFocus = Mount.makeStream(

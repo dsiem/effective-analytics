@@ -1,5 +1,5 @@
-import { Subscription } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Subscription } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { Schema, Stream } from "effect";
 import { Filters } from "@dsiem/taxi-contracts/filters";
 import { Conversation } from "../genie/conversation";

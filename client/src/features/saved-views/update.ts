@@ -1,9 +1,9 @@
 import type { SavedViewServices } from "./workflow";
 import { searchId } from "./picker";
-import { Command, type Component } from "@effect/ui";
+import { Command, type Component } from "effect/ui";
 import { type Filters, sameFilters } from "@dsiem/taxi-contracts/filters";
 import { Option } from "effect";
-import { UiStruct } from "@effect/ui";
+import { UiStruct } from "effect/ui";
 
 import type { Transition } from "@dsiem/workbench-ui/transition";
 import type * as Browser from "./browser-model";

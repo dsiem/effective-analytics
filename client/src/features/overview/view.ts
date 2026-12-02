@@ -20,10 +20,10 @@ import {
   hourlyChartContext,
   zonesChartContext,
 } from "./context";
-import { makeTabs } from "@effect/ui-kit";
+import { makeTabs } from "effect/ui/kit";
 import { dailySeries, hourlySeries, tripMetrics } from "./report";
 import { Series, type Model } from "./model";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { Message as M } from "./messages";
 
 const MetricTabs = makeTabs({ value: Series });

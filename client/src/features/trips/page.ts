@@ -1,5 +1,5 @@
-import { Command, Component, Router, Subscription } from "@effect/ui";
-import { Html } from "@effect/ui/html";
+import { Command, Component, Router, Subscription } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { Layer, Option, Schema, Stream } from "effect";
 import { AppRoute } from "../../app/route";
 import { init, Model } from "./model";

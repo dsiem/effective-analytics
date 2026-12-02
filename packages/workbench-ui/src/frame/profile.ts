@@ -1,6 +1,6 @@
-import { UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
-import { Popover } from "@effect/ui-kit";
+import { UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Popover } from "effect/ui/kit";
 import { Schema } from "effect";
 
 const Message = UiSchema.TaggedEnum({ Opened: {}, Closed: {} });
@@ -62,7 +62,7 @@ export const Profile = Html.component({
                 ),
             ),
           popover
-            .portal(h.dialog)
+            .portal(h.div)
             ?.children(
               popover
                 .positioner(h.div)

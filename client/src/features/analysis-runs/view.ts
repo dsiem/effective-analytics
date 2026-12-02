@@ -1,7 +1,7 @@
 import { AccessDenied, observedRead } from "../../lib/request-state";
-import { DialogTrigger, Tooltip } from "@effect/ui-kit";
-import { Html } from "@effect/ui/html";
-import { UiSchema } from "@effect/ui";
+import { DialogTrigger, Tooltip } from "effect/ui/kit";
+import { Html } from "effect/ui/html";
+import { UiSchema } from "effect/ui";
 import { analysisHeadingRef } from "../../app/focus";
 import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";

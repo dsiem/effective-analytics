@@ -1,5 +1,5 @@
 import { test } from "node:test";
-import { HtmlLocator } from "@effect/ui/html/testing";
+import { HtmlLocator } from "effect/ui/html/testing";
 import { Effect } from "effect";
 import { playWorkbench, runPlay } from "./app-play";
 

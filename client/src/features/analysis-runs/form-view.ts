@@ -2,7 +2,7 @@ import { CalendarRange, dateField } from "../../ui/date-field";
 import { dialog } from "../../ui/dialog";
 import { field } from "@dsiem/workbench-ui/filters";
 import { alert, button } from "../../ui/primitives";
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import { Message as M } from "./messages";
 import type { Model, WeekField } from "./model";
 

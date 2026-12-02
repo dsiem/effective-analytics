@@ -3,7 +3,7 @@ import { workflowCommand } from "./workflow-command.js";
 import { Effect, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { Transition as Change } from "./transition.js";
-import { Command, Component, Query, UiSchema } from "@effect/ui";
+import { Command, Component, Query, UiSchema } from "effect/ui";
 
 export function commentThread<
   const Name extends string,

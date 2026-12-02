@@ -1,4 +1,4 @@
-import type { Html } from "@effect/ui/html";
+import type { Html } from "effect/ui/html";
 import type { GenieContext } from "@dsiem/taxi-contracts/genie";
 import { icon } from "../ui/icons";
 import { button } from "../ui/primitives";

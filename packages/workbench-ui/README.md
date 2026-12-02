@@ -1,10 +1,10 @@
 # Analytics workspaces for Effect UI
 
 Use `@dsiem/workbench-ui` to render typed rows as a chart, a table, or a set
-of metric cards in an Effect UI component. Install the tested preview pair together. Both previews report version `0.0.0`, so the commit URLs identify the compatible artifacts.
+of metric cards in an Effect UI component. Effect 4.2 includes the UI runtime and kit.
 
 ```sh
-pnpm add effect@4.1.6 '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@1b89db4' '@effect/ui-kit@https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@1b89db4'
+pnpm add effect@4.2.0
 ```
 
 Build a local
@@ -109,7 +109,7 @@ schema describes the rows supplied to `content`.
 
 ```ts
 import { Effect, Layer, Schema } from "effect";
-import { BrowserHost } from "@effect/ui/html";
+import { BrowserHost } from "effect/ui/html";
 import { title } from "@dsiem/workbench-ui";
 import * as QueryPage from "@dsiem/workbench-ui/query-page";
 
