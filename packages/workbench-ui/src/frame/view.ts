@@ -83,7 +83,6 @@ function sidebar<M, R = never>(
   const brandLink = h.a
     .attr("href", brand.href)
     .class("sidebar-brand")
-    .attr("autofocus", layout.mobile ? "" : undefined)
     .attr("aria-label", brand.ariaLabel ?? brand.name)
     .children(
       h.span.class("icon-tile").children(icon(h, brand.icon)),
@@ -210,6 +209,7 @@ export function workspaceFrame<M, R = never>(
         id: "mobile-navigation",
         onClose: options.onLayout(Layout.Message.CloseNavigation()),
         className: "dialog-panel sheet sidebar-dialog",
+        initialFocus: false,
         children: (title) => [
           title.class("sr-only").children("Sidebar"),
           sidebar(h, options),
