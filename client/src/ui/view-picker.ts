@@ -23,6 +23,8 @@ export function viewPicker<M>(
       open: options.open,
       modal: true,
       positionMethod: "fixed",
+      collisionBoundary: { id: "root" },
+      collisionPadding: 12,
       collisionAvoidance: { side: "shift" },
       align: "start",
       sideOffset: 8,

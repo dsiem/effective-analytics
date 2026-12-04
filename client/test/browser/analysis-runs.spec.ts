@@ -490,6 +490,9 @@ test("a phone can return from the end of a long report and reopen it from histor
   ).toBe(true);
   await history.click();
   await expect(page).toHaveURL("/analysis?zip=10001");
+  const titleSize = await page
+    .getByRole("heading", { name: "Analysis runs", level: 1 })
+    .evaluate((title) => getComputedStyle(title).fontSize);
   const entry = page.getByRole("link", { name: /Run #321/ });
   await expect(entry).toHaveAttribute("href", "/analysis?zip=10001&run=321");
   await expect(page.getByRole("cell", { name: /10050.*10010/ })).toBeHidden();
@@ -497,6 +500,7 @@ test("a phone can return from the end of a long report and reopen it from histor
   await entry.press("Enter");
   const heading = page.getByRole("heading", { name: "Run #321" });
   await expect(heading).toBeFocused();
+  await expect(heading).toHaveCSS("font-size", titleSize);
   await expect(heading).toBeInViewport();
   await page.getByRole("button", { name: "New run", exact: true }).click();
   const form = page.getByRole("dialog", {

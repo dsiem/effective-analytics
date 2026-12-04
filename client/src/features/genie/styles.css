@@ -120,7 +120,7 @@
   }
   .genie-composer form:focus-within {
     border-color: var(--color-brand-500);
-    box-shadow: 0 0 0 3px var(--color-brand-50);
+    box-shadow: var(--focus-ring);
   }
   .genie-composer textarea {
     display: block;
@@ -160,15 +160,6 @@
     border-radius: 0.125rem;
     background: currentColor;
   }
-  .genie-mode {
-    display: inline-flex;
-    flex-shrink: 0;
-    gap: 2px;
-    padding: 2px;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    background: var(--surface-soft);
-  }
   .genie-mode label {
     position: relative;
   }
@@ -182,27 +173,11 @@
   }
   .genie-mode span {
     display: grid;
-    min-width: 3.625rem;
-    min-height: 1.75rem;
     place-items: center;
-    padding-inline: 0.5rem;
-    border: 1px solid transparent;
-    border-radius: 0.3125rem;
-    color: var(--muted);
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-  .genie-mode input:not(:checked):hover + span {
-    background: var(--surface-hover);
-    color: var(--foreground);
-  }
-  .genie-mode input:checked + span {
-    border-color: var(--color-brand-700);
-    background: var(--color-brand-50);
-    color: var(--color-brand-700);
+    min-width: 3.625rem;
   }
   .genie-mode input:focus-visible + span {
-    outline: 2px solid var(--color-brand-700);
+    outline: 2px solid var(--color-accent);
     outline-offset: 1px;
   }
   .markdown {

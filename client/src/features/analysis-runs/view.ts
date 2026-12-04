@@ -497,7 +497,7 @@ export const analysisRunsView = (
                 h.div.children(
                   pageHeading(h, "Analysis runs"),
                   h.p
-                    .class("muted mt-2")
+                    .class("page-description")
                     .children("Compare route reliability across two weeks."),
                 ),
                 newRun(h, model),

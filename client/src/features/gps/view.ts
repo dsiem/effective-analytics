@@ -50,7 +50,7 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
       ),
     h.span.class("gps-layer-control").children(
       h.button
-        .class("tab gps-layer-button")
+        .class("gps-layer-button")
         .attrs({
           type: "button",
           "aria-label": "Show density",
@@ -86,7 +86,7 @@ function mapCard(h: H, model: Model, inputs: ViewInputs) {
               : "Where journeys end",
           ),
           h.p
-            .class("muted text-xs mt-1")
+            .class("panel-description")
             .children("Select an area to explore its trips."),
         ),
         h.div.class("flex items-center gap-3").children(

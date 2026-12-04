@@ -1,6 +1,5 @@
 @layer components {
   .dashboard-grid {
-    --chart-color: var(--color-accent);
     display: grid;
     gap: 1.25rem;
     margin-bottom: 1.25rem;
@@ -8,38 +7,6 @@
   }
   .metric-heading .icon {
     color: var(--muted);
-  }
-  .tabs {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.125rem;
-    padding: 0.1875rem;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    background: var(--subtle);
-  }
-  .tab {
-    min-height: 2rem;
-    padding: 0.25rem 0.625rem;
-    border: 1px solid transparent;
-    border-radius: 0.3125rem;
-    color: var(--muted);
-    font-size: 0.75rem;
-    font-weight: 500;
-    transition:
-      background 140ms,
-      box-shadow 140ms;
-  }
-  .tab:hover {
-    color: var(--foreground);
-  }
-  .tab[aria-selected="true"],
-  .tab[aria-checked="true"],
-  .tab[aria-pressed="true"] {
-    background: var(--surface);
-    color: var(--foreground);
-    border-color: var(--border);
-    box-shadow: var(--shadow);
   }
   .daily-chart .panel-header {
     border-bottom: 1px solid var(--border);
@@ -116,11 +83,6 @@
     }
     .zip-ranking .table-scroll :is(th, td) {
       padding-inline: 0.625rem;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .tab {
-      transition: none;
     }
   }
 }

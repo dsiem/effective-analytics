@@ -47,10 +47,11 @@
         color-mix(in srgb, var(--workspace-edge) 45%, var(--canvas))
       );
     border-radius: var(--workspace-radius);
-    background: light-dark(
+    --workspace-content-background: light-dark(
       color-mix(in srgb, var(--surface) 72%, var(--canvas)),
       var(--canvas)
     );
+    background: var(--workspace-content-background);
     box-shadow: var(--shadow);
   }
   .workspace-header-actions {
