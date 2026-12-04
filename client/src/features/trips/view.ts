@@ -10,7 +10,6 @@ import { icon } from "../../ui/icons";
 import { alert, badge, button, type Child, card } from "../../ui/primitives";
 import { type Model, previewRows, Sort } from "./model";
 import { Message as M } from "./messages";
-import { TrackTripColumns } from "./scroll";
 
 type H = Html.H<typeof M.Type>;
 
@@ -91,6 +90,7 @@ function tripTable(h: H, model: Model, rows: readonly TripSummary[]) {
     ],
     key: (trip) => `trip-${trip.trip_id}`,
     cells: (trip) => tripCells(h, trip, model.commentCounts),
+    scroll: "page",
     virtual: {
       dataset: String(model.list.loadGeneration),
       itemSize: 44,
@@ -103,9 +103,9 @@ function tripTable(h: H, model: Model, rows: readonly TripSummary[]) {
     loading: model.list.preview._tag === "Loading",
     region: (div) =>
       div
+        .class("table-pin-last-column")
         .attr("role", "region")
-        .attr("aria-label", "Scrollable trip records")
-        .onMount(TrackTripColumns()),
+        .attr("aria-label", "Scrollable trip records"),
   });
 }
 
@@ -267,7 +267,7 @@ function trips(
     card(
       h,
       [
-        h.div.class("panel-header trip-records-header border-b").children(
+        h.div.class("panel-header border-b").children(
           h.div
             .class("flex items-center gap-3")
             .children(
@@ -283,14 +283,10 @@ function trips(
         ),
         ...(rows.length
           ? [
-              h.div
-                .class("trip-grid-wrap")
-                .children(
-                  h.p
-                    .class("trip-scroll-help")
-                    .children("Scroll horizontally to see all columns."),
-                  tripTable(h, model, rows),
-                ),
+              h.p
+                .class("table-scroll-hint")
+                .children("Scroll horizontally to see all columns."),
+              tripTable(h, model, rows),
             ]
           : []),
         ...(previewFailed || countError
@@ -320,7 +316,7 @@ function trips(
           ? rows.length
             ? [
                 h.p
-                  .class("trip-refine")
+                  .class("panel-footer")
                   .attr("role", "status")
                   .children("Loading trip records…"),
               ]

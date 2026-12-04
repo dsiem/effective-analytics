@@ -957,25 +957,21 @@ test("scrolling after a count denial leaves the table steady until manual retry"
   const scroller = page.getByRole("region", {
     name: "Scrollable trip records",
   });
-  await scroller.scrollIntoViewIfNeeded();
-  const top = await scroller.evaluate(
-    (element) => element.getBoundingClientRect().top,
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
   );
-  await scroller.evaluate((element) => {
-    element.scrollTop = element.scrollHeight;
-  });
   await expect(scroller.locator('tr[data-index="79"]')).toBeInViewport();
-  await expect(retry).toBeVisible();
-  expect(
-    await scroller.evaluate((element) => element.getBoundingClientRect().top),
-  ).toBe(top);
+  await expect(retry).toBeInViewport();
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
   const visible = await scroller.evaluate((element) => {
-    const top = element.querySelector("th")!.getBoundingClientRect().bottom;
-    const bottom = element.getBoundingClientRect().bottom;
+    const top = Math.max(
+      0,
+      element.querySelector("th")!.getBoundingClientRect().bottom,
+    );
     return Array.from(element.querySelectorAll("tr[data-index]"))
       .filter((row) => {
         const box = row.getBoundingClientRect();
-        return box.bottom > top && box.top < bottom;
+        return box.bottom > top && box.top < window.innerHeight;
       })
       .map((row) => "row-" + row.getAttribute("data-index"));
   });

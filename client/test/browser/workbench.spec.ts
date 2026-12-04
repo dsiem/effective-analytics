@@ -229,21 +229,18 @@ test("Records browses all 10,000 returned rows without growing the table DOM", a
   ).toBeVisible();
   await expect(page.getByText(/More trips match/)).toHaveCount(0);
   await expect.poll(() => table.getByRole("row").count()).toBeLessThan(50);
-  const scroller = page.getByRole("region", {
-    name: "Scrollable trip records",
-  });
-  await scroller.hover();
+  await table.getByRole("columnheader", { name: "Fare" }).hover();
   let expectedOffset = 0;
   for (const delta of [320, 320, 320, -320, -320, -320]) {
     expectedOffset += delta;
     await page.mouse.wheel(0, delta);
     await expect
-      .poll(() => scroller.evaluate((element) => element.scrollTop))
+      .poll(() => page.evaluate(() => window.scrollY))
       .toBe(expectedOffset);
   }
-  await scroller.evaluate((element) => {
-    element.scrollTop = element.scrollHeight;
-  });
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
   const lastFare = table.getByRole("cell", { name: "$9,999.00", exact: true });
   await lastFare.scrollIntoViewIfNeeded();
   await expect(lastFare).toBeInViewport();
@@ -462,19 +459,19 @@ test("virtual rows keep their place at large text sizes and preserve keyboard ac
         async () => {
           sample = await scroller.evaluate((element) => {
             const header = element.querySelector("th")?.getBoundingClientRect();
-            const bottom = element.getBoundingClientRect().bottom;
             const rows = Array.from(
               element.querySelectorAll("tr[aria-rowindex]"),
             );
             const first = rows.find((row) => {
               const bounds = row.getBoundingClientRect();
               return (
-                header && bounds.bottom > header.bottom && bounds.top < bottom
+                bounds.bottom > Math.max(0, header?.bottom ?? 0) &&
+                bounds.top < window.innerHeight
               );
             });
             return {
               index: Number(first?.getAttribute("aria-rowindex") ?? 0),
-              scrollTop: element.scrollTop,
+              scrollTop: window.scrollY,
             };
           });
           return sample.scrollTop >= minimumScrollTop ? sample.index : 0;
@@ -485,25 +482,29 @@ test("virtual rows keep their place at large text sizes and preserve keyboard ac
     return sample;
   };
 
-  const scrollTop = () => scroller.evaluate((element) => element.scrollTop);
-  await scroller.focus();
+  const scrollTop = () => page.evaluate(() => window.scrollY);
+  const sort = page.getByRole("combobox", { name: "Sort by" });
+  const firstTrip = scroller.locator('tr[aria-rowindex="2"]');
+  const firstAction = firstTrip.getByRole("button").first();
+  const action = firstTrip.getByRole("button", {
+    name: /^Details and comments/,
+  });
+  await sort.focus();
+  await page.keyboard.press("Tab");
+  await expect(firstAction).toBeFocused();
   await page.keyboard.press("PageDown");
   await expect.poll(scrollTop).toBeGreaterThan(200);
   await page.keyboard.press("Home");
   await expect.poll(scrollTop).toBe(0);
   await page.keyboard.press("Tab");
-  await expect(scroller.locator("tr button:focus")).toHaveCount(1);
-  await page.keyboard.press("Shift+Tab");
-  await expect(scroller).toBeFocused();
-
-  const action = scroller
-    .locator('tr[aria-rowindex="2"]')
-    .getByRole("button", { name: /^Details and comments/ });
-  await action.focus();
   await expect(action).toBeFocused();
-  await scroller.evaluate((element) => {
-    element.scrollTop = element.scrollHeight;
-  });
+  await page.keyboard.press("Shift+Tab");
+  await expect(firstAction).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(action).toBeFocused();
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
   await expect(scroller.locator('tr[aria-rowindex="101"]')).toBeInViewport();
   await expect(action).toBeFocused();
   await page.keyboard.press("Tab");
@@ -561,11 +562,15 @@ for (const { name, width, height, count, fontSize } of [
     const scroller = page.getByRole("region", {
       name: "Scrollable trip records",
     });
-    const firstAction = scroller.getByRole("button").first();
+    const firstAction = scroller
+      .locator('tr[aria-rowindex="2"]')
+      .getByRole("button")
+      .first();
     await expect(firstAction).toBeAttached();
-    await scroller.focus();
+    await page.getByRole("button", { name: /^Sort trips/ }).focus();
     await page.keyboard.press("Tab");
     await expect(firstAction).toBeFocused();
+    await expect(firstAction).toBeInViewport();
   });
 }
 

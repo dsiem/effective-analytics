@@ -5,6 +5,7 @@ import {
 } from "effect/ui/kit";
 import { Html } from "effect/ui/html";
 import type { Child, H } from "./primitives.js";
+import { TrackTableOverflow } from "./table-overflow.js";
 
 import { Virtualizer } from "effect/ui";
 import { Schema } from "effect";
@@ -108,6 +109,7 @@ export function recordGrid<Message, Row>(
     readonly headers: readonly Child<Message>[];
     readonly key: (row: Row) => string;
     readonly cells: (row: Row) => readonly Child<Message>[];
+    readonly scroll?: "page" | undefined;
     readonly region?: (element: Panel<Message>) => Panel<Message>;
     readonly virtual?: Pick<VirtualListProps, "itemSize" | "measure"> & {
       readonly dataset: string;
@@ -125,9 +127,12 @@ export function recordGrid<Message, Row>(
       ),
     ),
   ];
-  const viewport =
-    options.region?.(h.div.class("table-scroll")) ??
-    h.div.class("table-scroll");
+  const pageScroll = options.scroll === "page";
+  const wrapper = h.div.class("table-scroll");
+  const region = options.region?.(wrapper) ?? wrapper;
+  const viewport = pageScroll
+    ? region.class("table-scroll-page").onMount(TrackTableOverflow())
+    : region;
   const setSize = options.loading ? -1 : rows.length + 1;
   const columns = (row: Row) => cells(row).map((cell) => h.td.children(cell));
   if (virtual)
@@ -142,8 +147,12 @@ export function recordGrid<Message, Row>(
         initialCount: 16,
       },
       onEmit: { Scrolled: (event) => virtual.onScroll?.(event) },
-      view: (list) =>
-        list.viewport(list.keyboard(viewport)).children(
+      view: (list) => {
+        const keyboardRegion = list.keyboard(viewport);
+        const container = pageScroll
+          ? keyboardRegion
+          : list.viewport(keyboardRegion);
+        return container.children(
           list.table(h.table).children(
             heading,
             list.list(h.tbody).children(
@@ -158,7 +167,8 @@ export function recordGrid<Message, Row>(
               }),
             ),
           ),
-        ),
+        );
+      },
     });
   return viewport.children(
     h.table.attr("aria-rowcount", String(setSize)).children(

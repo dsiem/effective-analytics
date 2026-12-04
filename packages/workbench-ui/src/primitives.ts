@@ -80,6 +80,7 @@ export const table = <Message>(
   options: {
     readonly caption: string;
     readonly headers: ReadonlyArray<Child<Message>>;
+    readonly scroll?: "page";
     readonly rows: ReadonlyArray<{
       readonly key: string;
       readonly cells: ReadonlyArray<Child<Message>>;
@@ -89,6 +90,7 @@ export const table = <Message>(
   recordGrid(h, options.rows, {
     caption: options.caption,
     headers: options.headers,
+    scroll: options.scroll,
     key: (row) => row.key,
     cells: (row) => row.cells,
   });
