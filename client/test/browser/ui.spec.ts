@@ -369,7 +369,7 @@ test("mobile sidebar traps focus, closes on navigation and Escape, and leaves de
   ).toBeVisible();
   await trigger.click();
   await expect(drawer.getByRole("navigation")).toBeVisible();
-  await expect(drawer.getByRole("link").first()).toBeFocused();
+  await expect(drawer).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
   await expect(trigger).toBeFocused();
@@ -383,6 +383,32 @@ test("mobile sidebar traps focus, closes on navigation and Escape, and leaves de
   await expect(
     page.getByRole("button", { name: "Collapse sidebar", exact: true }),
   ).toBeVisible();
+});
+
+test.describe("touch navigation", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("opening the sidebar by touch focuses the drawer until the user tabs to a control", async ({
+    browserName,
+    page,
+  }) => {
+    await page.goto("/genie");
+    await page
+      .getByRole("button", { name: "Open navigation", exact: true })
+      .tap();
+
+    const drawer = page.getByRole("dialog", { name: "Sidebar", exact: true });
+    await expect(drawer).toBeFocused();
+    await expect(drawer).toHaveCSS("outline-style", "none");
+
+    const brand = drawer.getByRole("link", {
+      name: "NYC Taxi overview",
+      exact: true,
+    });
+    await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
+    await expect(brand).toBeFocused();
+    await expect(brand).toHaveCSS("outline-style", "solid");
+  });
 });
 
 test("saved view dialog has labelled fields, keyboard dismissal, and restores focus", async ({
