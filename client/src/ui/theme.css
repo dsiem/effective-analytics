@@ -1,5 +1,5 @@
 :root {
-  --canvas: #f7f7f7;
+  --canvas: var(--initial-canvas);
   --surface: #fff;
   --foreground: #242424;
   --muted: #616161;
@@ -23,7 +23,7 @@
 }
 
 :root.dark {
-  --canvas: #191919;
+  --canvas: var(--initial-canvas);
   --surface: #232323;
   --foreground: #ededed;
   --muted: #b6b6b6;

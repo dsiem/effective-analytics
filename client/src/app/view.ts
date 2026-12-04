@@ -1,3 +1,4 @@
+import { TicketMount } from "../tickets/mount";
 import type { UserIdentity } from "@dsiem/workbench-core/contracts";
 import type { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
 import { workspaceFrame } from "@dsiem/workbench-ui/workspace-frame";
@@ -55,6 +56,7 @@ function exploreHeading(h: H, route: AppRoute): Child[] {
     AnalysisRuns: () => [],
     Genie: () => [],
     NotFound: () => [],
+    Tickets: () => [],
   });
 }
 
@@ -70,6 +72,10 @@ export function view(
   const explore = showsExplore(route);
   const search = scopeSearch(route);
   function page() {
+    if (route._tag === "Tickets")
+      return h.div
+        .key("tickets")
+        .onMount(TicketMount({ demo: import.meta.env?.BASE_URL === "./" }));
     if (!filters && route._tag !== "AnalysisRuns")
       return card(
         h,
@@ -149,12 +155,23 @@ export function view(
           ariaLabel: "NYC Taxi overview",
         },
         current,
-        links: navigation.map((item) => ({
-          ...item,
-          id: item.path,
-          href: AppRoute.print(scopedRoute(item.page, search)),
-          current: route._tag === item.page,
-        })),
+        links: [
+          ...navigation.map((item) => ({
+            ...item,
+            group: "Taxi analytics",
+            id: item.path,
+            href: AppRoute.print(scopedRoute(item.page, search)),
+            current: route._tag === item.page,
+          })),
+          {
+            id: "tickets",
+            group: "Operations",
+            label: "Ticket triage",
+            href: AppRoute.print(AppRoute.Tickets()),
+            icon: "layers",
+            current: route._tag === "Tickets",
+          },
+        ],
         layout,
         onLayout: (message) => Message.ChangedLayout({ message }),
         theme: model.theme,
@@ -215,6 +232,7 @@ function contextFor(route: AppRoute): GenieContext {
   }
 }
 function pageName(route: AppRoute) {
+  if (route._tag === "Tickets") return "Ticket triage";
   return (
     navigation.find((item) => item.page === route._tag)?.label ??
     (route._tag === "Genie" ? "Ask Genie" : "Workspace")

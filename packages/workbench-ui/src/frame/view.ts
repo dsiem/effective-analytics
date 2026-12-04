@@ -17,6 +17,7 @@ export type FrameBrand = {
   readonly ariaLabel?: string;
 };
 export type FrameLink = {
+  readonly group?: string;
   readonly id: string;
   readonly label: string;
   readonly href: string;
@@ -95,6 +96,13 @@ function sidebar<M, R = never>(
             h.span.class("muted text-xs").children(brand.description),
         ),
     );
+  const groups = new Map<string, FrameLink[]>();
+  for (const link of options.links) {
+    const label = link.group ?? "Workspace";
+    const links = groups.get(label);
+    if (links) links.push(link);
+    else groups.set(label, [link]);
+  }
   return h.nav
     .id("main-navigation")
     .attr("aria-label", options.navigationLabel ?? "Main navigation")
@@ -114,21 +122,30 @@ function sidebar<M, R = never>(
             ]
           : navigationButton,
       ),
-      h.div.class("sidebar-group").children(
-        h.p.class("sidebar-section-label sidebar-label").children("Workspace"),
-        options.links.map((item) => {
-          const link = h.a
-            .key(item.id)
-            .attr("href", item.href)
-            .attr("aria-current", item.current ? "page" : undefined)
-            .class("nav-link")
-            .attr("aria-label", item.label)
-            .children(
-              h.span.class("nav-icon").children(icon(h, item.icon)),
-              h.span.class("sidebar-label").children(item.label),
-            );
-          return collapsed ? tip(item.id, item.label, link) : link;
-        }),
+      Array.from(groups, ([label, links]) =>
+        h.div
+          .key(label)
+          .class("sidebar-group", groups.size > 1 && "sidebar-group-labeled")
+          .attr("role", "group")
+          .attr("aria-label", label)
+          .children(
+            h.p.class("sidebar-section-label sidebar-label").children(label),
+            h.div.class("sidebar-group-links").children(
+              links.map((item) => {
+                const link = h.a
+                  .key(item.id)
+                  .attr("href", item.href)
+                  .attr("aria-current", item.current ? "page" : undefined)
+                  .class("nav-link")
+                  .attr("aria-label", item.label)
+                  .children(
+                    h.span.class("nav-icon").children(icon(h, item.icon)),
+                    h.span.class("sidebar-label").children(item.label),
+                  );
+                return collapsed ? tip(item.id, item.label, link) : link;
+              }),
+            ),
+          ),
       ),
       options.controls ?? [],
       h.div

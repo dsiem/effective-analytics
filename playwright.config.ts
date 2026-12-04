@@ -25,6 +25,7 @@ export default defineConfig({
         "saved-views-conflicts.spec.ts",
         "saved-views-pagination.spec.ts",
         "trip-comments.spec.ts",
+        "tickets.spec.ts",
         "ui.spec.ts",
       ],
     },

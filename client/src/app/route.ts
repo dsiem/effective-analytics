@@ -29,6 +29,7 @@ export const AppRoute = Route.union({
     search: { ...search, run: Schema.optionalKey(analysisRunLink) },
   }),
   Genie: Route.make(pagePaths.Genie, { search }),
+  Tickets: Route.make("/tickets"),
   NotFound: Route.make("/*"),
 });
 export type AppRoute = typeof AppRoute.Type;
@@ -55,9 +56,11 @@ export function nextRunAccessVisit(
 }
 
 export const showsExplore = (route: AppRoute) =>
-  route._tag !== "AnalysisRuns" && route._tag !== "Genie";
+  route._tag !== "AnalysisRuns" &&
+  route._tag !== "Genie" &&
+  route._tag !== "Tickets";
 export const scopeSearch = (route: AppRoute) =>
-  route._tag === "NotFound"
+  route._tag === "NotFound" || route._tag === "Tickets"
     ? {}
     : Struct.pick(route.search, ["from", "to", "zip"]);
 export const appliedFilters = (route: AppRoute) =>
@@ -78,7 +81,9 @@ export const restoreScope = (
   if (route._tag === "Trips" && keepSort)
     return AppRoute.Trips({ search: { ...filters, sort: route.search.sort } });
   return scopedRoute(
-    route._tag === "NotFound" ? "Overview" : route._tag,
+    route._tag === "NotFound" || route._tag === "Tickets"
+      ? "Overview"
+      : route._tag,
     filters,
   );
 };

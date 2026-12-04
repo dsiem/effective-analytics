@@ -154,6 +154,15 @@
     gap: 0.125rem;
     padding: 0.75rem 0.625rem;
   }
+  .sidebar-group-links {
+    display: grid;
+    gap: 0.125rem;
+  }
+  .sidebar:not(.collapsed) .sidebar-group-labeled .sidebar-group-links {
+    margin-inline-start: 0.625rem;
+    padding-inline-start: 0.375rem;
+    border-inline-start: 1px solid var(--workspace-edge);
+  }
   .sidebar-section-label {
     margin: 0 0 0.25rem 0.625rem;
     color: var(--muted);
@@ -175,6 +184,10 @@
     transition:
       background 140ms,
       color 140ms;
+  }
+  .sidebar-group-labeled .nav-link {
+    min-height: 1.75rem;
+    padding-block: 0.1875rem;
   }
   .nav-link:hover {
     background: var(--subtle);
@@ -324,6 +337,9 @@
     }
     .sidebar .nav-link {
       min-height: 2.75rem;
+    }
+    .sidebar .sidebar-group-labeled .nav-link {
+      min-height: 2.5rem;
     }
   }
   @media (max-width: 639px) {

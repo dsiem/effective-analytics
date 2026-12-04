@@ -3,6 +3,6 @@ import * as StaticPages from "@dsiem/workbench-core/static-pages";
 
 export const WebRoutes = StaticPages.layer(
   "client/dist",
-  Object.values(pagePaths),
+  [...Object.values(pagePaths), "/tickets"],
   ["theme-init.js"],
 );

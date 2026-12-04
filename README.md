@@ -10,7 +10,7 @@ and Databricks Jobs to run analyses.
 
 This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.
 
-[Try the read-only Pages demo](https://dsiem.github.io/effective-analytics-workbench/) ·
+[Try the Pages demo](https://dsiem.github.io/effective-analytics-workbench/) ·
 [Deploy the workbench](DEPLOYMENT.md) ·
 [Use your own data](#use-your-own-data) ·
 [Integration patterns](docs/integration.md) ·
@@ -22,6 +22,25 @@ This project is independently maintained and is not affiliated with or endorsed 
 The walkthrough uses real January 2016 yellow taxi records with fictional
 names and a sample comment. ZIP codes are approximated from taxi zones.
 [NYC Taxi and Limousine Commission trip data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
+
+## Ticket triage
+
+Open **Ticket triage** in the sidebar or go directly to `/tickets`. Press **N**
+to create a ticket and **/** to search. Type a category when creating or editing
+a ticket. Change status directly in the queue, or open a ticket to edit, close,
+or reopen it. Combine filters and group by category, priority, or status.
+
+To run just the queue without taxi data or Genie, install dependencies and run
+`TICKETS_ONLY=true pnpm run dev`. Open `/tickets` on the Vite URL. For a built
+app, run `pnpm run build` and `TICKETS_ONLY=true pnpm start`.
+
+- With neither `PGHOST` nor `LAKEBASE_ENDPOINT` configured, tickets stay in
+  this browser on this origin. The Pages demo uses this mode with example
+  tickets. Local tickets do not transfer when you connect a database.
+- For a shared queue, configure Lakebase and rerun the [database setup](DEPLOYMENT.md)
+  to create `app.tickets` and grant the app access. For a tickets-only installation,
+  use `TICKETS_ONLY=true pnpm run db:setup`. Everyone with app access can read
+  and update the shared queue. Use refresh to see other people's changes.
 
 ## What the taxi demo does
 

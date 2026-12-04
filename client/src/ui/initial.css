@@ -1,0 +1,12 @@
+/* Paint the saved theme while the selected workspace bundle loads. */
+:root {
+  --initial-canvas: #f7f7f7;
+}
+
+:root.dark {
+  --initial-canvas: #191919;
+}
+
+body {
+  background-color: var(--initial-canvas);
+}
