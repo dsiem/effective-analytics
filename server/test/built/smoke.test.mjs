@@ -75,7 +75,7 @@ try {
     assert.match(response.contentType ?? "", /javascript/);
     assert.ok(response.body.length > 0, `${asset} contains executable code`);
   }
-  for (const path of ["/trips", "/trip-map", "/genie"]) {
+  for (const path of ["/trips", "/trip-map", "/analysis"]) {
     assert.equal((await request(path)).status, 200);
   }
   const savedViews = await request("/api/saved-views");
@@ -84,6 +84,7 @@ try {
   assert.equal((await request("/")).status, 200);
   assert.equal((await request("/api/metadata")).status, 503);
   assert.equal((await request("/missing")).status, 404);
+  assert.equal((await request("/genie?zip=10001")).status, 404);
 
   app.kill("SIGTERM");
   const [code, signal] = await Promise.race([

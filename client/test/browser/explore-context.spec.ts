@@ -164,21 +164,22 @@ test("context and saved-view actions fit a narrow mobile viewport", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  for (const path of ["trips", "genie"]) {
-    await page.goto(`/${path}?${query}`);
-    if (path === "trips")
-      await page
-        .getByRole("button", { name: "Saved views", exact: true })
-        .click();
-    const context =
-      path === "trips"
-        ? page.getByRole("dialog", { name: "Saved views", exact: true })
-        : page.getByRole("region", { name: /^Explore view for/ });
+  for (const savedViews of [true, false]) {
+    await page.goto(`${savedViews ? "/trips" : "/"}?${query}`);
+    await page
+      .getByRole("button", {
+        name: savedViews ? "Saved views" : "Ask Genie",
+        exact: true,
+      })
+      .click();
+    const context = savedViews
+      ? page.getByRole("dialog", { name: "Saved views", exact: true })
+      : page.getByRole("region", { name: /^Explore view for/ });
     await expect(context).toContainText(
-      path === "trips" ? "Pickup ZIP 11430" : "Pickup ZIP 10001",
+      savedViews ? "Pickup ZIP 11430" : "Pickup ZIP 10001",
     );
     await expect(
-      path === "trips" ? context.getByRole("searchbox") : context,
+      savedViews ? context.getByRole("searchbox") : context,
     ).toBeInViewport();
     expect(
       await page.evaluate(

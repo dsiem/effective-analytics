@@ -3,5 +3,4 @@ export const pagePaths = {
   Trips: "/trips",
   TripMap: "/trip-map",
   AnalysisRuns: "/analysis",
-  Genie: "/genie",
 } as const;

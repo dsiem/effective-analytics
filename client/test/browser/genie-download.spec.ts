@@ -54,7 +54,8 @@ test("downloads the full Chat CSV on demand without navigating away", async ({
     });
   });
 
-  await page.goto("/genie?zip=10001");
+  await page.goto("/?zip=10001");
+  await page.getByRole("button", { name: "Ask Genie", exact: true }).click();
   await page
     .getByLabel("Ask a question about taxi data")
     .fill("How many trips?");
@@ -68,5 +69,5 @@ test("downloads the full Chat CSV on demand without navigating away", async ({
   expect(download.suggestedFilename()).toBe("genie-results.csv");
   expect(await readFile(await download.path(), "utf8")).toBe(csv);
   expect(downloads).toBe(1);
-  await expect(page).toHaveURL(/\/genie\?zip=10001$/);
+  await expect(page).toHaveURL("/?zip=10001");
 });

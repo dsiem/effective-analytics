@@ -28,7 +28,6 @@ export const AppRoute = Route.union({
   AnalysisRuns: Route.make(pagePaths.AnalysisRuns, {
     search: { ...search, run: Schema.optionalKey(analysisRunLink) },
   }),
-  Genie: Route.make(pagePaths.Genie, { search }),
   NotFound: Route.make("/*"),
 });
 export type AppRoute = typeof AppRoute.Type;
@@ -54,8 +53,7 @@ export function nextRunAccessVisit(
   return visit + 1;
 }
 
-export const showsExplore = (route: AppRoute) =>
-  route._tag !== "AnalysisRuns" && route._tag !== "Genie";
+export const showsExplore = (route: AppRoute) => route._tag !== "AnalysisRuns";
 export const scopeSearch = (route: AppRoute) =>
   route._tag === "NotFound"
     ? {}

@@ -12,7 +12,7 @@ import { Actions, Events, Message } from "./messages";
 import { ConversationProps, Displayed, Model, init } from "./model";
 import { subscriptions } from "./subscription";
 import { pageContext, updateConversation } from "./update";
-import { genieHelperView, genieView } from "./view";
+import { genieHelperView } from "./view";
 
 export const Conversation = Html.component({
   name: "Conversation",
@@ -54,7 +54,7 @@ export const conversationCommands = Layer.mergeAll(
 export const ConversationSurface = Html.component({
   name: "ConversationSurface",
   restore: false,
-  props: Schema.Struct({ floating: Schema.Boolean }),
+  props: Schema.Struct({}),
   model: Schema.Null,
   message: Actions,
   reads: { conversation: Conversation },
@@ -68,13 +68,11 @@ export const ConversationSurface = Html.component({
   },
   view: (h) => {
     const inputs = h.reads.conversation;
-    return h.props.floating
-      ? h.div
-          .class("contents")
-          .children(
-            inputs.model.genieOpen && genieHelperView(h, inputs.model, inputs),
-          )
-      : genieView(h, inputs.model, inputs);
+    return h.div
+      .class("contents")
+      .children(
+        inputs.model.genieOpen && genieHelperView(h, inputs.model, inputs),
+      );
   },
 });
 

@@ -720,15 +720,17 @@ test("recovered Genie answers render Markdown safely and copy the generated SQL"
       ),
     reply,
   );
-  await page.goto("/genie");
-  await expect(page.locator("strong")).toHaveText("Key finding");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Ask Genie", exact: true }).click();
+  const genie = page.getByRole("dialog", { name: "Genie", exact: true });
+  await expect(genie.locator("strong")).toHaveText("Key finding");
   await expect(
     page.getByRole("link", { name: "Reference", exact: true }),
   ).toHaveAttribute("href", "https://example.com/report");
   await expect(
     page.getByRole("link", { name: "Unsafe", exact: true }),
   ).toHaveCount(0);
-  await expect(page.locator("main img")).toHaveCount(0);
+  await expect(genie.locator("img")).toHaveCount(0);
   expect(
     await page.evaluate(() => document.body.dataset.executed),
   ).toBeUndefined();

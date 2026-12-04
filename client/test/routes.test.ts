@@ -12,6 +12,7 @@ test("route constructors match the server paths and the catch-all handles unknow
   }
   assert.equal(parse("/trips/")._tag, "Trips");
   assert.equal(parse("/missing")._tag, "NotFound");
+  assert.equal(parse("/genie?zip=10001")._tag, "NotFound");
 });
 test("the router omits invalid sorts and preserves malformed run links", () => {
   assert.equal(

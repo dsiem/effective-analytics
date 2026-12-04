@@ -363,12 +363,6 @@ for (const colorScheme of ["light", "dark"] as const) {
       );
       await fitsViewport(page);
       await capture(page, info, "pickup-map");
-      await page.goto(`/genie${query}`);
-      await expect(
-        page.getByRole("heading", { name: "What caught your eye?" }),
-      ).toBeVisible();
-      await fitsViewport(page);
-      await capture(page, info, "genie-page");
       expect(errors).toEqual([]);
     });
   }
