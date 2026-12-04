@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-const lightCanvas = "rgb(247, 247, 247)";
-const darkCanvas = "rgb(25, 25, 25)";
+const lightCanvas = "rgb(244, 243, 239)";
+const darkCanvas = "rgb(22, 25, 30)";
 const themeKey = "databricks-effect-app.theme.v1";
 
 test.beforeEach(async ({ page }) => {
@@ -48,7 +48,7 @@ test("theme menu supports keyboard selection, navigation, persistence and prepai
   );
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
     "content",
-    "#191919",
+    "#16191e",
   );
   await page.getByRole("link", { name: "Trip overview", exact: true }).click();
   await expect(dark).toBeVisible();
