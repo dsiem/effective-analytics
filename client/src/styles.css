@@ -1,22 +1,11 @@
 /* Application composition: shared visuals, shell, then feature presentation. */
 @import "tailwindcss";
-@import "./ui/styles.css";
-@import "./ui/theme.css";
+@import "@dsiem/workbench-ui/styles.css";
+@import "@dsiem/workbench-ui/workspace.css";
+@import "./ui/date-field.css";
+@import "./ui/view-picker.css";
 @import "./features/overview/styles.css";
 @import "./features/trips/styles.css";
 @import "./features/gps/styles.css";
 @import "./features/genie/styles.css";
 @import "./features/analysis-runs/styles.css";
-
-@layer components {
-  .workspace-content .page-title {
-    margin-bottom: 1.125rem;
-  }
-  .workspace-content h1 {
-    font-size: clamp(1.375rem, 2vw, 1.75rem);
-    letter-spacing: -0.035em;
-  }
-  .workspace-content .page-title .page-description {
-    margin-top: 0.25rem;
-  }
-}

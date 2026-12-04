@@ -65,6 +65,15 @@ test("an external application can compose the packed workbench modules with only
       page.setDefaultTimeout(5000);
       const url = server.resolvedUrls.local[0];
       await page.goto(url);
+      const card = page.locator('[data-slot="card"]').first();
+      await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(card).toHaveCSS("border-top-color", "rgb(233, 232, 229)");
+      await page.locator("html").evaluate((root) => root.classList.add("dark"));
+      await expect(card).toHaveCSS("background-color", "rgb(35, 35, 35)");
+      await expect(card).toHaveCSS("border-top-color", "rgb(48, 48, 48)");
+      await page
+        .locator("html")
+        .evaluate((root) => root.classList.remove("dark"));
       await page.getByRole("link", { name: "Warehouse stock" }).click();
       await expect(page.getByText("stock: 20 units (bulk)")).toBeVisible();
       await expect(

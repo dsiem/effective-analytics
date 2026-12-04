@@ -10,10 +10,10 @@ pnpm add effect@4.2.0
 Build a local
 distribution with `pnpm --filter @dsiem/workbench-ui pack`.
 
-Import the stylesheet once from the browser entry point. Its CSS includes
-default colors, responsive metric layout, chart axes and scrollable tables.
-An app can set CSS custom properties such as `--chart-color`, `--surface`,
-`--border` and `--muted` on a report's ancestor.
+Import the stylesheet once from the browser entry point. Reports and the
+workspace share a neutral palette. Add the `dark` class to the document root
+to use the dark palette. To customize a report, set properties such as
+`--chart-color`, `--surface`, `--panel-border`, and `--muted` on an ancestor.
 
 ```ts
 import "@dsiem/workbench-ui/styles.css";
@@ -66,6 +66,7 @@ Supply `"area"` to plot a time series. The table preserves
 row order and uses the supplied key to identify each rendered row. Cell
 callbacks can return Effect UI children, including links or buttons with your
 application's messages. A metric's optional `icon` accepts a rendered child.
+Wrap the icon in an element with the `metric-icon` class to use the standard tile.
 
 `card`, `title` and `panelHeader` arrange these report components.
 

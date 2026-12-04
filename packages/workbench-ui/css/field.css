@@ -7,9 +7,9 @@
   }
   .field-label {
     display: block;
-    color: var(--secondary);
+    color: var(--foreground);
     font-size: 0.75rem;
-    font-weight: 500;
+    font-weight: 600;
   }
   .input {
     display: block;

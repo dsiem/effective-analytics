@@ -158,9 +158,13 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.875rem 1.25rem;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--row-border);
     font-size: 0.6875rem;
     color: var(--muted);
+  }
+  .panel-footer strong {
+    color: var(--foreground);
+    font-weight: 600;
   }
   .action-menu {
     z-index: 70;
@@ -227,6 +231,45 @@
     .loading::before,
     .spinner {
       animation: none;
+    }
+  }
+  .tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0.125rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface-soft);
+  }
+  .tab {
+    min-height: 1.875rem;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid transparent;
+    border-radius: 0.3125rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    transition:
+      background 140ms,
+      box-shadow 140ms;
+  }
+  .tab:hover,
+  input:hover + .tab {
+    color: var(--foreground);
+  }
+  .tab[aria-selected="true"],
+  .tab[aria-checked="true"],
+  input:checked + .tab {
+    font-weight: 600;
+    background: var(--surface);
+    color: var(--foreground);
+    border-color: var(--border);
+    box-shadow: var(--shadow);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tab {
+      transition: none;
     }
   }
 }
