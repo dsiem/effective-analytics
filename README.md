@@ -17,11 +17,9 @@ This project is independently maintained and is not affiliated with or endorsed 
 [Effect UI migration notes](docs/effect-ui-migration.md) ·
 [Reuse the SQL adapter](packages/sql-warehouse/README.md)
 
-![Animated walkthrough of inspecting daily fare revenue, sorting trips by distance, opening a fare breakdown with a sample comment, and reviewing a route reliability report.](.github/assets/nyc-taxi-demo.webp)
+![Animated walkthrough of inspecting daily fare revenue, sorting trips by distance, opening trip details, and reviewing a route reliability report.](.github/assets/nyc-taxi-demo.webp)
 
-The walkthrough uses real January 2016 yellow taxi records with fictional
-names and a sample comment. ZIP codes are approximated from taxi zones.
-[NYC Taxi and Limousine Commission trip data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
+The walkthrough uses synthetic trips from the read-only Pages demo.
 
 ## What the taxi demo does
 
