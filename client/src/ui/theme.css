@@ -1,0 +1,56 @@
+:root {
+  --canvas: #f7f7f7;
+  --surface: #fff;
+  --foreground: #242424;
+  --muted: #616161;
+  --border: #dedede;
+  --subtle: #ebebeb;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.035);
+  --color-accent: light-dark(#2459d3, #79a4ff);
+  --color-brand-50: #f2f2f2;
+  --color-brand-100: #dedede;
+  --color-brand-500: #666;
+  --color-brand-600: #262626;
+  --color-brand-700: #111;
+  --on-accent: #fff;
+  --secondary: #4a4a4a;
+  --placeholder: #666;
+  --border-strong: #777;
+  --border-hover: #626262;
+  --surface-soft: #f7f7f7;
+  --surface-hover: #f0f0f0;
+  --row-border: #e8e8e8;
+}
+
+:root.dark {
+  --canvas: #191919;
+  --surface: #232323;
+  --foreground: #ededed;
+  --muted: #b6b6b6;
+  --border: #404040;
+  --subtle: #313131;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  --color-brand-50: #303030;
+  --color-brand-100: #474747;
+  --color-brand-500: #aaa;
+  --color-brand-600: #e3e3e3;
+  --color-brand-700: #fafafa;
+  --on-accent: #191919;
+  --secondary: #ccc;
+  --placeholder: #a6a6a6;
+  --border-strong: #858585;
+  --border-hover: #9c9c9c;
+  --surface-soft: #292929;
+  --surface-hover: #303030;
+  --row-border: #383838;
+}
+
+:root.dark .workspace {
+  --workspace-frame: #131313;
+}
+
+@layer components {
+  .workspace .nav-link[aria-current="page"] .nav-icon {
+    color: var(--color-accent);
+  }
+}

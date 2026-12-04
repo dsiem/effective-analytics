@@ -1,9 +1,13 @@
 @layer components {
   .dashboard-grid {
+    --chart-color: var(--color-accent);
     display: grid;
     gap: 1.25rem;
     margin-bottom: 1.25rem;
     align-items: stretch;
+  }
+  .metric-heading .icon {
+    color: var(--muted);
   }
   .tabs {
     display: inline-flex;
@@ -40,8 +44,8 @@
   .daily-chart .panel-header {
     border-bottom: 1px solid var(--border);
   }
-  .dashboard-grid .chart-bar {
-    fill: light-dark(#4d718a, #8cadd4);
+  .daily-chart[data-series="revenue"] {
+    --chart-color: light-dark(#7738d5, #bf98ff);
   }
   .chart .chart-tick {
     font-size: 14px;
