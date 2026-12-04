@@ -15,6 +15,14 @@ const reply = {
     },
   ],
 };
+function geniePanel(page: Page) {
+  return page.getByRole("dialog", { name: "Genie", exact: true });
+}
+
+async function openGenie(page: Page) {
+  await page.getByRole("button", { name: "Ask Genie", exact: true }).click();
+}
+
 async function send(page: Page) {
   await page.getByLabel("Ask a question about taxi data").fill("Count trips");
   await page
@@ -47,21 +55,22 @@ test("result retry survives navigation and reload, and follow-ups reuse the conv
         : { json: reply },
     );
   });
-  await page.goto("/genie?zip=10001");
+  await page.goto("/?zip=10001");
+  await openGenie(page);
   await send(page);
   await expect(
     page.getByRole("button", { name: "Retry result download" }),
   ).toBeVisible();
+  await geniePanel(page)
+    .getByRole("button", { name: "Close Genie", exact: true })
+    .click();
   await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
-  await page
-    .locator("header")
-    .getByRole("button", { name: "Ask Genie", exact: true })
-    .click();
+  await openGenie(page);
+  await expect(
+    geniePanel(page).getByText("Count trips", { exact: true }),
+  ).toBeVisible();
   await page.reload();
-  await page
-    .locator("header")
-    .getByRole("button", { name: "Ask Genie", exact: true })
-    .click();
+  await openGenie(page);
   await expect(page.getByText("Count trips", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Retry result download" }).click();
   await expect(
@@ -73,7 +82,7 @@ test("result retry survives navigation and reload, and follow-ups reuse the conv
   await page
     .getByRole("button", { name: "Send question", exact: true })
     .click();
-  await expect(page.getByRole("table")).toHaveCount(2);
+  await expect(geniePanel(page).getByRole("table")).toHaveCount(2);
   expect(submissions[1]).toMatchObject({ conversationId: "conversation" });
   await page
     .getByRole("button", { name: "New conversation", exact: true })
@@ -82,15 +91,12 @@ test("result retry survives navigation and reload, and follow-ups reuse the conv
     page.getByRole("heading", { name: "What caught your eye?" }),
   ).toBeVisible();
   await page.reload();
-  await page
-    .locator("header")
-    .getByRole("button", { name: "Ask Genie", exact: true })
-    .click();
+  await openGenie(page);
   await expect(
     page.getByRole("heading", { name: "What caught your eye?" }),
   ).toBeVisible();
   await send(page);
-  await expect(page.getByRole("table")).toHaveCount(1);
+  await expect(geniePanel(page).getByRole("table")).toHaveCount(1);
   expect(submissions[2]).not.toHaveProperty("conversationId");
 });
 
@@ -115,7 +121,8 @@ test("pending answers resume after reload without resubmission", async ({
   await page.route(`**${messagePath}/result`, (route) =>
     route.fulfill({ json: reply }),
   );
-  await page.goto("/genie");
+  await page.goto("/");
+  await openGenie(page);
   await send(page);
   await expect
     .poll(() =>
@@ -126,6 +133,7 @@ test("pending answers resume after reload without resubmission", async ({
     .toContain('"state":"waiting"');
   complete = true;
   await page.reload();
+  await openGenie(page);
   await expect(
     page.getByRole("cell", { name: "21932", exact: true }),
   ).toBeVisible();
@@ -173,7 +181,9 @@ for (const { hasAnswer, count, noticeText } of [
         });
       });
 
-      const notice = page.getByRole("status").filter({ hasText: noticeText });
+      const notice = geniePanel(page)
+        .getByRole("status")
+        .filter({ hasText: noticeText });
       const checkAnswer = async () => {
         await expect(notice).toBeVisible();
         if (hasAnswer) {
@@ -185,14 +195,16 @@ for (const { hasAnswer, count, noticeText } of [
           await expect(
             page.getByText("Query results", { exact: true }),
           ).toHaveCount(0);
-          await expect(page.getByRole("table")).toHaveCount(0);
+          await expect(geniePanel(page).getByRole("table")).toHaveCount(0);
         }
       };
 
-      await page.goto("/genie");
+      await page.goto("/");
+      await openGenie(page);
       await send(page);
       await checkAnswer();
       await page.reload();
+      await openGenie(page);
       await checkAnswer();
       expect(submissions).toBe(1);
       expect(downloads).toBe(1);
@@ -221,9 +233,13 @@ test("submission responses are saved when navigating away before acceptance", as
   await page.route(`**${messagePath}/result`, (route) =>
     route.fulfill({ json: reply }),
   );
-  await page.goto("/genie");
+  await page.goto("/");
+  await openGenie(page);
   await send(page);
   await expect.poll(() => submissions).toBe(1);
+  await geniePanel(page)
+    .getByRole("button", { name: "Close Genie", exact: true })
+    .click();
   await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
   accept();
   await expect
@@ -233,10 +249,7 @@ test("submission responses are saved when navigating away before acceptance", as
       ),
     )
     .toContain('"messageId":"message"');
-  await page
-    .locator("header")
-    .getByRole("button", { name: "Ask Genie", exact: true })
-    .click();
+  await openGenie(page);
   await expect(
     page.getByRole("cell", { name: "21932", exact: true }),
   ).toBeVisible();
@@ -251,11 +264,17 @@ test("reload during an uncertain submission never silently resubmits", async ({
     submissions++;
     return route.abort("failed");
   });
-  await page.goto("/genie");
+  await page.goto("/");
+  await openGenie(page);
   await send(page);
-  await expect(page.getByRole("alert")).toContainText("may have been accepted");
+  await expect(geniePanel(page).getByRole("alert")).toContainText(
+    "may have been accepted",
+  );
   await page.reload();
-  await expect(page.getByRole("alert")).toContainText("may have been accepted");
+  await openGenie(page);
+  await expect(geniePanel(page).getByRole("alert")).toContainText(
+    "may have been accepted",
+  );
   await expect(page.getByRole("button", { name: "Edit question" })).toHaveCount(
     0,
   );
@@ -301,7 +320,8 @@ for (const { name, status, error } of [
     await page.route(`**${messagePath}/result`, (route) =>
       route.fulfill({ json: reply }),
     );
-    await page.goto("/genie");
+    await page.goto("/");
+    await openGenie(page);
     if (name === "Agent mode unavailable")
       await page.getByRole("radio", { name: "Agent", exact: true }).check();
     await send(page);
@@ -309,14 +329,19 @@ for (const { name, status, error } of [
       name === "permission"
         ? error.message
         : `The question was rejected. ${error.message}`;
-    await expect(page.getByRole("alert")).toHaveText(expectedMessage);
-    await expect(page.getByRole("alert")).not.toContainText(
+    await expect(geniePanel(page).getByRole("alert")).toHaveText(
+      expectedMessage,
+    );
+    await expect(geniePanel(page).getByRole("alert")).not.toContainText(
       "may have been accepted",
     );
     await page.reload();
-    await expect(page.getByRole("alert")).toHaveText(expectedMessage);
+    await openGenie(page);
+    await expect(geniePanel(page).getByRole("alert")).toHaveText(
+      expectedMessage,
+    );
     await expect(
-      page.getByRole("alert").locator('svg[aria-hidden="true"]'),
+      geniePanel(page).getByRole("alert").locator('svg[aria-hidden="true"]'),
     ).toHaveCount(name === "permission" ? 1 : 0);
     expect(submissions).toHaveLength(1);
     if (name === "Agent mode unavailable") {
@@ -379,11 +404,13 @@ for (const step of ["poll", "result"] as const) {
     await page.route(`**${messagePath}/result`, (route) =>
       route.fulfill(denied),
     );
-    await page.goto("/genie");
+    await page.goto("/");
+    await openGenie(page);
     await send(page);
-    await expect(page.getByRole("alert")).toHaveText(message);
+    await expect(geniePanel(page).getByRole("alert")).toHaveText(message);
     await page.reload();
-    await expect(page.getByRole("alert")).toHaveText(message);
+    await openGenie(page);
+    await expect(geniePanel(page).getByRole("alert")).toHaveText(message);
     await expect(
       page.getByRole("button", { name: /Resume answer|Retry result download/ }),
     ).toHaveCount(0);
@@ -423,7 +450,8 @@ test("Chat and Agent mode use separate follow-up conversations", async ({
       }),
   );
 
-  await page.goto("/genie?zip=10001");
+  await page.goto("/?zip=10001");
+  await openGenie(page);
   const modes = page.getByRole("radiogroup", { name: "Genie mode" });
   const chatMode = modes.getByRole("radio", { name: "Chat", exact: true });
   const agentMode = modes.getByRole("radio", { name: "Agent", exact: true });
@@ -445,6 +473,7 @@ test("Chat and Agent mode use separate follow-up conversations", async ({
   expect(submissions[1]).not.toHaveProperty("conversationId");
 
   await page.reload();
+  await openGenie(page);
   await expect(agentMode).toBeChecked();
   await send(page);
   await expect(page.getByText("Agent report", { exact: true })).toHaveCount(2);
@@ -496,17 +525,21 @@ test("Agent mode shows live progress and resumes with the accepted response afte
   );
 
   await page.clock.install();
-  await page.goto("/genie");
+  await page.goto("/");
+  await openGenie(page);
   await page.getByRole("radio", { name: "Agent", exact: true }).check();
   await send(page);
   await expect(
-    page.getByRole("status").filter({ hasText: "Running SQL" }),
+    geniePanel(page).getByRole("status").filter({ hasText: "Running SQL" }),
   ).toBeVisible();
   await page.clock.fastForward(5_000);
   await expect(
-    page.getByRole("status").filter({ hasText: "Preparing the report" }),
+    geniePanel(page)
+      .getByRole("status")
+      .filter({ hasText: "Preparing the report" }),
   ).toBeVisible({ timeout: 8_000 });
   await page.reload();
+  await openGenie(page);
   await expect(
     page.getByText("Completed Agent report", { exact: true }),
   ).toBeVisible();

@@ -105,7 +105,7 @@ test("System follows appearance changes while explicit choices override them", a
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/genie");
+  await page.goto("/");
   const system = page.getByRole("button", {
     name: "Theme: System",
     exact: true,

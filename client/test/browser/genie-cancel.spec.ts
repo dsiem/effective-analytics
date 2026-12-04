@@ -29,7 +29,7 @@ for (const scenario of [
     const accept = holdResponse();
     const acknowledgeStop = holdResponse();
     const finishReport = holdResponse();
-    const floating = scenario === "completed first";
+    const mobile = scenario === "completed first";
     let submissions = 0;
     let stopRequests = 0;
     await page.route("**/api/genie", async (route) => {
@@ -46,7 +46,7 @@ for (const scenario of [
       });
     });
     await page.route(`**${messagePath}/result?mode=agent`, async (route) => {
-      if (floating) await finishReport.promise;
+      if (mobile) await finishReport.promise;
       return route.fulfill({
         json: {
           ...operation,
@@ -67,17 +67,14 @@ for (const scenario of [
           });
     });
 
-    if (floating) await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto(floating ? "/" : "/genie");
-    if (floating) {
-      await page
-        .locator("header")
-        .getByRole("button", { name: "Ask Genie", exact: true })
-        .click();
-    }
-    const surface = floating
-      ? page.getByRole("dialog", { name: "Genie", exact: true })
-      : page;
+    if (mobile) await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/");
+    const trigger = page.getByRole("button", {
+      name: "Ask Genie",
+      exact: true,
+    });
+    await trigger.click();
+    const surface = page.getByRole("dialog", { name: "Genie", exact: true });
     await surface.getByRole("radio", { name: "Agent", exact: true }).check();
     const composerName = "Ask a question about taxi data";
     const composer = surface.getByLabel(composerName);
@@ -126,7 +123,7 @@ for (const scenario of [
         acknowledgeStop.release();
       }
     }
-    if (floating) {
+    if (mobile) {
       try {
         await expect(
           status.filter({ hasText: "Loading Agent report" }),
@@ -138,13 +135,14 @@ for (const scenario of [
       }
     }
     if (scenario === "response lost") {
-      await expect(page.getByRole("alert")).toContainText(
+      await expect(surface.getByRole("alert")).toContainText(
         "Stop could not be confirmed",
       );
       await expect(
         page.getByRole("button", { name: "Stop pending answer", exact: true }),
       ).toBeEnabled();
       await page.reload();
+      await trigger.click();
       await page.getByRole("button", { name: "Resume answer" }).click();
     }
     await expect(

@@ -53,7 +53,6 @@ function exploreHeading(h: H, route: AppRoute): Child[] {
       ),
     ],
     AnalysisRuns: () => [],
-    Genie: () => [],
     NotFound: () => [],
   });
 }
@@ -115,8 +114,6 @@ export function view(
           },
         });
       }
-      case "Genie":
-        return ConversationSurface(h, { props: { floating: false } });
       case "NotFound":
         return h.p
           .class("text-center py-20")
@@ -196,9 +193,7 @@ export function view(
               ),
             ]
           : [],
-        overlays: explore
-          ? [ConversationSurface(h, { props: { floating: true } })]
-          : [],
+        overlays: explore ? [ConversationSurface(h, { props: {} })] : [],
       }),
   });
 }
@@ -216,8 +211,7 @@ function contextFor(route: AppRoute): GenieContext {
 }
 function pageName(route: AppRoute) {
   return (
-    navigation.find((item) => item.page === route._tag)?.label ??
-    (route._tag === "Genie" ? "Ask Genie" : "Workspace")
+    navigation.find((item) => item.page === route._tag)?.label ?? "Workspace"
   );
 }
 export function pageTitle(model: Model) {

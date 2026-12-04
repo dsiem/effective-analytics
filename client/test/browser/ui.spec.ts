@@ -291,7 +291,7 @@ test("reselecting the current mobile sort preserves the list and history", async
 test("sidebar collapses to icons, keeps filters, persists, and supports the keyboard shortcut", async ({
   page,
 }) => {
-  await page.goto("/genie?zip=10001");
+  await page.goto("/?zip=10001");
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await expect(navigation).toBeVisible();
   const expanded = await navigation.boundingBox();
@@ -343,7 +343,7 @@ test("mobile sidebar traps focus, closes on navigation and Escape, and leaves de
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/genie?zip=10001");
+  await page.goto("/?zip=10001");
   const trigger = page.getByRole("button", {
     name: "Open navigation",
     exact: true,
@@ -392,7 +392,7 @@ test.describe("touch navigation", () => {
     browserName,
     page,
   }) => {
-    await page.goto("/genie");
+    await page.goto("/");
     await page
       .getByRole("button", { name: "Open navigation", exact: true })
       .tap();
@@ -452,7 +452,7 @@ test("sidebar reveals the full profile with the keyboard and from the collapsed 
     "X-Forwarded-Email": email,
     "X-Forwarded-User": "viewer-1",
   });
-  await page.goto("/genie");
+  await page.goto("/");
   const profile = page.getByRole("button", { name: `Signed in as ${name}` });
   const details = page.getByRole("dialog", { name, exact: true });
   await expect(profile.getByText(name, { exact: true })).toBeVisible();
@@ -495,7 +495,7 @@ test.describe("profile in the mobile drawer", () => {
     await page.route("**/api/me", (route) =>
       route.fulfill({ json: { name, email } }),
     );
-    await page.goto("/genie");
+    await page.goto("/");
     await page.getByRole("button", { name: "Open navigation" }).tap();
     const drawer = page.getByRole("dialog", { name: "Sidebar", exact: true });
     const profile = drawer.getByRole("button", {
@@ -524,7 +524,7 @@ test("sidebar omits the optional profile when no user identity is available", as
 }) => {
   await page.route("**/api/me", (route) => route.fulfill({ json: null }));
   const response = page.waitForResponse("**/api/me");
-  await page.goto("/genie");
+  await page.goto("/");
   await response;
   await expect(page.getByLabel(/^Signed in as /)).toHaveCount(0);
   await expect(

@@ -13,7 +13,6 @@ for (const [path, search, endpointAfterClear] of [
   ["/trips", "from=2016-02-30", "/api/trips"],
   ["/trips", "zip=10001&zip=10002", "/api/trips"],
   ["/trip-map", "zip=invalid", "/api/trip-map"],
-  ["/genie", "zip=invalid", null],
 ] as const) {
   test(`${path} shows invalid filters (${search}) without querying unfiltered data`, async ({
     page,
@@ -35,9 +34,7 @@ for (const [path, search, endpointAfterClear] of [
     await page.getByRole("link", { name: "Clear invalid filters" }).click();
     await expect(invalid).toBeHidden();
     await expect(page).toHaveURL(path);
-    if (endpointAfterClear) {
-      await expect.poll(() => dataRequests).toContain(endpointAfterClear);
-    }
+    await expect.poll(() => dataRequests).toContain(endpointAfterClear);
   });
 }
 

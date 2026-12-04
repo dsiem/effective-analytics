@@ -24,11 +24,9 @@ function header(
   h: H,
   model: Model,
   {
-    floating,
     title,
     working,
   }: {
-    readonly floating: boolean;
     readonly title: Child<Action>;
     readonly working: boolean;
   },
@@ -36,15 +34,7 @@ function header(
   return h.div.class("genie-header").children(
     h.div
       .class("flex items-center gap-3")
-      .children(
-        h.span.class("icon-tile").children(icon(h, "sparkles")),
-        floating
-          ? title
-          : h.div.children(
-              title,
-              h.p.class("muted text-xs").children("Your data, in context"),
-            ),
-      ),
+      .children(h.span.class("icon-tile").children(icon(h, "sparkles")), title),
     h.div.class("flex items-center gap-1").children(
       button(h, {
         label: icon(h, "plus"),
@@ -52,24 +42,20 @@ function header(
         disabled: working || !model.turns.length,
         variant: "ghost",
       }).attr("aria-label", "New conversation"),
-      ...(floating
-        ? [
-            button(h, {
-              label: icon(h, model.genieExpanded ? "minimize-2" : "maximize-2"),
-              onClick: M.ExpandGenie(),
-              className: " hidden md:inline-flex",
-              variant: "ghost",
-            }).attr(
-              "aria-label",
-              model.genieExpanded ? "Minimize Genie" : "Expand Genie",
-            ),
-            button(h, {
-              label: icon(h, "x"),
-              onClick: M.CloseGenie(),
-              variant: "ghost",
-            }).attr("aria-label", "Close Genie"),
-          ]
-        : []),
+      button(h, {
+        label: icon(h, model.genieExpanded ? "minimize-2" : "maximize-2"),
+        onClick: M.ExpandGenie(),
+        className: " hidden md:inline-flex",
+        variant: "ghost",
+      }).attr(
+        "aria-label",
+        model.genieExpanded ? "Minimize Genie" : "Expand Genie",
+      ),
+      button(h, {
+        label: icon(h, "x"),
+        onClick: M.CloseGenie(),
+        variant: "ghost",
+      }).attr("aria-label", "Close Genie"),
     ),
   );
 }
@@ -117,7 +103,6 @@ function composer(
   enabled: boolean,
   turn: ReturnType<typeof activeTurn>,
   modal: boolean,
-  floating: boolean,
 ) {
   const draft = model.genieDraft;
   const stop = turn && stoppableOperation(turn) && M.StopTurn({ id: turn.id });
@@ -159,7 +144,7 @@ function composer(
             ({ key, shift, composing }) =>
               key === "Enter" && !shift && !composing
                 ? M.SubmittedQuestion()
-                : key === "Escape" && floating
+                : key === "Escape"
                   ? M.CloseGenie()
                   : undefined,
             { preventDefault: true },
@@ -218,26 +203,23 @@ function composer(
   );
 }
 
-function assistantView(
+export function genieHelperView(
   h: H,
   model: Model,
   { mobile, filters, context: pageContext }: ViewInputs,
-  floating = false,
 ) {
   const context = Option.getOrElse(model.genieSelection, () => pageContext);
   const enabled = filters !== null;
   const active = activeTurn(model);
   const working = model.clearingConversation || active !== undefined;
-  const modal = floating && mobile;
   const content = (heading = h.h2.id("genie-title")): Child<Action>[] => [
-    header(h, model, { floating, title: heading.children("Genie"), working }),
+    header(h, model, { title: heading.children("Genie"), working }),
     scope(h, model, { context, filters }),
     history(h, model, context.page, enabled, working, active?.id),
-    composer(h, model, enabled, active, modal, floating),
+    composer(h, model, enabled, active, mobile),
   ];
-  if (!floating) return h.div.class("genie-full").children(content());
   const classes = `genie-panel ${model.genieExpanded ? "expanded" : ""}`;
-  if (modal)
+  if (mobile)
     return dialog(h, {
       id: "genie-helper",
       onClose: M.CloseGenie(),
@@ -258,8 +240,3 @@ function assistantView(
     )
     .children(content());
 }
-
-export const genieView = (h: H, model: Model, inputs: ViewInputs) =>
-  assistantView(h, model, inputs);
-export const genieHelperView = (h: H, model: Model, inputs: ViewInputs) =>
-  assistantView(h, model, inputs, true);
