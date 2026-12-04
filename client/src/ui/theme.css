@@ -6,6 +6,7 @@
   --border: #dedede;
   --subtle: #ebebeb;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.035);
+  --color-accent: light-dark(#2459d3, #79a4ff);
   --color-brand-50: #f2f2f2;
   --color-brand-100: #dedede;
   --color-brand-500: #666;
@@ -46,4 +47,10 @@
 
 :root.dark .workspace {
   --workspace-frame: #131313;
+}
+
+@layer components {
+  .workspace .nav-link[aria-current="page"] .nav-icon {
+    color: var(--color-accent);
+  }
 }

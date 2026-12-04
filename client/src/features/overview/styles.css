@@ -1,6 +1,6 @@
 @layer components {
   .dashboard-grid {
-    --chart-color: light-dark(#2459d3, #79a4ff);
+    --chart-color: var(--color-accent);
     display: grid;
     gap: 1.25rem;
     margin-bottom: 1.25rem;
