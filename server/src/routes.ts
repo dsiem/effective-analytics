@@ -5,10 +5,11 @@ import {
   collaborationResponse,
   savedViewHandlers,
 } from "@dsiem/workbench-core/collaboration-http";
-import { AppApi } from "@dsiem/taxi-contracts/api";
 import { AnalysisRuns } from "./analysis-runs.js";
 import {
   ApiNoStoreLive,
+  AppApi,
+  BrowserWritesLive,
   RequestValidationErrorsLive,
   withApiErrors,
 } from "./api-boundary.js";
@@ -113,6 +114,7 @@ const ApiRoutes = Layer.mergeAll(
 ).pipe(
   Layer.provide([
     ApiNoStoreLive,
+    BrowserWritesLive,
     RequestValidationErrorsLive,
     CurrentViewer.layer,
   ]),

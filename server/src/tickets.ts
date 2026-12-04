@@ -10,6 +10,7 @@ import { HttpEffect, HttpServerResponse } from "effect/http";
 import type { SqlClient } from "effect/sql/SqlClient";
 import { postgresFailure } from "@dsiem/workbench-core/errors";
 import { Draft, Queue, Revision, Ticket } from "../../shared/tickets.js";
+import { BrowserWrites, BrowserWritesLive } from "./api-boundary.js";
 import { Lakebase } from "./lakebase.js";
 import { Settings } from "./settings.js";
 
@@ -19,31 +20,33 @@ const unavailable = Schema.Struct({
 const conflict = Schema.Struct({ reason: Schema.Literal("conflict") }).pipe(
   HttpApiSchema.status(409),
 );
-const api = HttpApi.make("triage").add(
-  HttpApiGroup.make("tickets").add(
-    HttpApiEndpoint.get("list", "/api/tickets", {
-      success: Queue,
-      error: unavailable,
-    }),
-    HttpApiEndpoint.post("create", "/api/tickets", {
-      payload: Draft,
-      success: Ticket,
-      error: unavailable,
-    }),
-    HttpApiEndpoint.put("update", "/api/tickets", {
-      payload: Revision,
-      success: Ticket,
-      error: [unavailable, conflict],
-    }),
-  ),
-);
+const api = HttpApi.make("triage")
+  .add(
+    HttpApiGroup.make("tickets").add(
+      HttpApiEndpoint.get("list", "/api/tickets", {
+        success: Queue,
+        error: unavailable,
+      }),
+      HttpApiEndpoint.post("create", "/api/tickets", {
+        payload: Draft,
+        success: Ticket,
+        error: unavailable,
+      }),
+      HttpApiEndpoint.put("update", "/api/tickets", {
+        payload: Revision,
+        success: Ticket,
+        error: [unavailable, conflict],
+      }),
+    ),
+  )
+  .middleware(BrowserWrites);
 
 const columns = (
   sql: SqlClient,
 ) => sql`id, version, title, description, category, priority, status,
   floor(extract(epoch from updated_at) * 1000)::float8 AS updated`;
 
-export function ticketRoutes(standalone: boolean) {
+export function ticketRoutes() {
   const handlers = HttpApiBuilder.group(api, "tickets", (h) =>
     Effect.gen(function* () {
       const db = yield* Lakebase;
@@ -53,7 +56,7 @@ export function ticketRoutes(standalone: boolean) {
       const offline = () => ({ reason: "unavailable" as const });
       const list: Effect.Effect<typeof Queue.Type, typeof unavailable.Type> =
         local
-          ? Effect.succeed({ local, standalone, tickets: [] })
+          ? Effect.succeed({ local, tickets: [] })
           : db
               .use((sql) =>
                 sql<Ticket>`SELECT ${columns(sql)} FROM app.tickets ORDER BY updated_at DESC,id DESC`.pipe(
@@ -61,7 +64,7 @@ export function ticketRoutes(standalone: boolean) {
                 ),
               )
               .pipe(
-                Effect.map((tickets) => ({ local, standalone, tickets })),
+                Effect.map((tickets) => ({ local, tickets })),
                 Effect.mapError(offline),
               );
       return h.handleAll({
@@ -109,5 +112,8 @@ export function ticketRoutes(standalone: boolean) {
       });
     }),
   );
-  return HttpApiBuilder.layer(api).pipe(Layer.provide(handlers));
+  return HttpApiBuilder.layer(api).pipe(
+    Layer.provide(handlers),
+    Layer.provide(BrowserWritesLive),
+  );
 }

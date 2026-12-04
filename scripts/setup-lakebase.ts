@@ -10,11 +10,7 @@ import { Workspace } from "../server/src/workspace.js";
 NodeRuntime.runMain(
   Effect.gen(function* () {
     const sql = yield* makeLakebaseClient;
-    yield* initializeAppSchema(
-      sql,
-      process.env.APP_SERVICE_PRINCIPAL_ID,
-      process.env.TICKETS_ONLY === "true",
-    );
+    yield* initializeAppSchema(sql, process.env.APP_SERVICE_PRINCIPAL_ID);
     yield* Effect.log("Lakebase application schema is ready");
   }).pipe(
     restoreCredentialFailure,

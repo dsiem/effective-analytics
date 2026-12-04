@@ -30,16 +30,11 @@ to create a ticket and **/** to search. Type a category when creating or editing
 a ticket. Change status directly in the queue, or open a ticket to edit, close,
 or reopen it. Combine filters and group by category, priority, or status.
 
-To run just the queue without taxi data or Genie, install dependencies and run
-`TICKETS_ONLY=true pnpm run dev`. Open `/tickets` on the Vite URL. For a built
-app, run `pnpm run build` and `TICKETS_ONLY=true pnpm start`.
-
 - With neither `PGHOST` nor `LAKEBASE_ENDPOINT` configured, tickets stay in
   this browser on this origin. The Pages demo uses this mode with example
   tickets. Local tickets do not transfer when you connect a database.
 - For a shared queue, configure Lakebase and rerun the [database setup](DEPLOYMENT.md)
-  to create `app.tickets` and grant the app access. For a tickets-only installation,
-  use `TICKETS_ONLY=true pnpm run db:setup`. Everyone with app access can read
+  to create `app.tickets` and grant the app access. Everyone with app access can read
   and update the shared queue. Use refresh to see other people's changes.
 
 ## What the taxi demo does

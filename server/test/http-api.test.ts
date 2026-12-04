@@ -444,6 +444,62 @@ test("the previous trip stream URL is no longer registered", async (t) => {
   assert.equal(response.status, 404);
 });
 
+test("JSON writes require a content type before dispatching to services", async (t) => {
+  const { app, calls } = fixture();
+  t.after(app.dispose);
+  for (const [method, path, payload] of [
+    [
+      "POST",
+      "/api/trip-comments",
+      { id: savedView.id, trip, body: "Check the fare" },
+    ],
+    ["POST", "/api/genie", { content: "Count trips" }],
+    [
+      "POST",
+      "/api/analysis-runs",
+      {
+        requestId: savedView.id,
+        input: {
+          baselineWeek: "2016-01-04",
+          comparisonWeek: "2016-01-11",
+          minimumTrips: 1,
+        },
+      },
+    ],
+    ["PUT", "/api/saved-views", savedView],
+    [
+      "PATCH",
+      `/api/saved-views/${savedView.id}/pin`,
+      { version: 1, pinned: true },
+    ],
+  ] as const) {
+    const response = await app.handler(
+      new Request(`http://localhost${path}`, {
+        method,
+        headers: { Origin: "https://other.example" },
+        body: bytes(payload),
+      }),
+    );
+    assert.equal(response.status, 415, path);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("browser requests from another origin cannot cancel a Genie response", async (t) => {
+  const { app, calls } = fixture();
+  t.after(app.dispose);
+  for (const site of ["same-site", "cross-site"]) {
+    const response = await app.handler(
+      new Request("http://localhost/api/genie/conv/responses/response/cancel", {
+        method: "POST",
+        headers: { "sec-fetch-site": site },
+      }),
+    );
+    assert.equal(response.status, 400);
+  }
+  assert.deepEqual(calls, []);
+});
+
 test("invalid query, path and JSON inputs never reach services", async (t) => {
   const { app, calls } = fixture();
   t.after(app.dispose);

@@ -10,17 +10,13 @@ import { Settings } from "../src/settings.js";
 import { ticketRoutes } from "../src/tickets.js";
 import { embeddedPostgres } from "./embedded-postgres.js";
 
-test("standalone ticket HTTP API persists changes, rejects invalid and stale writes, and survives combined setup", async () => {
+test("ticket HTTP API persists changes, rejects invalid and stale writes, and survives repeated setup", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
       const sql = yield* embeddedPostgres;
-      yield* initializeAppSchema(sql, undefined, true);
-      assert.deepEqual(
-        yield* sql`SELECT tablename FROM pg_tables WHERE schemaname='app'`,
-        [{ tablename: "tickets" }],
-      );
+      yield* initializeAppSchema(sql);
       const app = HttpRouter.toWebHandler(
-        ticketRoutes(true).pipe(
+        ticketRoutes().pipe(
           Layer.provide([
             Layer.succeed(Lakebase, { use: (run) => run(sql) }),
             Settings.layer.pipe(
@@ -37,13 +33,21 @@ test("standalone ticket HTTP API persists changes, rejects invalid and stale wri
         { disableLogger: true },
       );
       yield* Effect.addFinalizer(() => Effect.promise(() => app.dispose()));
-      const request = (method = "GET", data?: unknown) =>
+      const request = (
+        method = "GET",
+        data?: unknown,
+        headers: Record<string, string> = data
+          ? { "Content-Type": "application/json" }
+          : {},
+      ) =>
         Effect.promise(() =>
           app.handler(
             new Request("http://localhost/api/tickets", {
               method,
-              headers: { "Content-Type": "application/json" },
-              ...(data ? { body: JSON.stringify(data) } : {}),
+              headers,
+              ...(data
+                ? { body: new TextEncoder().encode(JSON.stringify(data)) }
+                : {}),
             }),
           ),
         );
@@ -54,6 +58,15 @@ test("standalone ticket HTTP API persists changes, rejects invalid and stale wri
         priority: "High",
         status: "Open",
       };
+      const crossOrigin = { Origin: "https://other.example" };
+      assert.equal((yield* request("POST", draft, crossOrigin)).status, 415);
+      assert.equal(
+        (yield* request("POST", draft, {
+          ...crossOrigin,
+          "Content-Type": "text/plain",
+        })).status,
+        415,
+      );
       for (const invalid of [
         { title: " " },
         { priority: "unknown" },
@@ -69,10 +82,19 @@ test("standalone ticket HTTP API persists changes, rejects invalid and stale wri
           return response.json();
         });
       const created = Schema.decodeUnknownSync(Ticket)(
-        yield* read(yield* request("POST", draft)),
+        yield* read(
+          yield* request("POST", draft, {
+            "Content-Type": "application/json; charset=utf-8",
+          }),
+        ),
       );
       assert.equal(created.version, 1);
       assert.equal(created.description, draft.description);
+      assert.equal(
+        (yield* request("PUT", { ...created, status: "Waiting" }, crossOrigin))
+          .status,
+        415,
+      );
       const closed = Schema.decodeUnknownSync(Ticket)(
         yield* read(
           yield* request("PUT", {
@@ -93,7 +115,6 @@ test("standalone ticket HTTP API persists changes, rejects invalid and stale wri
       assert.equal(response.headers.get("cache-control"), "no-store");
       assert.deepEqual(Schema.decodeUnknownSync(Queue)(yield* read(response)), {
         local: false,
-        standalone: true,
         tickets: [closed],
       });
       const reopened = Schema.decodeUnknownSync(Ticket)(

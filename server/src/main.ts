@@ -3,14 +3,13 @@ import { createServer } from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import { Cause, Effect, Exit, Layer, Runtime } from "effect";
-import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServer } from "effect/http";
 import { NetAddress } from "effect/net";
 import { AnalysisRuns } from "./analysis-runs.js";
 import { Analytics } from "./taxi/analytics.js";
 import { ServerConfig } from "./config.js";
 import { Genie } from "./genie/service.js";
 import { Lakebase } from "./lakebase.js";
-import * as StaticPages from "@dsiem/workbench-core/static-pages";
 import { ticketRoutes } from "./tickets.js";
 import { Routes } from "./routes.js";
 import { SavedViews } from "./saved-views.js";
@@ -41,7 +40,6 @@ const ServerLive = Layer.unwrap(
   }),
 );
 
-const standalone = process.env.TICKETS_ONLY === "true";
 const taxiServices = Layer.mergeAll(
   Analytics.layer,
   AnalysisRuns.layer,
@@ -53,16 +51,9 @@ const storage = Lakebase.layer.pipe(
   Layer.provideMerge(Workspace.layer),
   Layer.provideMerge(Settings.layer),
 );
-const pages = standalone
-  ? Layer.merge(
-      StaticPages.layer("client/dist", ["/tickets"], ["theme-init.js"]),
-      HttpRouter.use((router) =>
-        router.add("GET", "/", HttpServerResponse.redirect("/tickets")),
-      ),
-    )
-  : Routes.pipe(Layer.provide(taxiServices));
+const pages = Routes.pipe(Layer.provide(taxiServices));
 const AppLive = HttpRouter.serve(
-  Layer.merge(pages, ticketRoutes(standalone)).pipe(Layer.provide(storage)),
+  Layer.merge(pages, ticketRoutes()).pipe(Layer.provide(storage)),
 ).pipe(Layer.provideMerge(ServerLive));
 const ReportDevPort = Layer.effectDiscard(
   HttpServer.HttpServer.use(({ address }) =>

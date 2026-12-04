@@ -1,9 +1,9 @@
 import { Effect } from "effect";
 import type { HttpServerRequest } from "effect/http";
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api";
-import { AppApi, genieCsvHeaders } from "@dsiem/taxi-contracts/api";
-import { withApiErrors } from "../api-boundary.js";
-import { InvalidRequest, type ServiceError } from "../errors.js";
+import { genieCsvHeaders } from "@dsiem/taxi-contracts/api";
+import { AppApi, withApiErrors } from "../api-boundary.js";
+import type { ServiceError } from "../errors.js";
 import { Genie, type GenieViewer } from "./service.js";
 
 export const GenieRoutes = HttpApiBuilder.group(AppApi, "genie", (handlers) =>
@@ -39,11 +39,6 @@ export const GenieRoutes = HttpApiBuilder.group(AppApi, "genie", (handlers) =>
       downloadCsv: ({ request, params, payload }) =>
         withViewer(request, (genie) =>
           Effect.gen(function* () {
-            const site = request.headers["sec-fetch-site"];
-            if (site !== undefined && site !== "same-origin")
-              return yield* new InvalidRequest({
-                message: "Open the query in Genie to export its results.",
-              });
             const body = yield* genie.downloadCsv(params, payload?.grant);
             return HttpApiSchema.withHeaders({
               body,

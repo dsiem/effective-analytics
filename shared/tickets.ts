@@ -26,6 +26,5 @@ export const Ticket = Schema.Struct({
 export type Ticket = typeof Ticket.Type;
 export const Queue = Schema.Struct({
   local: Schema.Boolean,
-  standalone: Schema.Boolean,
   tickets: Schema.Array(Ticket),
 });

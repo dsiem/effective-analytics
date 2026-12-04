@@ -15,7 +15,6 @@ export const taxiCommentTable = {
 export const initializeAppSchema = (
   sql: SqlClient.SqlClient,
   appPrincipal?: string,
-  ticketsOnly = false,
 ) =>
   sql.withTransaction(
     Effect.gen(function* () {
@@ -35,7 +34,6 @@ export const initializeAppSchema = (
         yield* sql`GRANT USAGE ON SCHEMA app TO ${sql(appPrincipal)}`;
         yield* sql`GRANT SELECT, INSERT, UPDATE ON app.tickets TO ${sql(appPrincipal)}`;
       }
-      if (ticketsOnly) return;
       yield* SavedViews.initializeTable(sql, taxiSavedViewTable);
       yield* RecordComments.initializeTable(sql, taxiCommentTable);
       if (appPrincipal) {

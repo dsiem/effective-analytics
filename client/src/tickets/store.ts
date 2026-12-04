@@ -111,7 +111,7 @@ export function addExamples() {
   return readLocal();
 }
 export async function load(demo: boolean): Promise<typeof Queue.Type> {
-  if (demo) return { local: true, standalone: false, tickets: addExamples() };
+  if (demo) return { local: true, tickets: addExamples() };
   const response = await request();
   const queue = Schema.decodeUnknownSync(Queue)(await response.json());
   return queue.local ? { ...queue, tickets: readLocal() } : queue;

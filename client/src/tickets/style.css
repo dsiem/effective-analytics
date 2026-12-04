@@ -1,7 +1,6 @@
 .ticket-workspace {
   color-scheme: light;
   --bg: #fff;
-  --side: #f7f8fc;
   --ink: #202539;
   --muted: #646d82;
   --line: #e2e5ef;
@@ -20,7 +19,6 @@
 :root.dark .ticket-workspace {
   color-scheme: dark;
   --bg: #181a23;
-  --side: #14161e;
   --ink: #eef0fa;
   --muted: #abb2c8;
   --line: #333746;
@@ -78,8 +76,7 @@
   }
   button:hover,
   .control:hover,
-  .row:hover,
-  .back:hover {
+  .row:hover {
     background: var(--soft);
   }
   button:disabled {
@@ -136,74 +133,9 @@
   .transition {
     color: var(--accent);
   }
-  &.standalone {
-    display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
-    min-height: 100dvh;
-  }
-  aside,
-  .drawer {
-    background: var(--side);
-    border-right: 1px solid var(--line);
-  }
-  aside {
-    position: sticky;
-    top: 0;
-    height: 100dvh;
-    overflow: auto;
-  }
-  nav {
-    display: flex;
-    flex-direction: column;
-    min-height: 100%;
-    padding: 24px 15px 16px;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    font-size: 23px;
-    font-weight: 720;
-    letter-spacing: -0.9px;
-    padding: 0 12px;
-  }
-  .mark {
-    display: grid;
-    place-items: center;
-    background: linear-gradient(145deg, #8975ff, #503bd0);
-    border-radius: 11px;
-    width: 35px;
-    height: 35px;
-    color: white;
-    box-shadow: 0 3px 8px #503bd02b;
-  }
-  .mark svg {
-    width: 24px;
-    height: 24px;
-    stroke-width: 2;
-  }
-  .section {
-    font-size: 11px;
-    text-transform: uppercase;
-    font-weight: 680;
-    letter-spacing: 1.2px;
-    color: var(--muted);
-    margin: 34px 13px 10px;
-  }
   .link,
-  .back {
-    justify-content: start;
-    gap: 12px;
-    padding: 10px 13px;
-    margin: 1px 0;
-    font-size: 14px;
-    font-weight: 520;
-    min-height: 42px;
-  }
   .link svg,
   .number,
-  .hint,
-  .back,
   .storage,
   .id,
   time,
@@ -233,9 +165,6 @@
     display: inline-block;
     flex: none;
   }
-  .link .dot {
-    margin: 0 4.5px;
-  }
   .truncate,
   .title,
   .tag {
@@ -243,18 +172,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .hint {
-    font-size: 13px;
-    padding: 0 13px 26px;
-  }
-  .back {
-    margin-top: auto;
-    border-top: 1px solid var(--line);
-    display: flex;
-    align-items: center;
-    text-decoration: none;
-  }
-  .top,
   .heading,
   .group,
   .editor header,
@@ -269,13 +186,6 @@
     align-items: center;
     gap: 10px;
   }
-  .top {
-    height: 65px;
-    padding: 0 3.2vw;
-    border-bottom: 1px solid var(--line);
-    font-weight: 600;
-    font-size: 14px;
-  }
   .storage {
     margin-left: auto;
     font-size: 12px;
@@ -284,14 +194,6 @@
   }
   .storage svg {
     width: 16px;
-  }
-  .menu {
-    display: none;
-  }
-  .ticket-main {
-    max-width: 1260px;
-    margin: auto;
-    padding: clamp(26px, 3vw, 48px) clamp(20px, 4vw, 64px) 80px;
   }
   h1 {
     font-size: clamp(25px, 2.4vw, 34px);
@@ -668,18 +570,6 @@
     pointer-events: none;
     text-align: center;
   }
-  .drawer {
-    margin: 0;
-    width: min(300px, 88vw);
-    height: 100dvh;
-    max-height: 100dvh;
-    border-radius: 0;
-  }
-  .drawer > .tool {
-    position: absolute;
-    right: 10px;
-    top: 23px;
-  }
   .group-label {
     color: var(--muted);
     font-weight: 450;
@@ -687,12 +577,6 @@
   @media (max-width: 1100px) {
     .group-label {
       display: none;
-    }
-    &.standalone {
-      grid-template-columns: 207px minmax(0, 1fr);
-    }
-    .ticket-main {
-      padding-inline: 25px;
     }
     .row {
       grid-template-columns: minmax(0, 1fr) 82px 114px 76px 30px;
@@ -703,29 +587,7 @@
       gap: 8px;
     }
   }
-  @media (max-width: 930px) {
-    &.standalone {
-      display: block;
-    }
-    aside {
-      display: none;
-    }
-    .menu {
-      display: flex;
-    }
-  }
   @media (max-width: 720px) {
-    .ticket-main {
-      padding: 25px 16px 60px;
-    }
-    .top {
-      height: 54px;
-      padding: 0 12px;
-      gap: 6px;
-    }
-    .top > svg {
-      display: none;
-    }
     .heading {
       gap: 7px;
     }
@@ -839,11 +701,7 @@
   }
 }
 
-.ticket-workspace.embedded {
-  .ticket-main {
-    max-width: none;
-    padding: 0 0 32px;
-  }
+.ticket-workspace {
   .queue-navigation {
     display: flex;
     align-items: center;

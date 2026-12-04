@@ -1,5 +1,4 @@
 const paths = {
-  logo: "M3 7 12 2l9 5-9 5z M3 12l9 5 9-5 M3 17l9 5 9-5",
   inbox: "M3 13 6 4h12l3 9v7H3z M3 13h5l2 3h4l2-3h5",
   closed: "M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9 M8 12l3 3 5-6",
   all: "M5 4h14v12H5z M2 8v12h14 M9 8h6 M9 12h4",
@@ -11,8 +10,6 @@ const paths = {
   group: "M3 5h7l2 3h9v11H3z",
   down: "m7 10 5 5 5-5",
   right: "m10 7 5 5-5 5",
-  back: "M5 12h15M11 6l-6 6 6 6",
-  menu: "M3 6h18M3 12h18M3 18h18",
   refresh: "M20 9a8 8 0 1 0 0 6M20 4v5h-5",
   device: "M4 4h16v12H4z M2 20h20",
   cloud: "M6 18a4 4 0 0 1-.5-8 6.5 6.5 0 0 1 13 1A3.5 3.5 0 0 1 18 18Z",
@@ -57,16 +54,20 @@ export function tool(label: string, action: () => void, symbol: Icon) {
   b.setAttribute("aria-label", label);
   return b;
 }
-export function select(
+export function select<Value extends string>(
   label: string,
-  values: readonly string[],
-  current: string,
-  change?: (value: string) => void,
+  values: readonly Value[],
+  current: Value,
+  change?: (value: Value) => void,
 ) {
   const s = el("select");
   s.setAttribute("aria-label", label);
   for (const v of values) s.add(new Option(v, v, false, v === current));
-  if (change) s.onchange = () => change(s.value);
+  if (change)
+    s.onchange = () => {
+      const value = values[s.selectedIndex];
+      if (value !== undefined) change(value);
+    };
   return s;
 }
 export function dot(category: string) {

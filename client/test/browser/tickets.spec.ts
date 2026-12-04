@@ -1,5 +1,91 @@
 import { expect, test } from "@playwright/test";
 
+for (const outcome of ["success", "conflict"]) {
+  test(`returning during a status change loads the latest version and keeps search focused on ${outcome}`, async ({
+    page,
+  }) => {
+    let ticket = {
+      id: 1,
+      version: 1,
+      updated: Date.now(),
+      title: "Check invoice",
+      description: "",
+      category: "Finance",
+      priority: "High",
+      status: "Open",
+    };
+    let release = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/api/tickets", async (route) => {
+      if (route.request().method() === "PUT") {
+        await pending;
+        if (outcome === "conflict") {
+          ticket = { ...ticket, status: "In progress", version: 2 };
+          await route.fulfill({ status: 409, json: { reason: "conflict" } });
+        } else {
+          ticket = { ...ticket, status: "Waiting", version: 2 };
+          await route.fulfill({ json: ticket });
+        }
+      } else {
+        await route.fulfill({ json: { local: false, tickets: [ticket] } });
+      }
+    });
+    await page.goto("/tickets");
+    const status = page.getByLabel("Status for T-1");
+    const saving = page.waitForRequest((r) => r.method() === "PUT");
+    await status.selectOption("Waiting");
+    expect((await saving).postDataJSON()).toMatchObject({
+      status: "Waiting",
+      version: 1,
+    });
+    await page.getByRole("link", { name: "Trip overview" }).click();
+    await expect(status).toHaveCount(0);
+    await page.getByRole("link", { name: "Ticket triage" }).click();
+    const search = page.getByLabel("Search tickets");
+    await search.focus();
+    release();
+    await expect(status).toHaveValue(
+      outcome === "conflict" ? "In progress" : "Waiting",
+    );
+    if (outcome === "conflict")
+      await expect(
+        page.getByText(/This ticket changed elsewhere/),
+      ).toBeVisible();
+    await expect(search).toBeFocused();
+  });
+}
+
+test("moving the last ticket out of a category clears only that filter", async ({
+  page,
+}) => {
+  await page.goto("/tickets");
+  await page.getByText("Try sample tickets").click();
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  const category = page.getByLabel("Category", { exact: true });
+  const priority = page.getByRole("combobox", {
+    name: "Priority",
+    exact: true,
+  });
+  await category.selectOption("Documentation");
+  await priority.selectOption("Medium");
+  await page.getByText("Update the onboarding guide").click();
+  const editor = page.getByRole("dialog");
+  await editor.getByPlaceholder("Choose or type a category").fill("Billing");
+  await editor.getByText("Save changes").click();
+  await expect(editor).toBeHidden();
+  await expect(category).toHaveValue("Documentation");
+  await priority.selectOption("Low");
+  await page.getByText("Document billing permissions").click();
+  await editor.getByPlaceholder("Choose or type a category").fill("Billing");
+  await editor.getByText("Save changes").click();
+  await expect(editor).toBeHidden();
+  await expect(category).toHaveValue("");
+  await expect(priority).toHaveValue("Low");
+  await expect(page.getByText("Document billing permissions")).toBeVisible();
+});
+
 test("use the shared sidebar to create, change status, close and reopen a persistent ticket", async ({
   page,
 }) => {
