@@ -143,7 +143,7 @@ export function view(
       workspaceFrame<Message, PageServices>(h, {
         brand: {
           name: "NYC Taxi",
-          description: "Analytics workspace",
+          description: "",
           href: AppRoute.print(scopedRoute("Overview", search)),
           icon: "car-taxi-front",
           ariaLabel: "NYC Taxi overview",
@@ -191,6 +191,7 @@ export function view(
                     .class("inline-flex items-center gap-2")
                     .children(icon(h, "sparkles"), "Ask Genie"),
                   disabled: !filters,
+                  variant: "primary",
                 }).id("genie-trigger"),
               ),
             ]

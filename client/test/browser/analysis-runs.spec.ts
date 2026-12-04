@@ -258,10 +258,7 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   ).toBeVisible();
   await expect(page.getByLabel("Baseline week starts")).toBeHidden();
   await page.getByRole("button", { name: "New run", exact: true }).click();
-  const form = page.getByRole("dialog", {
-    name: "New analysis run",
-    exact: true,
-  });
+  const form = await settledFormDialog(page, "New analysis run");
   const baseline = form.getByLabel("Baseline week starts");
   const comparison = form.getByLabel("Comparison week starts");
   const minimum = form.getByLabel("Minimum trips per week");
@@ -279,16 +276,19 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   expect(comparisonBox.x).toBeGreaterThan(baselineBox.x + baselineBox.width);
 
   await baseline.fill(input.baselineWeek);
-  await page
-    .getByRole("button", { name: "Choose comparison week start" })
-    .click();
+  const comparisonPicker = form.getByRole("button", {
+    name: "Choose comparison week start",
+  });
+  await comparisonPicker.click();
   const calendar = page.getByRole("dialog", {
     name: "Choose comparison week start",
   });
   await calendar.getByRole("button", { name: /January 18, 2016/ }).click();
   await expect(comparison).toHaveValue(input.comparisonWeek);
   await expect(calendar).toHaveCount(0);
+  await expect(comparisonPicker).toBeFocused();
   await minimum.fill(String(input.minimumTrips));
+  await expect(minimum).toHaveValue(String(input.minimumTrips));
   await page.getByRole("button", { name: "Run analysis", exact: true }).click();
   await expect(page.getByText("Databricks request timed out.")).toBeVisible();
   await page.getByRole("button", { name: "Retry submission" }).click();

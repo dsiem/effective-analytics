@@ -45,7 +45,11 @@ export type FrameOptions<M, R = never> = FrameNavigation & {
   readonly contentLandmark?: "main" | "div";
 };
 
-function sidebar<M, R = never>(h: H<M>, options: FrameOptions<M, R>) {
+function sidebar<M, R = never>(
+  h: H<M>,
+  options: FrameOptions<M, R>,
+  navigationButton?: View.Content<M, R>,
+) {
   const { layout, brand, user, onLayout } = options;
   const tip = (
     id: string,
@@ -83,11 +87,12 @@ function sidebar<M, R = never>(h: H<M>, options: FrameOptions<M, R>) {
     .attr("aria-label", brand.ariaLabel ?? brand.name)
     .children(
       h.span.class("icon-tile").children(icon(h, brand.icon)),
-      h.div
+      h.span
         .class("sidebar-label")
         .children(
-          h.p.class("font-semibold text-sm").children(brand.name),
-          h.p.class("muted text-xs").children(brand.description),
+          h.span.class("sidebar-brand-name").children(brand.name),
+          brand.description.length > 0 &&
+            h.span.class("muted text-xs").children(brand.description),
         ),
     );
   return h.nav
@@ -95,18 +100,20 @@ function sidebar<M, R = never>(h: H<M>, options: FrameOptions<M, R>) {
     .attr("aria-label", options.navigationLabel ?? "Main navigation")
     .class("sidebar", collapsed && "collapsed")
     .children(
-      layout.mobile
-        ? h.div.class("sidebar-top").children(
-            brandLink,
-            themeSelector(h, options.theme, options.onTheme),
-            button(h, {
-              label: icon(h, "x"),
-              onClick: onLayout(Layout.Message.CloseNavigation()),
-              size: "icon",
-              variant: "ghost",
-            }).attr("aria-label", "Close navigation"),
-          )
-        : brandLink,
+      h.div.class("sidebar-top").children(
+        brandLink,
+        layout.mobile
+          ? [
+              themeSelector(h, options.theme, options.onTheme),
+              button(h, {
+                label: icon(h, "x"),
+                onClick: onLayout(Layout.Message.CloseNavigation()),
+                size: "icon",
+                variant: "ghost",
+              }).attr("aria-label", "Close navigation"),
+            ]
+          : navigationButton,
+      ),
       h.div.class("sidebar-group").children(
         h.p.class("sidebar-section-label sidebar-label").children("Workspace"),
         options.links.map((item) => {
@@ -148,7 +155,6 @@ export function workspaceFrame<M, R = never>(
   const toggle = options.onLayout(Layout.Message.ToggleSidebar());
   const navigation = button(h, {
     label: icon(h, layout.mobile ? "menu" : "panel-left"),
-    className: "workspace-navigation",
     size: "icon",
     variant: "ghost",
   })
@@ -167,10 +173,10 @@ export function workspaceFrame<M, R = never>(
         })
         .on("click", toggle);
   return h.div.class("workspace").children(
-    !layout.mobile && sidebar(h, options),
+    !layout.mobile && sidebar(h, options, navigationButton),
     h.div.class("workspace-main").children(
       h.header.class("workspace-header").children(
-        navigationButton,
+        layout.mobile && navigationButton,
         h.nav
           .attr("aria-label", "Breadcrumb")
           .class("workspace-path")
@@ -187,8 +193,12 @@ export function workspaceFrame<M, R = never>(
               h.li.attr("aria-current", "page").children(options.current),
             ),
           ),
-        options.headerActions ?? [],
-        !layout.mobile && themeSelector(h, options.theme, options.onTheme),
+        h.div
+          .class("workspace-header-actions")
+          .children(
+            options.headerActions ?? [],
+            !layout.mobile && themeSelector(h, options.theme, options.onTheme),
+          ),
       ),
       content
         .class("workspace-content")
