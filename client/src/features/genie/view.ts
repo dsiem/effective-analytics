@@ -71,9 +71,7 @@ function scope(
     .children(
       h.div.class("flex items-center justify-between gap-2 mb-2").children(
         h.div.children(
-          h.p
-            .class("muted text-[10px] uppercase tracking-widest mb-1")
-            .children("Looking at"),
+          h.p.class("muted text-xs font-medium mb-1").children("Looking at"),
           h.h3.class("text-sm font-medium").children(context.title),
         ),
         ...(Option.isSome(model.genieSelection)
@@ -151,7 +149,7 @@ function composer(
           ),
         h.div.class("flex items-center justify-between gap-2 mt-2").children(
           h.div
-            .class("genie-mode")
+            .class("tabs genie-mode")
             .attr("role", "radiogroup")
             .attr("aria-label", "Genie mode")
             .children(
@@ -163,7 +161,9 @@ function composer(
                     .value(mode)
                     .checked(model.genieMode === mode)
                     .on("change", M.SetGenieMode({ mode })),
-                  h.span.children(mode === "chat" ? "Chat" : "Agent"),
+                  h.span
+                    .class("tab")
+                    .children(mode === "chat" ? "Chat" : "Agent"),
                 ),
               ),
             ),
@@ -198,7 +198,7 @@ function composer(
         ),
       ),
     h.p
-      .class("muted text-[10px] text-center mt-2")
+      .class("muted text-[11px] text-center mt-2")
       .children("Genie can make mistakes. Check the SQL and results."),
   );
 }

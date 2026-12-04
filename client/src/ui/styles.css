@@ -3,3 +3,45 @@
 @import "@dsiem/workbench-ui/workspace.css";
 @import "./date-field.css";
 @import "./view-picker.css";
+
+@layer components {
+  .tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--subtle);
+  }
+  .tab {
+    min-height: 2rem;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid transparent;
+    border-radius: 0.3125rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    transition:
+      background 140ms,
+      box-shadow 140ms;
+  }
+  .tab:hover,
+  input:hover + .tab {
+    color: var(--foreground);
+  }
+  .tab[aria-selected="true"],
+  .tab[aria-checked="true"],
+  input:checked + .tab {
+    font-weight: 600;
+    background: var(--surface);
+    color: var(--foreground);
+    border-color: var(--border);
+    box-shadow: var(--shadow);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tab {
+      transition: none;
+    }
+  }
+}

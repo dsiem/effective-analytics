@@ -8,7 +8,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
   .analysis-report h1 {
-    scroll-margin-top: 4rem;
+    scroll-margin-top: var(--table-header-offset);
   }
 
   .analysis-history-head,
@@ -25,15 +25,15 @@
   .analysis-history-head {
     border-block: 1px solid var(--border);
     background: var(--surface-soft);
-    padding-block: 0.625rem;
+    padding-block: 0.75rem;
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: 0.6875rem;
     font-weight: 500;
   }
   .analysis-history-link {
-    padding-block: 1rem;
+    padding-block: 0.625rem;
     color: var(--secondary);
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
     overflow-wrap: anywhere;
   }
   .analysis-history li + li {
@@ -81,12 +81,12 @@
     background: currentColor;
   }
   .analysis-status:is([data-state="queued"], [data-state="running"]) {
-    background: var(--color-brand-50);
-    color: var(--color-brand-700);
+    background: var(--accent-soft);
+    color: var(--color-accent);
   }
   .analysis-status[data-state="succeeded"] {
-    background: light-dark(#e9eddd, #343b2b);
-    color: light-dark(#526d39, #b1bd86);
+    background: var(--success-surface);
+    color: var(--success);
   }
   .analysis-status[data-state="failed"] {
     background: var(--danger-surface);
@@ -117,7 +117,7 @@
     min-height: var(--analysis-toolbar-height);
     padding: 0.5rem 0;
     border-bottom: 1px solid var(--border);
-    background: var(--canvas);
+    background: var(--workspace-content-background);
   }
   .analysis-back {
     display: inline-flex;
@@ -204,6 +204,7 @@
       align-items: baseline;
       gap: 0.25rem 0.5rem;
       padding: 0.875rem 1rem;
+      font-size: 0.8125rem;
     }
     .analysis-history {
       border-top: 1px solid var(--border);

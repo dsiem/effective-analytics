@@ -247,6 +247,9 @@ for (const colorScheme of ["light", "dark"] as const) {
         elements.map((element) => element.getBoundingClientRect().y),
       );
       expect(new Set(bounds).size).toBe(width === 390 ? 2 : 1);
+      const selectedBackground = await page
+        .getByRole("tab", { name: "Trips", selected: true })
+        .evaluate((tab) => getComputedStyle(tab).backgroundColor);
       await capture(page, info, "overview");
       if (width === 390) {
         await page
@@ -282,6 +285,13 @@ for (const colorScheme of ["light", "dark"] as const) {
           exact: true,
         }),
       ).toBeVisible();
+      const chat = helper.getByText("Chat", { exact: true });
+      const agent = helper.getByText("Agent", { exact: true });
+      await expect(chat).toHaveCSS("background-color", selectedBackground);
+      await helper.getByRole("radio", { name: "Chat" }).focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(agent).toHaveCSS("background-color", selectedBackground);
+      await expect(chat).not.toHaveCSS("background-color", selectedBackground);
       await capture(page, info, "genie-helper", false);
       await helper
         .getByRole("button", { name: "Close Genie", exact: true })
@@ -320,10 +330,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(
         inspector.getByText("Jordan Lee", { exact: true }),
       ).toBeVisible();
+      const contentRight = await page
+        .locator("body")
+        .evaluate((body) => body.getBoundingClientRect().right);
       const sheet = await inspector.boundingBox();
-      expect(
-        Math.abs((sheet?.x ?? 0) + (sheet?.width ?? 0) - width),
-      ).toBeLessThan(20);
+      if (!sheet) throw new Error("Missing trip inspector");
+      expect(sheet.x).toBeGreaterThanOrEqual(0);
+      expect(sheet.x + sheet.width).toBeCloseTo(contentRight, 0);
       await capture(page, info, "trip-inspector", false);
       await page.keyboard.press("Escape");
       await page
@@ -335,6 +348,12 @@ for (const colorScheme of ["light", "dark"] as const) {
           exact: true,
         }),
       ).toBeVisible();
+      const picker = await page
+        .getByRole("dialog", { name: "Saved views" })
+        .boundingBox();
+      if (!picker) throw new Error("Missing saved views picker");
+      expect(picker.x).toBeGreaterThan(0);
+      expect(picker.x + picker.width).toBeLessThan(contentRight);
       await capture(page, info, "saved-views", false);
       await page
         .getByRole("button", { name: "Save this view", exact: true })

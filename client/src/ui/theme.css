@@ -7,9 +7,13 @@
   --subtle: #ebebeb;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.035);
   --color-accent: light-dark(#2459d3, #79a4ff);
+  --accent-soft: color-mix(in srgb, var(--color-accent) 10%, var(--surface));
+  --focus-ring: 0 0 0 3px
+    color-mix(in srgb, var(--color-accent) 20%, transparent);
+  --success: light-dark(#187343, #7cdda5);
+  --success-surface: light-dark(#e6f5ec, #173728);
   --color-brand-50: #f2f2f2;
   --color-brand-100: #dedede;
-  --color-brand-500: #666;
   --color-brand-600: #262626;
   --color-brand-700: #111;
   --on-accent: #fff;
@@ -20,6 +24,11 @@
   --surface-soft: #f7f7f7;
   --surface-hover: #f0f0f0;
   --row-border: #e8e8e8;
+  --danger: #b42332;
+  --danger-border: #efbfc4;
+  --danger-surface: #fff0f1;
+  --danger-hover-border: #df929b;
+  --danger-hover-surface: #ffe2e5;
 }
 
 :root.dark {
@@ -32,7 +41,6 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 0.08);
   --color-brand-50: #303030;
   --color-brand-100: #474747;
-  --color-brand-500: #aaa;
   --color-brand-600: #e3e3e3;
   --color-brand-700: #fafafa;
   --on-accent: #191919;
@@ -43,6 +51,17 @@
   --surface-soft: #292929;
   --surface-hover: #303030;
   --row-border: #383838;
+  --danger: #ff9ca6;
+  --danger-border: #804149;
+  --danger-surface: #402327;
+  --danger-hover-border: #ae5863;
+  --danger-hover-surface: #512b30;
+}
+
+:root,
+:root.dark {
+  --color-brand-500: var(--color-accent);
+  --chart-color: var(--color-accent);
 }
 
 :root.dark .workspace {

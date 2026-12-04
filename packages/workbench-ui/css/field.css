@@ -34,7 +34,7 @@
   .input:focus {
     border-color: var(--color-brand-500);
     outline: none;
-    box-shadow: 0 0 0 3px var(--color-brand-50);
+    box-shadow: var(--focus-ring, 0 0 0 3px var(--color-brand-50));
   }
   .input:disabled {
     background: var(--subtle);
