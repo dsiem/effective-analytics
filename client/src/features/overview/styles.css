@@ -5,11 +5,31 @@
     margin-bottom: 1.25rem;
     align-items: stretch;
   }
-  .metric-heading .icon {
-    color: var(--muted);
+  .metric-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.625rem;
+    height: 1.625rem;
+    border-radius: 0.375rem;
+    background: color-mix(in srgb, currentColor 11%, var(--surface));
   }
-  .daily-chart .panel-header {
-    border-bottom: 1px solid var(--border);
+  .metric-trips {
+    color: light-dark(#ad6800, #ffc65c);
+  }
+  .metric-revenue {
+    color: light-dark(#087961, #63d5b3);
+  }
+  .metric-fare {
+    color: light-dark(#7850c5, #bd9aff);
+  }
+  .metric-distance {
+    color: var(--chart-color);
+  }
+  @media (max-width: 359px) {
+    .metric-icon {
+      display: none;
+    }
   }
   .daily-chart[data-series="revenue"] {
     --chart-color: light-dark(#7738d5, #bf98ff);

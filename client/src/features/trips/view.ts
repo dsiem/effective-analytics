@@ -267,7 +267,7 @@ function trips(
     card(
       h,
       [
-        h.div.class("panel-header border-b").children(
+        h.div.class("panel-header").children(
           h.div
             .class("flex items-center gap-3")
             .children(

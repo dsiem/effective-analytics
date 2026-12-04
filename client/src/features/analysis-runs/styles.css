@@ -23,7 +23,7 @@
     padding-inline: 1.25rem;
   }
   .analysis-history-head {
-    border-block: 1px solid var(--border);
+    border-bottom: 1px solid var(--row-border);
     background: var(--surface-soft);
     padding-block: 0.75rem;
     color: var(--muted);
@@ -207,7 +207,7 @@
       font-size: 0.8125rem;
     }
     .analysis-history {
-      border-top: 1px solid var(--border);
+      border-top: 1px solid var(--row-border);
     }
     .analysis-history-link > .icon {
       display: none;

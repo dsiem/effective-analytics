@@ -11,25 +11,31 @@ export const tripMetrics = <Message>(
     label: "Total trips",
     value: (row) => formatInteger(row.trips),
     detail: "Recorded taxi trips",
-    icon: icon(h, "car-taxi-front"),
+    icon: h.span
+      .class("metric-icon metric-trips")
+      .children(icon(h, "car-taxi-front")),
   },
   {
     label: "Total fare revenue",
     value: (row) => money(row.revenue),
     detail: "USD · excludes tips & tolls",
-    icon: icon(h, "circle-dollar-sign"),
+    icon: h.span
+      .class("metric-icon metric-revenue")
+      .children(icon(h, "circle-dollar-sign")),
   },
   {
     label: "Average fare",
     value: (row) => money(row.avg_fare, 2),
     detail: "Per recorded trip",
-    icon: icon(h, "activity"),
+    icon: h.span.class("metric-icon metric-fare").children(icon(h, "activity")),
   },
   {
     label: "Average distance",
     value: (row) => `${row.avg_distance.toFixed(2)} mi`,
     detail: (row) => `${row.avg_duration.toFixed(1)} min average duration`,
-    icon: icon(h, "route"),
+    icon: h.span
+      .class("metric-icon metric-distance")
+      .children(icon(h, "route")),
   },
 ];
 
