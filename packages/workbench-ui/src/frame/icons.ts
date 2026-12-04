@@ -1,6 +1,10 @@
 import type { H } from "../primitives.js";
 
 const shapes = {
+  "rotate-cw": <Message>(h: H<Message>) => [
+    h.path.attr("d", "M20 7v5h-5"),
+    h.path.attr("d", "M20 12a8 8 0 1 0-2.34 5.66"),
+  ],
   "arrow-down-up": <Message>(h: H<Message>) => [
     h.path.attr("d", "m3 16 4 4 4-4M7 20V4m6 4 4-4 4 4m-4-4v16"),
   ],
