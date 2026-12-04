@@ -9,13 +9,13 @@
     display: inline-flex;
     align-items: center;
     gap: 0.125rem;
-    padding: 0.1875rem;
+    padding: 0.125rem;
     border: 1px solid var(--border);
     border-radius: 0.5rem;
-    background: var(--subtle);
+    background: var(--surface-soft);
   }
   .tab {
-    min-height: 2rem;
+    min-height: 1.875rem;
     padding: 0.25rem 0.625rem;
     border: 1px solid transparent;
     border-radius: 0.3125rem;

@@ -81,7 +81,7 @@
   }
   .table-scroll th {
     padding: 0.75rem var(--table-cell-padding-inline, 1.25rem);
-    border-block: 1px solid var(--border, #e4e7ee);
+    border-bottom: 1px solid var(--row-border, #eef0f4);
     background: var(--surface-soft, #fafbfc);
     color: var(--muted, #667085);
     font-size: 0.6875rem;
@@ -134,6 +134,8 @@
     position: sticky;
     right: 0;
     background: var(--surface);
+  }
+  .table-pin-last-column[data-overflow-x="end"] :is(th, td):last-child {
     box-shadow: -1px 0 var(--row-border);
   }
   .table-pin-last-column[data-overflow-x="more"] :is(th, td):last-child {

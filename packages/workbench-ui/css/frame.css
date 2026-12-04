@@ -1,16 +1,17 @@
 @layer components {
   .workspace {
-    --workspace-gutter: 0.625rem;
-    --workspace-height: calc(100dvh - var(--workspace-gutter));
+    --workspace-gutter: 0.5rem;
+    --workspace-height: calc(100dvh - 2 * var(--workspace-gutter));
     --workspace-radius: 0.75rem;
-    --workspace-header-height: 3.25rem;
+    --workspace-header-height: 3.75rem;
     --workspace-content-padding: clamp(1.25rem, 2vw, 2rem);
     --workspace-content-top: var(--workspace-content-padding);
     --workspace-edge: var(--border);
     --workspace-frame: color-mix(in srgb, var(--canvas) 70%, var(--subtle));
     display: flex;
     min-height: 100dvh;
-    padding: 0 var(--workspace-gutter) var(--workspace-gutter) 0;
+    padding: var(--workspace-gutter);
+    padding-left: 0;
     background: var(--workspace-frame);
   }
   .dark .workspace {
@@ -21,6 +22,11 @@
     flex-direction: column;
     flex: 1;
     min-width: 0;
+    --workspace-content-background: light-dark(var(--surface), var(--canvas));
+    background: var(--workspace-content-background);
+    border: 1px solid var(--workspace-edge);
+    border-radius: var(--workspace-radius);
+    box-shadow: var(--workspace-shadow, var(--shadow));
   }
   .workspace-header {
     position: sticky;
@@ -32,27 +38,31 @@
     gap: 0.75rem;
     min-height: var(--workspace-header-height);
     padding-block: 0.375rem;
-    padding-inline: calc(var(--workspace-content-padding) + 1px) 0.875rem;
-    background: var(--workspace-frame);
-    font-size: 0.8125rem;
+    padding-inline: var(--workspace-content-padding);
+    border-bottom: 1px solid var(--workspace-edge);
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+    background: var(--workspace-content-background);
+    font-size: 0.875rem;
+  }
+  .workspace-page-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 0.375rem;
+    background: var(--workspace-highlight, var(--color-brand-600));
+    color: var(--on-accent);
+  }
+  .workspace-page-icon .icon {
+    stroke-width: 2.4;
   }
   .workspace-content {
     flex: 1;
     min-width: 0;
     padding: var(--workspace-content-top) var(--workspace-content-padding)
       var(--workspace-content-padding);
-    border: 1px solid
-      light-dark(
-        var(--workspace-edge),
-        color-mix(in srgb, var(--workspace-edge) 45%, var(--canvas))
-      );
-    border-radius: var(--workspace-radius);
-    --workspace-content-background: light-dark(
-      color-mix(in srgb, var(--surface) 72%, var(--canvas)),
-      var(--canvas)
-    );
-    background: var(--workspace-content-background);
-    box-shadow: var(--shadow);
   }
   .workspace-header-actions {
     display: flex;
@@ -102,10 +112,10 @@
   }
   .sidebar {
     flex: none;
-    width: 13.25rem;
+    width: clamp(13.25rem, 16vw, 16rem);
     height: var(--workspace-height);
     position: sticky;
-    top: 0;
+    top: var(--workspace-gutter);
     display: flex;
     flex-direction: column;
     overflow-y: auto;
@@ -165,12 +175,12 @@
     display: flex;
     align-items: center;
     gap: 0.625rem;
-    min-height: 2.125rem;
+    min-height: 2.375rem;
     padding: 0.375rem 0.625rem;
     border: 1px solid transparent;
     border-radius: 0.5rem;
     color: var(--secondary);
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
     font-weight: 500;
     white-space: nowrap;
     transition:
@@ -191,7 +201,12 @@
     background: var(--subtle);
   }
   .nav-link[aria-current="page"] .nav-icon {
-    color: var(--color-brand-700);
+    color: var(--workspace-highlight, var(--color-brand-700));
+  }
+  .nav-icon .icon {
+    width: 1.0625rem;
+    height: 1.0625rem;
+    stroke-width: 2.2;
   }
   .nav-icon {
     display: inline-flex;
@@ -286,7 +301,6 @@
   }
   @media (max-width: 1023px) {
     .workspace {
-      --workspace-gutter: 0.5rem;
       --workspace-content-padding: 1.125rem;
     }
   }
@@ -301,9 +315,8 @@
     .workspace > .sidebar {
       display: none;
     }
-    .workspace-content {
+    .workspace-main {
       border: 0;
-      border-block-start: 1px solid var(--workspace-edge);
       border-radius: 0;
       box-shadow: none;
     }
@@ -321,6 +334,7 @@
     }
     .workspace-header {
       gap: 0.5rem;
+      padding-block: 0.25rem;
       padding-inline: 0.625rem 0.875rem;
     }
     .sidebar .nav-link {
@@ -328,6 +342,7 @@
     }
   }
   @media (max-width: 639px) {
+    .workspace-page-icon,
     .workspace-path-parent {
       display: none;
     }

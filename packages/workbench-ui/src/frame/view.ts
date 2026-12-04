@@ -143,6 +143,7 @@ export function workspaceFrame<M, R = never>(
   options: FrameOptions<M, R>,
 ) {
   const { layout } = options;
+  const activeLink = options.links.find((link) => link.current);
   const content = options.contentLandmark === "div" ? h.div : h.main;
   const label = layout.mobile
     ? layout.mobileNavigation
@@ -176,6 +177,10 @@ export function workspaceFrame<M, R = never>(
     h.div.class("workspace-main").children(
       h.header.class("workspace-header").children(
         layout.mobile && navigationButton,
+        activeLink &&
+          h.span
+            .class("workspace-page-icon")
+            .children(icon(h, activeLink.icon)),
         h.nav
           .attr("aria-label", "Breadcrumb")
           .class("workspace-path")
@@ -195,8 +200,8 @@ export function workspaceFrame<M, R = never>(
         h.div
           .class("workspace-header-actions")
           .children(
-            options.headerActions ?? [],
             !layout.mobile && themeSelector(h, options.theme, options.onTheme),
+            options.headerActions ?? [],
           ),
       ),
       content
