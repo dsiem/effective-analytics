@@ -226,12 +226,12 @@ function recentRuns(h: H, recent: HistoryRead, filters: Filters) {
       title: "Recent runs",
       actions: [
         button(h, {
-          label: "Refresh",
-          size: "small",
+          label: icon(h, "rotate-cw"),
+          size: "icon",
           variant: "ghost",
           onClick: M.RefreshAnalysisHistory(),
           busy: loading,
-        }),
+        }).attrs({ "aria-label": "Refresh", title: "Refresh" }),
       ],
     }),
     ...(error
