@@ -269,8 +269,10 @@ for (const colorScheme of ["light", "dark"] as const) {
           page.getByRole("dialog", { name: "Sidebar", exact: true }),
         ).toHaveCount(0);
       }
-      await page
-        .locator("header")
+      await ranking.getByRole("row").last().scrollIntoViewIfNeeded();
+      const topBar = page.getByRole("banner");
+      await expect(topBar).toBeInViewport({ ratio: 1 });
+      await topBar
         .getByRole("button", { name: "Ask Genie", exact: true })
         .click();
       const helper = page.getByRole("dialog", { name: "Genie", exact: true });

@@ -300,12 +300,14 @@ test("sidebar collapses to icons, keeps filters, persists, and supports the keyb
   const expanded = await navigation.boundingBox();
   expect(expanded?.width).toBeGreaterThan(200);
 
-  await page
-    .getByRole("button", { name: "Collapse sidebar", exact: true })
-    .click();
+  const collapse = navigation.getByRole("button", {
+    name: "Collapse sidebar",
+    exact: true,
+  });
+  await collapse.press("Enter");
   await expect(
-    page.getByRole("button", { name: "Expand sidebar", exact: true }),
-  ).toBeVisible();
+    navigation.getByRole("button", { name: "Expand sidebar", exact: true }),
+  ).toBeFocused();
   await expect
     .poll(async () => (await navigation.boundingBox())?.width)
     .toBeLessThan(65);
