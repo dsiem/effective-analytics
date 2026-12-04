@@ -1,14 +1,12 @@
+@import "./css/theme.css";
+
 @layer components {
   .card {
     min-width: 0;
-    border: 1px solid var(--border, #e4e7ee);
-    border-radius: var(--radius, 0.75rem);
-    background: var(--surface, #fff);
-    box-shadow: var(
-      --shadow,
-      0 1px 3px rgb(16 24 40 / 0.04),
-      0 1px 2px rgb(16 24 40 / 0.02)
-    );
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
   }
   .page-title {
     display: flex;
@@ -31,12 +29,21 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    color: var(--chart-color, #307d6b);
+    color: var(--chart-color);
+  }
+  .metric-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 1.625rem;
+    height: 1.625rem;
+    border-radius: 0.375rem;
+    background: color-mix(in srgb, currentColor 11%, var(--surface));
   }
   .metric-label {
     font-size: 0.75rem;
     font-weight: 600;
-    color: var(--secondary, #45564f);
+    color: var(--secondary);
     letter-spacing: 0;
   }
   .metric-value {
@@ -50,7 +57,7 @@
   .metric-detail {
     margin-top: 0.5rem;
     font-size: 0.6875rem;
-    color: var(--muted, #667085);
+    color: var(--muted);
   }
   .panel-header {
     display: flex;
@@ -81,9 +88,9 @@
   }
   .table-scroll th {
     padding: 0.75rem var(--table-cell-padding-inline, 1.25rem);
-    border-bottom: 1px solid var(--row-border, #eef0f4);
-    background: var(--surface-soft, #fafbfc);
-    color: var(--muted, #667085);
+    border-bottom: 1px solid var(--row-border);
+    background: var(--surface-soft);
+    color: var(--muted);
     font-size: 0.6875rem;
     font-weight: 500;
   }
@@ -91,13 +98,13 @@
     height: var(--table-row-height, 2.875rem);
     padding: var(--table-cell-padding-block, 0.5rem)
       var(--table-cell-padding-inline, 1.25rem);
-    border-bottom: 1px solid var(--row-border, #eef0f4);
+    border-bottom: 1px solid var(--row-border);
   }
   .table-scroll tr:last-child td {
     border-bottom: 0;
   }
   .table-scroll tbody tr:hover {
-    background: var(--surface-hover, #fafbff);
+    background: var(--surface-hover);
   }
   .table-scroll-page {
     overflow-anchor: none;
@@ -176,7 +183,7 @@
   }
   .panel-description,
   .page-description {
-    color: var(--muted, #667085);
+    color: var(--muted);
     margin: 0;
   }
   .panel-description {
@@ -221,7 +228,7 @@
     }
   }
   @media (max-width: 359px) {
-    .metric-heading .icon {
+    .metric-heading :is(.metric-icon, .icon) {
       display: none;
     }
   }
@@ -245,7 +252,7 @@
     position: relative;
   }
   .chart-frame:focus-within {
-    outline: 2px solid var(--chart-color, #4f46e5);
+    outline: 2px solid var(--chart-color);
     outline-offset: -2px;
   }
   .chart-inspector {
@@ -266,11 +273,11 @@
     box-sizing: border-box;
     max-width: calc(100% - 1.5rem);
     padding: 0.375rem 0.625rem;
-    border: 1px solid var(--border, #e4e7ee);
+    border: 1px solid var(--border);
     border-radius: 0.375rem;
-    background: var(--surface, #fff);
-    color: var(--foreground, #1d2939);
-    box-shadow: var(--shadow, 0 2px 6px rgb(0 0 0 / 12%));
+    background: var(--surface);
+    color: var(--foreground);
+    box-shadow: var(--shadow);
     font-size: 0.8125rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -288,29 +295,30 @@
     overflow: visible;
   }
   .chart-grid {
-    stroke: var(--border, #e4e7ee);
+    stroke: var(--border);
     stroke-width: 0.8;
   }
   .chart-tick {
-    fill: var(--muted, #667085);
+    font-size: 14px;
+    fill: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .chart-line {
-    stroke: var(--chart-color, #4f46e5);
+    stroke: var(--chart-color);
     stroke-linecap: round;
     stroke-linejoin: round;
   }
   .chart-point {
-    fill: var(--surface, #fff);
-    stroke: var(--chart-color, #4f46e5);
-    stroke-width: 2;
+    fill: var(--chart-color);
+    stroke: var(--surface);
+    stroke-width: 1;
   }
   .chart-bar {
-    fill: var(--chart-color, #4f46e5);
+    fill: var(--chart-color);
     opacity: 0.92;
   }
   .chart-guide {
-    stroke: var(--muted, #667085);
+    stroke: var(--muted);
     stroke-dasharray: 3 3;
     vector-effect: non-scaling-stroke;
   }
@@ -326,10 +334,10 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1px;
     margin-bottom: 1.25rem;
-    border: 1px solid var(--border, #d7ded8);
-    border-radius: var(--radius, 0.75rem);
+    border: 1px solid var(--panel-border);
+    border-radius: var(--radius);
     overflow: hidden;
-    background: var(--border, #d7ded8);
+    background: var(--row-border);
   }
   .metrics > .metric {
     border: 0;
@@ -362,9 +370,9 @@
   .findings li,
   .finding-editor {
     padding: 1rem;
-    border: 1px solid var(--border, #e4e7ee);
+    border: 1px solid var(--border);
     border-radius: 0.5rem;
-    background: var(--surface, #fff);
+    background: var(--surface);
   }
   .findings li > a {
     font-weight: 600;
@@ -379,7 +387,7 @@
   .findings input,
   .findings textarea,
   .findings button {
-    border: 1px solid var(--border, #e4e7ee);
+    border: 1px solid var(--border);
     border-radius: 0.375rem;
     padding: 0.375rem 0.625rem;
   }
@@ -402,7 +410,7 @@
   .record-explorer .table-scroll th {
     position: sticky;
     top: 0;
-    background: var(--surface, #fff);
+    background: var(--surface);
   }
   .record-explorer .table-scroll td {
     height: 2.75rem;
@@ -424,7 +432,7 @@
   .record-explorer button,
   .record-explorer select,
   .record-explorer textarea {
-    border: 1px solid var(--border, #ccd0dc);
+    border: 1px solid var(--border);
     border-radius: 0.375rem;
     padding: 0.375rem 0.625rem;
   }
@@ -475,14 +483,14 @@
     gap: 0.25rem 1rem;
     justify-content: space-between;
     padding: 0.7rem 1.25rem;
-    border-top: 1px solid var(--border, #e4e7ee);
+    border-top: 1px solid var(--border);
   }
   .run-history a {
     font-weight: 600;
     text-decoration: underline;
   }
   .run-history span {
-    color: var(--muted, #667085);
+    color: var(--muted);
   }
   @media (max-width: 32rem) {
     .run-form {
