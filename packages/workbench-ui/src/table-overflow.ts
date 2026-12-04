@@ -1,19 +1,21 @@
 import { Mount } from "effect/ui";
 import { Effect, Stream } from "effect";
 
-export const TrackTripColumns = Mount.makeStream(
-  "TrackTripColumns",
+export const TrackTableOverflow = Mount.makeStream(
+  "TrackTableOverflow",
   {},
   (element: HTMLDivElement) =>
     Stream.callback<never>(() =>
       Effect.gen(function* () {
         const measure = () => {
           const overflow = element.scrollWidth - element.clientWidth;
-          element.toggleAttribute("data-has-overflow-x", overflow > 0);
-          element.toggleAttribute(
-            "data-overflow-x-end",
-            overflow - Math.abs(element.scrollLeft) > 1,
-          );
+          const position =
+            overflow <= 0
+              ? "none"
+              : overflow - Math.abs(element.scrollLeft) > 1
+                ? "more"
+                : "end";
+          element.dataset.overflowX = position;
         };
 
         const resize = new ResizeObserver(measure);

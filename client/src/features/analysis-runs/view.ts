@@ -282,6 +282,7 @@ function reportTable(h: H, report: typeof RouteReliabilityReport.Type) {
   return h.div.class("analysis-report-table").children(
     table(h, {
       caption: "Route reliability by pickup ZIP, drop-off ZIP, and pickup time",
+      scroll: "page",
       headers: [
         "Pickup → Drop-off",
         "Baseline p90",

@@ -82,7 +82,7 @@ test("compact Records shows trip details and a sort menu within a phone viewport
   ).toBeVisible();
 });
 
-test("mobile trip records scroll through the desktop columns with the Comments header pinned", async ({
+test("mobile trip records scroll with the page and keep Comments pinned while scrolling across columns", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -109,7 +109,6 @@ test("mobile trip records scroll through the desktop columns with the Comments h
     "Comments",
   ];
   await expect(headers).toHaveText(desktopColumns);
-  await scroll.scrollIntoViewIfNeeded();
   const comments = table.getByRole("columnheader", { name: "Comments" });
   const shadowCount = () =>
     comments.evaluate(
@@ -118,21 +117,24 @@ test("mobile trip records scroll through the desktop columns with the Comments h
   await expect.poll(shadowCount).toBe(2);
   const initial = await comments.boundingBox();
   if (!initial) throw new Error("No visible trip actions header cell");
-  await scroll.hover();
+  await comments.hover();
   await page.mouse.wheel(1000, 0);
   await expect.poll(shadowCount).toBe(1);
-
-  const offsets = await scroll.evaluate((element) => {
-    element.scrollTop = element.scrollHeight;
-    return { left: element.scrollLeft, top: element.scrollTop };
-  });
-  expect(offsets.top).toBeGreaterThan(0);
-  expect(offsets.left).toBeGreaterThan(0);
-  await expect.poll(shadowCount).toBe(1);
-
   const pinned = await comments.boundingBox();
-  expect(pinned?.y).toBeCloseTo(initial.y, 0);
   expect(pinned?.x).toBeCloseTo(initial.x, 0);
+
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
+  const offsets = await scroll.evaluate((element) => ({
+    left: element.scrollLeft,
+    pageTop: window.scrollY,
+    regionTop: element.scrollTop,
+  }));
+  expect(offsets.pageTop).toBeGreaterThan(0);
+  expect(offsets.regionTop).toBe(0);
+  expect(offsets.left).toBeGreaterThan(0);
+
   const duration = table.getByRole("cell", { name: "54.0 min", exact: true });
   await expect(duration).toBeInViewport({ ratio: 1 });
   expect(
@@ -189,13 +191,14 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("trip records use the remaining viewport height as the window grows", async ({
+test("desktop trip records scroll with the page and keep the column headings visible", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const rows = Array.from({ length: 40 }, (_, index) => ({
     ...trip,
     trip_id: `trip-${index}`,
+    fare: index,
   }));
   let finish = () => {};
   const pending = new Promise<void>((resolve) => {
@@ -218,27 +221,27 @@ test("trip records use the remaining viewport height as the window grows", async
   await expect(loading).toHaveCSS("border-top-width", "0px");
   finish();
 
-  const scroll = page.getByRole("region", { name: "Scrollable trip records" });
-  await expect(scroll).toBeVisible();
-  const initialHeight = await scroll.evaluate(
-    (element) => element.clientHeight,
-  );
-
-  await page.setViewportSize({ width: 1440, height: 1200 });
+  const table = page.getByRole("table", { name: "Matching trips" });
+  const region = page.getByRole("region", { name: "Scrollable trip records" });
+  const heading = table.getByRole("columnheader", { name: "Fare" });
+  await heading.hover();
+  await page.mouse.wheel(0, 640);
   await expect
-    .poll(() => scroll.evaluate((element) => element.clientHeight))
-    .toBe(initialHeight + 300);
-  await expect(scroll).toBeInViewport({ ratio: 1 });
-  expect(
-    await scroll.evaluate((element) => element.scrollHeight),
-  ).toBeGreaterThan(initialHeight + 300);
-  await expect(scroll).toHaveCSS("scrollbar-width", "auto");
-
-  await scroll.hover();
-  await page.mouse.wheel(0, 240);
-  await expect
-    .poll(() => scroll.evaluate((element) => element.scrollTop))
+    .poll(() => page.evaluate(() => window.scrollY))
     .toBeGreaterThan(0);
+  expect(await region.evaluate((element) => element.scrollTop)).toBe(0);
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  const headerBottom = await page
+    .locator(".workspace-header")
+    .evaluate((element) => element.getBoundingClientRect().bottom);
+  expect((await heading.boundingBox())?.y).toBeCloseTo(headerBottom, 0);
+
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
+  await expect(
+    table.getByRole("cell", { name: "$39.00", exact: true }),
+  ).toBeInViewport();
 });
 
 test("reselecting the current mobile sort preserves the list and history", async ({
@@ -259,16 +262,12 @@ test("reselecting the current mobile sort preserves the list and history", async
   });
   await page.goto("/trips?zip=10001&sort=fare");
   await expect(page.getByText("30 trips", { exact: true })).toBeVisible();
-  const scroller = page.getByRole("region", {
-    name: "Scrollable trip records",
-  });
-  const scrollTop = await scroller.evaluate((element) => {
-    element.scrollTop = element.scrollHeight;
-    return element.scrollTop;
-  });
-  expect(scrollTop).toBeGreaterThan(0);
+  const scrollTop = () => page.evaluate(() => window.scrollY);
+  await page.evaluate(() => window.scrollTo(0, 80));
+  await expect.poll(scrollTop).toBe(80);
   const historyLength = await page.evaluate(() => history.length);
   const trigger = page.getByRole("button", { name: /^Sort trips/ });
+  await expect(trigger).toBeInViewport({ ratio: 1 });
   await trigger.click();
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitemradio")).toHaveText([
@@ -282,9 +281,7 @@ test("reselecting the current mobile sort preserves the list and history", async
   await expect(trigger).toBeFocused();
   await expect(menu).toBeHidden();
   await expect(page.getByText("30 trips", { exact: true })).toBeVisible();
-  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(
-    scrollTop,
-  );
+  expect(await scrollTop()).toBe(80);
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
   expect(searches).toHaveLength(1);
   expect(searches[0]?.get("zip")).toBe("10001");

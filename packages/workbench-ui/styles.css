@@ -80,7 +80,7 @@
     font-variant-numeric: tabular-nums;
   }
   .table-scroll th {
-    padding: 0.75rem 1.25rem;
+    padding: 0.75rem var(--table-cell-padding-inline, 1.25rem);
     border-block: 1px solid var(--border, #e4e7ee);
     background: var(--surface-soft, #fafbfc);
     color: var(--muted, #667085);
@@ -88,8 +88,9 @@
     font-weight: 500;
   }
   .table-scroll td {
-    height: 2.875rem;
-    padding: 0.5rem 1.25rem;
+    height: var(--table-row-height, 2.875rem);
+    padding: var(--table-cell-padding-block, 0.5rem)
+      var(--table-cell-padding-inline, 1.25rem);
     border-bottom: 1px solid var(--row-border, #eef0f4);
   }
   .table-scroll tr:last-child td {
@@ -97,6 +98,70 @@
   }
   .table-scroll tbody tr:hover {
     background: var(--surface-hover, #fafbff);
+  }
+  .table-scroll-page {
+    overflow-anchor: none;
+  }
+  .table-scroll-page[data-overflow-x="none"] {
+    overflow: visible;
+  }
+  :is(.table-scroll-page, .table-pin-last-column) table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .table-scroll-page[data-overflow-x="none"] th {
+    position: sticky;
+    top: var(--table-header-offset, var(--workspace-header-height, 0px));
+    z-index: 1;
+  }
+  .table-scroll-page::-webkit-scrollbar {
+    height: 0.75rem;
+  }
+  .table-scroll-page::-webkit-scrollbar-track {
+    background: var(--surface-soft);
+  }
+  .table-scroll-page::-webkit-scrollbar-thumb {
+    border: 2px solid var(--surface-soft);
+    border-radius: 9999px;
+    background: var(--border-strong);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    .table-scroll-page {
+      scrollbar-color: var(--border-strong) var(--surface-soft);
+    }
+  }
+  .table-pin-last-column :is(th, td):last-child {
+    position: sticky;
+    right: 0;
+    background: var(--surface);
+    box-shadow: -1px 0 var(--row-border);
+  }
+  .table-pin-last-column[data-overflow-x="more"] :is(th, td):last-child {
+    box-shadow:
+      -1px 0 var(--row-border),
+      -0.375rem 0 0.5rem -0.25rem rgb(0 0 0 / 0.22);
+  }
+  .table-pin-last-column th:last-child {
+    z-index: 2;
+    background: var(--surface-soft);
+  }
+  .table-pin-last-column tr:hover td:last-child {
+    background: var(--surface-hover);
+  }
+  .table-scroll-hint {
+    display: none;
+    margin: 0;
+    padding: 0.5rem 1rem;
+    font-size: 0.75rem;
+    color: var(--secondary);
+    background: var(--surface-soft);
+    border-bottom: 1px solid var(--border);
+  }
+  .table-scroll-hint:has(
+    + [data-overflow-x="more"],
+    + [data-overflow-x="end"]
+  ) {
+    display: block;
   }
   .metric-label,
   .panel-header h2,

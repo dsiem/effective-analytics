@@ -467,6 +467,21 @@ test("a phone can return from the end of a long report and reopen it from histor
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
   await expect(history).toBeInViewport();
+  const headerBottom = await page
+    .locator(".workspace-header")
+    .evaluate((element) => element.getBoundingClientRect().bottom);
+  const toolbar = await page
+    .locator(".analysis-report-toolbar")
+    .evaluate((element) => {
+      const { top, bottom } = element.getBoundingClientRect();
+      return { top, bottom };
+    });
+  const column = page.getByRole("columnheader", {
+    name: "Change",
+    exact: true,
+  });
+  expect(toolbar.top).toBeCloseTo(headerBottom, 0);
+  expect((await column.boundingBox())?.y).toBeCloseTo(toolbar.bottom, 0);
   await expect(history).toHaveAttribute("href", "/analysis?zip=10001");
   expect(
     await page.evaluate(
