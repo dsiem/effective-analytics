@@ -183,7 +183,23 @@ pnpm run test:browser
 ```
 
 The package check compiles a separate TypeScript app against the packed
-libraries and runs it in Chromium. The taxi browser suite also uses WebKit.
+libraries and runs it in Chromium.
+
+### Choose a test for a UI change
+
+Use Effect UI Play for validation, request payloads, and state changes. Drive
+the controls and check the result or the outgoing request. Use Playwright
+when the browser matters, for example for focus, history, scrolling, or layout.
+Wait for the field to receive focus or the result to appear. For layout, check
+that people can read the content and reach the controls at representative
+screen sizes. The helpers in `client/test/browser/layout.ts` check for page
+overflow and controls covered by other elements.
+
+Chromium runs every browser test. Add `@webkit` to a test title when a second
+engine exercises a browser-specific risk. To run the wider WebKit suite
+locally, use `EXTENDED_WEBKIT=1 pnpm run test:browser --project=webkit`.
+The screenshot walkthrough and CSV download stay Chromium-only. On failure,
+CI keeps Playwright traces in the workflow artifacts for seven days.
 
 To save screenshots for visual review, run the design tests with capture
 enabled. Playwright saves the images in `test-results/`.

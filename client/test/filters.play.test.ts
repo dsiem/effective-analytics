@@ -42,10 +42,11 @@ for (const [query, from, to] of [
   });
 }
 for (const [from, to] of [
+  ["2016-02-20", "2016-01-10"],
   ["2016-01-02", "2016-02-25"],
   ["2016-01-03", "2016-02-26"],
 ] as const) {
-  test(`rejects out-of-bounds dates (${from} – ${to})`, () => {
+  test(`rejects invalid dates (${from} – ${to})`, () => {
     const url = "/trips?zip=10001";
     return runPlay(
       url,
@@ -72,6 +73,63 @@ for (const [from, to] of [
         );
         yield* p.expect(apply).toBeDisabled(true);
       }),
+    );
+  });
+}
+
+test("reset discards a draft even when the applied URL stays the same", () =>
+  runPlay(
+    "/trips",
+    Effect.gen(function* () {
+      const page = yield* playWorkbench();
+      yield* page.type(zip, "10002");
+      yield* page.expect(Locator.text("Unapplied changes")).toExist();
+      yield* page.click(HtmlLocator.role("button", { name: "Reset" }));
+      yield* page.expect(zip).toHaveValue("");
+      yield* page.expect(Locator.text("Unapplied changes")).toBeAbsent();
+      yield* page
+        .expect(HtmlLocator.role("button", { name: "Save view" }))
+        .toBeDisabled(false);
+      assert.equal((yield* Router.Router).location().url, "/trips");
+    }),
+  ));
+
+for (const [path, search] of [
+  ["/", "from=2016-02-01&to=2016-01-01"],
+  ["/trips", "from=2016-02-30"],
+  ["/trips", "zip=10001&zip=10002"],
+] as const) {
+  test(`${path} rejects ${search} before requesting data`, () => {
+    const requests: string[] = [];
+    return runPlay(
+      `${path}?${search}`,
+      Effect.gen(function* () {
+        const page = yield* playWorkbench();
+        yield* page
+          .expect(
+            HtmlLocator.role("heading", { name: "Invalid Explore filters" }),
+          )
+          .toExist();
+        yield* page
+          .expect(HtmlLocator.role("alert"))
+          .toHaveText(/dates and five-digit ZIP code/);
+        yield* page
+          .expect(HtmlLocator.role("link", { name: "Clear invalid filters" }))
+          .toExist();
+        assert.deepEqual(requests, []);
+      }),
+      (url) => {
+        if (
+          [
+            "/api/overview",
+            "/api/trips",
+            "/api/saved-views",
+            "/api/genie",
+          ].includes(url.pathname)
+        )
+          requests.push(url.pathname);
+        return undefined;
+      },
     );
   });
 }

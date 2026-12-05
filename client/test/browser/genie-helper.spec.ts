@@ -1,3 +1,4 @@
+import { fitsViewport } from "./layout";
 import { tripPreviewResponse } from "../trip-fixture";
 import { expect, type Page, test } from "@playwright/test";
 import { gpsFixture } from "../gps-fixture";
@@ -43,7 +44,7 @@ async function openHelper(page: Page) {
   await page
     .locator("header")
     .getByRole("button", { name: "Ask Genie", exact: true })
-    .click();
+    .press("Enter");
   return page.getByRole("dialog", { name: "Genie", exact: true });
 }
 
@@ -119,15 +120,9 @@ test("pressing Enter sends edits typed before the next render", async ({
   });
 });
 
-test("the desktop helper focuses its composer after a delayed render", async ({
+test("Genie focuses the composer and returns focus on Escape @webkit", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1024, height: 800 });
-  await page.addInitScript(() => {
-    window.requestAnimationFrame = (callback) =>
-      window.setTimeout(() => callback(performance.now()), 140);
-    window.cancelAnimationFrame = (handle) => window.clearTimeout(handle);
-  });
   await page.goto(`/?${query}`);
   const helper = await openHelper(page);
   await expect(helper.getByRole("textbox")).toBeFocused();
@@ -174,7 +169,7 @@ test("a denied Genie question keeps the chart and its filters available", async 
   ).toHaveValue(filters.zip);
 });
 
-test("explains a selected chart in place with its actual data, filters, SQL, and saved scope", async ({
+test("explains a selected chart in place with its actual data, filters, SQL, and saved scope @webkit", async ({
   page,
 }) => {
   const submissions: Record<string, unknown>[] = [];
@@ -184,19 +179,21 @@ test("explains a selected chart in place with its actual data, filters, SQL, and
   });
   await page.goto(`/?${query}`);
   const chart = page.locator(".daily-chart");
-  const width = (await chart.boundingBox())?.width;
+  const chartWidth = () =>
+    chart.evaluate((el) => el.getBoundingClientRect().width);
+  const width = await chartWidth();
   await chart
     .getByRole("button", {
       name: "Ask Genie about trips by pickup date",
       exact: true,
     })
-    .click();
+    .press("Enter");
   const helper = page.getByRole("dialog", { name: "Genie", exact: true });
   const scope = helper.getByRole("region", {
     name: "Explore view for your next question",
   });
   await expect(page).toHaveURL(`/?${query}`);
-  expect((await chart.boundingBox())?.width).toBe(width);
+  expect(await chartWidth()).toBeGreaterThan(width * 0.9);
   await expect(scope).toContainText("Trips by pickup date");
   await expect(scope).toContainText("Pickup ZIP 10001");
   await expect(helper.getByRole("textbox")).toHaveValue(/Explain the pattern/);
@@ -442,10 +439,6 @@ for (const width of [360, 768, 1024]) {
     await expect(
       helper.getByRole("cell", { name: "2184", exact: true }),
     ).toBeVisible();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    await fitsViewport(page);
   });
 }

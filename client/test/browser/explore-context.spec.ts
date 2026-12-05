@@ -1,8 +1,7 @@
+import { fitsViewport } from "./layout";
+import { settledFormDialog } from "./form-dialog";
 import { expect, test } from "@playwright/test";
-import type {
-  SavedView,
-  SavedViewInput,
-} from "@dsiem/taxi-contracts/saved-views";
+import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
 
 const filters = { from: "2016-01-10", to: "2016-01-20", zip: "10001" };
 const query = new URLSearchParams(filters).toString();
@@ -28,7 +27,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test("Explore applies changes before saving, and saved views reopen on the current page", async ({
+test("Explore applies changes before saving, and saved views reopen on the current page @webkit", async ({
   page,
 }) => {
   await page.goto(`/trips?${query}`);
@@ -44,10 +43,10 @@ test("Explore applies changes before saving, and saved views reopen on the curre
   await filtersForm
     .getByRole("button", { name: "Save view", exact: true })
     .click();
-  const dialog = page.getByRole("dialog", {
-    name: "What would you call this view?",
-    exact: true,
-  });
+  const dialog = await settledFormDialog(
+    page,
+    "What would you call this view?",
+  );
   await expect(dialog).toContainText("Jan 10, 2016 – Jan 20, 2016");
   await expect(dialog).toContainText("Pickup ZIP 10002");
   await dialog
@@ -56,17 +55,25 @@ test("Explore applies changes before saving, and saved views reopen on the curre
   await dialog
     .getByRole("textbox", { name: "Finding (optional)", exact: true })
     .fill("Review the unusually high fares.");
-  let saved: SavedViewInput | undefined;
+  const submissions: unknown[] = [];
   await page.route("**/api/saved-views", (route) => {
-    if (route.request().method() !== "PUT")
-      return route.fulfill({ json: { rows: [savedView], nextCursor: null } });
-    saved = route.request().postDataJSON() as SavedViewInput;
-    return route.fulfill({ json: { ...savedView, ...saved, version: 1 } });
+    if (route.request().method() !== "PUT") return route.fallback();
+    const input = route.request().postDataJSON();
+    submissions.push(input);
+    return route.fulfill({ json: { ...savedView, ...input, version: 1 } });
   });
   await dialog.getByRole("button", { name: "Save view", exact: true }).click();
-  await expect.poll(() => saved?.filters).toEqual({ ...filters, zip: "10002" });
-  await expect(dialog).toHaveCount(0);
-  expect(saved?.body).toEqual("Review the unusually high fares.");
+  await expect(dialog).toBeHidden();
+  expect(submissions).toMatchObject([
+    {
+      title: "Weekday pickups",
+      body: "Review the unusually high fares.",
+      filters: { ...filters, zip: "10002" },
+    },
+  ]);
+  await expect(
+    filtersForm.getByRole("button", { name: "Saved views", exact: true }),
+  ).toContainText("Weekday pickups");
   await expect(page).toHaveURL(
     `/trips?${new URLSearchParams({ ...filters, zip: "10002" })}`,
   );
@@ -181,10 +188,6 @@ test("context and saved-view actions fit a narrow mobile viewport", async ({
     await expect(
       savedViews ? context.getByRole("searchbox") : context,
     ).toBeInViewport();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    await fitsViewport(page);
   }
 });

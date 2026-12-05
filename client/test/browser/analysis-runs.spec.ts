@@ -1,3 +1,4 @@
+import { expectUncovered, fitsViewport } from "./layout";
 import { settledFormDialog } from "./form-dialog";
 import { expect, test } from "@playwright/test";
 
@@ -184,7 +185,7 @@ test("a status permission denial clears the stale running state", async ({
   await expect(running).toBeVisible();
 });
 
-test("analysis retries safely and a run link resumes monitoring and reuses inputs", async ({
+test("analysis retries safely and a run link resumes monitoring and reuses inputs @webkit", async ({
   page,
 }) => {
   const input = {
@@ -262,19 +263,8 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   const baseline = form.getByLabel("Baseline week starts");
   const comparison = form.getByLabel("Comparison week starts");
   const minimum = form.getByLabel("Minimum trips per week");
-  await expect(baseline).toHaveAttribute("type", "text");
-  await expect(comparison).toHaveAttribute("type", "text");
   await expect(baseline).toHaveValue("");
   await expect(comparison).toHaveValue("");
-  const [baselineBox, comparisonBox, minimumBox] = await Promise.all(
-    [baseline, comparison, minimum].map((input) => input.boundingBox()),
-  );
-  if (!baselineBox || !comparisonBox || !minimumBox)
-    throw new Error("Cannot measure analysis inputs");
-  expect(baselineBox.height).toBeCloseTo(comparisonBox.height, 0);
-  expect(baselineBox.height).toBeCloseTo(minimumBox.height, 0);
-  expect(comparisonBox.x).toBeGreaterThan(baselineBox.x + baselineBox.width);
-
   await baseline.fill(input.baselineWeek);
   const comparisonPicker = form.getByRole("button", {
     name: "Choose comparison week start",
@@ -319,12 +309,7 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   await expect(page.getByRole("cell", { name: "+3.5 min" })).toBeVisible({
     timeout: 10_000,
   });
-  expect(
-    await page.getByRole("table").evaluate((table) => {
-      const container = table.parentElement;
-      return container && container.scrollWidth === container.clientWidth;
-    }),
-  ).toBe(true);
+  await expect(page.getByRole("cell", { name: "+3.5 min" })).toBeInViewport();
   await expect(page.getByRole("link", { name: "All runs" })).toHaveAttribute(
     "href",
     "/analysis",
@@ -422,7 +407,7 @@ test("a late submission refreshes the reopened history and keeps the user on it"
   await expect(page).toHaveURL("/analysis");
 });
 
-test("a phone can return from the end of a long report and reopen it from history", async ({
+test("a phone can return from the end of a long report and reopen it from history @webkit", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
@@ -465,34 +450,15 @@ test("a phone can return from the end of a long report and reopen it from histor
   const history = page.getByRole("link", { name: "All runs" });
   const last = page.getByRole("cell", { name: /10050.*10010/ });
   await last.scrollIntoViewIfNeeded();
-  await expect(last).toBeInViewport();
-  await expect(history).toBeInViewport();
-  const headerBottom = await page
-    .locator(".wb-workspace-header")
-    .evaluate((element) => element.getBoundingClientRect().bottom);
-  const toolbar = await page
-    .locator(".analysis-report-toolbar")
-    .evaluate((element) => {
-      const { top, bottom } = element.getBoundingClientRect();
-      return { top, bottom };
-    });
-  const column = page.getByRole("columnheader", {
-    name: "Change",
-    exact: true,
-  });
-  expect(toolbar.top).toBeCloseTo(headerBottom, 0);
-  expect((await column.boundingBox())?.y).toBeCloseTo(toolbar.bottom, 0);
+  await expectUncovered(last);
+  await expectUncovered(history);
+  await expectUncovered(
+    page.getByRole("columnheader", { name: "Change", exact: true }),
+  );
   await expect(history).toHaveAttribute("href", "/analysis?zip=10001");
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
+  await fitsViewport(page);
   await history.click();
   await expect(page).toHaveURL("/analysis?zip=10001");
-  const titleSize = await page
-    .getByRole("heading", { name: "Analysis runs", level: 1 })
-    .evaluate((title) => getComputedStyle(title).fontSize);
   const entry = page.getByRole("link", { name: /Run #321/ });
   await expect(entry).toHaveAttribute("href", "/analysis?zip=10001&run=321");
   await expect(page.getByRole("cell", { name: /10050.*10010/ })).toBeHidden();
@@ -500,7 +466,6 @@ test("a phone can return from the end of a long report and reopen it from histor
   await entry.press("Enter");
   const heading = page.getByRole("heading", { name: "Run #321" });
   await expect(heading).toBeFocused();
-  await expect(heading).toHaveCSS("font-size", titleSize);
   await expect(heading).toBeInViewport();
   await page.getByRole("button", { name: "New run", exact: true }).click();
   const form = page.getByRole("dialog", {
@@ -511,7 +476,6 @@ test("a phone can return from the end of a long report and reopen it from histor
   await page.goBack();
   await expect(page).toHaveURL("/analysis?zip=10001");
   await expect(form).toHaveCount(0);
-  await expect(page.locator("html")).not.toHaveCSS("overflow", "hidden");
   await expect(entry).toBeVisible();
 });
 

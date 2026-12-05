@@ -110,7 +110,8 @@ for (const scenario of [
       await composer.press("Enter");
       await expect(composer).toHaveValue("Compare fares");
     }
-    await stop.click();
+    if (scenario === "confirmed") await stop.press("Enter");
+    else await stop.click();
 
     if (scenario === "confirmed") {
       try {

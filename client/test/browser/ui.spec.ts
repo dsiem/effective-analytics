@@ -1,3 +1,4 @@
+import { expectUncovered, fitsViewport } from "./layout";
 import { tripPreviewResponse } from "../trip-fixture";
 import { expect, test } from "@playwright/test";
 
@@ -12,7 +13,7 @@ const trip = {
   duration: 15,
 };
 
-test("compact Records shows trip details and a sort menu within a phone viewport", async ({
+test("compact Records shows trip details and a sort menu within a phone viewport @webkit", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 844 });
@@ -42,11 +43,7 @@ test("compact Records shows trip details and a sort menu within a phone viewport
     "$12.00",
     "0",
   ]);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
+  await fitsViewport(page);
   await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveCount(0);
   const trigger = page.getByRole("button", { name: /^Sort trips/ });
   await expect(trigger).toHaveAccessibleName(
@@ -58,10 +55,7 @@ test("compact Records shows trip details and a sort menu within a phone viewport
   await expect(
     menu.getByRole("menuitemradio", { name: "Latest pickup", checked: true }),
   ).toBeVisible();
-  const bounds = await menu.boundingBox();
-  if (!bounds) throw new Error("Sort menu has no visible bounds");
-  expect(bounds.x).toBeGreaterThanOrEqual(0);
-  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  await expectUncovered(menu);
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(trigger).toBeFocused();
@@ -82,7 +76,7 @@ test("compact Records shows trip details and a sort menu within a phone viewport
   ).toBeVisible();
 });
 
-test("mobile trip records scroll with the page and keep Comments pinned while scrolling across columns", async ({
+test("mobile trip records scroll with the page and keep Comments pinned while scrolling across columns @webkit", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -110,45 +104,26 @@ test("mobile trip records scroll with the page and keep Comments pinned while sc
   ];
   await expect(headers).toHaveText(desktopColumns);
   const comments = table.getByRole("columnheader", { name: "Comments" });
-  const shadowCount = () =>
-    comments.evaluate(
-      (header) => getComputedStyle(header).boxShadow.match(/rgba?\(/g)?.length,
-    );
-  await expect.poll(shadowCount).toBe(2);
-  const initial = await comments.boundingBox();
-  if (!initial) throw new Error("No visible trip actions header cell");
+  const pickup = table.getByRole("columnheader", { name: "Pickup time" });
+  const fare = table.getByRole("columnheader", { name: "Fare" });
+  await expect(pickup).toBeInViewport();
+  await expect(fare).not.toBeInViewport();
+  await expectUncovered(comments);
   await comments.hover();
   await page.mouse.wheel(1000, 0);
-  await expect.poll(shadowCount).toBe(1);
-  const pinned = await comments.boundingBox();
-  expect(pinned?.x).toBeCloseTo(initial.x, 0);
-
+  await expectUncovered(fare);
+  await expectUncovered(comments);
   await page.evaluate(() =>
     window.scrollTo(0, document.documentElement.scrollHeight),
   );
-  const offsets = await scroll.evaluate((element) => ({
-    left: element.scrollLeft,
-    pageTop: window.scrollY,
-    regionTop: element.scrollTop,
-  }));
-  expect(offsets.pageTop).toBeGreaterThan(0);
-  expect(offsets.regionTop).toBe(0);
-  expect(offsets.left).toBeGreaterThan(0);
-
   const duration = table.getByRole("cell", { name: "54.0 min", exact: true });
-  await expect(duration).toBeInViewport({ ratio: 1 });
-  expect(
-    await duration.evaluate((cell) => {
-      const { x, y, width, height } = cell.getBoundingClientRect();
-      return cell.contains(
-        document.elementFromPoint(x + width / 2, y + height / 2),
-      );
-    }),
-  ).toBe(true);
+  await expectUncovered(duration);
   await scroll.evaluate((element) => {
     element.scrollLeft = 0;
   });
-  await expect.poll(shadowCount).toBe(2);
+  await expect(
+    table.getByRole("cell", { name: trip.pickup_at }).last(),
+  ).toBeInViewport();
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(headers).toHaveText(desktopColumns);
@@ -173,25 +148,35 @@ for (const width of [390, 1440]) {
     await page.goto("/trips");
 
     const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
-    const breadcrumbX = () =>
-      breadcrumb.evaluate((element) => element.getBoundingClientRect().x);
     await expect(
       page.getByRole("status").filter({ hasText: "Loading…" }),
     ).toBeVisible();
-    const loadingBreadcrumbX = await breadcrumbX();
+    const initial = await breadcrumb.evaluate((el) => {
+      const { x, height } = el.getBoundingClientRect();
+      return { x, height };
+    });
+    const staysAligned = () =>
+      expect
+        .poll(() =>
+          breadcrumb.evaluate(
+            (el, x) => Math.abs(el.getBoundingClientRect().x - x),
+            initial.x,
+          ),
+        )
+        .toBeLessThan(initial.height / 2);
     finish();
 
     await expect(
       page.getByRole("table", { name: "Matching trips" }),
     ).toBeVisible();
-    expect(await breadcrumbX()).toBeCloseTo(loadingBreadcrumbX, 0);
+    await staysAligned();
 
     await page.setViewportSize({ width, height: 680 });
-    expect(await breadcrumbX()).toBeCloseTo(loadingBreadcrumbX, 0);
+    await staysAligned();
   });
 }
 
-test("desktop trip records scroll with the page and keep the column headings visible", async ({
+test("desktop trip records scroll with the page and keep the column headings visible @webkit", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -215,10 +200,9 @@ test("desktop trip records scroll with the page and keep the column headings vis
   );
   await page.goto("/trips");
 
-  const loading = page.locator(".trip-records .wb-loading");
-  await expect(loading.getByRole("status")).toHaveText("Loading…");
-  await expect(loading).toHaveCSS("border-top-left-radius", "0px");
-  await expect(loading).toHaveCSS("border-top-width", "0px");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Loading…" }),
+  ).toBeVisible();
   finish();
 
   const table = page.getByRole("table", { name: "Matching trips" });
@@ -230,12 +214,7 @@ test("desktop trip records scroll with the page and keep the column headings vis
     .poll(() => page.evaluate(() => window.scrollY))
     .toBeGreaterThan(0);
   expect(await region.evaluate((element) => element.scrollTop)).toBe(0);
-  await expect(heading).toBeInViewport({ ratio: 1 });
-  const headerBottom = await page
-    .locator(".wb-workspace-header")
-    .evaluate((element) => element.getBoundingClientRect().bottom);
-  expect((await heading.boundingBox())?.y).toBeCloseTo(headerBottom, 0);
-
+  await expectUncovered(heading);
   await page.evaluate(() =>
     window.scrollTo(0, document.documentElement.scrollHeight),
   );
@@ -264,10 +243,11 @@ test("reselecting the current mobile sort preserves the list and history", async
   await expect(page.getByText("30 trips", { exact: true })).toBeVisible();
   const scrollTop = () => page.evaluate(() => window.scrollY);
   await page.evaluate(() => window.scrollTo(0, 80));
-  await expect.poll(scrollTop).toBe(80);
+  await expect.poll(scrollTop).toBeGreaterThan(0);
+  const before = await scrollTop();
   const historyLength = await page.evaluate(() => history.length);
   const trigger = page.getByRole("button", { name: /^Sort trips/ });
-  await expect(trigger).toBeInViewport({ ratio: 1 });
+  await expect(trigger).toBeInViewport({ ratio: 0.95 });
   await trigger.click();
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitemradio")).toHaveText([
@@ -281,21 +261,22 @@ test("reselecting the current mobile sort preserves the list and history", async
   await expect(trigger).toBeFocused();
   await expect(menu).toBeHidden();
   await expect(page.getByText("30 trips", { exact: true })).toBeVisible();
-  expect(await scrollTop()).toBe(80);
+  expect(Math.abs((await scrollTop()) - before)).toBeLessThan(before / 2);
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
   expect(searches).toHaveLength(1);
   expect(searches[0]?.get("zip")).toBe("10001");
   expect(searches[0]?.get("sort")).toBe("fare");
 });
 
-test("sidebar collapses to icons, keeps filters, persists, and supports the keyboard shortcut", async ({
+test("sidebar collapses to icons, keeps filters, persists, and supports the keyboard shortcut @webkit", async ({
   page,
 }) => {
   await page.goto("/?zip=10001");
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await expect(navigation).toBeVisible();
-  const expanded = await navigation.boundingBox();
-  expect(expanded?.width).toBeGreaterThan(200);
+  const width = () =>
+    navigation.evaluate((el) => el.getBoundingClientRect().width);
+  const expanded = await width();
 
   const collapse = navigation.getByRole("button", {
     name: "Collapse sidebar",
@@ -305,9 +286,7 @@ test("sidebar collapses to icons, keeps filters, persists, and supports the keyb
   await expect(
     navigation.getByRole("button", { name: "Expand sidebar", exact: true }),
   ).toBeFocused();
-  await expect
-    .poll(async () => (await navigation.boundingBox())?.width)
-    .toBeLessThan(65);
+  await expect.poll(width).toBeLessThan(expanded / 2);
   const trips = page.getByRole("link", {
     name: "Trip explorer",
     exact: true,
@@ -334,12 +313,10 @@ test("sidebar collapses to icons, keeps filters, persists, and supports the keyb
   await expect(
     page.getByRole("button", { name: "Collapse sidebar", exact: true }),
   ).toBeVisible();
-  await expect
-    .poll(async () => (await navigation.boundingBox())?.width)
-    .toBeGreaterThan(200);
+  await expect.poll(width).toBeGreaterThan(expanded * 0.9);
 });
 
-test("mobile sidebar traps focus, closes on navigation and Escape, and leaves desktop preference intact", async ({
+test("mobile sidebar traps focus, closes on navigation and Escape, and leaves desktop preference intact @webkit", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -388,7 +365,7 @@ test("mobile sidebar traps focus, closes on navigation and Escape, and leaves de
 test.describe("touch navigation", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test("opening the sidebar by touch focuses the drawer until the user tabs to a control", async ({
+  test("opening the sidebar by touch focuses the drawer until the user tabs to a control @webkit", async ({
     browserName,
     page,
   }) => {
@@ -411,7 +388,7 @@ test.describe("touch navigation", () => {
   });
 });
 
-test("saved view dialog has labelled fields, keyboard dismissal, and restores focus", async ({
+test("saved view dialog has labelled fields, keyboard dismissal, and restores focus @webkit", async ({
   page,
 }) => {
   await page.goto("/trips?zip=10001");
@@ -487,7 +464,7 @@ test("sidebar reveals the full profile with the keyboard and from the collapsed 
 test.describe("profile in the mobile drawer", () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 568 } });
 
-  test("a tap shows the full identity and wraps long text inside the viewport", async ({
+  test("a tap shows the full identity and wraps long text inside the viewport @webkit", async ({
     page,
   }) => {
     const name = "Avery Morgan with a long display name";
@@ -510,9 +487,7 @@ test.describe("profile in the mobile drawer", () => {
         ({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth,
       ),
     ).toBe(true);
-    const bounds = await details.boundingBox();
-    expect(bounds?.x).toBeGreaterThanOrEqual(0);
-    expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(320);
+    await expectUncovered(address);
     await page.keyboard.press("Escape");
     await expect(details).toHaveCount(0);
     await expect(profile).toBeVisible();

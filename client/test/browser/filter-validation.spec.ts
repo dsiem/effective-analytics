@@ -1,43 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-const dataEndpoints = new Set([
-  "/api/overview",
-  "/api/trip-map",
-  "/api/trips",
-  "/api/saved-views",
-  "/api/genie",
-]);
-
-for (const [path, search, endpointAfterClear] of [
-  ["/", "from=2016-02-01&to=2016-01-01", "/api/overview"],
-  ["/trips", "from=2016-02-30", "/api/trips"],
-  ["/trips", "zip=10001&zip=10002", "/api/trips"],
-  ["/trip-map", "zip=invalid", "/api/trip-map"],
-] as const) {
-  test(`${path} shows invalid filters (${search}) without querying unfiltered data`, async ({
-    page,
-  }) => {
-    const dataRequests: string[] = [];
-    page.on("request", (request) => {
-      const { pathname } = new URL(request.url());
-      if (dataEndpoints.has(pathname)) dataRequests.push(pathname);
-    });
-    await page.goto(`${path}?${search}`);
-    const invalid = page.getByRole("heading", {
-      name: "Invalid Explore filters",
-    });
-    await expect(invalid).toBeVisible();
-    await expect(page.getByRole("alert")).toContainText(
-      "Check the dates and five-digit ZIP code",
-    );
-    expect(dataRequests).toEqual([]);
-    await page.getByRole("link", { name: "Clear invalid filters" }).click();
-    await expect(invalid).toBeHidden();
-    await expect(page).toHaveURL(path);
-    await expect.poll(() => dataRequests).toContain(endpointAfterClear);
-  });
-}
-
 test("navigation preserves invalid filters until corrected and Apply can repair them", async ({
   page,
 }) => {

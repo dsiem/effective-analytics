@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-test("downloads the full Chat CSV on demand without navigating away", async ({
+test("downloads the full Chat CSV on demand without navigating away @chromium", async ({
   page,
   context,
 }) => {
