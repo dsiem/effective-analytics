@@ -218,10 +218,7 @@ test("external applications can use the packed workbench modules", async (t) => 
       await page
         .locator("#root")
         .evaluate((el) => el.style.removeProperty("width"));
-      assert.equal(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-        320,
-      );
+      await assertFitsPage(page);
     },
   );
 
@@ -333,6 +330,16 @@ test("external applications can use the packed workbench modules", async (t) => 
   );
 });
 
+async function assertFitsPage(page) {
+  const [content, available] = await page
+    .locator("html")
+    .evaluate((el) => [el.scrollWidth, el.clientWidth]);
+  assert.ok(
+    content <= available,
+    `Page needs ${content}px but has ${available}px`,
+  );
+}
+
 async function checkReport(page) {
   const root = page.locator("#app");
   const metric = page.locator(".wb-metric");
@@ -371,10 +378,7 @@ async function checkReport(page) {
   await root.evaluate((el) => el.style.removeProperty("width"));
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    assert.equal(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-      width,
-    );
+    await assertFitsPage(page);
     assert.ok(
       await metric.evaluate(
         (el) => el.clientWidth >= el.parentElement.clientWidth - 2,
