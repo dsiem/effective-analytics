@@ -304,27 +304,18 @@
     }
     .wb-date-trigger {
       position: absolute;
-      inset-block: 0;
-      inset-inline-end: 0;
+      inset-block: 1px;
+      inset-inline-end: 1px;
       width: 2.5rem;
     }
     .wb-date-range-trigger {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
       text-align: start;
     }
-    .wb-date-range-trigger span {
-      flex: 1;
-      min-width: 0;
+    .wb-date-range-value {
+      display: block;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-    .wb-date-range-trigger svg {
-      flex: none;
-      width: 1rem;
-      height: 1rem;
     }
     .wb-date-range-inputs {
       display: grid;
@@ -334,16 +325,12 @@
     .wb-date-range-inputs .wb-field {
       grid-template-columns: minmax(0, 1fr);
     }
-    .wb-date-range-actions {
+    .wb-date-actions {
       display: flex;
-      justify-content: space-between;
       gap: 0.5rem;
     }
-    .wb-date-range-actions .wb-btn-primary {
+    .wb-date-actions :is(.wb-date-clear, .wb-btn-primary) {
       margin-inline-start: auto;
-    }
-    .wb-date-range-popup .wb-calendar-grid {
-      border-spacing: 0 2px;
     }
     .wb-date-popup {
       width: min(19rem, calc(100vw - 1.5rem));
@@ -364,7 +351,7 @@
       width: 100%;
       table-layout: fixed;
       border-collapse: separate;
-      border-spacing: 2px;
+      border-spacing: 0 2px;
     }
     .wb-calendar-grid button[data-focused] {
       outline: 2px solid currentColor;
@@ -381,8 +368,7 @@
     .wb-calendar-grid td {
       padding: 0;
     }
-    .wb-calendar-grid button,
-    .wb-date-clear {
+    .wb-calendar-grid button {
       width: 100%;
     }
   }

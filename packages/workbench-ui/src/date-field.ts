@@ -76,9 +76,15 @@ export function dateField<M>(
         popup(h, h.div.class("wb-date-popup"), (calendar) => [
           dateCalendar(h, calendar),
           props.value &&
-            clear(
-              h.button.class("wb-btn wb-btn-small wb-btn-ghost wb-date-clear"),
-            ).children("Clear date"),
+            h.div
+              .class("wb-date-actions")
+              .children(
+                clear(
+                  h.button.class(
+                    "wb-btn wb-btn-small wb-btn-ghost wb-date-clear",
+                  ),
+                ).children("Clear date"),
+              ),
         ]),
       ),
   });

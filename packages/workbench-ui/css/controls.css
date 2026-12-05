@@ -71,9 +71,12 @@
       place-items: center;
       color: var(--wb-muted);
       border-inline-start: 1px solid var(--wb-border);
-      border-radius: 0 0.5rem 0.5rem 0;
+      border-start-end-radius: 0.4375rem;
+      border-end-end-radius: 0.4375rem;
     }
-    .wb-date-trigger:enabled:hover {
+    button.wb-date-trigger:enabled:is(:hover, [aria-expanded="true"]),
+    .wb-date-range-trigger:enabled:is(:hover, [aria-expanded="true"])
+      .wb-date-trigger {
       color: var(--wb-foreground);
       background: var(--wb-subtle);
     }
@@ -144,13 +147,10 @@
       outline-color: var(--wb-on-primary);
       outline-offset: -3px;
     }
-    .wb-date-range-trigger svg {
-      color: var(--wb-muted);
-    }
     .wb-date-range-inputs .wb-input {
       font-variant-numeric: tabular-nums;
     }
-    .wb-date-range-actions {
+    .wb-date-actions {
       padding-top: 0.5rem;
       margin-top: 0.625rem;
       border-top: 1px solid var(--wb-border);
@@ -180,9 +180,6 @@
       .wb-calendar-grid
       button:not([data-range-start], [data-range-end])[data-focused] {
       outline-color: var(--wb-accent);
-    }
-    .wb-date-clear {
-      margin-top: 0.5rem;
     }
     @media (pointer: coarse) {
       .wb-segment,
