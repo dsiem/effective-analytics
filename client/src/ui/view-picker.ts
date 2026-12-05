@@ -21,7 +21,6 @@ export function viewPicker<M>(
     key: "saved-views-picker",
     props: {
       open: options.open,
-      modal: true,
       positionMethod: "fixed",
       collisionBoundary: { id: "root" },
       collisionPadding: 12,

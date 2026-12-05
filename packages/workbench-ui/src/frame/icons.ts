@@ -1,6 +1,9 @@
 import type { H } from "../primitives.js";
 
 const shapes = {
+  ellipsis: <Message>(h: H<Message>) => [
+    h.path.attr("d", "M5 12h.01M12 12h.01M19 12h.01").attr("stroke-width", "3"),
+  ],
   "panel-right": <Message>(h: H<Message>) => [
     h.rect
       .attr("x", "3")

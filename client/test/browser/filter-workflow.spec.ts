@@ -1,3 +1,4 @@
+import { savedViewAction } from "./saved-view-action";
 import { expectUncovered, fitsViewport } from "./layout";
 import { pickupDateTrigger } from "./pickup-dates";
 import { tripPreviewResponse } from "../trip-fixture";
@@ -159,9 +160,7 @@ test("saved view management returns to the chooser after editing and deletion", 
   });
   await trigger.click();
   const picker = page.getByRole("dialog", { name: "Saved views", exact: true });
-  await picker
-    .getByRole("button", { name: "Edit Airport pickups", exact: true })
-    .click();
+  await savedViewAction(page, "Airport pickups", "Edit");
   const editor = page.getByRole("dialog", {
     name: "Edit saved view",
     exact: true,
@@ -175,9 +174,7 @@ test("saved view management returns to the chooser after editing and deletion", 
   await page.keyboard.press("Escape");
   await expect(trigger).toContainText("Airport fare review");
   await trigger.click();
-  await picker
-    .getByRole("button", { name: "Delete Airport fare review", exact: true })
-    .click();
+  await savedViewAction(page, "Airport fare review", "Delete");
   const deletion = page.getByRole("dialog", {
     name: "Delete this saved view?",
     exact: true,

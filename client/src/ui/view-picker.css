@@ -7,6 +7,9 @@
     max-width: min(24rem, 55vw);
     font-weight: 600;
   }
+  .view-picker-trigger[aria-expanded="true"] {
+    border-color: var(--wb-accent);
+  }
   .view-picker-trigger .wb-icon:last-child {
     width: 0.875rem;
     color: var(--wb-muted);
@@ -29,8 +32,15 @@
     justify-content: space-between;
     flex-shrink: 0;
     gap: 0.5rem;
-    padding: 1rem;
-    border-bottom: 1px solid var(--wb-border);
+    padding: 0.5rem 0.625rem 0.125rem 0.875rem;
+  }
+  .view-picker-header h2 {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .view-picker-header .wb-btn-icon {
+    width: 2rem;
+    min-height: 2rem;
   }
   .view-picker-list {
     min-height: 0;
@@ -39,7 +49,7 @@
     padding: 0.5rem;
   }
   .view-picker-search {
-    padding: 0.875rem 1rem;
+    padding: 0.25rem 0.875rem 0.75rem;
     border-bottom: 1px solid var(--wb-border);
     flex-shrink: 0;
   }
@@ -57,15 +67,6 @@
   .view-picker-search-input .wb-input {
     padding-left: 2.25rem;
   }
-  .view-picker-browse {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    border-top: 1px solid var(--wb-border);
-  }
   .view-option:has(.view-option-open:focus-visible) {
     border-color: var(--wb-accent);
     background: var(--wb-neutral);
@@ -79,13 +80,16 @@
     padding: 1.25rem 0.75rem;
     text-align: center;
   }
+  .view-picker-note {
+    padding: 0.5rem 0.875rem;
+  }
   .view-picker-footer {
     display: flex;
     flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 0.875rem 1rem;
+    padding: 0.5rem 0.625rem;
     border-top: 1px solid var(--wb-border);
     background: var(--wb-canvas);
   }
@@ -162,6 +166,9 @@
     flex-shrink: 0;
     padding-right: 0.375rem;
   }
+  .view-option-actions .wb-action-menu {
+    text-align: left;
+  }
   .view-option-actions .wb-btn-icon {
     width: 1.75rem;
     min-height: 1.75rem;
@@ -206,12 +213,10 @@
     }
   }
   @media (pointer: coarse) {
-    .view-option-actions {
-      flex-direction: column;
-    }
-    .view-option-actions .wb-btn-icon {
-      width: 2.5rem;
-      min-height: 2.5rem;
+    .view-option-actions .wb-btn-icon,
+    .view-picker-header .wb-btn-icon {
+      width: 2.75rem;
+      min-height: 2.75rem;
     }
   }
 }

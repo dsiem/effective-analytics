@@ -18,6 +18,7 @@ import type { Html } from "effect/ui/html";
 type H = Html.H<import("../filters/toolbar-message").ToolbarMessage>;
 import { Message as M } from "./messages";
 import { savedViewWrite } from "./messages";
+import { SavedViewRowMenu } from "./row-menu";
 import { type SavedViewResults, writes } from "./workflow";
 
 import {
@@ -34,6 +35,7 @@ type PickerModel = Model & {
   readonly mutationBusy: boolean;
   readonly mutationError: Notice;
 };
+const allTripsId = "saved-view-all-trips";
 
 function viewRow(
   h: H,
@@ -41,7 +43,7 @@ function viewRow(
   options: {
     readonly savedView: SavedView;
     readonly selected: boolean;
-    readonly previous: SavedView | undefined;
+    readonly previousId: string;
     readonly next: SavedView | undefined;
   },
 ) {
@@ -60,7 +62,7 @@ function viewRow(
       onArrow: (key) => {
         if (key === "ArrowUp")
           return M.MovedSavedViewPickerFocus({
-            id: options.previous ? resultId(options.previous.id) : searchId,
+            id: options.previousId,
           });
         if (key === "ArrowDown" && options.next)
           return M.MovedSavedViewPickerFocus({ id: resultId(options.next.id) });
@@ -77,20 +79,13 @@ function viewRow(
           "aria-label",
           `${savedView.pinned ? "Unpin" : "Pin"} ${savedView.title}`,
         ),
-        button(h, {
-          label: icon(h, "pencil"),
-          onClick: savedViewWrite(writes.Message.Edit({ row: savedView })),
-          busy: model.mutationBusy,
-          size: "icon",
-          variant: "ghost",
-        }).attr("aria-label", `Edit ${savedView.title}`),
-        button(h, {
-          label: icon(h, "trash-2"),
-          onClick: savedViewWrite(writes.Message.Delete({ row: savedView })),
-          busy: model.mutationBusy,
-          size: "icon",
-          variant: "ghost",
-        }).attr("aria-label", `Delete ${savedView.title}`),
+        SavedViewRowMenu(h, {
+          props: { title: savedView.title, disabled: model.mutationBusy },
+          onEmit: {
+            Picked: ({ action }) =>
+              savedViewWrite(writes.Message[action]({ row: savedView })),
+          },
+        }),
       ],
     }),
   );
@@ -205,11 +200,15 @@ export function savedViewBrowser(h: H, model: PickerModel) {
     model,
     Option.getOrUndefined(AsyncResult.value(model.results))?.items ?? [],
   );
+  const allTrips = model.pickerMode !== "Search";
+  const first = rows[0];
+  const firstId = first && resultId(first.id);
+  const firstPreviousId = allTrips ? allTripsId : searchId;
   const renderedRows = rows.map((savedView, index) =>
     viewRow(h, model, {
       savedView,
       selected: selected?.id === savedView.id,
-      previous: rows[index - 1],
+      previousId: index ? resultId(rows[index - 1]!.id) : firstPreviousId,
       next: rows[index + 1],
     }),
   );
@@ -221,12 +220,7 @@ export function savedViewBrowser(h: H, model: PickerModel) {
       selected?.title ?? (model.customFilters ? "Custom view" : "All trips"),
     children: (focus) => [
       h.div.class("view-picker-header").children(
-        h.div.children(
-          h.h2.children("Saved views"),
-          h.p
-            .class("wb-muted text-xs mt-1")
-            .children("Find a view and apply its filters here."),
-        ),
+        h.h2.children("Saved views"),
         button(h, {
           label: icon(h, "x"),
           onClick: M.SetPickerOpen({ open: false }),
@@ -247,32 +241,27 @@ export function savedViewBrowser(h: H, model: PickerModel) {
               "aria-busy": searching ? "true" : "false",
               maxlength: "200",
               autocomplete: "off",
-              "aria-describedby": "saved-view-search-help",
             })
             .value(model.query)
             .on("input", ({ value }) => M.SavedViewSearchChanged({ value }))
             .on(
               "keydown",
               ({ key }) => {
-                const first = rows[0];
-                if (!first) return undefined;
-                if (key === "ArrowDown")
+                const id = allTrips ? allTripsId : firstId;
+                if (key === "ArrowDown" && id)
                   return M.MovedSavedViewPickerFocus({
-                    id: resultId(first.id),
+                    id,
                   });
-                if (key === "Enter") return M.RestoreView({ savedView: first });
+                if (key === "Enter" && !allTrips && first)
+                  return M.RestoreView({ savedView: first });
                 return undefined;
               },
               { preventDefault: true },
             ),
         ),
-        h.p
-          .id("saved-view-search-help")
-          .class("wb-muted text-xs mt-2")
-          .children("Search all saved views. ↓ to choose, Enter to apply."),
       ),
       h.div.class("view-picker-list").children(
-        ...(model.pickerMode !== "Search"
+        ...(allTrips
           ? [
               viewOption(h, {
                 title: "All trips",
@@ -282,6 +271,13 @@ export function savedViewBrowser(h: H, model: PickerModel) {
                   .children("No filters applied"),
                 selected: !model.customFilters && !selected,
                 onSelect: M.ClearView(),
+                id: allTripsId,
+                onArrow: (key) =>
+                  key === "ArrowUp"
+                    ? M.MovedSavedViewPickerFocus({ id: searchId })
+                    : key === "ArrowDown" && firstId
+                      ? M.MovedSavedViewPickerFocus({ id: firstId })
+                      : undefined,
               }),
             ]
           : []),
@@ -290,7 +286,14 @@ export function savedViewBrowser(h: H, model: PickerModel) {
           : matchingViews(h, model, renderedRows)),
         ...(model.mutationError ? [alert(h, model.mutationError)] : []),
       ),
-      h.div.class("view-picker-browse").children(
+      ...(model.canSave
+        ? []
+        : [
+            h.p
+              .class("view-picker-note wb-muted text-xs")
+              .children("Apply your changes before saving a view."),
+          ]),
+      h.div.class("view-picker-footer").children(
         button(h, {
           label:
             model.pickerMode === "Quick"
@@ -303,16 +306,6 @@ export function savedViewBrowser(h: H, model: PickerModel) {
           size: "small",
           variant: "ghost",
         }),
-        h.span.class("wb-muted text-xs").children("Esc to close"),
-      ),
-      h.div.class("view-picker-footer").children(
-        h.p
-          .class("wb-muted text-xs")
-          .children(
-            model.canSave
-              ? "Saved views are shared with your team."
-              : "Apply your changes before saving a view.",
-          ),
         button(h, {
           label: "Save this view",
           onClick: M.NewSavedView(),

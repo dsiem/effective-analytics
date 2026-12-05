@@ -1,3 +1,4 @@
+import { savedViewAction } from "./saved-view-action";
 import { settledFormDialog } from "./form-dialog";
 import { expect, test, type Request } from "@playwright/test";
 import type {
@@ -49,9 +50,7 @@ for (const removed of [false, true]) {
     await page
       .getByRole("button", { name: "Saved views", exact: true })
       .click();
-    await page
-      .getByRole("button", { name: "Edit Shared finding", exact: true })
-      .click();
+    await savedViewAction(page, "Shared finding", "Edit");
     const dialog = await settledFormDialog(page, "Edit saved view");
     await expect(
       dialog.getByRole("textbox", { name: "View name" }),
@@ -88,9 +87,7 @@ for (const removed of [false, true]) {
     });
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     if (!removed) {
-      await page
-        .getByRole("button", { name: "Edit Shared finding", exact: true })
-        .click();
+      await savedViewAction(page, "Shared finding", "Edit");
       await expect(
         dialog.getByRole("textbox", { name: "Finding (optional)" }),
       ).toHaveValue("Another editor's content");

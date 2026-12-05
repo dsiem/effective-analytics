@@ -1,3 +1,4 @@
+import { savedViewAction } from "./saved-view-action";
 import { expectUncovered } from "./layout";
 import { choose } from "./table-select";
 import { settledFormDialog } from "./form-dialog";
@@ -572,9 +573,7 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
   ).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Saved views", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Edit Fare review", exact: true })
-    .click();
+  await savedViewAction(page, "Fare review", "Edit");
   const editor = await settledFormDialog(page, "Edit saved view");
   await editor
     .getByRole("textbox", { name: "Finding (optional)", exact: true })
@@ -583,9 +582,7 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
   await expect(
     page.getByText("Updated finding", { exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Delete Fare review", exact: true })
-    .click();
+  await savedViewAction(page, "Fare review", "Delete");
   await page.getByRole("button", { name: "Delete view", exact: true }).click();
   await expect(
     page.getByRole("dialog", { name: "Delete this saved view?", exact: true }),
