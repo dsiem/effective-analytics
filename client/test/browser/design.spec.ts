@@ -200,7 +200,7 @@ for (const width of [390, 1280]) {
 
     const overflowingTicks = await chart.evaluate((svg) => {
       const bounds = svg.getBoundingClientRect();
-      return [...svg.querySelectorAll(".chart-tick")]
+      return [...svg.querySelectorAll(".wb-chart-tick")]
         .filter((tick) => {
           const label = tick.getBoundingClientRect();
           return (
@@ -236,12 +236,12 @@ for (const colorScheme of ["light", "dark"] as const) {
       await primaryIsDistinct(page);
       await fitsViewport(page);
       const tickHeights = await page
-        .locator(".chart-tick")
+        .locator(".wb-chart-tick")
         .evaluateAll((elements) =>
           elements.map((element) => element.getBoundingClientRect().height),
         );
       expect(tickHeights.every((height) => height >= 8)).toBe(true);
-      const metrics = page.locator(".metrics > .card");
+      const metrics = page.locator(".wb-metrics > .wb-card");
       await expect(metrics).toHaveCount(4);
       const bounds = await metrics.evaluateAll((elements) =>
         elements.map((element) => element.getBoundingClientRect().y),
@@ -301,7 +301,10 @@ for (const colorScheme of ["light", "dark"] as const) {
         name: "Matching trips",
         exact: true,
       });
-      await expect(table.getByRole("row")).toHaveCount(9);
+      await expect(table).toHaveAttribute(
+        "aria-rowcount",
+        String(trips.length + 1),
+      );
       await fitsViewport(page);
       await expect(
         page.getByRole("button", { name: /^Ask Genie/ }),
@@ -376,7 +379,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       ).toHaveCSS(
         "background-color",
         await page
-          .locator(".card")
+          .locator(".wb-card")
           .filter({ has: map })
           .evaluate((card) => getComputedStyle(card).backgroundColor),
       );
@@ -450,9 +453,14 @@ test.describe("compact record layouts", () => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`/trips${query}`);
       const table = page.getByRole("table", { name: "Matching trips" });
-      await expect(table.getByRole("row")).toHaveCount(9);
+      await expect(table).toHaveAttribute(
+        "aria-rowcount",
+        String(trips.length + 1),
+      );
 
-      for (const input of await page.locator(".date-input").all()) {
+      for (const input of await page
+        .getByRole("textbox", { name: /^Pickup (start|end) date$/ })
+        .all()) {
         const { available, required } = await input.evaluate(
           (node: HTMLInputElement) => {
             const style = getComputedStyle(node);
@@ -481,7 +489,8 @@ test.describe("compact record layouts", () => {
         expect(required).toBeLessThanOrEqual(available);
       }
 
-      const row = table.getByRole("row").nth(1);
+      const row = table.locator('tr[aria-rowindex="2"]');
+      await expect(row).toBeInViewport();
       const lastVisibleValue = row.getByRole("cell").nth(width >= 1024 ? 5 : 1);
       const textRight = await lastVisibleValue.evaluate((cell) => {
         const text = document.createRange();
@@ -492,6 +501,14 @@ test.describe("compact record layouts", () => {
       if (!actions) throw new Error("Missing pinned record actions");
       expect(textRight).toBeLessThanOrEqual(actions.x);
       await fitsViewport(page);
+
+      // The virtual window can contain fewer rows than the complete result.
+      await page.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight),
+      );
+      await expect(
+        table.locator(`tr[aria-rowindex="${trips.length + 1}"]`),
+      ).toBeInViewport();
     });
   }
 });

@@ -1,6 +1,5 @@
 @import "../src/styles.css";
 @source "../src";
-@source "../../packages/workbench-ui/src";
 
 #root {
   min-height: 100dvh;
@@ -12,12 +11,12 @@
   justify-content: center;
   gap: 0.75rem;
   padding: 0.5rem 1rem;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
+  border-top: 1px solid var(--wb-border);
+  background: var(--wb-surface);
+  color: var(--wb-muted);
   font-size: 0.8125rem;
 }
 
 .demo-notice strong {
-  color: var(--foreground);
+  color: var(--wb-foreground);
 }

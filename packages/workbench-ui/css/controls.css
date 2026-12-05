@@ -1,0 +1,158 @@
+@layer components {
+  :where([data-workbench]) {
+    .wb-segments {
+      gap: 0.125rem;
+      padding: 0.125rem;
+      border: 1px solid var(--wb-border);
+      border-radius: 0.5rem;
+      background: var(--wb-surface-soft);
+    }
+    .wb-segment {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 1.875rem;
+      border: 1px solid transparent;
+      border-radius: 0.3125rem;
+      padding: 0.25rem 0.625rem;
+      color: var(--wb-muted);
+      font-size: 0.75rem;
+      line-height: 1.5;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .wb-segment:is(:hover, input:hover + *) {
+      color: var(--wb-foreground);
+    }
+    .wb-segment:is(
+      [aria-selected="true"],
+      [aria-checked="true"],
+      input:checked + *
+    ) {
+      background: var(--wb-surface);
+      color: var(--wb-foreground);
+      border-color: var(--wb-border);
+      font-weight: 600;
+      box-shadow: var(--wb-shadow);
+    }
+    .wb-segments label:has(> input[type="radio"] + .wb-segment) {
+      position: relative;
+      display: flex;
+    }
+    .wb-segments label > input[type="radio"]:has(+ .wb-segment) {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    input:focus-visible + .wb-segment {
+      outline: 2px solid var(--wb-accent);
+      outline-offset: 1px;
+    }
+    input:disabled + .wb-segment {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .wb-segment {
+        transition:
+          background 140ms,
+          box-shadow 140ms;
+      }
+    }
+    .wb-date-control .wb-input {
+      font-variant-numeric: tabular-nums;
+    }
+    .wb-date-trigger {
+      display: grid;
+      place-items: center;
+      color: var(--wb-muted);
+      border-inline-start: 1px solid var(--wb-border);
+      border-radius: 0 0.5rem 0.5rem 0;
+    }
+    .wb-date-trigger:enabled:hover {
+      color: var(--wb-foreground);
+      background: var(--wb-subtle);
+    }
+    .wb-date-popup {
+      border: 1px solid var(--wb-border);
+      border-radius: var(--wb-radius);
+      padding: 0.75rem;
+      color: var(--wb-foreground);
+      background: var(--wb-surface);
+      box-shadow: 0 12px 40px rgb(16 24 40 / 0.16);
+    }
+    .wb-calendar {
+      user-select: none;
+      font-variant-numeric: tabular-nums;
+    }
+    .wb-calendar-nav {
+      margin-bottom: 0.625rem;
+      gap: 0.375rem;
+    }
+    .wb-calendar-nav button {
+      display: grid;
+      place-items: center;
+      width: 2rem;
+      height: 2rem;
+      color: var(--wb-muted);
+    }
+    .wb-calendar-nav input {
+      padding: 0.375rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
+    .wb-calendar :is(input, button) {
+      border-radius: 0.375rem;
+    }
+    .wb-calendar :is(input, button):enabled:hover {
+      background: var(--wb-subtle);
+    }
+    .wb-calendar-grid th {
+      padding-block: 0.375rem;
+      color: var(--wb-muted);
+      font-size: 0.6875rem;
+      text-align: center;
+    }
+    .wb-calendar-grid button {
+      min-height: 2.125rem;
+      font-size: 0.75rem;
+    }
+    .wb-calendar-grid button:is([data-outside-month], :disabled) {
+      color: var(--wb-muted);
+    }
+    .wb-calendar-grid button[data-today] {
+      text-decoration: underline;
+      text-underline-offset: 0.25em;
+    }
+    .wb-calendar-grid button[data-selected] {
+      font-weight: 600;
+      background: var(--wb-primary);
+      color: var(--wb-on-primary);
+    }
+    .wb-calendar-grid button[data-selected]:enabled:hover {
+      background: var(--wb-primary-hover);
+    }
+    .wb-calendar-grid button[data-focused] {
+      outline: 2px solid var(--wb-accent);
+      outline-offset: -2px;
+    }
+    .wb-calendar-grid button[data-selected][data-focused] {
+      outline-color: var(--wb-on-primary);
+      outline-offset: -3px;
+    }
+    .wb-date-clear {
+      margin-top: 0.5rem;
+    }
+    @media (pointer: coarse) {
+      .wb-segment,
+      .wb-calendar-grid button,
+      .wb-calendar-nav button {
+        min-height: 2.75rem;
+      }
+    }
+  }
+}

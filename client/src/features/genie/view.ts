@@ -2,6 +2,7 @@ import { composerRef } from "./focus";
 import { Option } from "effect";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { GenieMode, type GenieContext } from "@dsiem/taxi-contracts/genie";
+import { segmentedControlClasses } from "@dsiem/workbench-ui";
 import { filterSummary } from "../../domain/filter-summary";
 import { dialog } from "../../ui/dialog";
 import { icon } from "../../ui/icons";
@@ -34,7 +35,10 @@ function header(
   return h.div.class("genie-header").children(
     h.div
       .class("flex items-center gap-3")
-      .children(h.span.class("icon-tile").children(icon(h, "sparkles")), title),
+      .children(
+        h.span.class("wb-icon-tile").children(icon(h, "sparkles")),
+        title,
+      ),
     h.div.class("flex items-center gap-1").children(
       button(h, {
         label: icon(h, "plus"),
@@ -71,7 +75,7 @@ function scope(
     .children(
       h.div.class("flex items-center justify-between gap-2 mb-2").children(
         h.div.children(
-          h.p.class("muted text-xs font-medium mb-1").children("Looking at"),
+          h.p.class("wb-muted text-xs font-medium mb-1").children("Looking at"),
           h.h3.class("text-sm font-medium").children(context.title),
         ),
         ...(Option.isSome(model.genieSelection)
@@ -88,7 +92,7 @@ function scope(
         ? [filterSummary(h, filters)]
         : [alert(h, "Correct the page filters before asking Genie.")]),
       h.p
-        .class("muted text-[11px] leading-4 mt-2")
+        .class("wb-muted text-[11px] leading-4 mt-2")
         .children(
           `${context.data ? "Displayed data and applied filters included." : "Applied filters included."} Earlier answers keep their original view.`,
         ),
@@ -118,7 +122,7 @@ function composer(
           h.p
             .class("genie-progress")
             .children(
-              h.span.class("spinner").attr("aria-hidden", "true"),
+              h.span.class("wb-spinner").attr("aria-hidden", "true"),
               progress,
             ),
       ),
@@ -149,7 +153,7 @@ function composer(
           ),
         h.div.class("flex items-center justify-between gap-2 mt-2").children(
           h.div
-            .class("tabs genie-mode")
+            .class(segmentedControlClasses.group, "genie-mode")
             .attr("role", "radiogroup")
             .attr("aria-label", "Genie mode")
             .children(
@@ -162,7 +166,7 @@ function composer(
                     .checked(model.genieMode === mode)
                     .on("change", M.SetGenieMode({ mode })),
                   h.span
-                    .class("tab")
+                    .class(segmentedControlClasses.option)
                     .children(mode === "chat" ? "Chat" : "Agent"),
                 ),
               ),
@@ -198,7 +202,7 @@ function composer(
         ),
       ),
     h.p
-      .class("muted text-[11px] text-center mt-2")
+      .class("wb-muted text-[11px] text-center mt-2")
       .children("Genie can make mistakes. Check the SQL and results."),
   );
 }

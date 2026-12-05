@@ -2,7 +2,12 @@ import { AsyncResult } from "effect/reactivity";
 import type { OverviewResult } from "./query";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import type { Overview } from "@dsiem/taxi-contracts/overview";
-import { metricGrid, recordTable, seriesChart } from "@dsiem/workbench-ui";
+import {
+  metricGrid,
+  recordTable,
+  segmentedControlClasses,
+  seriesChart,
+} from "@dsiem/workbench-ui";
 import { ask } from "../../domain/analysis";
 import { AppRoute } from "../../app/route";
 import { money, formatInteger } from "../../lib/format";
@@ -61,7 +66,7 @@ function overviewData(
           card(
             h,
             ["No pickups here. Try another ZIP code or a wider date range."],
-            "p-10 text-center muted",
+            "p-10 text-center wb-muted",
           ),
         ]
       : [
@@ -81,7 +86,7 @@ function overviewData(
                       M.SelectedMetric({ series: value }),
                   },
                   view: (tabs) =>
-                    tabs.root(h.div.attr("data-slot", "tabs")).children(
+                    tabs.root(h.div).children(
                       panelHeader(h, {
                         title: dailyChart.title,
                         description:
@@ -100,19 +105,23 @@ function overviewData(
                           tabs
                             .list(
                               h.div
-                                .class("tabs")
+                                .class(segmentedControlClasses.group)
                                 .attr("aria-label", "Daily chart metric"),
                             )
                             .children(
                               tabs
                                 .tab({
-                                  element: h.button.class("tab"),
+                                  element: h.button.class(
+                                    segmentedControlClasses.option,
+                                  ),
                                   value: "trips",
                                 })
                                 .children("Trips"),
                               tabs
                                 .tab({
-                                  element: h.button.class("tab"),
+                                  element: h.button.class(
+                                    segmentedControlClasses.option,
+                                  ),
                                   value: "revenue",
                                 })
                                 .children("Revenue"),
@@ -128,7 +137,7 @@ function overviewData(
                     ),
                 }),
                 h.div
-                  .class("panel-footer")
+                  .class("wb-panel-footer")
                   .children(
                     h.span.children("NYC yellow taxis"),
                     h.span.children(`${daily.length} days with recorded trips`),
@@ -153,7 +162,7 @@ function overviewData(
               }),
               seriesChart(h, hourly, hourlySeries),
               h.p
-                .class("panel-footer")
+                .class("wb-panel-footer")
                 .children(
                   busiestHour
                     ? [
@@ -187,7 +196,7 @@ function overviewData(
                         "href",
                         AppRoute.print(AppRoute.TripMap({ search: filters })),
                       )
-                      .class("btn btn-small")
+                      .class("wb-btn wb-btn-small")
                       .attr("aria-label", "View pickup map")
                       .children(icon(h, "map"), "Map"),
                   ],
@@ -222,7 +231,7 @@ function overviewData(
                             ),
                           )
                           .attr("aria-label", `View trips in ${zone.zip}`)
-                          .class("btn btn-ghost btn-icon")
+                          .class("wb-btn wb-btn-ghost wb-btn-icon")
                           .children(icon(h, "arrow-up-right")),
                     },
                   ],
@@ -265,7 +274,7 @@ function overviewData(
           ),
         ]),
     h.p
-      .class("muted text-xs text-right mt-4")
+      .class("wb-muted text-xs text-right mt-4")
       .children(`Queried ${new Date(queriedAt).toLocaleTimeString()}`),
   ];
 }

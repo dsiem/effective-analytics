@@ -18,17 +18,19 @@ function tripCoverage(h: H, endpoint: GpsEndpoint, data: MapSummary | null) {
   return card(
     h,
     [
-      h.p.class("muted text-xs").children(`Recorded ${endpointName(endpoint)}`),
+      h.p
+        .class("wb-muted text-xs")
+        .children(`Recorded ${endpointName(endpoint)}`),
       h.p.class("gps-total").children(formatCompactNumber(located)),
       h.p
-        .class("muted text-xs mt-2")
+        .class("wb-muted text-xs mt-2")
         .children(
           `${formatInteger(matching - located)} trips have no usable ${endpoint === "pickup" ? "pickup" : "drop-off"} GPS in the NYC region.`,
         ),
       ...(data?.truncated
         ? [
             h.p
-              .class("muted text-xs mt-2")
+              .class("wb-muted text-xs mt-2")
               .children(
                 `Showing the ${formatInteger(data.loaded)} busiest of ${formatInteger(data.totalCells)} areas, covering ${formatInteger(data.shownTrips)} locations.`,
               ),
@@ -43,7 +45,7 @@ function selectedArea(h: H, selection: Model["selectedCell"], key: string) {
   const selected = Option.getOrUndefined(selection);
   const metric = (label: string, value: string) =>
     h.div.children(
-      h.dt.class("muted text-xs").children(label),
+      h.dt.class("wb-muted text-xs").children(label),
       h.dd.class("gps-value").children(value),
     );
   return card(
@@ -59,7 +61,7 @@ function selectedArea(h: H, selection: Model["selectedCell"], key: string) {
             }),
           ),
           h.p
-            .class("muted text-xs mb-4")
+            .class("wb-muted text-xs mb-4")
             .children(
               selected.zip
                 ? `Common ZIP area ${selected.zip}`
@@ -80,7 +82,7 @@ function selectedArea(h: H, selection: Model["selectedCell"], key: string) {
               ),
             ),
           h.p
-            .class("muted text-xs mt-4")
+            .class("wb-muted text-xs mt-4")
             .children(
               "Fare excludes tips and tolls. This area can span more than one ZIP code.",
             ),
@@ -88,7 +90,7 @@ function selectedArea(h: H, selection: Model["selectedCell"], key: string) {
       : [
           h.h2.children("Explore an area"),
           h.p
-            .class("muted text-sm mt-2")
+            .class("wb-muted text-sm mt-2")
             .children(
               "Select a hexagon on the map, or choose one of the busiest areas below.",
             ),
@@ -128,7 +130,7 @@ function busiestAreas(h: H, model: Model, key: string) {
                     cell.zip ? `Near ${cell.zip}` : "Outside ZIP coverage",
                   ),
                   h.small
-                    .class("muted")
+                    .class("wb-muted")
                     .children(
                       `${cell.latitude.toFixed(3)}, ${cell.longitude.toFixed(3)}`,
                     ),
@@ -142,7 +144,7 @@ function busiestAreas(h: H, model: Model, key: string) {
       ...(!data?.locatedTrips
         ? [
             h.p
-              .class("muted text-sm mt-2")
+              .class("wb-muted text-sm mt-2")
               .children("No recorded GPS locations match these filters."),
           ]
         : []),
@@ -170,7 +172,7 @@ export function mapInsights(h: H, model: Model) {
             selectedArea(h, model.selectedCell, key),
             busiestAreas(h, model, key),
             h.p
-              .class("muted text-xs")
+              .class("wb-muted text-xs")
               .children(
                 "Dates and ZIP filters apply to pickups, including when viewing drop-offs. Locations are recorded endpoints, not driving routes.",
               ),

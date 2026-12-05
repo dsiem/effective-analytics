@@ -22,7 +22,7 @@ for (const width of [360, 390, 768, 1024, 1440]) {
         await expect(
           form.getByRole("button", { name: "Apply", exact: true }),
         ).toBeVisible();
-        const fields = await form.locator(".field").evaluateAll((elements) =>
+        const fields = await form.locator(".wb-field").evaluateAll((elements) =>
           elements.map((field) => {
             const input = field.querySelector("input");
             const outer = field.getBoundingClientRect();
@@ -362,7 +362,7 @@ test("the desktop sidebar stays hidden on mobile before viewport detection", asy
   });
   await page.goto("/trips?from=2016-01-10&to=2016-02-20&zip=10001");
 
-  const sidebar = page.locator(".workspace > .sidebar");
+  const sidebar = page.locator(".wb-workspace > .wb-sidebar");
   await expect(sidebar).toBeAttached();
   await expect(sidebar).toBeHidden();
   await expect(page.getByLabel("Pickup start date")).toBeVisible();

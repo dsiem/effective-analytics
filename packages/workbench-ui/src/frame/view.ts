@@ -69,37 +69,37 @@ function sidebar<M, R = never>(
       },
       view: (parts) =>
         h.div
-          .class("tooltip-anchor")
+          .class("wb-tooltip-anchor")
           .children(
             parts.trigger(element),
             parts
-              .positioner(h.div.class("tooltip-positioner"))
+              .positioner(h.div.class("wb-tooltip-positioner"))
               .children(
-                parts.popup(h.div.class("tooltip-panel")).children(text),
+                parts.popup(h.div.class("wb-tooltip-panel")).children(text),
               ),
           ),
     });
   const collapsed = !layout.sidebar && !layout.mobile;
   const brandLink = h.a
     .attr("href", brand.href)
-    .class("sidebar-brand")
+    .class("wb-sidebar-brand")
     .attr("aria-label", brand.ariaLabel ?? brand.name)
     .children(
-      h.span.class("icon-tile").children(icon(h, brand.icon)),
+      h.span.class("wb-icon-tile").children(icon(h, brand.icon)),
       h.span
-        .class("sidebar-label")
+        .class("wb-sidebar-label")
         .children(
-          h.span.class("sidebar-brand-name").children(brand.name),
+          h.span.class("wb-sidebar-brand-name").children(brand.name),
           brand.description.length > 0 &&
-            h.span.class("muted text-xs").children(brand.description),
+            h.span.class("wb-caption").children(brand.description),
         ),
     );
   return h.nav
     .id("main-navigation")
     .attr("aria-label", options.navigationLabel ?? "Main navigation")
-    .class("sidebar", collapsed && "collapsed")
+    .class("wb-sidebar", collapsed && "wb-collapsed")
     .children(
-      h.div.class("sidebar-top").children(
+      h.div.class("wb-sidebar-top").children(
         brandLink,
         layout.mobile
           ? [
@@ -113,25 +113,27 @@ function sidebar<M, R = never>(
             ]
           : navigationButton,
       ),
-      h.div.class("sidebar-group").children(
-        h.p.class("sidebar-section-label sidebar-label").children("Workspace"),
+      h.div.class("wb-sidebar-group").children(
+        h.p
+          .class("wb-sidebar-section-label wb-sidebar-label")
+          .children("Workspace"),
         options.links.map((item) => {
           const link = h.a
             .key(item.id)
             .attr("href", item.href)
             .attr("aria-current", item.current ? "page" : undefined)
-            .class("nav-link")
+            .class("wb-nav-link")
             .attr("aria-label", item.label)
             .children(
-              h.span.class("nav-icon").children(icon(h, item.icon)),
-              h.span.class("sidebar-label").children(item.label),
+              h.span.class("wb-nav-icon").children(icon(h, item.icon)),
+              h.span.class("wb-sidebar-label").children(item.label),
             );
           return collapsed ? tip(item.id, item.label, link) : link;
         }),
       ),
       options.controls ?? [],
       h.div
-        .class("sidebar-bottom")
+        .class("wb-sidebar-bottom")
         .children(
           options.footer ?? [],
           user && Profile(h, { props: { ...user, collapsed } }),
@@ -172,22 +174,22 @@ export function workspaceFrame<M, R = never>(
           "aria-controls": "main-navigation",
         })
         .on("click", toggle);
-  return h.div.class("workspace").children(
+  return h.div.class("wb-workspace").children(
     !layout.mobile && sidebar(h, options, navigationButton),
-    h.div.class("workspace-main").children(
-      h.header.class("workspace-header").children(
+    h.div.class("wb-workspace-main").children(
+      h.header.class("wb-workspace-header").children(
         layout.mobile && navigationButton,
         activeLink &&
           h.span
-            .class("workspace-page-icon")
+            .class("wb-workspace-page-icon")
             .children(icon(h, activeLink.icon)),
         h.nav
           .attr("aria-label", "Breadcrumb")
-          .class("workspace-path")
+          .class("wb-workspace-path")
           .children(
             h.ol.children(
               h.li
-                .class("workspace-path-parent")
+                .class("wb-workspace-path-parent")
                 .children(
                   h.a
                     .attr("href", options.brand.href)
@@ -198,14 +200,14 @@ export function workspaceFrame<M, R = never>(
             ),
           ),
         h.div
-          .class("workspace-header-actions")
+          .class("wb-workspace-header-actions")
           .children(
             !layout.mobile && themeSelector(h, options.theme, options.onTheme),
             options.headerActions ?? [],
           ),
       ),
       content
-        .class("workspace-content")
+        .class("wb-workspace-content")
         .children(options.toolbar ?? [], options.content),
     ),
     layout.mobile &&
@@ -213,10 +215,10 @@ export function workspaceFrame<M, R = never>(
       dialog(h, {
         id: "mobile-navigation",
         onClose: options.onLayout(Layout.Message.CloseNavigation()),
-        className: "dialog-panel sheet sidebar-dialog",
+        className: "wb-dialog-panel wb-sheet wb-sidebar-dialog",
         initialFocus: false,
         children: (title) => [
-          title.class("sr-only").children("Sidebar"),
+          title.class("wb-visually-hidden").children("Sidebar"),
           sidebar(h, options),
         ],
       }),

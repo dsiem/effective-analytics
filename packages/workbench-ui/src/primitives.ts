@@ -9,8 +9,7 @@ export const card = <Message, C extends View.Children<Message>>(
   h: H<Message>,
   children: C,
   classes = "",
-) =>
-  h.div.class(`card ${classes}`).attr("data-slot", "card").children(children);
+) => h.div.class(`wb-card ${classes}`).children(children);
 
 /** Presentation only: callers own the metric's meaning and formatting. */
 export const metric = <Message>(
@@ -26,15 +25,17 @@ export const metric = <Message>(
     h,
     [
       h.div
-        .class("metric-heading")
+        .class("wb-metric-heading")
         .children(
-          h.h2.class("metric-label").children(options.label),
-          ...(options.icon ? [options.icon] : []),
+          h.h2.class("wb-metric-label").children(options.label),
+          ...(options.icon
+            ? [h.span.class("wb-metric-icon").children(options.icon)]
+            : []),
         ),
-      h.p.class("metric-value").children(options.value),
-      h.p.class("metric-detail").children(options.detail),
+      h.p.class("wb-metric-value").children(options.value),
+      h.p.class("wb-metric-detail").children(options.detail),
     ],
-    "metric",
+    "wb-metric",
   );
 
 export const panelHeader = <Message>(
@@ -46,16 +47,16 @@ export const panelHeader = <Message>(
   },
 ) =>
   h.div
-    .class("panel-header")
+    .class("wb-panel-header")
     .children(
       h.div.children(
         h.h2.children(options.title),
         ...(options.description
-          ? [h.p.class("panel-description").children(options.description)]
+          ? [h.p.class("wb-panel-description").children(options.description)]
           : []),
       ),
       ...(options.actions?.length
-        ? [h.div.class("panel-actions").children(options.actions)]
+        ? [h.div.class("wb-panel-actions").children(options.actions)]
         : []),
     );
 export const title = <Message>(
@@ -65,14 +66,14 @@ export const title = <Message>(
   actions: Child<Message>[] = [],
 ) =>
   h.div
-    .class("page-title")
+    .class("wb-page-title")
     .children(
       h.div.children(
         h.h1.children(text),
-        h.p.class("page-description").children(description),
+        h.p.class("wb-page-description").children(description),
       ),
       ...(actions.length
-        ? [h.div.class("page-title-actions").children(actions)]
+        ? [h.div.class("wb-page-title-actions").children(actions)]
         : []),
     );
 export const table = <Message>(

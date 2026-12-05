@@ -1,10 +1,10 @@
 @layer components {
-  .trip-records .table-scroll {
-    --table-row-height: 2.75rem;
-    --table-cell-padding-inline: 1rem;
-    --table-cell-padding-block: 0;
+  .trip-records .wb-table-scroll {
+    --wb-table-row-height: 2.75rem;
+    --wb-table-cell-padding-inline: 1rem;
+    --wb-table-cell-padding-block: 0;
   }
-  .trip-records .table-scroll :is(th, td):last-child {
+  .trip-records .wb-table-scroll :is(th, td):last-child {
     width: 1%;
     padding-inline: 0.5rem;
   }
@@ -15,25 +15,25 @@
     justify-content: center;
     gap: 0.375rem;
   }
-  .trip-records .table-scroll .trip-comments-button,
-  .trip-records .table-scroll .trip-details-button {
-    color: var(--muted);
+  .trip-records .wb-table-scroll .trip-comments-button,
+  .trip-records .wb-table-scroll .trip-details-button {
+    color: var(--wb-muted);
   }
-  .trip-records .table-scroll .trip-comments-button {
+  .trip-records .wb-table-scroll .trip-comments-button {
     min-width: 3rem;
   }
-  .trip-records .table-scroll .has-comments {
-    color: var(--foreground);
-    background: var(--subtle);
+  .trip-records .wb-table-scroll .has-comments {
+    color: var(--wb-foreground);
+    background: var(--wb-subtle);
   }
-  .trip-records .table-scroll .btn-ghost:hover {
-    color: var(--foreground);
-    background: var(--subtle);
+  .trip-records .wb-table-scroll .wb-btn-ghost:hover {
+    color: var(--wb-foreground);
+    background: var(--wb-subtle);
   }
   @media (pointer: coarse) {
-    .trip-records .table-scroll .btn-ghost {
+    .trip-records .wb-table-scroll .wb-btn-ghost {
       min-width: 2.75rem;
-      min-height: calc(var(--table-row-height) - 1px);
+      min-height: calc(var(--wb-table-row-height) - 1px);
     }
   }
   .trip-sort-trigger {
@@ -41,11 +41,11 @@
     min-height: 2.75rem;
   }
   @media (max-width: 1279px) {
-    .trip-records .table-scroll {
-      --table-cell-padding-inline: 0.5rem;
+    .trip-records .wb-table-scroll {
+      --wb-table-cell-padding-inline: 0.5rem;
     }
     .trip-records
-      .table-scroll
+      .wb-table-scroll
       tr:not([data-virtual-list-spacer])
       > :is(:first-child, :nth-child(3)) {
       white-space: normal;
@@ -53,7 +53,7 @@
     }
   }
   @media (max-width: 959px) {
-    .trip-records .table-scroll table {
+    .trip-records .wb-table-scroll table {
       /* Fixed secondary columns leave the visible space to pickup, route and actions. */
       --dropoff-width: 7.5rem;
       --distance-width: 5rem;
@@ -65,26 +65,26 @@
           var(--duration-width) + var(--fare-width)
       );
     }
-    .trip-records .table-scroll th:nth-child(3) {
+    .trip-records .wb-table-scroll th:nth-child(3) {
       width: var(--dropoff-width);
     }
-    .trip-records .table-scroll th:nth-child(4) {
+    .trip-records .wb-table-scroll th:nth-child(4) {
       width: var(--distance-width);
     }
-    .trip-records .table-scroll th:nth-child(5) {
+    .trip-records .wb-table-scroll th:nth-child(5) {
       width: var(--duration-width);
     }
-    .trip-records .table-scroll th:nth-child(6) {
+    .trip-records .wb-table-scroll th:nth-child(6) {
       width: var(--fare-width);
     }
     .trip-records
-      .table-scroll
+      .wb-table-scroll
       tr:not([data-virtual-list-spacer])
       > :nth-child(-n + 2) {
       white-space: normal;
       line-height: 1.35;
     }
-    .trip-records .table-scroll :is(th, td):last-child {
+    .trip-records .wb-table-scroll :is(th, td):last-child {
       width: 6.25rem;
       padding-inline: 0.25rem;
       text-align: center;
@@ -92,18 +92,18 @@
     .trip-row-actions {
       gap: 0.125rem;
     }
-    .trip-records .table-scroll .trip-comments-button,
-    .trip-records .table-scroll .trip-details-button {
+    .trip-records .wb-table-scroll .trip-comments-button,
+    .trip-records .wb-table-scroll .trip-details-button {
       min-width: 2.75rem;
     }
   }
   @media (min-width: 480px) and (max-width: 959px) {
-    .trip-records .table-scroll table {
+    .trip-records .wb-table-scroll table {
       width: calc(
         100% + var(--distance-width) + var(--duration-width) + var(--fare-width)
       );
     }
-    .trip-records .table-scroll th:nth-child(3) {
+    .trip-records .wb-table-scroll th:nth-child(3) {
       width: auto;
     }
   }
@@ -125,26 +125,26 @@
   }
   .sort-select-icon {
     display: flex;
-    color: var(--muted);
+    color: var(--wb-muted);
   }
-  .sort-control .action-menu {
+  .sort-control .wb-action-menu {
     min-width: var(--anchor-width);
     max-height: var(--available-height);
     overflow-y: auto;
   }
-  .sort-control .action-menu-option {
+  .sort-control .wb-action-menu-option {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
   }
-  .trip-inspector .dialog-header {
+  .trip-inspector .wb-dialog-header {
     padding: 1rem 3.5rem 1rem 1.25rem;
   }
-  .trip-inspector .dialog-close {
+  .trip-inspector .wb-dialog-close {
     top: 0.75rem;
   }
-  .trip-inspector .sheet-body {
+  .trip-inspector .wb-sheet-body {
     padding: 1rem 1.25rem;
   }
   .trip-summary {
@@ -157,7 +157,7 @@
     margin-bottom: 1rem;
   }
   .trip-summary dt {
-    color: var(--muted);
+    color: var(--wb-muted);
     font-size: 0.6875rem;
   }
   .trip-summary dd {
@@ -166,7 +166,7 @@
     overflow-wrap: anywhere;
   }
   .trip-detail-group {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--wb-border);
   }
   .trip-detail-group summary {
     display: flex;
@@ -181,10 +181,10 @@
   .trip-detail-group summary::-webkit-details-marker {
     display: none;
   }
-  .trip-detail-group summary .icon {
-    color: var(--muted);
+  .trip-detail-group summary .wb-icon {
+    color: var(--wb-muted);
   }
-  .trip-detail-group[open] summary .icon {
+  .trip-detail-group[open] summary .wb-icon {
     transform: rotate(180deg);
   }
   .trip-fare-breakdown,
@@ -203,14 +203,14 @@
     margin-top: 0;
     font-variant-numeric: tabular-nums;
   }
-  .trip-inspector .loading {
+  .trip-inspector .wb-loading {
     padding: 1rem;
   }
   .empty-comments {
     padding: 1rem;
     text-align: center;
-    color: var(--muted);
-    border: 1px dashed var(--border-strong);
+    color: var(--wb-muted);
+    border: 1px dashed var(--wb-border-strong);
     border-radius: 0.625rem;
   }
   .comment-composer {
@@ -220,8 +220,8 @@
     gap: 0.5rem;
     padding: 0.875rem 1.25rem;
     flex-shrink: 0;
-    border-top: 1px solid var(--border);
-    background: var(--surface-soft);
+    border-top: 1px solid var(--wb-border);
+    background: var(--wb-surface-soft);
   }
   .comment-composer textarea {
     height: 2.25rem;
@@ -235,7 +235,7 @@
   .comment-composer > :is([role="alert"], [role="status"]) {
     grid-column: 1 / -1;
   }
-  .comment-composer .btn {
+  .comment-composer .wb-btn {
     grid-column: 2;
   }
 }

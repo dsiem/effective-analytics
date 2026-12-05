@@ -76,9 +76,9 @@ export function view(
           h.h1
             .class("text-lg font-semibold")
             .children("Invalid Explore filters"),
-          h.p.class("muted text-sm mt-3 mb-5").children(filterError),
+          h.p.class("wb-muted text-sm mt-3 mb-5").children(filterError),
           h.a
-            .class("btn")
+            .class("wb-btn")
             .attr("href", AppRoute.printPath(route))
             .children("Clear invalid filters"),
         ],

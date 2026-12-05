@@ -250,7 +250,7 @@ export type IconName = keyof typeof shapes;
 
 export const icon = <Message>(h: H<Message>, name: IconName) =>
   h.svg
-    .class("icon")
+    .class("wb-icon")
     .attr("viewBox", "0 0 24 24")
     .attr("width", "16")
     .attr("height", "16")

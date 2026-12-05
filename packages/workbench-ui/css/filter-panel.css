@@ -1,130 +1,132 @@
 @layer components {
-  .filter-bar {
-    display: grid;
-    gap: 0.875rem;
-    margin-bottom: 1.25rem;
-    padding: 1rem 1.125rem;
-    border: 1px solid transparent;
-    border-radius: var(--radius);
-    background: var(--surface-soft);
-  }
-  .filter-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    min-width: 0;
-  }
-  .filter-controls {
-    display: flex;
-    align-items: end;
-    flex-wrap: wrap;
-    gap: 1rem;
-    min-width: 0;
-  }
-  .filter-fields {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-    gap: 0.75rem;
-    flex: 1 1 28rem;
-    min-width: 0;
-  }
-  .filter-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .filter-pending {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--border);
-    color: var(--warning);
-    font-size: 0.75rem;
-  }
-  .filter-applied {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    color: var(--muted);
-    font-size: 0.6875rem;
-  }
-  .filter-error {
-    color: var(--danger);
-    font-size: 0.8125rem;
-  }
-  .filter-notice {
-    color: var(--color-brand-700);
-    font-size: 0.75rem;
-  }
-  @media (min-width: 1280px) {
-    .filter-bar:has(.filter-toolbar) {
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: end;
-      column-gap: 1.25rem;
-    }
-    .filter-toolbar {
-      grid-column: 2;
-      grid-row: 1;
-      border-left: 1px solid var(--border);
-      padding-left: 1.25rem;
-    }
-    .filter-controls {
-      grid-column: 1;
-      grid-row: 1;
-      flex-wrap: nowrap;
-    }
-    .filter-fields {
-      grid-auto-flow: column;
-      grid-auto-columns: minmax(0, 1fr);
-      grid-template-columns: none;
-    }
-    .filter-pending,
-    .filter-error,
-    .filter-notice {
-      grid-column: 1 / -1;
-    }
-  }
-  @media (max-width: 1023px) {
-    .filter-controls {
+  :where([data-workbench]) {
+    .wb-filter-bar {
+      container: wb-filters / inline-size;
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.875rem;
+      margin-bottom: 1.25rem;
+      padding: 1rem 1.125rem;
+      border: 1px solid transparent;
+      border-radius: var(--wb-radius);
+      background: var(--wb-surface-soft);
+    }
+    .wb-filter-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
       gap: 0.75rem;
+      min-width: 0;
     }
-    .filter-fields {
-      display: contents;
+    .wb-filter-controls {
+      display: flex;
+      align-items: end;
+      flex-wrap: wrap;
+      gap: 1rem;
+      min-width: 0;
     }
-    .filter-actions {
-      justify-self: end;
+    .wb-filter-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+      gap: 0.75rem;
+      flex: 1 1 28rem;
+      min-width: 0;
     }
-  }
-  @media (max-width: 1279px) {
-    .filter-toolbar {
-      padding-top: 0.75rem;
-      border-top: 1px solid var(--border);
-    }
-  }
-  @media (max-width: 767px) {
-    .filter-bar {
-      padding: 0.875rem;
-      margin-bottom: 1rem;
-    }
-  }
-  @media (max-width: 379px) {
-    .filter-bar {
-      padding-inline: 0.75rem;
-    }
-    .filter-controls {
-      grid-template-columns: 1fr;
+    .wb-filter-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
       gap: 0.5rem;
     }
-    .filter-controls .field {
-      grid-template-columns: minmax(0, 1fr) minmax(9.75rem, 1.6fr);
+    .wb-filter-pending {
+      display: flex;
       align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--wb-border);
+      color: var(--wb-warning);
+      font-size: 0.75rem;
+    }
+    .wb-filter-applied {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      color: var(--wb-muted);
+      font-size: 0.6875rem;
+    }
+    .wb-filter-error {
+      color: var(--wb-danger);
+      font-size: 0.8125rem;
+    }
+    .wb-filter-notice {
+      color: var(--wb-primary-hover);
+      font-size: 0.75rem;
+    }
+    @container wb-filters (width >= 60rem) {
+      .wb-filter-toolbar {
+        align-self: end;
+        grid-column: 2;
+        grid-row: 1;
+        border-left: 1px solid var(--wb-border);
+        padding-left: 1.25rem;
+      }
+      .wb-filter-controls {
+        grid-column: 1;
+        grid-row: 1;
+        flex-wrap: nowrap;
+      }
+      .wb-filter-fields {
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-template-columns: none;
+      }
+      .wb-filter-pending,
+      .wb-filter-error,
+      .wb-filter-notice {
+        grid-column: 1 / -1;
+      }
+    }
+    @container wb-filters (width < 44rem) {
+      .wb-filter-controls {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+      }
+      .wb-filter-fields {
+        display: contents;
+      }
+      .wb-filter-actions {
+        justify-self: end;
+      }
+    }
+    @container wb-filters (width < 60rem) {
+      .wb-filter-toolbar {
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--wb-border);
+      }
+    }
+    @media (max-width: 767px) {
+      .wb-filter-bar {
+        padding: 0.875rem;
+        margin-bottom: 1rem;
+      }
+    }
+    @container wb-filters (width < 20rem) {
+      .wb-filter-controls {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+      }
+    }
+    /* Keep a full ISO date beside its trigger. Stack labels in smaller embeds. */
+    @container wb-filters (16rem <= width < 20rem) {
+      .wb-filter-controls .wb-field {
+        grid-template-columns: minmax(0, 1fr) minmax(9.75rem, 1.6fr);
+        align-items: center;
+      }
     }
   }
 }

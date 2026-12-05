@@ -26,27 +26,23 @@ export function commentList<M>(
 ) {
   return h.ol
     .attr("aria-label", "Record comments")
-    .class("space-y-3")
+    .class("wb-comments")
     .children(
       rows.map((comment) =>
         h.li
           .key(comment.id)
-          .class("rounded-lg border p-3")
+          .class("wb-comment")
           .children(
             h.div
-              .class("flex flex-wrap justify-between gap-1 text-xs mb-2")
+              .class("wb-comment-header")
               .children(
-                h.span
-                  .class("font-medium")
-                  .children(comment.author?.name ?? anonymous),
+                h.span.children(comment.author?.name ?? anonymous),
                 h.time
                   .attr("datetime", comment.created_at)
-                  .class("muted")
+                  .class("wb-muted")
                   .children(new Date(comment.created_at).toLocaleString()),
               ),
-            h.p
-              .class("whitespace-pre-wrap break-words text-sm leading-5")
-              .children(comment.body),
+            h.p.class("wb-comment-body").children(comment.body),
           ),
       ),
     );
@@ -212,7 +208,7 @@ function explorerParts<
     );
     const records = model.list.preview;
 
-    return h.main.class("record-explorer").children(
+    return h.main.class("wb-record-explorer").children(
       ...(options.heading?.(h) ?? []),
       card(h, [
         panelHeader(h, {
@@ -259,7 +255,7 @@ function explorerParts<
                       ? cells
                       : cells.map((cell) =>
                           h.div
-                            .class("record-fixed-cell")
+                            .class("wb-record-fixed-cell")
                             .style({ height: `${fixedRowHeight}px` })
                             .children(cell),
                         );
@@ -281,7 +277,7 @@ function explorerParts<
       ...(selected
         ? [
             h.section
-              .class("record-inspector card")
+              .class("wb-record-inspector wb-card")
               .attr("aria-label", inspectLabel(selected))
               .children(
                 panelHeader(h, {

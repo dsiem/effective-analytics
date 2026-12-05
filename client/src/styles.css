@@ -1,8 +1,7 @@
-/* Application composition: shared visuals, shell, then feature presentation. */
 @import "tailwindcss";
-@import "@dsiem/workbench-ui/styles.css";
-@import "@dsiem/workbench-ui/workspace.css";
-@import "./ui/date-field.css";
+/* Watch edits to the package CSS during development. Tailwind resolves the
+   public import to the last packed build, even with workbench-source set. */
+@import "../../packages/workbench-ui/styles.css";
 @import "./ui/view-picker.css";
 @import "./features/overview/styles.css";
 @import "./features/trips/styles.css";

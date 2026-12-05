@@ -124,7 +124,7 @@ function quickViews(
           .children(
             h.h3.children("No saved views"),
             h.p
-              .class("muted text-sm mt-2")
+              .class("wb-muted text-sm mt-2")
               .children("Save a set of filters to return to it later."),
           ),
       ];
@@ -160,7 +160,7 @@ function matchingViews(
           h.div.class("view-picker-empty").children(
             h.h3.children("No matching views"),
             h.p
-              .class("muted text-sm mt-2")
+              .class("wb-muted text-sm mt-2")
               .children(
                 "Try a shorter name, a finding, a date, or a pickup ZIP.",
               ),
@@ -224,7 +224,7 @@ export function savedViewBrowser(h: H, model: PickerModel) {
         h.div.children(
           h.h2.children("Saved views"),
           h.p
-            .class("muted text-xs mt-1")
+            .class("wb-muted text-xs mt-1")
             .children("Find a view and apply its filters here."),
         ),
         button(h, {
@@ -239,7 +239,7 @@ export function savedViewBrowser(h: H, model: PickerModel) {
           icon(h, "search"),
           focus(h.input)
             .id(searchId)
-            .class("input")
+            .class("wb-input")
             .attrs({
               type: "search",
               placeholder: "Search name, finding, date, or ZIP…",
@@ -268,7 +268,7 @@ export function savedViewBrowser(h: H, model: PickerModel) {
         ),
         h.p
           .id("saved-view-search-help")
-          .class("muted text-xs mt-2")
+          .class("wb-muted text-xs mt-2")
           .children("Search all saved views. ↓ to choose, Enter to apply."),
       ),
       h.div.class("view-picker-list").children(
@@ -278,7 +278,7 @@ export function savedViewBrowser(h: H, model: PickerModel) {
                 title: "All trips",
                 accessibleLabel: "Show all trips",
                 summary: h.span
-                  .class("muted text-xs")
+                  .class("wb-muted text-xs")
                   .children("No filters applied"),
                 selected: !model.customFilters && !selected,
                 onSelect: M.ClearView(),
@@ -303,11 +303,11 @@ export function savedViewBrowser(h: H, model: PickerModel) {
           size: "small",
           variant: "ghost",
         }),
-        h.span.class("muted text-xs").children("Esc to close"),
+        h.span.class("wb-muted text-xs").children("Esc to close"),
       ),
       h.div.class("view-picker-footer").children(
         h.p
-          .class("muted text-xs")
+          .class("wb-muted text-xs")
           .children(
             model.canSave
               ? "Saved views are shared with your team."

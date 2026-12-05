@@ -10,9 +10,10 @@ import { TrackTableOverflow } from "./table-overflow.js";
 import { Virtualizer } from "effect/ui";
 import { Schema } from "effect";
 
-// A retained row can receive Tab offscreen. Let the virtualizer reveal it and
-// perform page-key jumps as a single scroll, including while rows are measured.
+// Focus can arrive before the list mount starts tracking it. Keep that row
+// mounted when a page-key request changes the virtual window.
 const Focused = Schema.TaggedStruct("Focused", { index: Schema.Natural });
+const Blurred = Schema.TaggedStruct("Blurred", {});
 const ScrollKey = Schema.TaggedStruct("ScrollKey", {
   key: Schema.Literals(["PageDown", "PageUp", "Home", "End"]),
 });
@@ -23,20 +24,23 @@ const VirtualTable = Html.component({
   model: Schema.Struct({
     offset: Schema.Number,
     height: Schema.Number,
+    focused: Schema.NullOr(Schema.Natural),
     scrollTo: Schema.NullOr(Virtualizer.ScrollTo),
   }),
-  message: Schema.Union([Focused, ScrollKey, VirtualListEvents]),
+  message: Schema.Union([Focused, Blurred, ScrollKey, VirtualListEvents]),
   restore: false,
 }).make({
-  init: () => ({ offset: 0, height: 0, scrollTo: null }),
+  init: () => ({ offset: 0, height: 0, focused: null, scrollTo: null }),
   update: {
     Focused: ($, { index }) =>
       $.evolve({
+        focused: index,
         scrollTo: {
           target: Virtualizer.ScrollTarget.Index({ index }),
           align: "nearest",
         },
       }),
+    Blurred: ($) => $.evolve({ focused: null }),
     ScrollKey: ($, { key }) => {
       if (key === "Home")
         return $.evolve({
@@ -63,6 +67,10 @@ const VirtualTable = Html.component({
       props: {
         ...p.props,
         trackScroll: true,
+        sticky:
+          model.focused === null
+            ? p.props.sticky
+            : [...(p.props.sticky ?? []), model.focused],
         scrollTo: model.scrollTo ?? undefined,
       },
       onEmit: (event) => event,
@@ -72,22 +80,26 @@ const VirtualTable = Html.component({
           row.on("focusin", Focused.make({ index })),
         ),
         keyboard: p.part("div", (div) =>
-          div.on(
-            "keydown",
-            ({ key, editable, alt, meta, ctrl, shift }) =>
-              !editable &&
-              !alt &&
-              !meta &&
-              !ctrl &&
-              !shift &&
-              (key === "PageUp" ||
-                key === "PageDown" ||
-                key === "Home" ||
-                key === "End")
-                ? ScrollKey.make({ key })
-                : undefined,
-            { preventDefault: true },
-          ),
+          div
+            .on("focusout", ({ within }) =>
+              within ? undefined : Blurred.make({}),
+            )
+            .on(
+              "keydown",
+              ({ key, editable, alt, meta, ctrl, shift }) =>
+                !editable &&
+                !alt &&
+                !meta &&
+                !ctrl &&
+                !shift &&
+                (key === "PageUp" ||
+                  key === "PageDown" ||
+                  key === "Home" ||
+                  key === "End")
+                  ? ScrollKey.make({ key })
+                  : undefined,
+              { preventDefault: true },
+            ),
         ),
       }),
     }),
@@ -120,7 +132,7 @@ export function recordGrid<Message, Row>(
 ) {
   const { caption, headers, cells, virtual } = options;
   const heading = [
-    h.caption.class("sr-only").children(caption),
+    h.caption.class("wb-visually-hidden").children(caption),
     h.thead.children(
       h.tr.children(
         headers.map((label) => h.th.attr("scope", "col").children(label)),
@@ -128,10 +140,10 @@ export function recordGrid<Message, Row>(
     ),
   ];
   const pageScroll = options.scroll === "page";
-  const wrapper = h.div.class("table-scroll");
+  const wrapper = h.div.class("wb-table-scroll");
   const region = options.region?.(wrapper) ?? wrapper;
   const viewport = pageScroll
-    ? region.class("table-scroll-page").onMount(TrackTableOverflow())
+    ? region.class("wb-table-scroll-page").onMount(TrackTableOverflow())
     : region;
   const setSize = options.loading ? -1 : rows.length + 1;
   const columns = (row: Row) => cells(row).map((cell) => h.td.children(cell));

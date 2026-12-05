@@ -2,6 +2,7 @@ import { makeRadioGroup } from "effect/ui/kit";
 import { GpsEndpoint } from "@dsiem/taxi-contracts/map-dataset";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
+import { segmentedControlClasses } from "@dsiem/workbench-ui";
 import { ask } from "../../domain/analysis";
 import { activityGradient } from "../../lib/map-colors";
 import { icon } from "../../ui/icons";
@@ -62,14 +63,14 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
       h.span
         .id("gps-layer-tooltip")
         .attr("role", "tooltip")
-        .class("tooltip-panel gps-layer-tooltip")
+        .class("wb-tooltip-panel gps-layer-tooltip")
         .children(
           model.showDensity ? "Show hexagon outlines" : "Show density colors",
         ),
     ),
     loading &&
       h.div
-        .class("loading map-loading")
+        .class("wb-loading map-loading")
         .children(h.p.attr("role", "status").children("Loading…")),
   );
 }
@@ -78,7 +79,7 @@ function mapCard(h: H, model: Model, inputs: ViewInputs) {
   return card(
     h,
     [
-      h.div.class("panel-header border-b").children(
+      h.div.class("wb-panel-header border-b").children(
         h.div.children(
           h.h2.children(
             model.endpoint === "pickup"
@@ -86,7 +87,7 @@ function mapCard(h: H, model: Model, inputs: ViewInputs) {
               : "Where journeys end",
           ),
           h.p
-            .class("panel-description")
+            .class("wb-panel-description")
             .children("Select an area to explore its trips."),
         ),
         h.div.class("flex items-center gap-3").children(
@@ -100,13 +101,23 @@ function mapCard(h: H, model: Model, inputs: ViewInputs) {
             },
             view: (group) =>
               group
-                .root(h.div.class("tabs").attr("aria-label", "GPS endpoint"))
+                .root(
+                  h.div
+                    .class(segmentedControlClasses.group)
+                    .attr("aria-label", "GPS endpoint"),
+                )
                 .children(
                   group
-                    .radio({ element: h.button.class("tab"), value: "pickup" })
+                    .radio({
+                      element: h.button.class(segmentedControlClasses.option),
+                      value: "pickup",
+                    })
                     .children("Pickups"),
                   group
-                    .radio({ element: h.button.class("tab"), value: "dropoff" })
+                    .radio({
+                      element: h.button.class(segmentedControlClasses.option),
+                      value: "dropoff",
+                    })
                     .children("Drop-offs"),
                 ),
           }),
@@ -115,7 +126,7 @@ function mapCard(h: H, model: Model, inputs: ViewInputs) {
       ),
       mapPanel(h, model, inputs),
       h.div
-        .class("panel-footer border-t gps-legend")
+        .class("wb-panel-footer border-t gps-legend")
         .children(
           h.span.children("Nearby GPS locations grouped into small areas"),
           model.showDensity &&

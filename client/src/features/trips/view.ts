@@ -103,7 +103,7 @@ function tripTable(h: H, model: Model, rows: readonly TripSummary[]) {
     loading: model.list.preview._tag === "Loading",
     region: (div) =>
       div
-        .class("table-pin-last-column")
+        .class("wb-table-pin-last-column")
         .attr("role", "region")
         .attr("aria-label", "Scrollable trip records"),
   });
@@ -157,9 +157,9 @@ const SortControl = Html.component({
         },
         view: (select) =>
           h.div.class("sort-control").children(
-            select.label(h.div.class("muted text-sm")).children("Sort by"),
+            select.label(h.div.class("wb-muted text-sm")).children("Sort by"),
             select
-              .trigger(h.button.class("input sort-select"))
+              .trigger(h.button.class("wb-input sort-select"))
               .children(
                 select.value(h.span),
                 select
@@ -167,11 +167,11 @@ const SortControl = Html.component({
                   .children(icon(h, "chevron-down")),
               ),
             select.positioner(h.div).children(
-              select.popup(h.div.class("action-menu")).children(
+              select.popup(h.div.class("wb-action-menu")).children(
                 items.map(({ value, label }) =>
                   select
                     .item({
-                      element: h.div.class("action-menu-option"),
+                      element: h.div.class("wb-action-menu-option"),
                       value,
                     })
                     .children(
@@ -209,7 +209,7 @@ const SortControl = Html.component({
           menu
             .trigger({
               element: h.button
-                .class("btn btn-outline trip-sort-trigger")
+                .class("wb-btn wb-btn-outline trip-sort-trigger")
                 .attr(
                   "aria-label",
                   `Sort trips, currently ${sortLabels[h.props.sort]}`,
@@ -217,13 +217,13 @@ const SortControl = Html.component({
             })
             .children(icon(h, "arrow-down-up")),
           menu.positioner(h.div).children(
-            menu.popup(h.div.class("action-menu")).children(
+            menu.popup(h.div.class("wb-action-menu")).children(
               menu.radioGroup(h.div).children(
                 Sort.literals.map((value) =>
                   menu
                     .radioItem({
                       closeOnClick: true,
-                      element: h.div.class("action-menu-option"),
+                      element: h.div.class("wb-action-menu-option"),
                       value,
                     })
                     .children(
@@ -267,7 +267,7 @@ function trips(
     card(
       h,
       [
-        h.div.class("panel-header").children(
+        h.div.class("wb-panel-header").children(
           h.div
             .class("flex items-center gap-3")
             .children(
@@ -284,7 +284,7 @@ function trips(
         ...(rows.length
           ? [
               h.p
-                .class("table-scroll-hint")
+                .class("wb-table-scroll-hint")
                 .children("Scroll horizontally to see all columns."),
               tripTable(h, model, rows),
             ]
@@ -316,19 +316,19 @@ function trips(
           ? rows.length
             ? [
                 h.p
-                  .class("panel-footer")
+                  .class("wb-panel-footer")
                   .attr("role", "status")
                   .children("Loading trip records…"),
               ]
             : [
                 h.div
-                  .class("loading")
+                  .class("wb-loading")
                   .children(h.p.attr("role", "status").children("Loading…")),
               ]
           : preview._tag === "Ready" && rows.length === 0
             ? [
                 h.p
-                  .class("p-14 muted text-center")
+                  .class("p-14 wb-muted text-center")
                   .children(
                     "No pickups here. Try another ZIP code or a wider date range.",
                   ),

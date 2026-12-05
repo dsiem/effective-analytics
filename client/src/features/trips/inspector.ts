@@ -25,7 +25,7 @@ const close = (h: H, label = "Close") =>
   button(h, {
     label: icon(h, "x"),
     onClick: M.Close(),
-    className: " dialog-close",
+    className: " wb-dialog-close",
     variant: "ghost",
   }).attr("aria-label", label);
 type Reads = {
@@ -109,7 +109,7 @@ export function inspectorView(
                         .class("text-sm font-medium")
                         .children("Know the story behind this ride?"),
                       h.p
-                        .class("muted text-xs leading-5 mt-1")
+                        .class("wb-muted text-xs leading-5 mt-1")
                         .children("Add the first comment."),
                     ),
                 ]
@@ -134,10 +134,10 @@ export function inspectorView(
   return dialog(h, {
     id: "trip-details-dialog",
     onClose: M.Close(),
-    className: "dialog-panel sheet trip-inspector",
+    className: "wb-dialog-panel wb-sheet trip-inspector",
     children: (title) => [
       close(h),
-      h.div.class("dialog-header").children(
+      h.div.class("wb-dialog-header").children(
         title
           .attr(
             "autofocus",
@@ -146,7 +146,7 @@ export function inspectorView(
           .attr("tabindex", "-1")
           .children("Record details"),
       ),
-      h.div.class("sheet-body").children(
+      h.div.class("wb-sheet-body").children(
         h.section
           .attr("aria-label", "Selected trip")
           .class("trip-summary")
@@ -189,7 +189,7 @@ export function inspectorView(
               ? [
                   h.p
                     .attr("role", "status")
-                    .class("muted text-sm")
+                    .class("wb-muted text-sm")
                     .children("Loading trip details…"),
                 ]
               : []),
@@ -219,7 +219,7 @@ export function inspectorView(
                         ),
                       ),
                     h.p
-                      .class("muted text-xs pb-3")
+                      .class("wb-muted text-xs pb-3")
                       .children("Recorded tip and total exclude cash tips."),
                   ]),
                   disclosure("Source details", [
@@ -281,7 +281,7 @@ export function inspectorView(
               rows: "1",
               maxlength: "4000",
             })
-            .class("input"),
+            .class("wb-input"),
           ...(postError
             ? [
                 alert(
@@ -297,7 +297,7 @@ export function inspectorView(
             ? [
                 h.p
                   .attr("role", "status")
-                  .class("muted text-xs")
+                  .class("wb-muted text-xs")
                   .children("Comment posted"),
               ]
             : []),

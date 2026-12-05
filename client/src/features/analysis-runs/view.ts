@@ -97,10 +97,10 @@ const ReuseInputs = Html.component({
             h.div.children(
               tooltip.trigger(trigger),
               tooltip
-                .positioner(h.div.class("tooltip-positioner"))
+                .positioner(h.div.class("wb-tooltip-positioner"))
                 .children(
                   tooltip
-                    .popup(h.div.class("tooltip-panel"))
+                    .popup(h.div.class("wb-tooltip-panel"))
                     .children("Same question, different week?"),
                 ),
             ),
@@ -255,7 +255,7 @@ function recentRuns(h: H, recent: HistoryRead, filters: Filters) {
         ? []
         : [
             h.p
-              .class("empty-state")
+              .class("wb-empty-state")
               .attr("role", "status")
               .children(
                 loading
@@ -269,7 +269,7 @@ function recentRuns(h: H, recent: HistoryRead, filters: Filters) {
 function reportTable(h: H, report: typeof RouteReliabilityReport.Type) {
   if (!report.rows.length) {
     return h.p
-      .class("analysis-panel-body muted text-sm")
+      .class("analysis-panel-body wb-muted text-sm")
       .children("No routes met the minimum trip count in both weeks.");
   }
   const metric = (minutes: number, trips: number) =>
@@ -304,7 +304,7 @@ function reportTable(h: H, report: typeof RouteReliabilityReport.Type) {
             metric(row.comparisonP90Minutes, row.comparisonCount),
             h.span
               .class(
-                `font-semibold tabular-nums ${delta > 0 ? "error-text" : ""}`,
+                `font-semibold tabular-nums ${delta > 0 ? "wb-error-text" : ""}`,
               )
               .children(`${change.format(delta)} min`),
           ],
@@ -433,13 +433,13 @@ function selectedRun(
       ? [
           run.reasonCode === "permission_denied"
             ? alert(h, AccessDenied.make({ message: run.reason }))
-            : h.p.class("muted text-sm").children(run.reason),
+            : h.p.class("wb-muted text-sm").children(run.reason),
         ]
       : []),
     ...(run?.state === "running" || run?.state === "queued"
       ? [
           h.p
-            .class("muted text-sm")
+            .class("wb-muted text-sm")
             .children("The report will appear here when the run finishes."),
         ]
       : []),
@@ -447,7 +447,7 @@ function selectedRun(
       ? [
           h.p
             .attr("role", "status")
-            .class("muted text-sm")
+            .class("wb-muted text-sm")
             .children("Loading report…"),
         ]
       : []),
@@ -492,12 +492,12 @@ export const analysisRunsView = (
         ? [selectedRun(h, model, selected, filters)]
         : [
             h.header
-              .class("page-title")
+              .class("wb-page-title")
               .children(
                 h.div.children(
                   pageHeading(h, "Analysis runs"),
                   h.p
-                    .class("page-description")
+                    .class("wb-page-description")
                     .children("Compare route reliability across two weeks."),
                 ),
                 newRun(h, model),

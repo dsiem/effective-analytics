@@ -215,7 +215,7 @@ test("desktop trip records scroll with the page and keep the column headings vis
   );
   await page.goto("/trips");
 
-  const loading = page.locator(".trip-records .loading");
+  const loading = page.locator(".trip-records .wb-loading");
   await expect(loading.getByRole("status")).toHaveText("Loading…");
   await expect(loading).toHaveCSS("border-top-left-radius", "0px");
   await expect(loading).toHaveCSS("border-top-width", "0px");
@@ -232,7 +232,7 @@ test("desktop trip records scroll with the page and keep the column headings vis
   expect(await region.evaluate((element) => element.scrollTop)).toBe(0);
   await expect(heading).toBeInViewport({ ratio: 1 });
   const headerBottom = await page
-    .locator(".workspace-header")
+    .locator(".wb-workspace-header")
     .evaluate((element) => element.getBoundingClientRect().bottom);
   expect((await heading.boundingBox())?.y).toBeCloseTo(headerBottom, 0);
 
@@ -313,7 +313,7 @@ test("sidebar collapses to icons, keeps filters, persists, and supports the keyb
     exact: true,
   });
   const tooltip = page
-    .locator(".tooltip-panel")
+    .locator(".wb-tooltip-panel")
     .filter({ hasText: "Trip explorer" });
   await trips.hover();
   await expect(tooltip).toBeVisible();

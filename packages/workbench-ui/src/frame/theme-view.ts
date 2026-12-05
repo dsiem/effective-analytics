@@ -54,11 +54,11 @@ const Appearance = Html.component({
         Settled: () => undefined,
       },
       view: (menu) =>
-        h.div.class("appearance-selector").children(
+        h.div.class("wb-appearance-selector").children(
           menu
             .trigger({
               element: h.button
-                .class("btn btn-ghost btn-icon appearance-trigger")
+                .class("wb-btn wb-btn-ghost wb-btn-icon wb-appearance-trigger")
                 // WebKit's default mousedown focus overrides the menu's focus.
                 .on("mousedown", () => undefined, { preventDefault: "always" })
                 .attr("aria-label", `Theme: ${preference}`)
@@ -66,21 +66,21 @@ const Appearance = Html.component({
             })
             .children(icon(h, icons[preference])),
           menu.positioner(h.div).children(
-            menu.popup(h.div.class("action-menu")).children(
+            menu.popup(h.div.class("wb-action-menu")).children(
               menu.radioGroup(h.div).children(
                 Theme.ThemePreference.literals.map((value) =>
                   menu
                     .radioItem({
                       closeOnClick: true,
-                      element: h.div.class("action-menu-option"),
+                      element: h.div.class("wb-action-menu-option"),
                       value,
                     })
                     .children(
                       h.div
-                        .class("flex items-center gap-3 w-full")
+                        .class("wb-appearance-option")
                         .children(
                           icon(h, icons[value]),
-                          h.span.class("flex-1").children(value),
+                          h.span.children(value),
                           menu
                             .radioItemIndicator({ element: h.span, value })
                             ?.children(icon(h, "check")),

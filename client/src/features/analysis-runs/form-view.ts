@@ -1,6 +1,5 @@
-import { CalendarRange, dateField } from "../../ui/date-field";
+import { CalendarRange, dateField, field } from "@dsiem/workbench-ui/filters";
 import { dialog } from "../../ui/dialog";
-import { field } from "@dsiem/workbench-ui/filters";
 import { alert, button } from "../../ui/primitives";
 import type { Html } from "effect/ui/html";
 import { Message as M } from "./messages";
@@ -40,14 +39,14 @@ export function analysisForm(
   return dialog(h, {
     id: "analysis-run-form",
     onClose: M.CloseAnalysisForm(),
-    className: "dialog-panel analysis-dialog",
+    className: "wb-dialog-panel analysis-dialog",
     children: (title) => [
       h.div
-        .class("dialog-header")
+        .class("wb-dialog-header")
         .children(
           title.children("New analysis run"),
           h.p
-            .class("muted text-sm mt-2")
+            .class("wb-muted text-sm mt-2")
             .children(
               "Compare route travel times across two seven-day windows.",
             ),
@@ -93,7 +92,7 @@ export function analysisForm(
                   .children(alert(h, model.submission.error)),
               ]
             : []),
-          h.div.class("dialog-footer").children(
+          h.div.class("wb-dialog-footer").children(
             button(h, {
               label: "Cancel",
               onClick: M.CloseAnalysisForm(),

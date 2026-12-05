@@ -183,12 +183,7 @@ test("explains a selected chart in place with its actual data, filters, SQL, and
     return route.fulfill({ json: operation });
   });
   await page.goto(`/?${query}`);
-  const chart = page.locator('[data-slot="tabs"]').filter({
-    has: page.getByRole("heading", {
-      name: "Trips by pickup date",
-      exact: true,
-    }),
-  });
+  const chart = page.locator(".daily-chart");
   const width = (await chart.boundingBox())?.width;
   await chart
     .getByRole("button", {
