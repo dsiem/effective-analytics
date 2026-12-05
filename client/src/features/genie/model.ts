@@ -86,6 +86,9 @@ export const Model = Schema.Struct({
   displayed: Schema.NullOr(Displayed),
   genieOpen: Schema.Boolean,
   genieExpanded: Schema.Boolean,
+  openResult: Schema.NullOr(
+    Schema.Struct({ key: Schema.String, page: GenieContext.fields.page }),
+  ),
   genieDraft: Schema.String,
   genieMode: GenieMode,
   genieSelection: Schema.Option(GenieContext),
@@ -120,6 +123,7 @@ export const init = (): Model => ({
   displayed: null,
   genieOpen: false,
   genieExpanded: false,
+  openResult: null,
   genieDraft: "",
   genieMode: "chat",
   genieSelection: Option.none(),

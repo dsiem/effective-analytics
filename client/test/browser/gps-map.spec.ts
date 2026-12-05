@@ -298,7 +298,9 @@ test("selected GPS area reaches Genie with the correct endpoint and coverage", a
     "Explain the spatial pattern and the selected area, including any limits of this map.",
   );
   await expect(
-    page.getByText("GPS pickups", { exact: true }).first(),
+    page
+      .getByRole("region", { name: "Explore view for your next question" })
+      .getByText(/^GPS pickups · /),
   ).toBeVisible();
 });
 

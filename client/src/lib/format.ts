@@ -35,3 +35,11 @@ export const dateLabel = (filters: {
       ? `Through ${to}`
       : "All dates";
 };
+
+export const compactDateLabel = (filters: {
+  readonly from?: string;
+  readonly to?: string;
+}) =>
+  filters.from && filters.to
+    ? dateFormatter.formatRange(new Date(filters.from), new Date(filters.to))
+    : dateLabel(filters);

@@ -28,6 +28,8 @@ const PollOutcome = Schema.Union([
 
 const actions = {
   CloseGenie: {},
+  DismissGenie: {},
+  ShowResult: { key: Schema.NullOr(Schema.String) },
   OpenGenie: {
     context: Schema.NullOr(GenieContext),
     question: Schema.NullOr(Schema.String),

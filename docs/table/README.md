@@ -15,6 +15,14 @@ For a date column, choose **between** to open the same [range calendar](filter.p
 
 [See the column menu](menu.png).
 
+## Filter a Genie answer
+
+Choose **Filter** above an answer table. The editor takes the place of the result heading. Press Enter to apply or Escape to cancel. Select the condition to edit it or × to clear it. Click a column heading to sort.
+
+These changes affect only the rows Genie returned for that answer. **Partial** means the original query has more rows. The source view and the context for your next question stay unchanged.
+
+Choose **Open result in workspace** (↗) for multiple conditions, sort priorities, distributions or column controls. **Back to conversation** keeps the table changes and returns to the same answer. Open **Result details** (…) for the SQL and, when available, a full CSV download. The download reruns the original query.
+
 ## Where controls open
 
 | Task                                      | Surface                         | Behavior                                                                                     |

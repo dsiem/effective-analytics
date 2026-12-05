@@ -1,3 +1,4 @@
+import { choose } from "./table-select";
 import { expect, test } from "@playwright/test";
 
 const operation = {
@@ -75,7 +76,7 @@ for (const scenario of [
     });
     await trigger.click();
     const surface = page.getByRole("dialog", { name: "Genie", exact: true });
-    await surface.getByRole("radio", { name: "Agent", exact: true }).check();
+    await choose(surface.getByLabel("Genie mode"), "Agent");
     const composerName = "Ask a question about taxi data";
     const composer = surface.getByLabel(composerName);
     const form = surface

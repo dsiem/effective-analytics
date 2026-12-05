@@ -211,9 +211,11 @@ test("explains a selected chart in place with its actual data, filters, SQL, and
     daily: overview.daily,
   });
   await helper.getByRole("button", { name: "Expand Genie" }).click();
-  await helper.getByText("View generated SQL", { exact: true }).click();
+  await helper.locator('summary[aria-label="Result details"]').click();
   await expect(helper.locator("pre")).toContainText("SELECT pickup_zip");
-  await expect(helper).toContainText("bounded preview");
+  await expect(
+    helper.getByText(/Genie returned only part of the result/),
+  ).toBeVisible();
   await helper.getByRole("button", { name: "Minimize Genie" }).click();
   await helper.getByRole("button", { name: "Close Genie" }).click();
   await expect(
@@ -244,10 +246,12 @@ test("explains a selected chart in place with its actual data, filters, SQL, and
   await expect(scope).toContainText("Trip overview");
   await expect(scope).toContainText("Pickup ZIP 10002");
   await helper
-    .getByText("Trips by pickup date · View context", { exact: true })
+    .getByLabel("Trips by pickup date · View context", { exact: true })
     .click();
   await expect(
-    helper.getByText("Pickup ZIP 10001", { exact: true }),
+    helper
+      .getByText("Pickup ZIP 10001", { exact: true })
+      .filter({ visible: true }),
   ).toBeVisible();
   await helper.getByRole("textbox").fill("Compare fares");
   await helper
@@ -344,10 +348,12 @@ test("a Records follow-up sends the applied filters after viewing a chart", asyn
   await page.reload();
   await openHelper(page);
   await helper
-    .getByText("Trip records · View context", { exact: true })
+    .getByLabel("Trip records · View context", { exact: true })
     .click();
   await expect(
-    helper.getByText("Pickup ZIP 10001", { exact: true }).last(),
+    helper
+      .getByText("Pickup ZIP 10001", { exact: true })
+      .filter({ visible: true }),
   ).toBeVisible();
 });
 
@@ -423,13 +429,39 @@ test("Genie docks beside Trips and can expand without losing its draft @webkit",
     .toBeGreaterThan((await header.boundingBox())!.x);
   const helper = await openHelper(page);
   const composer = helper.getByRole("textbox");
+  const scope = helper.getByRole("region", {
+    name: "Explore view for your next question",
+  });
+  const summary = scope.locator("summary");
+  await expect(summary).toContainText("Trip records");
+  await expect(summary).toContainText("ZIP 10001");
+  const guidance = scope.getByText(/Genie can make mistakes/);
+  await expect(guidance).toBeHidden();
+  await summary.click();
+  await expect(guidance).toBeVisible();
+  await summary.click();
   await composer.fill("Compare these fares");
   const room = async () => {
     const main = (await workspace.boundingBox())!;
     const genie = (await helper.boundingBox())!;
     return genie.x - main.x - main.width;
   };
-  await expect.poll(room).toBeGreaterThanOrEqual(0);
+  await expect.poll(room).toBe(0);
+  await expect
+    .poll(async () => {
+      const mainHeader = (await page
+        .locator(".wb-workspace-header")
+        .boundingBox())!;
+      const genieHeader = (await helper
+        .locator(".genie-header")
+        .boundingBox())!;
+      return (
+        genieHeader.y + genieHeader.height - mainHeader.y - mainHeader.height
+      );
+    })
+    .toBe(0);
+  await expect(helper).toHaveCSS("border-radius", "0px");
+  await expect(helper).toHaveCSS("box-shadow", "none");
   await expect
     .poll(async () => (await tools.boundingBox())!.y)
     .toBeLessThan((await header.boundingBox())!.y);

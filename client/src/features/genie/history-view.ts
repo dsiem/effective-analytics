@@ -1,19 +1,19 @@
-import { HttpApiClient } from "effect/http-api";
+import { resultFocus } from "./focus";
+import { answerResult } from "./result-view";
 import { Lexer } from "marked";
-import { AppApi } from "@dsiem/taxi-contracts/api";
 import type { GenieContext, GenieReply } from "@dsiem/taxi-contracts/genie";
 import { filterSummary } from "../../domain/filter-summary";
 import { icon } from "../../ui/icons";
-import { localTable } from "@dsiem/workbench-ui";
 import { alert, button, type Child } from "../../ui/primitives";
 import { markdown } from "./markdown-view";
 import { type Model, stoppableOperation, type Turn } from "./model";
 import type { Html } from "effect/ui/html";
 import type { Action } from "./messages";
-type H = Html.H<Action>;
 import { Message as M } from "./messages";
 
-const csvUrl = HttpApiClient.urlBuilder(AppApi).genie.downloadCsv;
+type H = Html.H<Action>;
+
+type AnswerModel = Pick<Model, "clipboard" | "openResult">;
 
 const questions = {
   overview: [
@@ -41,7 +41,7 @@ const questions = {
     "Show total trips and fare revenue by month.",
   ],
 };
-function answer(h: H, clipboard: string, reply: GenieReply): Child<Action>[] {
+function answer(h: H, model: AnswerModel, reply: GenieReply): Child<Action>[] {
   const { warning } = reply;
   const showMarkdown =
     warning === undefined ||
@@ -68,82 +68,7 @@ function answer(h: H, clipboard: string, reply: GenieReply): Child<Action>[] {
             ),
         ]),
     ...reply.queries.map((result, index) =>
-      h.div.class("query-result").children(
-        h.p
-          .class(
-            "text-xs font-medium px-3 py-2 border-b bg-(--wb-surface-soft)",
-          )
-          .children(result.description),
-        localTable(h, {
-          key: JSON.stringify([reply.conversationId, reply.messageId, index]),
-          caption: result.description || "Genie query result",
-          columns: result.columns,
-          rows: result.rows,
-        }),
-        ...(result.truncated
-          ? [
-              h.p
-                .class("border-t px-3 py-2 text-xs wb-muted")
-                .children("Showing a bounded preview of the query result."),
-            ]
-          : []),
-        ...(reply.mode !== "agent" && result.attachmentId
-          ? [
-              h.form
-                .class("border-t p-3")
-                .attr("method", "post")
-                .attr(
-                  "action",
-                  csvUrl({
-                    params: {
-                      conversationId: reply.conversationId,
-                      messageId: reply.messageId,
-                      attachmentId: result.attachmentId,
-                    },
-                  }),
-                )
-                .attr("target", "_blank")
-                .attr("rel", "noopener")
-                .children(
-                  ...(reply.grant
-                    ? [
-                        h.input
-                          .attr("type", "hidden")
-                          .attr("name", "grant")
-                          .value(reply.grant),
-                      ]
-                    : []),
-                  button(h, {
-                    label: "Download full CSV",
-                    type: "submit",
-                    size: "small",
-                  }),
-                  h.p
-                    .class("wb-muted mt-1 text-xs")
-                    .children(
-                      "Reruns the original query with the latest data. Table filters and sorting apply only to the returned rows.",
-                    ),
-                ),
-            ]
-          : []),
-        h.details.class("border-t p-3").children(
-          h.summary
-            .class("text-xs font-medium cursor-pointer")
-            .children("View generated SQL"),
-          h.pre
-            .class(
-              "mt-3 whitespace-pre-wrap break-all text-xs leading-5 wb-muted",
-            )
-            .children(result.sql),
-          button(h, {
-            label: clipboard === "Copied" ? "Copied" : "Copy SQL",
-            onClick: M.CopySql({ sql: result.sql }),
-            className: " mt-2",
-            variant: "ghost",
-          }),
-          ...(clipboard && clipboard !== "Copied" ? [alert(h, clipboard)] : []),
-        ),
-      ),
+      answerResult(h, model, reply, result, index),
     ),
   ];
 }
@@ -195,13 +120,13 @@ export function turnProgress(turn: Turn) {
 function response(
   h: H,
   turn: Turn,
-  clipboard: string,
+  model: AnswerModel,
   working: boolean,
   showProgress: boolean,
 ): Child<Action>[] {
   switch (turn.state) {
     case "complete":
-      return answer(h, clipboard, turn.reply);
+      return answer(h, model, turn.reply);
     case "failed":
     case "submission-unknown":
       return [alert(h, turn.error)];
@@ -256,50 +181,62 @@ function response(
 function conversationTurn(
   h: H,
   turn: Turn,
-  model: Pick<Model, "clipboard" | "clearingConversation">,
+  model: Model,
   working: boolean,
   activeId: string | undefined,
 ) {
   const showProgress = turn.id !== activeId;
-  const reply = response(h, turn, model.clipboard, working, showProgress);
-  return h.div.key(turn.id).children(
-    h.div
-      .class("question-bubble")
-      .children(
-        h.p.children(turn.question),
-        ...(turn.context && turn.filters
-          ? [
-              h.details
-                .class("text-xs wb-muted mt-2")
-                .children(
-                  h.summary
-                    .class("cursor-pointer")
-                    .children(`${turn.context.title} · View context`),
-                  h.div.class("mt-2").children(filterSummary(h, turn.filters)),
-                ),
-            ]
-          : []),
-      ),
-    ...(reply.length
-      ? [
-          h.p
-            .class("text-xs font-semibold mb-2 flex items-center gap-2")
-            .children(icon(h, "sparkles"), "Genie"),
-          ...reply,
-        ]
-      : []),
-    ...(turn.id !== activeId && stoppableOperation(turn)
-      ? [
-          button(h, {
-            label: "Stop pending answer",
-            onClick: M.StopTurn({ id: turn.id }),
-            disabled: model.clearingConversation,
-            variant: "ghost",
-            className: " mt-2",
-          }),
-        ]
-      : []),
-  );
+  const reply = response(h, turn, model, working, showProgress);
+  return h.div
+    .key(turn.id)
+    .class("genie-turn")
+    .children(
+      h.div
+        .class("question-bubble")
+        .children(
+          h.p.children(turn.question),
+          ...(turn.context && turn.filters
+            ? [
+                h.details
+                  .class("genie-question-context")
+                  .children(
+                    h.summary
+                      .attr(
+                        "aria-label",
+                        `${turn.context.title} · View context`,
+                      )
+                      .attr("title", "View question context")
+                      .children(icon(h, "chevron-down")),
+                    h.div
+                      .class("mt-2")
+                      .children(
+                        turn.context.title,
+                        filterSummary(h, turn.filters),
+                      ),
+                  ),
+              ]
+            : []),
+        ),
+      ...(reply.length
+        ? [
+            h.p
+              .class("text-xs font-semibold mb-2 flex items-center gap-2")
+              .children(icon(h, "sparkles"), "Genie"),
+            ...reply,
+          ]
+        : []),
+      ...(turn.id !== activeId && stoppableOperation(turn)
+        ? [
+            button(h, {
+              label: "Stop pending answer",
+              onClick: M.StopTurn({ id: turn.id }),
+              disabled: model.clearingConversation,
+              variant: "ghost",
+              className: " mt-2",
+            }),
+          ]
+        : []),
+    );
 }
 
 export function history(
@@ -310,16 +247,19 @@ export function history(
   working: boolean,
   activeId: string | undefined,
 ) {
-  return h.div.class("genie-messages").children(
-    ...(model.persistenceError ? [alert(h, model.persistenceError)] : []),
-    ...(!model.turns.length && enabled ? [suggestions(h, page)] : []),
-    h.div
-      .attr("aria-live", "polite")
-      .class("space-y-6")
-      .children(
-        model.turns.map((turn) =>
-          conversationTurn(h, turn, model, working, activeId),
+  return h.div
+    .class("genie-messages")
+    .onMount(resultFocus({ open: model.openResult !== null }))
+    .children(
+      ...(model.persistenceError ? [alert(h, model.persistenceError)] : []),
+      ...(!model.turns.length && enabled ? [suggestions(h, page)] : []),
+      h.div
+        .attr("aria-live", "polite")
+        .class("space-y-6")
+        .children(
+          model.turns.map((turn) =>
+            conversationTurn(h, turn, model, working, activeId),
+          ),
         ),
-      ),
-  );
+    );
 }

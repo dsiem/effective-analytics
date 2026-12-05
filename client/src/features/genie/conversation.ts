@@ -68,7 +68,15 @@ export const ConversationSurface = Html.component({
   props: Schema.Struct({}),
   model: Schema.Null,
   message: Actions,
-  reads: { conversation: Conversation },
+  reads: {
+    conversation: {
+      owner: Conversation,
+      onChange: ({ model, context }) =>
+        model.openResult && model.openResult.page !== context.page
+          ? Actions.ShowResult({ key: null })
+          : undefined,
+    },
+  },
 }).make({
   init: () => null,
   update: ($, action) => {

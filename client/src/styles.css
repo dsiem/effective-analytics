@@ -7,4 +7,5 @@
 @import "./features/trips/styles.css";
 @import "./features/gps/styles.css";
 @import "./features/genie/styles.css";
+@import "./features/genie/result.css";
 @import "./features/analysis-runs/styles.css";
