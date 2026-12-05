@@ -1,24 +1,65 @@
-# Genie Client for Effect
+# Ask Genie from Effect
 
-Use Databricks Genie in Chat and Agent mode from Node.js 22.19+ with Effect
-`~4.2.0`. `@dsiem/genie-client` is a private workspace package.
-[Databricks Genie API](https://docs.databricks.com/api/genie/v1/conversation)
+Use `@dsiem/genie-client` on the server with Node.js 22.19+ and Effect
+`~4.2.0`. This private workspace package supports Chat and Agent mode.
+From the repository root, run `pnpm install --frozen-lockfile` and
+`pnpm --filter @dsiem/genie-client run build`.
 
-This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.
+For a single-user report, start with the helper below. If you already have
+an authenticated HTTP client or need to manage conversations for several
+viewers, go to [Chat](#chat-mode) or [Agent](#agent-mode).
 
-## Build from this workspace
+## Ask a question about a report
 
-Run `pnpm --filter @dsiem/genie-client run build` at the repository root.
+Create one assistant for the lifetime of your server. Supply your HTTPS
+workspace origin, server-side token, and Genie space ID. Tell Genie how
+the filters on your page correspond to columns in the table.
 
-Use `GenieAnswer` as the parameter type for code that displays results from
-both modes. It contains the attachments in response order and an optional
-warning with the number of unsupported attachments.
+```ts
+import { Effect } from "effect";
+import * as ReportAssistant from "@dsiem/genie-client/report-assistant";
+
+const assistant = ReportAssistant.make(
+  { host, token, spaceId },
+  {
+    table: "weather.daily",
+    filterInstructions: "Apply region to station_region.",
+  },
+);
+
+const answer = await Effect.runPromise(
+  assistant({
+    question: "Which stations recorded frost?",
+    filters: { region: "North" },
+    context: { title: "Daily temperatures" },
+    continuation: null,
+  }),
+);
+```
+
+Display `answer.text` and `answer.tables`. Each inline table has up to 100
+rows. Check `truncated` before presenting it as complete. Pass
+`answer.continuation` with the next question. If you get
+`ExpiredContinuation`, start a new conversation.
+
+### Recover an answer without submitting twice
+
+If readers might close the page, call `assistant.submit(input)` first. Save
+its signed receipt, then call `assistant.resume(receipt)` to read the answer.
+You can repeat that read after a reload. The one-call example above also
+returns the receipt in `error.accepted` if it fails with `AnswerUnavailable`.
+If submission itself is unconfirmed, check Genie before asking again.
+
+Treat the receipt as a bearer credential. Anyone who holds it can resume
+that turn on this assistant instance. Restarting the server invalidates the
+receipt and continuation. For a shared app, see how the [taxi service](../../server/src/genie/access.ts)
+checks the viewer on each request.
 
 ## Chat mode
 
-Pass a Genie space ID and a `request` function that sends authenticated
-requests and returns the parsed JSON body in an Effect.
-[App transport](../../server/src/genie/service.ts)
+Pass `GenieChat.make` a space ID and a function that sends authenticated
+requests and returns parsed JSON in an Effect. See the [app transport](../../server/src/genie/service.ts)
+and the [Genie API](https://docs.databricks.com/api/genie/v1/conversation).
 
 ```ts
 import { Effect } from "effect";
@@ -28,28 +69,43 @@ const client = GenieChat.make({ spaceId, request });
 const operation = await Effect.runPromise(
   client.submit({ content: "What data is available?" }),
 );
+const answer = await Effect.runPromise(client.complete(operation));
 ```
 
-- Save the operation from `submit` to resume the turn later. Pass its
-  `conversationId` to `submit` for follow-up questions.
-- Call `poll(operation)` to check status once. Set the polling interval and
-  deadline in your application.
-- Call `result(operation)` when the turn completes to get the message
-  attachments. Inline query results can be partial. A pending or unavailable
-  SQL result fails with `GenieChat.QueryUnavailable`.
-- If Genie returns unfamiliar attachment types, `result` returns the supported
-  attachments and a `warning` with the unsupported attachment count.
+Save the operation before waiting. Use its `conversationId` for follow-ups.
+`complete` waits up to two minutes, including time for query attachments.
+To control the deadline yourself, call `poll(operation)` for one status
+check at a time, then `result(operation)` when complete. A pending or
+unavailable query result can fail with `GenieChat.QueryUnavailable`.
 
-For a Chat query attachment, `GenieDownload.make({ spaceId, request })`
-provides `download({ conversationId, messageId, attachmentId })`. Consume
-the returned CSV byte stream in the same Effect scope.
+Both modes return `GenieAnswer`, with attachments in response order and
+an optional count of unsupported attachments in `warning`. Inline Chat
+results can be partial. For CSV, create `GenieDownload.make({ spaceId, request })`,
+call `download({ conversationId, messageId, attachmentId })`, and consume
+the byte stream in the same Effect scope.
 
-A lost submission response can leave an accepted turn. Check Genie before
-resubmitting.
+## Agent mode
 
-## Ask about a report
+Agent mode requires workspace access to the Databricks Agent mode API. Pass the
+Genie space ID as `agentId` to
+`GenieAgent.make({ agentId, requestJson, requestEvents })`.
+`requestJson` returns the parsed body for item and cancel requests.
+`requestEvents` sends the submission body with `Accept: text/event-stream`
+and runs the supplied reader on the response byte stream within the HTTP
+response scope. The reader returns the operation IDs from `response.created`.
+[App transport](../../server/src/genie/service.ts)
 
-Pass the dataset's table and filter semantics to `analysisQuestion`. Each
+Use `submit`, `poll`, and `result` as in Chat mode. Agent operations carry a
+response ID, and `result` returns the final report. Use each conversation ID
+with the mode that created it. Call `cancel(operation)` to stop an Agent
+response in Databricks.
+
+If `poll` returns `unresolved`, Genie has yet to show that response in its
+conversation history. Retry within your polling deadline using the same IDs.
+
+## Include the visible rows in either mode
+
+When using the lower-level clients, pass the table and filter rules to `analysisQuestion`. Each
 question carries its own filter values and can include a snapshot of the
 visible report. Both modes accept the resulting string as `content`.
 
@@ -85,25 +141,4 @@ JSON character limit. When the fixed fields alone exceed the limit,
 summary. The table and filter instructions come from server configuration.
 Filter values and snapshots come from the current view.
 
-## Serve a report conversation
-
-Import `* as ReportAssistant` from `@dsiem/genie-client/report-assistant` for a local single-user server. `ReportAssistant.make` accepts HTTPS workspace settings and dataset instructions. Call the returned function with the question, filters, report snapshot and previous continuation. It submits once, polls for completion, and returns text plus up to 100 rows per inline table. A signed continuation identifies the next turn within that server process. For a recoverable workflow, call `assistant.submit(input)` and store the returned signed receipt before waiting. Call `assistant.resume(receipt)` to fetch the answer, including after a page reload. Resuming only reads the accepted operation. The receipt is valid for the lifetime of the assistant instance. Treat it as a bearer credential. The existing callable interface still submits and waits in one step. Its `AnswerUnavailable` error includes the receipt in `accepted`. An invalid follow-up token returns `ExpiredContinuation`, and an unconfirmed submission has no receipt. The taxi workspace uses the same underlying operation IDs with its own viewer-bound authorization.
-
-## Agent mode
-
-Agent mode requires workspace access to the Databricks Agent mode API. Pass the
-Genie space ID as `agentId` to
-`GenieAgent.make({ agentId, requestJson, requestEvents })`.
-`requestJson` returns the parsed body for item and cancel requests.
-`requestEvents` sends the submission body with `Accept: text/event-stream`
-and runs the supplied reader on the response byte stream within the HTTP
-response scope. The reader returns the operation IDs from `response.created`.
-[App transport](../../server/src/genie/service.ts)
-
-Use `submit`, `poll`, and `result` as in Chat mode. Agent operations carry a
-response ID, and `result` returns the final report. Use each conversation ID
-with the mode that created it. Call `cancel(operation)` to stop an Agent
-response in Databricks.
-
-If `poll` returns `unresolved`, Genie has yet to show that response in its
-conversation history. Retry within your polling deadline using the same IDs.
+This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.

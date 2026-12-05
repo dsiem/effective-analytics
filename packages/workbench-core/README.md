@@ -1,9 +1,23 @@
 # @dsiem/workbench-core
 
-Define a relation and its filters once, then compose record and aggregate queries
-with an Effect SQL client. The taxi explorer uses this API for its records,
-inspector, overview and map totals. The same functions work with a local SQL
-database.
+Use the same filters for a record list and the totals that explain it.
+The package works with Effect SQL clients. PostgreSQL stores and Databricks
+Jobs bindings are separate imports, so you can use just the query helpers.
+
+Inside this workspace, depend on `@dsiem/workbench-core` via `workspace:*`.
+For another app, run these commands at the repository root and install the
+resulting archive alongside `effect@4.2.0` in your app.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @dsiem/workbench-core pack --out "$PWD/workbench-core.tgz"
+```
+
+## Share filters across queries
+
+Imagine a repair shop with several sites. Both queries below select a site.
+Only the backlog excludes completed work, so the labor totals include
+finished jobs. Move a condition into `predicates` if it should affect both.
 
 ```ts
 import { dataset } from "@dsiem/workbench-core";
@@ -37,27 +51,24 @@ export function repairs(sql: Constructor) {
 }
 ```
 
-The returned statements are Effects. Execute them with the client that built
-them. Each selected alias is a key in the row type. Decode the returned values
-using your driver's wire format and the result schema for your analysis.
+Inside `Effect.gen`, run `const rows = yield* repairs(sql).backlog("North")`
+to get up to 20 open orders, highest hours first. Each field name becomes
+a quoted alias and a key in the row type. Decode its value according to
+your driver's wire format.
 
-A definition accepts an identifier or a SQL fragment as its table. To select a
-Unity Catalog table, quote each of its three names with the SQL client.
-Projection keys become quoted aliases. Build expressions with the tagged
-template and bind filter values through interpolation. Choose sort expressions
-from application-owned options when accepting input from a browser.
-
-Supply dimensions to group by all of them. Omit dimensions to summarize the
-entire selection. A numeric limit is bound as a parameter. Drivers with typed
-parameters can supply a fragment such as `sql.param("INT", "20")`. For a
-specialized query such as H3 binning, embed `orders.where(filters)` as the
-complete `WHERE` clause.
+- Bind filter values through interpolation. For a browser sort control, map
+  each choice to a SQL expression you define. For a Unity Catalog table,
+  quote the catalog, schema, and table names with the client.
+- Supply `dimensions` to group by those fields. Omit them for a single total.
+  You can pass a number as the limit or use a typed parameter such as
+  `sql.param("INT", "20")` with drivers that support it.
+- For custom SQL, insert `orders.where(filters)` as the complete `WHERE` clause.
 
 ## Page through a warehouse preview
 
 Import `* as RecordPreview` from `@dsiem/workbench-core/record-preview`.
-Call `RecordPreview.make` during service initialization. Supply a `start(search)` function that
-applies the requested order and row limit, then returns a `SourcePage` with
+Run `yield* RecordPreview.make(options)` once when the service starts.
+Supply a `start(search)` function that applies the requested order and row limit, then returns a `SourcePage` with
 `rows`, `truncated`, and a replayable `next` Effect or `null`. Databricks'
 `sql.jsonPage` provides this shape directly. `encodePage` converts rows and
 their public continuation cursor to the representation for your client.
@@ -75,8 +86,8 @@ cursor and for a chunk whose size changes on retry.
 
 Databricks SQL datasets can use `h3Cells` from `@dsiem/workbench-core/spark` to
 group coordinate pairs into H3 cells. Choose the resolution (0 through 15),
-measures, sort direction and maximum cells. Supply the dataset filters and a
-predicate that selects usable coordinates.
+measures, sort direction and maximum cells. Here `readings` is a sensor dataset. The query ranks
+only cells with usable coordinates and calibrated readings.
 
 ```ts
 const hottest = h3Cells(sql, readings, {
@@ -96,7 +107,7 @@ boundary string and the number of matching cells before the limit. Ties sort
 by H3 index. Pass the statement to `sql.arrowBatches` for columnar results or
 execute it directly for inline JSON.
 
-## Store findings and record comments
+## Store saved views and record comments
 
 Use an Effect PostgreSQL client for these features. Give each application its own tables.
 Run the initializers during database setup. Create the stores in the service
@@ -132,46 +143,14 @@ const notes = RecordComments.make(sql, {
 });
 ```
 
-Use `yield* SavedViews.initializeTable(sql, viewTable)` and
-`yield* RecordComments.initializeTable(sql, noteTable)` before the first write.
-A saved view has an application-assigned ID validated by the `UUIDv4` schema and a version. Pass `null` to
-create it and the returned version to edit, pin or remove it. Search uses
-the encoded filter field names. Comment retries preserve the originally stored
-snapshot and author. [Saved views with required filters](../../server/test/custom-saved-views.test.ts) ·
-[Order annotations](../../server/test/custom-record-comments.test.ts)
+Before serving requests, run `yield* SavedViews.initializeTable(sql, viewTable)`
+and `yield* RecordComments.initializeTable(sql, noteTable)` in your setup Effect.
 
-A comment author and the signed-in viewer both use `UserIdentity`. Versioned saves, pins and deletes use the same positive-integer `Version` schema.
-
-## Bind a Databricks job
-
-Import `bindJob` and `sqlJsonReport` from `@dsiem/workbench-core/jobs`.
-Pass a transport with an authenticated `request` and a `statusOf(error)` function. Return the HTTP status for response failures and `undefined` for failures without a response. A run lookup maps 404 to `JobRunNotFound`. A 403 on any Jobs operation maps to `PermissionDenied`. Other transport failures propagate to the caller.
-
-Supply a `JobDefinition` containing the job ID,
-a parameter codec, and a report reader. The codec maps application inputs to
-Databricks string parameters and decodes history. The binding reserves
-`requested_by` for viewer attribution.
-
-The returned service exposes `submit`, `list`, `get`, and `result`. Reuse the
-same request UUID when retrying a submission. A report reader returns an
-Effect containing an Option. Use `sqlJsonReport(sql, table, schema)` for a
-table with a BIGINT `run_id` and a JSON string `report_json`. Supply another
-reader for reports stored elsewhere. [Taxi job binding](../../server/src/analysis-runs.ts)
-
-A bound job lists `JobRunSummary` rows. Use `jobRunDetails(input)` (previously `jobRun(input)`) for the selected run returned by `get`. It adds the decoded input and failure information to the summary. Both reads use the same branded `JobRunId`. A report requested before a run succeeds returns `JobReportPending`. The taxi HTTP API maps these failures to its existing analysis error codes.
-
-Import the boundary schemas from `@dsiem/workbench-core/contracts` to build an
-HTTP API. Import the tagged errors from `@dsiem/workbench-core/errors` when mapping
-store and job failures to HTTP responses. Node servers that ship a built Vite
-client can import `* as StaticPages` from `@dsiem/workbench-core/static-pages`
-and use `StaticPages.layer` to serve its assets and declared page routes.
-
-## Use the package outside this workspace
-
-Run `pnpm --filter @dsiem/workbench-core pack --pack-destination /tmp` from the
-workspace root. Install the resulting tarball and a compatible Effect peer in
-the consuming application. The report UI has its own package and stylesheet.
-[Report UI package](../workbench-ui/README.md)
+- Give a new view a UUIDv4 and pass `null` as its expected version. To edit,
+  pin, or delete it, pass the version the reader saw. This catches concurrent
+  edits. Search uses encoded filter field names. See the [saved view example](../../server/test/custom-saved-views.test.ts).
+- Give each comment a stable posting ID. A retry preserves the original
+  snapshot and author. See the [order annotations example](../../server/test/custom-record-comments.test.ts).
 
 ## Submit a local SQL analysis
 
@@ -187,7 +166,36 @@ The store exposes `submit`, `list`, `get`, and `result`. The list returns the
 ten most recently completed runs. Each run link can reopen its stored result
 after it leaves the list. [Transaction and retry test](../../server/test/local-report-runs.test.ts)
 
+## Bind a Databricks job
+
+Use `bindJob` from `@dsiem/workbench-core/jobs` for work that runs in
+Databricks. The [taxi binding](../../server/src/analysis-runs.ts) supplies
+two arguments.
+
+1. A transport with an authenticated `request` and `statusOf(error)`. Return
+   the HTTP status when available and `undefined` otherwise. The binding maps
+   a forbidden request to `PermissionDenied` and a missing run to `JobRunNotFound`.
+2. A `JobDefinition` with the job ID, a parameter codec, and a report reader.
+   Encode inputs as string parameters and reserve `requested_by` for viewer
+   attribution. The reader returns an Effect of an Option. Use
+   `sqlJsonReport(sql, table, schema)` for a table with a BIGINT `run_id` and
+   a JSON string `report_json`.
+
+Reuse the request UUID when retrying `submit`. Use `list` for history rows
+and `get` for the selected run's inputs and failure details. Their schemas
+are `JobRunSummary` and `jobRunDetails(input)`. Call `result` after success.
+An earlier read fails with `JobReportPending`.
+
+## Expose the services over HTTP
+
+Import shared schemas from `@dsiem/workbench-core/contracts` and tagged
+failures from `@dsiem/workbench-core/errors`.
 Use `savedViewsGroup`, `savedViewHandlers`, and `recordCommentsGroup` from
 `@dsiem/workbench-core/collaboration-http` to attach versioned findings and record
 comments to an Effect HTTP API. The group factories accept your public paths,
 filters and record schema. [Taxi API](../taxi-contracts/src/api.ts) · [Handlers](../../server/src/routes.ts)
+
+To serve a built Vite client from Node, import `* as StaticPages` from
+`@dsiem/workbench-core/static-pages` and use `StaticPages.layer` for assets
+and declared page routes. See [Workbench UI](../workbench-ui/README.md)
+for the report components and stylesheet.
