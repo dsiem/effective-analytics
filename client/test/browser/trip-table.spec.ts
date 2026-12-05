@@ -156,10 +156,13 @@ test("table dates use the workspace calendar and keep nested edits open @webkit"
   await page.keyboard.press("b");
   await page.keyboard.press("Enter");
   await expect(condition).toHaveText("between");
-  await page.getByLabel("From", { exact: true }).fill("2016-01-02");
-  await button("Choose Pickup time end date").click();
-  await expect(button(/January 1, 2016/)).toBeDisabled();
+  const range = button(/^Date range/);
+  await range.click();
+  await expect(page.getByLabel("Calendar month")).toHaveValue("2016-01");
+  await button(/January 2, 2016/).click();
   await button(/January 3, 2016/).click();
+  await expect(range).toBeFocused();
+  await expect(range).toContainText(/Jan 2\s*–\s*3, 2016/);
   await button("Apply filter").click();
   await expect(
     page.getByRole("table", { name: "Matching trips" }).getByRole("row"),
@@ -167,8 +170,25 @@ test("table dates use the workspace calendar and keep nested edits open @webkit"
   await button("Explore").click();
   const panel = page.getByRole("complementary", { name: "Table tools" });
   await choose(panel.getByLabel("Explore column"), "Pickup time");
-  await button("Choose Pickup time start date").click();
-  await expect(button(/January 4, 2016/)).toBeDisabled();
-  await button("Clear date").click();
-  await expect(panel.getByLabel("From", { exact: true })).toHaveValue("");
+  await range.click();
+  await expect(button(/January 4, 2016/)).toBeEnabled();
+  await button("Clear date range").click();
+  await expect(range).toContainText("Choose dates");
+  await expect(button("Apply filter")).toBeDisabled();
+  await range.click();
+  await button("Type dates").click();
+  await page.getByLabel("Start date", { exact: true }).fill("2016-01-05");
+  await page.getByLabel("End date", { exact: true }).fill("2016-01-04");
+  await button("Done").click();
+  await expect(button("Apply filter")).toBeDisabled();
+  await range.click();
+  await button("Type dates").click();
+  await page.getByLabel("End date", { exact: true }).fill("2016-02-01");
+  await button("Done").click();
+  await expect(button("Apply filter")).toBeEnabled();
+  await range.click();
+  await page.keyboard.press("Escape");
+  await expect(range).toBeFocused();
+  await expect(panel).toBeVisible();
+  await expect(page).toHaveURL(/2016-01-02/);
 });

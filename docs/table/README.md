@@ -11,7 +11,9 @@ Click a heading to sort, use its filter icon to narrow the results, or right-cli
 3. Open **Sort**, select **Add sort**, choose **Fare** and **Highest first**, then add **Distance** and **Lowest first**. Use the up arrow to move a priority. To keep filters and restore the default order, choose **Clear custom sort** and then **Apply sort**. Clicking a heading replaces custom priorities, reverses direction on the next click, then restores the default.
 4. Click a rule to edit it. Pause and resume it to compare results without retyping values. Use × to remove it or **Reset** to clear the rules and sort order. Escape cancels the open editor.
 
-[See the column menu](menu.png) or [the calendar](filter.png).
+For a date column, choose **between** to open the same [range calendar](filter.png) used by the workspace. Pick both days or choose **Type dates**, then apply the filter. The calendar opens near the loaded dates and lets you select days outside the preview.
+
+[See the column menu](menu.png).
 
 ## Where controls open
 
