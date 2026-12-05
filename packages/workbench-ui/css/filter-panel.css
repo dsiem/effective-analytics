@@ -121,9 +121,10 @@
         gap: 0.5rem;
       }
     }
-    @container wb-filters (18rem <= width < 20rem) {
+    /* Keep a full ISO date beside its trigger. Stack labels in smaller embeds. */
+    @container wb-filters (16rem <= width < 20rem) {
       .wb-filter-controls .wb-field {
-        grid-template-columns: minmax(0, 1fr) minmax(min(9.75rem, 65%), 1.6fr);
+        grid-template-columns: minmax(0, 1fr) minmax(9.75rem, 1.6fr);
         align-items: center;
       }
     }
