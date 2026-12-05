@@ -233,20 +233,26 @@ const DateRangeField = Html.component({
               .class("wb-field-label")
               .id(id + "-label")
               .children(label),
-            popover
-              .trigger({
-                element: popover.finalFocus(
-                  h.button
-                    .id(id)
-                    .class("wb-input wb-date-range-trigger")
-                    .attr("aria-labelledby", id + "-label " + id + "-value"),
+            h.div.class("wb-date-control").children(
+              popover
+                .trigger({
+                  element: popover.finalFocus(
+                    h.button
+                      .id(id)
+                      .class("wb-input wb-date-range-trigger")
+                      .attr("aria-labelledby", id + "-label " + id + "-value"),
+                  ),
+                })
+                .children(
+                  h.span
+                    .class("wb-date-range-value")
+                    .id(id + "-value")
+                    .children(rangeLabel(h.props)),
+                  h.span
+                    .class("wb-date-trigger")
+                    .children(icon(h, "calendar-days")),
                 ),
-              })
-              .children(
-                icon(h, "calendar-days"),
-                h.span.id(id + "-value").children(rangeLabel(h.props)),
-                icon(h, "chevron-down"),
-              ),
+            ),
           ),
           popover.portal(h.div)?.children(
             popover.positioner(h.div).children(
@@ -293,7 +299,7 @@ const DateRangeField = Html.component({
                       ),
                     ),
                   open &&
-                    h.div.class("wb-date-range-actions").children(
+                    h.div.class("wb-date-actions").children(
                       dates &&
                         h.button
                           .class("wb-btn wb-btn-small wb-btn-ghost")
@@ -308,7 +314,9 @@ const DateRangeField = Html.component({
                       month
                         ? (value.from || value.to) &&
                             h.button
-                              .class("wb-btn wb-btn-small wb-btn-ghost")
+                              .class(
+                                "wb-btn wb-btn-small wb-btn-ghost wb-date-clear",
+                              )
                               .attr("type", "button")
                               .on("click", Message.Picked({ from: "", to: "" }))
                               .children("Clear date range")
