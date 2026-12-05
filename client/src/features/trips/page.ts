@@ -1,3 +1,4 @@
+import { resetTableResult } from "@dsiem/workbench-ui";
 import { Command, Component, Router, Subscription } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Layer, Option, Schema, Stream } from "effect";
@@ -14,10 +15,30 @@ import { inspectorView } from "./inspector";
 const selectedTrip = ({ model }: { model: Model }) =>
   Option.getOrUndefined(model.selectedRow);
 
+function changeTable(
+  sort: typeof TripQuery.Type.sort,
+  scope: "refine" | "preview",
+  rules: string,
+) {
+  return Router.patchSearch(
+    AppRoute,
+    AppRoute.Trips(),
+    {
+      sort,
+      preview: scope === "preview" && rules ? rules : undefined,
+      refine: scope === "refine" && rules ? rules : undefined,
+    },
+    { history: "push" },
+  ).pipe(Command.asNoop);
+}
+
 export const TripsPage = Html.component({
   name: "TripsPage",
   restore: false,
-  props: Schema.Struct({ query: TripQuery, mobile: Schema.Boolean }),
+  props: Schema.Struct({
+    query: TripQuery,
+    preview: Schema.String,
+  }),
   model: Model,
   message: Message,
   reads: {
@@ -54,17 +75,11 @@ export const TripsPage = Html.component({
               : tripComments.refresh(selected),
           );
         }
-        case "SortTrips":
-          return $.run(
-            Command.asNoop(
-              Router.push(
-                AppRoute,
-                AppRoute.Trips({
-                  search: { ...query.filters, sort: message.sort },
-                }),
-              ),
-            ),
-          );
+        case "ChangeTable":
+          return $.evolve({
+            draft: null,
+            tools: resetTableResult($.model.tools),
+          }).run(changeTable(message.sort, message.scope, message.rules));
       }
       const next = updateTrips($.model, message);
       const step = $.set(next.model).run(...(next.commands ?? []));
@@ -76,7 +91,7 @@ export const TripsPage = Html.component({
           )
         : step;
     },
-    subscriptions: ({ model, props: { query } }) => [
+    subscriptions: ({ model, props: { query, preview } }) => [
       Subscription.make(
         "trip-query",
         [
@@ -84,8 +99,12 @@ export const TripsPage = Html.component({
           query.filters.to ?? null,
           query.filters.zip ?? null,
           query.sort,
+          query.refine ?? null,
         ],
         () => Stream.succeed(Message.ReloadRecords()),
+      ),
+      Subscription.make("trip-preview", preview, () =>
+        Stream.succeed(Message.PreviewChanged({ preview })),
       ),
       ...records.subscriptions(model.list),
     ],
@@ -93,7 +112,7 @@ export const TripsPage = Html.component({
       h.div
         .class("contents")
         .children(
-          tripsView(h, model, { ...h.props.query, mobile: h.props.mobile }),
+          tripsView(h, model, h.props.query),
           inspectorView(h, model, h.reads.comments.editor, h.queries),
         ),
   })

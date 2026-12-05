@@ -1,5 +1,5 @@
 import { CalendarRange, dateField, field } from "@dsiem/workbench-ui/filters";
-import { dialog } from "../../ui/dialog";
+import { dialog, dialogHeader } from "../../ui/dialog";
 import { alert, button } from "../../ui/primitives";
 import type { Html } from "effect/ui/html";
 import { Message as M } from "./messages";
@@ -41,22 +41,18 @@ export function analysisForm(
     onClose: M.CloseAnalysisForm(),
     className: "wb-dialog-panel analysis-dialog",
     children: (title) => [
-      h.div
-        .class("wb-dialog-header")
-        .children(
-          title.children("New analysis run"),
-          h.p
-            .class("wb-muted text-sm mt-2")
-            .children(
-              "Compare route travel times across two seven-day windows.",
-            ),
-        ),
+      dialogHeader(h, {
+        title: title.children("New analysis run"),
+        description: "Compare route travel times across two seven-day windows.",
+        onClose: M.CloseAnalysisForm(),
+        disabled: busy,
+      }),
       h.form
         .attr("novalidate", "")
         .on("submit", M.StartAnalysis())
         .children(
           h.fieldset
-            .class("analysis-form-fields")
+            .class("wb-dialog-body analysis-form-fields")
             .disabled(busy)
             .children(
               week(

@@ -173,7 +173,9 @@ export const FilterToolbar = Html.component({
                 "title",
                 dirty
                   ? "Apply your changes before saving a view"
-                  : "Save the applied filters",
+                  : route._tag === "Trips"
+                    ? "Save the date range and pickup ZIP. Copy the page link to keep table filters and sorting."
+                    : "Save the applied filters",
               ),
               props: {
                 popupId: "saved-view-dialog",
@@ -184,7 +186,7 @@ export const FilterToolbar = Html.component({
             }),
           ],
           onApply: Edit.ApplyFilters(),
-          ...(dirty || Object.keys(route.search).some((k) => k !== "sort")
+          ...(dirty || Object.keys(scopeSearch(route)).length
             ? { onReset: Edit.ResetFilters() }
             : {}),
           hasChanges: dirty,

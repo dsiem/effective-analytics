@@ -1,6 +1,29 @@
 import type { H } from "../primitives.js";
 
 const shapes = {
+  "panel-right": <Message>(h: H<Message>) => [
+    h.rect
+      .attr("x", "3")
+      .attr("y", "4")
+      .attr("width", "18")
+      .attr("height", "16")
+      .attr("rx", "2"),
+    h.path.attr("d", "M14 4v16"),
+  ],
+  hash: <Message>(h: H<Message>) => [
+    h.path.attr("d", "M4 9h16M4 15h16M10 3 6 21M18 3l-4 18"),
+  ],
+  text: <Message>(h: H<Message>) => [
+    h.path.attr("d", "M4 7V4h16v3M12 4v16M8 20h8"),
+  ],
+
+  pause: <Message>(h: H<Message>) => [
+    h.path.attr("d", "M8 5v14M16 5v14").attr("stroke-width", "3"),
+  ],
+  play: <Message>(h: H<Message>) => [h.path.attr("d", "M6 4l13 8-13 8z")],
+  filter: <Message>(h: H<Message>) => [
+    h.path.attr("d", "M3 6h18M6 12h12M10 18h4"),
+  ],
   "rotate-cw": <Message>(h: H<Message>) => [
     h.path.attr("d", "M20 7v5h-5"),
     h.path.attr("d", "M20 12a8 8 0 1 0-2.34 5.66"),

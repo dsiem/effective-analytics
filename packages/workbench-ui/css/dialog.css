@@ -8,32 +8,47 @@
       box-shadow: 0 20px 60px rgb(16 24 40 / 0.15);
     }
     .wb-dialog-header {
-      padding: 1.5rem 3.5rem 1.25rem 1.5rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0.25rem 0.75rem;
+      flex: none;
+      padding: 0.875rem 1rem 0.875rem 1.25rem;
       border-bottom: 1px solid var(--wb-border);
     }
     .wb-dialog-header h2 {
       font-size: 1.125rem;
+      line-height: 1.4;
+    }
+    .wb-dialog-header .wb-btn-icon {
+      width: 2rem;
+      min-height: 2rem;
+    }
+    .wb-dialog-header p {
+      grid-column: 1 / -1;
+      color: var(--wb-muted);
+      font-size: 0.875rem;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .wb-dialog-body,
+    .wb-sheet-body {
+      padding: 1.25rem;
     }
     .wb-dialog-footer {
       display: flex;
+      flex-wrap: wrap;
       justify-content: end;
       gap: 0.5rem;
-      padding: 1.25rem 1.5rem;
+      padding: 1rem 1.25rem;
       border-top: 1px solid var(--wb-border);
     }
-    .wb-dialog-close {
-      position: absolute;
-      right: 0.875rem;
-      top: 1.125rem;
-      width: 2rem;
-      padding: 0;
+    .wb-dialog-header + .wb-dialog-footer {
+      border-top: 0;
     }
     .wb-sheet {
       border-radius: 0;
       border-width: 0 0 0 1px;
-    }
-    .wb-sheet-body {
-      padding: 1.5rem;
     }
     .wb-modal-backdrop {
       background: rgb(16 24 40 / 0.3);

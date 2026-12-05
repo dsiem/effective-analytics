@@ -184,6 +184,39 @@ keyboard to read long labels. For fractional values, supply `formatValue`
 for tooltips and `formatTick` for the axis. By default, tooltips round to integers
 and axis labels use compact notation. Use `kind: "area"` for a time series.
 
+## Interactive result tables
+
+Use `localTable` from `@dsiem/workbench-ui` for a bounded array of string or
+null cells. Give each result a stable key. Change it when replacing the data
+to start with a fresh set of rules.
+
+```ts
+localTable(h, {
+  key: resultId,
+  caption: "Fares",
+  columns: ["Pickup ZIP", "Fare"],
+  rows: [
+    ["00123", "12.50"],
+    ["10001", null],
+  ],
+});
+```
+
+The table includes pausable filters, multi-column sorting, an optional Explore
+panel, column layout controls, range copying and per-column selection statistics.
+
+For typed rows, streaming or server queries, use `interactiveTable`. Supply
+field metadata, raw and displayed values, a committed `TableQuery`, a nullable
+`TableDraft` and `defaultTableTools` as the initial tool state. Use
+`resetTableResult` when the result order changes to clear stale selections
+while retaining the column layout. The `facetValues` callback receives the
+other enabled rules so users can see alternatives for the current field.
+For standalone controls, compose `tableControls` and `recordGrid` directly.
+
+Keep edits separate until Apply. Validate the
+query against your own allowed fields and operations before executing it.
+Use the same rule set for the visible preview and any explicit server request.
+
 ## Style the report
 
 | What you want                                           | What to import                                  |

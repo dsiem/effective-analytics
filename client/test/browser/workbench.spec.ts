@@ -1,4 +1,5 @@
 import { expectUncovered } from "./layout";
+import { choose } from "./table-select";
 import { settledFormDialog } from "./form-dialog";
 import { openPickupDateFields } from "./pickup-dates";
 import { expect, type Page, test } from "@playwright/test";
@@ -440,7 +441,7 @@ test("Records keeps keyboard focus when the focused trip scrolls away @webkit", 
     name: /^Details and comments/,
   });
   await expect(comments).toBeVisible();
-  await page.getByRole("combobox", { name: "Sort by" }).focus();
+  await page.getByRole("button", { name: "Select table cells" }).focus();
   await page.keyboard.press("Tab");
   await expect(comments).toBeFocused();
   await page.keyboard.press("PageDown");
@@ -509,7 +510,7 @@ for (const { name, width, height, count, fontSize } of [
       .getByRole("button")
       .first();
     await expect(firstAction).toBeAttached();
-    await page.getByRole("button", { name: /^Sort trips/ }).focus();
+    await page.getByRole("button", { name: "Select table cells" }).focus();
     await page.keyboard.press("Tab");
     await expect(firstAction).toBeFocused();
     await expect(firstAction).toBeInViewport();
@@ -701,48 +702,55 @@ test("changing the trip sort starts a fresh query and keeps the filters", async 
     return route.fulfill(tripPreviewResponse([trip], true));
   });
   await page.goto("/trips?zip=10001");
-  const sort = page.getByRole("combobox", { name: "Sort by" });
-  const options = page.getByRole("listbox", { name: "Sort by" });
-  await expect(sort).toHaveText("Latest pickup");
+  const sort = page.getByRole("button", { name: "Sort order" });
+  const preset = page.getByLabel("Default order");
   await expect(
     page.getByText("1 shown · more match", { exact: true }),
   ).toBeVisible();
-  await sort.press("ArrowDown");
-  await expect(options.getByRole("option")).toHaveText([
+  await sort.click();
+  await expect(preset).toHaveText("Latest pickup");
+  await preset.click();
+  await expect(page.getByRole("option")).toHaveText([
     "Latest pickup",
     "Highest fare",
     "Longest distance",
   ]);
-  await expectUncovered(options);
-  const triggerBounds = await sort.boundingBox();
-  const optionsBounds = await options.boundingBox();
-  if (!triggerBounds || !optionsBounds)
-    throw new Error("Sort control is hidden");
-  expect(optionsBounds.y).toBeGreaterThan(
-    triggerBounds.y + triggerBounds.height / 2,
-  );
+  await expectUncovered(page.getByRole("listbox"));
   await page.keyboard.press("Escape");
-  await expect(options).toBeHidden();
+  await choose(preset, "Highest fare");
+  await preset.press("Escape");
   await expect(sort).toBeFocused();
-  for (const { value, label } of [
-    { value: "fare", label: "Highest fare" },
-    { value: "distance", label: "Longest distance" },
-    { value: "newest", label: "Latest pickup" },
-  ]) {
+  expect(searches).toHaveLength(1);
+  const names: Record<string, string> = {
+    newest: "Latest pickup",
+    fare: "Highest fare",
+    distance: "Longest distance",
+  };
+  let previous = "newest";
+  for (const value of ["fare", "distance", "newest"]) {
     await sort.click();
-    await options.getByRole("option", { name: label }).click();
-    await expect(sort).toHaveText(label);
-    await expect(
-      page.getByText("1 shown · more match", { exact: true }),
-    ).toBeVisible();
+    await expect(preset).toHaveText(names[previous]!);
+    await choose(preset, names[value]!);
+    expect(searches.at(-1)?.get("sort")).toBe(previous);
+    await page.getByRole("button", { name: "Apply sort" }).click();
     await expect(sort).toBeFocused();
     await expect.poll(() => searches.at(-1)?.get("sort")).toBe(value);
     expect(searches.at(-1)?.has("cursor")).toBe(false);
     expect(searches.at(-1)?.get("zip")).toBe("10001");
+    previous = value;
   }
-  await sort.press("h");
-  await expect(sort).toHaveText("Highest fare");
-  await expect.poll(() => searches.at(-1)?.get("sort")).toBe("fare");
+  await sort.click();
+  await choose(preset, "Longest distance");
+  await page.getByRole("button", { name: "Add sort" }).click();
+  await choose(page.getByLabel("Sort column 1"), "Fare");
+  await choose(page.getByLabel("Direction 1"), "Lowest first");
+  await page.getByRole("button", { name: "Apply sort" }).click();
+  await expect.poll(() => searches.at(-1)?.get("sort")).toBe("distance");
+  const preview = new URL(page.url()).searchParams.get("preview");
+  expect(JSON.parse(preview!).sorts).toEqual([
+    { field: "fare", direction: "asc" },
+  ]);
+  expect(searches.at(-1)?.has("refine")).toBe(false);
 });
 
 test("trip inspector shows recorded endpoints, payment and the full charge", async ({

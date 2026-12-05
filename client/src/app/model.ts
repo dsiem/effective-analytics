@@ -8,7 +8,7 @@ import { AppRoute } from "./route";
 export const Model = Schema.Struct({
   savedViews: SavedViews.Model,
   route: AppRoute,
-  navigationSequence: Schema.Int,
+  filterVisit: Schema.Int,
   runAccessVisit: Schema.Int,
   layout: Layout.Model,
   theme: Theme.Model,

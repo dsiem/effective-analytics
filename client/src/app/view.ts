@@ -29,6 +29,7 @@ import {
   scopedRoute,
   scopeSearch,
   showsExplore,
+  tripSettings,
 } from "./route";
 import type { H } from "./view-types";
 
@@ -93,13 +94,46 @@ export function view(
         return GpsPage(h, {
           props: { filters: filters ?? {}, query },
         });
-      case "Trips":
+      case "Trips": {
+        const table = tripSettings(route);
+        if (Option.isNone(table))
+          return card(
+            h,
+            [
+              h.h2
+                .class("text-lg font-semibold")
+                .children("Invalid table settings"),
+              h.p
+                .class("wb-muted text-sm mt-3 mb-5")
+                .children(
+                  "The filters or sort order in this link could not be read. Clear them to keep exploring the same date range and pickup ZIP.",
+                ),
+              h.a
+                .class("wb-btn")
+                .attr(
+                  "href",
+                  AppRoute.print(
+                    AppRoute.Trips({
+                      search: { ...search, sort: route.search.sort },
+                    }),
+                  ),
+                )
+                .children("Clear table settings"),
+            ],
+            "p-8",
+          ).attr("role", "alert");
+        const { preview = "", ...warehouse } = table.value;
         return TripsPage(h, {
           props: {
-            query: { filters: filters ?? {}, sort: route.search.sort },
-            mobile: layout.mobile,
+            query: {
+              filters: filters ?? {},
+              sort: route.search.sort,
+              ...warehouse,
+            },
+            preview,
           },
         });
+      }
       case "AnalysisRuns": {
         const screen = analysisScreen(route);
         const runId = typeof screen === "number" ? screen : null;
@@ -130,6 +164,7 @@ export function view(
   type PageServices =
     | ApiClient
     | Router.Push
+    | Router.PatchSearch
     | SubmitAnalysisRun
     | Component.Shared.Of<typeof Conversation>
     | Component.Headless.Requirements<typeof TripCommentEditor>;
@@ -149,7 +184,11 @@ export function view(
         links: navigation.map((item) => ({
           ...item,
           id: item.path,
-          href: AppRoute.print(scopedRoute(item.page, search)),
+          href: AppRoute.print(
+            route._tag === "Trips" && item.page === "Trips"
+              ? route
+              : scopedRoute(item.page, search),
+          ),
           current: route._tag === item.page,
         })),
         layout,
@@ -163,7 +202,7 @@ export function view(
               FilterToolbar(h, {
                 props: {
                   route,
-                  visit: model.navigationSequence,
+                  visit: model.filterVisit,
                   metadata,
                   saved: model.savedViews,
                 },

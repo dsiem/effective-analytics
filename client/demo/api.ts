@@ -5,7 +5,14 @@ import {
 } from "@dsiem/taxi-contracts/api";
 import { Filters } from "@dsiem/taxi-contracts/filters";
 import { TripCommentCountSearch } from "@dsiem/taxi-contracts/trip-comments";
-import { TripSummary, type TripSort } from "@dsiem/taxi-contracts/trips";
+import {
+  decodeRefinement,
+  defaultTripLimit,
+  TripSearch,
+  TripSummary,
+  refineTrips,
+  type TripSort,
+} from "@dsiem/taxi-contracts/trips";
 import { Effect, Layer, Option, Schema, Struct } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
@@ -23,6 +30,8 @@ import {
 const decodeFilters = Schema.decodeUnknownOption(Filters);
 const decodeCommentCounts = Schema.decodeUnknownOption(TripCommentCountSearch);
 const emptyPage = { rows: [], nextCursor: null };
+const decodeTrips = Schema.decodeUnknownOption(TripSearch);
+
 const sorts = {
   newest: (a, b) => b.pickup_at.localeCompare(a.pickup_at),
   fare: (a, b) => b.fare - a.fare,
@@ -70,18 +79,34 @@ const fixtureFetch: typeof fetch = async (input, init) => {
           tripMap(rows, query.endpoint === "dropoff" ? "dropoff" : "pickup"),
         );
       }
-      const sort =
-        query.sort === "fare" || query.sort === "distance"
-          ? query.sort
-          : "newest";
-      const limit = Number(query.limit ?? rows.length);
+      const search = decodeTrips(query);
+      if (Option.isNone(search))
+        return Response.json(invalidRequestBody(), { status: 400 });
+      const {
+        sort = "newest",
+        limit = defaultTripLimit,
+        refine,
+      } = search.value;
+      const ordered = rows.toSorted(
+        (a, b) =>
+          sorts[sort](a, b) ||
+          sorts.newest(a, b) ||
+          b.dropoff_at.localeCompare(a.dropoff_at) ||
+          a.pickup_zip.localeCompare(b.pickup_zip) ||
+          a.dropoff_zip.localeCompare(b.dropoff_zip) ||
+          a.fare - b.fare ||
+          a.distance - b.distance ||
+          a.trip_id.localeCompare(b.trip_id),
+      );
+      const matching = refine
+        ? refineTrips(ordered, decodeRefinement(refine))
+        : ordered;
       return Response.json({
         ...emptyPage,
-        rows: rows
-          .toSorted(sorts[sort])
+        rows: matching
           .slice(0, limit)
           .map((trip) => Struct.pick(trip, Struct.keys(TripSummary.fields))),
-        hasMoreMatches: rows.length > limit,
+        hasMoreMatches: matching.length > limit,
       });
     }
     case "/api/trip-details": {

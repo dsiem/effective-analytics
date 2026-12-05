@@ -13,6 +13,132 @@ const done = HtmlLocator.role("button", { name: "Done" });
 const start = HtmlLocator.label("Pickup start date");
 const end = HtmlLocator.label("Pickup end date");
 const zip = HtmlLocator.label("Pickup ZIP code");
+
+test("trip table rules reach the warehouse and survive Explore filter changes", () => {
+  const refine = JSON.stringify({
+    match: "all",
+    filters: [{ field: "fare", op: "gte", values: ["10"] }],
+    sorts: [{ field: "duration", direction: "asc" }],
+  });
+  const requests: URLSearchParams[] = [];
+  return runPlay(
+    "/trips?" + new URLSearchParams({ sort: "distance", refine }),
+    Effect.gen(function* () {
+      const page = yield* playWorkbench();
+      const table = HtmlLocator.role("table", { name: "Matching trips" });
+      yield* page.expect(table).toExist();
+      yield* page.type(zip, "10001");
+      yield* page.click(apply);
+      yield* page.expect(table).toExist();
+      assert.deepEqual(
+        requests.map((query) => Object.fromEntries(query)),
+        [
+          { sort: "distance", refine },
+          { sort: "distance", refine, zip: "10001" },
+        ],
+      );
+      const location = (yield* Router.Router).location();
+      assert.equal(
+        new URL(location.url, "http://fixture.test").searchParams.get("refine"),
+        refine,
+      );
+    }),
+    (url) => {
+      if (url.pathname === "/api/trips") requests.push(url.searchParams);
+      return undefined;
+    },
+  );
+});
+
+test("local preview rules and browser history reuse the loaded trips", () => {
+  const preview = JSON.stringify({
+    match: "all",
+    filters: [{ field: "fare", op: "gt", values: ["100"] }],
+    sorts: [],
+  });
+  const requests: URLSearchParams[] = [];
+  return runPlay(
+    "/trips",
+    Effect.gen(function* () {
+      const page = yield* playWorkbench();
+      const router = yield* Router.Router;
+      const trip = HtmlLocator.role("button", {
+        name: /^Details and comments for trip/,
+      });
+      yield* page.expect(trip).toExist();
+      yield* page.type(zip, "10001");
+      yield* router.navigate("/trips?" + new URLSearchParams({ preview }));
+      yield* page.expect(trip).toBeAbsent();
+      yield* page.expect(zip).toHaveValue("10001");
+      yield* router.back;
+      yield* page.expect(trip).toExist();
+      assert.deepEqual(
+        requests.map((query) => Object.fromEntries(query)),
+        [{ sort: "newest" }],
+      );
+    }),
+    (url) => {
+      if (url.pathname === "/api/trips") requests.push(url.searchParams);
+      return undefined;
+    },
+  );
+});
+
+test("header sorting stays local until the same rules are run on all matching trips", () => {
+  const requests: URLSearchParams[] = [];
+  return runPlay(
+    "/trips?zip=10001",
+    Effect.gen(function* () {
+      const page = yield* playWorkbench();
+      const router = yield* Router.Router;
+      const search = () =>
+        new URL(router.location().url, "http://fixture.test").searchParams;
+      yield* page.click(HtmlLocator.role("button", { name: "Sort by Fare" }));
+      const preview = search().get("preview");
+      assert.ok(preview);
+      assert.deepEqual(JSON.parse(preview).sorts, [
+        { field: "fare", direction: "desc" },
+      ]);
+      assert.equal(requests.length, 1);
+      yield* page.click(HtmlLocator.role("button", { name: "Sort all trips" }));
+      assert.equal(search().get("preview"), null);
+      assert.equal(search().get("refine"), preview);
+      assert.equal(requests.at(-1)?.get("refine"), preview);
+      assert.equal(requests.at(-1)?.get("zip"), "10001");
+      yield* page.click(
+        HtmlLocator.role("button", { name: "Use loaded trips" }),
+      );
+      assert.equal(search().get("preview"), preview);
+      assert.equal(search().get("refine"), null);
+      assert.equal(requests.at(-1)?.get("refine"), null);
+    }),
+    (url) => {
+      if (url.pathname === "/api/trips") requests.push(url.searchParams);
+      return undefined;
+    },
+  );
+});
+
+for (const query of ["refine=broken", "refine=a&refine=b", "preview=broken"]) {
+  test(`invalid trip table links offer recovery without requesting unfiltered records (${query})`, () => {
+    let requests = 0;
+    return runPlay(
+      "/trips?zip=10001&" + query,
+      Effect.gen(function* () {
+        const page = yield* playWorkbench();
+        yield* page
+          .expect(HtmlLocator.role("link", { name: "Clear table settings" }))
+          .toExist();
+        assert.equal(requests, 0);
+      }),
+      (url) => {
+        if (url.pathname === "/api/trips") requests++;
+        return undefined;
+      },
+    );
+  });
+}
+
 test("clearing both dates preserves the applied ZIP", () => {
   const url = "/trips?from=2016-01-10&to=2016-01-20&zip=10001";
   return runPlay(

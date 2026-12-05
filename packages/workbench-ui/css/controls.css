@@ -66,6 +66,14 @@
     .wb-date-control .wb-input {
       font-variant-numeric: tabular-nums;
     }
+    .wb-tq-editor .wb-tq-line .wb-date-control .wb-input {
+      width: 100%;
+      max-width: 100%;
+      padding-inline-end: 2.75rem;
+    }
+    .wb-tq-editor .wb-tq-line .wb-field:has(.wb-date-control) {
+      flex: 1 1 10rem;
+    }
     .wb-date-trigger {
       display: grid;
       place-items: center;
@@ -86,7 +94,7 @@
       padding: 0.75rem;
       color: var(--wb-foreground);
       background: var(--wb-surface);
-      box-shadow: 0 12px 40px rgb(16 24 40 / 0.16);
+      box-shadow: var(--wb-popover-shadow);
     }
     .wb-calendar {
       user-select: none;

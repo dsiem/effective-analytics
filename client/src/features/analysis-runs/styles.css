@@ -192,7 +192,6 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
     gap: 1rem;
-    padding: 1.5rem;
   }
 
   @container (width < 40rem) {

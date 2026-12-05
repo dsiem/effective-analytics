@@ -6,7 +6,7 @@ import {
 } from "@dsiem/workbench-ui/workspace-frame";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
-import { Layer, Option, Schema } from "effect";
+import { Equal, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { tripComments } from "../features/trips/records";
 import { SubmitAnalysisRun } from "../features/analysis-runs/commands";
@@ -22,6 +22,7 @@ import {
   appliedFilters,
   AppRoute,
   nextRunAccessVisit,
+  scopeSearch,
   showsExplore,
 } from "./route";
 import { pageTitle, view } from "./view";
@@ -52,7 +53,7 @@ export const Workbench = Html.component({
       return $.set({
         savedViews: SavedViews.init(),
         route: $.props.route,
-        navigationSequence: 0,
+        filterVisit: 0,
         runAccessVisit: 0,
         layout: Layout.restore(Layout.init(), $.props),
         theme: theme.model,
@@ -62,9 +63,15 @@ export const Workbench = Html.component({
       const model = $.model;
       switch (message._tag) {
         case "ChangedRoute": {
+          const sameTripScope =
+            model.route._tag === "Trips" &&
+            message.route._tag === "Trips" &&
+            Equal.equals(scopeSearch(model.route), scopeSearch(message.route));
           const step = $.evolve({
             route: message.route,
-            navigationSequence: message.navigationSequence,
+            filterVisit: sameTripScope
+              ? model.filterVisit
+              : message.navigationSequence,
             runAccessVisit: nextRunAccessVisit(
               model.runAccessVisit,
               model.route,

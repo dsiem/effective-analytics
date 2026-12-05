@@ -43,6 +43,7 @@ You can then [develop locally](DEPLOYMENT.md#develop-locally) against the same r
 
 - Databricks SQL computes the charts and map over the filtered snapshot.
   **Trip explorer** previews up to 10,000 matching trips.
+  [Table filters and sorting](docs/table/README.md) work locally by default. You can rerun them across all matching trips.
 - Genie answers questions about your selection and shows the SQL behind query results.
 - Lakebase stores saved views, findings, and trip comments that viewers share.
 - Databricks Jobs runs analyses you can reopen by URL. In **Analysis runs**,

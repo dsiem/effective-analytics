@@ -2,6 +2,13 @@ import { Schema } from "effect";
 import { boundedText } from "./schema.js";
 import { CursorPage } from "./cursor-page.js";
 import { filteredSearch } from "./filters.js";
+import { TripRefinementText } from "./trip-refinement.js";
+export {
+  TripRefinementText,
+  decodeRefinement,
+  refineTrips,
+  type TripRefinement,
+} from "./trip-refinement.js";
 
 export const TripSort = Schema.Literals(["newest", "fare", "distance"]);
 export const defaultTripLimit = 10_000;
@@ -56,6 +63,7 @@ export type Trip = typeof Trip.Type;
 
 export const TripSearch = filteredSearch({
   sort: Schema.optionalKey(TripSort),
+  refine: Schema.optionalKey(TripRefinementText),
   limit: Schema.optionalKey(
     Schema.NumberFromString.check(
       Schema.isInt(),

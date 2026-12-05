@@ -6,10 +6,12 @@ export const isoDay = DateTime.formatIsoDateUtc;
 export const calendarDay = (value: string) =>
   Option.filter(DateTime.make(value), (day) => isoDay(day) === value);
 
-const IsoDay = Schema.String.check(
+export const IsoDay = Schema.String.check(
   Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/),
   Schema.makeFilter((value) => Option.isSome(calendarDay(value))),
 );
+
+export const isCalendarDay = Schema.is(IsoDay);
 
 export const CalendarRange = UiSchema.TaggedEnum({
   Unavailable: {},

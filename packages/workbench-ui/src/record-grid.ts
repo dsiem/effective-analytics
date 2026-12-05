@@ -67,11 +67,8 @@ const VirtualTable = Html.component({
       props: {
         ...p.props,
         trackScroll: true,
-        sticky:
-          model.focused === null
-            ? p.props.sticky
-            : [...(p.props.sticky ?? []), model.focused],
-        scrollTo: model.scrollTo ?? undefined,
+        sticky: model.focused === null ? undefined : [model.focused],
+        scrollTo: p.props.scrollTo ?? model.scrollTo ?? undefined,
       },
       onEmit: (event) => event,
       parts: (list) => ({
@@ -113,11 +110,31 @@ type Panel<M> = Html.Element<
   "div"
 >;
 
+type TableCell<M, Tag extends "td" | "th"> = Html.Element<
+  M,
+  never,
+  Html.EventsOf<Tag>,
+  HTMLTableCellElement,
+  Tag
+>;
+
 export function recordGrid<Message, Row>(
   h: H<Message>,
   rows: readonly Row[],
   options: {
     readonly caption: string;
+    readonly ariaSort?: readonly ("ascending" | "descending" | undefined)[];
+    readonly header?: (
+      th: TableCell<Message, "th">,
+      column: number,
+      label: Child<Message>,
+    ) => Child<Message>;
+    readonly cell?: (
+      td: TableCell<Message, "td">,
+      row: number,
+      column: number,
+    ) => TableCell<Message, "td">;
+    readonly selectionEndRow?: number | undefined;
     readonly headers: readonly Child<Message>[];
     readonly key: (row: Row) => string;
     readonly cells: (row: Row) => readonly Child<Message>[];
@@ -135,7 +152,14 @@ export function recordGrid<Message, Row>(
     h.caption.class("wb-visually-hidden").children(caption),
     h.thead.children(
       h.tr.children(
-        headers.map((label) => h.th.attr("scope", "col").children(label)),
+        headers.map((label, index) => {
+          const th = h.th
+            .attr("scope", "col")
+            .attr("aria-sort", options.ariaSort?.[index]);
+          return options.header
+            ? options.header(th, index, label)
+            : th.children(label);
+        }),
       ),
     ),
   ];
@@ -146,12 +170,25 @@ export function recordGrid<Message, Row>(
     ? region.class("wb-table-scroll-page").onMount(TrackTableOverflow())
     : region;
   const setSize = options.loading ? -1 : rows.length + 1;
-  const columns = (row: Row) => cells(row).map((cell) => h.td.children(cell));
+  const columns = (row: Row, index: number) =>
+    cells(row).map((cell, col) =>
+      (options.cell?.(h.td, index, col) ?? h.td).children(cell),
+    );
   if (virtual)
     return VirtualTable(h, {
       key: virtual.dataset,
       props: {
         count: rows.length,
+        ...(options.selectionEndRow === undefined
+          ? {}
+          : {
+              scrollTo: {
+                target: Virtualizer.ScrollTarget.Index({
+                  index: options.selectionEndRow,
+                }),
+                align: "nearest",
+              },
+            }),
         itemSize: virtual.itemSize,
         measure: virtual.measure,
         firstPosition: 2,
@@ -175,7 +212,7 @@ export function recordGrid<Message, Row>(
                     element: list.focusRow(h.tr.key(options.key(row)), index),
                     index,
                   })
-                  .children(columns(row));
+                  .children(columns(row, index));
               }),
             ),
           ),
@@ -190,7 +227,7 @@ export function recordGrid<Message, Row>(
           h.tr
             .key(options.key(row))
             .attr("aria-rowindex", String(index + 2))
-            .children(columns(row)),
+            .children(columns(row, index)),
         ),
       ),
     ),

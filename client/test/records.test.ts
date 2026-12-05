@@ -282,3 +282,39 @@ test("comment-count denial needs an explicit retry and uses the current window",
     "A new Records search should request counts without manual retry",
   );
 });
+
+test("comment requests follow the filtered and sorted viewport", () => {
+  const start = reloadTrips(Trips.init(), { filters: {}, sort: "newest" });
+  const generation = start.list.loadGeneration;
+  const loaded = updateTrips(
+    start,
+    TripMessage.RecordBatch({
+      generation,
+      rows: [
+        tripSummaryFor(trip),
+        { ...tripSummaryFor(trip), trip_id: "near", fare: 30, distance: 1 },
+        { ...tripSummaryFor(trip), trip_id: "far", fare: 30, distance: 8 },
+      ],
+    }),
+  ).model;
+  const filtered = updateTrips(
+    loaded,
+    TripMessage.PreviewChanged({
+      preview: JSON.stringify({
+        match: "all",
+        filters: [{ field: "fare", op: "gte", values: ["20"] }],
+        sorts: [{ field: "distance", direction: "desc" }],
+      }),
+    }),
+  ).model;
+  const visible = updateTrips(
+    filtered,
+    TripMessage.TripsScrolled({ generation, visible: { first: 0, last: 0 } }),
+  );
+  assert.deepEqual(
+    commandArgs(
+      visible.commands?.find(({ name }) => name === "LoadCommentCounts"),
+    ).tripIds,
+    ["far"],
+  );
+});

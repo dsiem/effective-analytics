@@ -214,7 +214,8 @@ test("inspecting another record interrupts the previous read and preserves per-r
       assert.equal(aborted, true);
       yield* play.expect(Locator.tag("output")).toHaveText("B10");
       yield* play.click("Close details");
-      yield* play.change(HtmlLocator.label("Sort records"), "oldest");
+      yield* play.click(HtmlLocator.label("Sort records"));
+      yield* play.click(Locator.text("oldest"));
       yield* play.click("Inspect A17");
       yield* play.expect(comment).toHaveValue("Adjust valve");
       yield* Deferred.succeed(gate, a);
@@ -255,7 +256,8 @@ test("retrying a comment after reopening a refreshed record uses the original id
       yield* play.expect(HtmlLocator.role("alert")).toHaveText("Response lost");
       yield* play.click("Close details");
       revision = 2;
-      yield* play.change(HtmlLocator.label("Sort records"), "oldest");
+      yield* play.click(HtmlLocator.label("Sort records"));
+      yield* play.click(Locator.text("oldest"));
       yield* play.click("Inspect A17");
       yield* play.click("Post comment");
       assert.equal(attempts.length, 2);

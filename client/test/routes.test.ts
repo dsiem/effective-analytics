@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Option } from "effect";
 import { pagePaths } from "@dsiem/taxi-contracts/page-paths";
-import { appliedFilters, AppRoute, restoreScope } from "../src/app/route";
+import {
+  appliedFilters,
+  AppRoute,
+  restoreScope,
+  tripSettings,
+} from "../src/app/route";
 
 const parse = (url: string) => Option.getOrThrow(AppRoute.parse(url));
 test("route constructors match the server paths and the catch-all handles unknown pages", () => {
@@ -49,4 +54,18 @@ test("malformed Explore filters leave the warehouse query disabled", () => {
     "zip=10001&zip=10002",
   ])
     assert.deepEqual(appliedFilters(parse("/trips?" + query)), Option.none());
+});
+
+test("trip links prefer warehouse rules to a conflicting local preview", () => {
+  const refine = JSON.stringify({
+    match: "all",
+    filters: [],
+    sorts: [{ field: "duration", direction: "asc" }],
+  });
+  const route = parse(
+    "/trips?" + new URLSearchParams({ preview: "broken", refine }),
+  );
+  assert.ok(route._tag === "Trips");
+  assert.deepEqual(tripSettings(route), Option.some({ refine }));
+  assert.equal(AppRoute.print(restoreScope(route, {}, false)), "/trips");
 });

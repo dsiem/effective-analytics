@@ -1,4 +1,5 @@
 import { expectUncovered, fitsViewport } from "./layout";
+import { choose } from "./table-select";
 import { tripPreviewResponse } from "../trip-fixture";
 import { expect, test } from "@playwright/test";
 
@@ -13,7 +14,7 @@ const trip = {
   duration: 15,
 };
 
-test("compact Records shows trip details and a sort menu within a phone viewport @webkit", async ({
+test("compact Records shows trip details and the sort editor within a phone viewport @webkit", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 844 });
@@ -44,27 +45,23 @@ test("compact Records shows trip details and a sort menu within a phone viewport
     "0",
   ]);
   await fitsViewport(page);
-  await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveCount(0);
-  const trigger = page.getByRole("button", { name: /^Sort trips/ });
-  await expect(trigger).toHaveAccessibleName(
-    "Sort trips, currently Latest pickup",
-  );
-  await trigger.focus();
-  await page.keyboard.press("Enter");
-  const menu = page.getByRole("menu");
-  await expect(
-    menu.getByRole("menuitemradio", { name: "Latest pickup", checked: true }),
-  ).toBeVisible();
-  await expectUncovered(menu);
-  await page.keyboard.press("Escape");
-  await expect(menu).toBeHidden();
+  const trigger = page.getByRole("button", { name: "Sort order" });
+  await trigger.press("Enter");
+  const editor = page.getByRole("form", { name: "Edit sort order" });
+  const preset = editor.getByLabel("Default order");
+  await expect(preset).toHaveText("Latest pickup");
+  await expectUncovered(editor);
+  const bounds = await editor.boundingBox();
+  if (!bounds) throw new Error("Sort editor has no visible bounds");
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(320);
+  await preset.press("Escape");
+  await expect(editor).toBeHidden();
   await expect(trigger).toBeFocused();
   await trigger.click();
-  await menu.getByRole("menuitemradio", { name: "Highest fare" }).click();
-  await expect(menu).toBeHidden();
-  await expect(trigger).toHaveAccessibleName(
-    "Sort trips, currently Highest fare",
-  );
+  await choose(preset, "Highest fare");
+  await editor.getByRole("button", { name: "Apply sort" }).click();
+  await expect(editor).toBeHidden();
   await expect(trigger).toBeFocused();
   finish();
   const inspect = table.getByRole("button", { name: /^Details and comments/ });
@@ -246,20 +243,16 @@ test("reselecting the current mobile sort preserves the list and history", async
   await expect.poll(scrollTop).toBeGreaterThan(0);
   const before = await scrollTop();
   const historyLength = await page.evaluate(() => history.length);
-  const trigger = page.getByRole("button", { name: /^Sort trips/ });
+  const trigger = page.getByRole("button", { name: "Sort order" });
   await expect(trigger).toBeInViewport({ ratio: 0.95 });
   await trigger.click();
-  const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitemradio")).toHaveText([
-    "Latest pickup",
-    "Highest fare",
-    "Longest distance",
-  ]);
-  await menu
-    .getByRole("menuitemradio", { name: "Highest fare", checked: true })
-    .click();
+  const preset = page.getByLabel("Default order");
+  await expect(preset).toHaveText("Highest fare");
+  await choose(preset, "Longest distance");
+  await choose(preset, "Highest fare");
+  await page.getByRole("button", { name: "Apply sort" }).click();
   await expect(trigger).toBeFocused();
-  await expect(menu).toBeHidden();
+  await expect(preset).toBeHidden();
   await expect(page.getByText("30 trips", { exact: true })).toBeVisible();
   expect(Math.abs((await scrollTop()) - before)).toBeLessThan(before / 2);
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
