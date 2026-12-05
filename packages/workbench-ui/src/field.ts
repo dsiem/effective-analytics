@@ -1,5 +1,5 @@
 import { Input, type InputElement } from "effect/ui/kit";
-import type { H } from "./primitives.js";
+import type { Child, H } from "./primitives.js";
 
 export function field<Message>(
   h: H<Message>,
@@ -12,7 +12,7 @@ export function field<Message>(
     readonly placeholder?: string;
     readonly disabled?: boolean;
     readonly className?: string;
-    readonly control?: (input: InputElement<Message>) => InputElement<Message>;
+    readonly control?: (input: InputElement<Message>) => Child<Message>;
   },
 ) {
   const input = Input(h, {

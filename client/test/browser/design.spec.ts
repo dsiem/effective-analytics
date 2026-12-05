@@ -452,7 +452,9 @@ test.describe("compact record layouts", () => {
       const table = page.getByRole("table", { name: "Matching trips" });
       await expect(table.getByRole("row")).toHaveCount(9);
 
-      for (const input of await page.locator(".date-input").all()) {
+      for (const input of await page
+        .getByRole("textbox", { name: /^Pickup (start|end) date$/ })
+        .all()) {
         const { available, required } = await input.evaluate(
           (node: HTMLInputElement) => {
             const style = getComputedStyle(node);

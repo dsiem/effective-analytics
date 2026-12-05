@@ -1,75 +1,53 @@
 @layer theme, base, components, utilities;
 
-@theme {
-  --color-brand-50: #f2f2f2;
-  --color-brand-100: #dfdfdc;
-  --color-brand-500: var(--color-accent);
-  --color-brand-600: #272525;
-  --color-brand-700: #111;
-  --font-sans:
-    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-}
+@layer theme {
+  :where([data-workbench]) {
+    color-scheme: light;
+    --workbench-font:
+      "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --canvas: #f7f7f7;
+    --chart-color: light-dark(#5265df, #95a3ff);
+    --surface: light-dark(#fff, #232323);
+    --foreground: light-dark(#211f1e, #ededed);
+    --muted: light-dark(#686762, #b6b6b6);
+    --border: light-dark(#dfdfdc, #404040);
+    --subtle: light-dark(#ebeae7, #313131);
+    --shadow: 0 1px 3px rgb(34 30 24 / 0.07);
+    --workspace-shadow: 0 1px 5px rgb(34 30 24 / 0.07);
+    --radius: 0.625rem;
+    --color-accent: light-dark(#2459d3, #79a4ff);
+    --accent-soft: color-mix(in srgb, var(--color-accent) 10%, var(--surface));
+    --focus-ring: 0 0 0 3px
+      color-mix(in srgb, var(--color-accent) 20%, transparent);
+    --success: light-dark(#187343, #7cdda5);
+    --success-surface: light-dark(#e6f5ec, #173728);
+    --color-brand-50: light-dark(#f2f2f2, #303030);
+    --color-brand-100: light-dark(#dfdfdc, #474747);
+    --color-brand-600: light-dark(#272525, #e3e3e3);
+    --color-brand-700: light-dark(#111, #fafafa);
+    --on-accent: light-dark(#fff, #191919);
+    --secondary: light-dark(#53534f, #ccc);
+    --placeholder: light-dark(#666, #a6a6a6);
+    --border-strong: light-dark(#777, #858585);
+    --input-border: light-dark(#c9c9c5, #62625f);
+    --border-hover: light-dark(#92918d, #9c9c9c);
+    --surface-soft: light-dark(#f7f7f5, #292929);
+    --surface-hover: light-dark(#f1f1ee, #303030);
+    --panel-border: light-dark(#e9e8e5, #303030);
+    --row-border: light-dark(#efefed, #303030);
+    --warning: light-dark(#8a5b1e, #e2b76f);
+    --danger: light-dark(#b42332, #ff9ca6);
+    --danger-border: light-dark(#efbfc4, #804149);
+    --danger-surface: light-dark(#fff0f1, #402327);
+    --danger-hover-border: light-dark(#df929b, #ae5863);
+    --danger-hover-surface: light-dark(#ffe2e5, #512b30);
+  }
 
-:root {
-  color-scheme: light;
-  --canvas: #f7f7f7;
-  --chart-color: light-dark(#5265df, #95a3ff);
-  --surface: #fff;
-  --foreground: #211f1e;
-  --muted: #686762;
-  --border: #dfdfdc;
-  --subtle: #ebeae7;
-  --shadow: 0 1px 3px rgb(34 30 24 / 0.07);
-  --radius: 0.625rem;
-  --color-accent: light-dark(#2459d3, #79a4ff);
-  --accent-soft: color-mix(in srgb, var(--color-accent) 10%, var(--surface));
-  --focus-ring: 0 0 0 3px
-    color-mix(in srgb, var(--color-accent) 20%, transparent);
-  --success: light-dark(#187343, #7cdda5);
-  --success-surface: light-dark(#e6f5ec, #173728);
-  --on-accent: #fff;
-  --secondary: #53534f;
-  --placeholder: #666;
-  --border-strong: #777;
-  --input-border: light-dark(#c9c9c5, #62625f);
-  --border-hover: #92918d;
-  --surface-soft: #f7f7f5;
-  --surface-hover: #f1f1ee;
-  --panel-border: light-dark(#e9e8e5, #303030);
-  --row-border: #efefed;
-  --warning: #8a5b1e;
-  --danger: #b42332;
-  --danger-border: #efbfc4;
-  --danger-surface: #fff0f1;
-  --danger-hover-border: #df929b;
-  --danger-hover-surface: #ffe2e5;
-}
-
-:root.dark {
-  color-scheme: dark;
-  --canvas: #191919;
-  --surface: #232323;
-  --foreground: #ededed;
-  --muted: #b6b6b6;
-  --border: #404040;
-  --subtle: #313131;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-  --color-brand-50: #303030;
-  --color-brand-100: #474747;
-  --color-brand-600: #e3e3e3;
-  --color-brand-700: #fafafa;
-  --on-accent: #191919;
-  --secondary: #ccc;
-  --placeholder: #a6a6a6;
-  --border-strong: #858585;
-  --border-hover: #9c9c9c;
-  --surface-soft: #292929;
-  --surface-hover: #303030;
-  --row-border: #303030;
-  --warning: #e2b76f;
-  --danger: #ff9ca6;
-  --danger-border: #804149;
-  --danger-surface: #402327;
-  --danger-hover-border: #ae5863;
-  --danger-hover-surface: #512b30;
+  :where(html[data-workbench=""].dark, [data-workbench="dark"]) {
+    color-scheme: dark;
+    --canvas: #191919;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+    --workspace-shadow:
+      0 0 6px rgb(255 255 255 / 0.018), 0 1px 4px rgb(0 0 0 / 0.16);
+  }
 }

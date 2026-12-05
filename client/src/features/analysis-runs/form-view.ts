@@ -1,4 +1,4 @@
-import { CalendarRange, dateField } from "../../ui/date-field";
+import { CalendarRange, dateField } from "@dsiem/workbench-ui/filters";
 import { dialog } from "../../ui/dialog";
 import { field } from "@dsiem/workbench-ui/filters";
 import { alert, button } from "../../ui/primitives";

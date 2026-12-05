@@ -67,7 +67,7 @@
     border-top: 1px solid var(--border);
   }
   .view-option:has(.view-option-open:focus-visible) {
-    border-color: var(--color-brand-500);
+    border-color: var(--color-accent);
     background: var(--color-brand-50);
   }
   .view-picker-count {

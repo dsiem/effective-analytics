@@ -2,6 +2,7 @@ import { makeRadioGroup } from "effect/ui/kit";
 import { GpsEndpoint } from "@dsiem/taxi-contracts/map-dataset";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
+import { segmentedControlClasses } from "@dsiem/workbench-ui";
 import { ask } from "../../domain/analysis";
 import { activityGradient } from "../../lib/map-colors";
 import { icon } from "../../ui/icons";
@@ -100,13 +101,23 @@ function mapCard(h: H, model: Model, inputs: ViewInputs) {
             },
             view: (group) =>
               group
-                .root(h.div.class("tabs").attr("aria-label", "GPS endpoint"))
+                .root(
+                  h.div
+                    .class(segmentedControlClasses.group)
+                    .attr("aria-label", "GPS endpoint"),
+                )
                 .children(
                   group
-                    .radio({ element: h.button.class("tab"), value: "pickup" })
+                    .radio({
+                      element: h.button.class(segmentedControlClasses.option),
+                      value: "pickup",
+                    })
                     .children("Pickups"),
                   group
-                    .radio({ element: h.button.class("tab"), value: "dropoff" })
+                    .radio({
+                      element: h.button.class(segmentedControlClasses.option),
+                      value: "dropoff",
+                    })
                     .children("Drop-offs"),
                 ),
           }),

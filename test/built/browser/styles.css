@@ -1,2 +1,11 @@
 @import "@dsiem/workbench-ui/styles.css";
-@import "@dsiem/workbench-ui/workspace.css";
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --surface: hotpink;
+  }
+  #host-card {
+    background: var(--surface);
+  }
+}

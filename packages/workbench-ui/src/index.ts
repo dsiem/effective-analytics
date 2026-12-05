@@ -18,3 +18,4 @@ export {
 } from "./primitives.js";
 export { chart } from "./chart.js";
 export { formatInteger, formatCompactNumber } from "./format.js";
+export { segmentedControlClasses } from "./segmented-control.js";

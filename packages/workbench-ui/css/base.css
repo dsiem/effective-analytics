@@ -1,65 +1,71 @@
 @layer base {
-  * {
-    border-color: var(--border);
-  }
-  html {
+  :where(html[data-workbench]) {
     scrollbar-gutter: stable;
   }
-  body {
+  :where(html[data-workbench]) > body {
     margin: 0;
-    font-family: var(--font-sans);
+    background: var(--canvas);
+  }
+  :where(html[data-workbench]) > body,
+  :where([data-workbench]:not(html)) {
+    font-family: var(--workbench-font);
     font-size: 0.875rem;
     line-height: 1.5;
     color: var(--foreground);
-    background: var(--canvas);
     -webkit-font-smoothing: antialiased;
   }
-  h1 {
-    font-size: clamp(1.875rem, 2.65vw, 2.625rem);
-    line-height: 1.14;
-    letter-spacing: -0.05em;
-    font-weight: 700;
-  }
-  h2 {
-    font-size: 1rem;
-    line-height: 1.5;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-  }
-  h3 {
-    font-weight: 600;
-  }
-  button:not(:disabled),
-  select,
-  summary {
-    cursor: pointer;
-  }
-  button,
-  a,
-  input,
-  select,
-  textarea {
-    -webkit-tap-highlight-color: transparent;
-  }
-  :focus-visible {
-    outline: 2px solid var(--color-brand-500);
-    outline-offset: 3px;
-  }
-  [tabindex="-1"]:focus {
-    outline: none;
-  }
-  button:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
-  }
-  ::selection {
-    background: var(--color-brand-100);
+
+  :where([data-workbench]) {
+    * {
+      border-color: var(--border);
+    }
+    h1 {
+      font-size: clamp(1.875rem, 2.65vw, 2.625rem);
+      line-height: 1.14;
+      letter-spacing: -0.05em;
+      font-weight: 700;
+    }
+    h2 {
+      font-size: 1rem;
+      line-height: 1.5;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+    h3 {
+      font-weight: 600;
+    }
+    button:not(:disabled),
+    select,
+    summary {
+      cursor: pointer;
+    }
+    button,
+    a,
+    input,
+    select,
+    textarea {
+      -webkit-tap-highlight-color: transparent;
+    }
+    :focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 3px;
+    }
+    [tabindex="-1"]:focus {
+      outline: none;
+    }
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+    ::selection {
+      background: var(--color-brand-100);
+    }
   }
 }
 
 @layer components {
   @media (max-width: 767px) {
-    h1 {
+    :where([data-workbench]) h1 {
       font-size: 1.875rem;
     }
   }

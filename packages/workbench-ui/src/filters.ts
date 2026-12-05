@@ -1,5 +1,6 @@
 import { button } from "./frame/button.js";
 import type { Child, H } from "./primitives.js";
+export { CalendarRange, dateField } from "./date-field.js";
 export { field } from "./field.js";
 
 export function filterPanel<Message>(

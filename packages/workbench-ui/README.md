@@ -10,10 +10,9 @@ pnpm add effect@4.2.0
 Build a local
 distribution with `pnpm --filter @dsiem/workbench-ui pack`.
 
-Import the stylesheet once from the browser entry point. Reports and the
-workspace share a neutral palette. Add the `dark` class to the document root
-to use the dark palette. To customize a report, set properties such as
-`--chart-color`, `--surface`, `--panel-border`, and `--muted` on an ancestor.
+Import the report stylesheet from your browser entry point and put
+`data-workbench` on the report container. Use `data-workbench="dark"` for a
+dark report. The host page keeps its own color scheme.
 
 ```ts
 import "@dsiem/workbench-ui/styles.css";
@@ -37,7 +36,7 @@ export function replenishmentReport<Message>(
   bins: readonly Bin[],
 ) {
   const shortage = (row: Bin) => Math.max(0, row.target - row.available);
-  return h.section.children(
+  return h.section.attr("data-workbench", "").children(
     metricGrid(h, bins, [
       {
         label: "Bins below target",
@@ -75,9 +74,9 @@ the same cells in a sortable list with an inspector.
 
 ## Compose filters with a report
 
-Import `@dsiem/workbench-ui/workspace.css` after the report stylesheet for
-form and button styles. The filter panel renders your fields and submits a
-message to your page. This example filters inventory by storage bin.
+Use the Tailwind imports in [Compose a workspace](#compose-a-workspace) for
+the filter form and its controls. Place the form inside your `data-workbench`
+container. This example filters inventory by storage bin.
 
 ```ts
 import { field, filterPanel } from "@dsiem/workbench-ui/filters";
@@ -101,6 +100,13 @@ Add a reset message with `onReset`. Put a saved-view picker or export button
 in the optional `toolbar` array. The app owns draft values, URL encoding,
 validation and the Effect that loads matching rows. It can pass an `error`
 to the panel and an `appliedSummary` to show alongside unapplied changes.
+
+Import `dateField` and `CalendarRange` from `@dsiem/workbench-ui/filters` for
+a date input with a calendar. Pass the current input string as `value` and
+handle edits, selections, and clears through `onInput`. Use
+`CalendarRange.Bounded({ minDate, maxDate })` to restrict the calendar to an
+inclusive range of `YYYY-MM-DD` dates. `CalendarRange.Unbounded()` allows any
+date, and `CalendarRange.Unavailable()` disables the calendar trigger.
 
 ## Load a report with retry
 
@@ -154,13 +160,27 @@ again** invalidates the report query. [Embedded report test](test/query-page.tes
 
 Declare page paths and search schemas with `Route.union`. Build links with its route constructors and `print`, and pass the route union to `BrowserRouter.layer`. The taxi app shares path constants with the server. [Workbench routes](../../client/src/app/route.ts)
 
-To use the taxi workbench's responsive sidebar, breadcrumb and appearance
-menu, import `tailwindcss`, `@dsiem/workbench-ui/styles.css` and
-`@dsiem/workbench-ui/workspace.css` in that order in your Tailwind CSS 4
-entry. Call `workspaceFrame` from the page component's view. Supply the
+Configure Tailwind CSS 4 in your app build. For Vite, install `tailwindcss`
+and `@tailwindcss/vite` as dev dependencies and add `tailwindcss()` to your
+Vite plugins. In your CSS entry, import the styles in this order.
+
+```css
+@import "tailwindcss";
+@import "@dsiem/workbench-ui/styles.css";
+@import "@dsiem/workbench-ui/workspace.css";
+```
+
+For a full-page workbench, add `data-workbench` to `<html>`. The appearance
+menu switches the document palette by toggling the `dark` class on `<html>`.
+Call `workspaceFrame` from the page component's view. Supply the
 layout and appearance models, map their messages in the parent, and pass
 the report component as a child in `content`. The `toolbar`, `controls` and
 `headerActions` slots accept additional Effect UI children.
+
+Use `segmentedControlClasses` from `@dsiem/workbench-ui` to give tabs and radio
+groups the same appearance. Apply `group` to the list and `option` to each
+tab or radio button. For a native radio, apply `option` to the label content
+immediately after the input.
 
 ```ts
 view: (h, model) =>

@@ -103,7 +103,7 @@
     box-shadow: var(--shadow);
   }
   .genie-composer form:focus-within {
-    border-color: var(--color-brand-500);
+    border-color: var(--color-accent);
     box-shadow: var(--focus-ring);
   }
   .genie-composer textarea {
@@ -234,11 +234,6 @@
       inset: 50% 0 auto;
       height: 2.75rem;
       transform: translateY(-50%);
-    }
-  }
-  @media (pointer: coarse) and (width > 767px) {
-    .genie-mode span {
-      min-height: 2.75rem;
     }
   }
 }

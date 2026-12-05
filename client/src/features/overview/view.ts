@@ -2,7 +2,12 @@ import { AsyncResult } from "effect/reactivity";
 import type { OverviewResult } from "./query";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import type { Overview } from "@dsiem/taxi-contracts/overview";
-import { metricGrid, recordTable, seriesChart } from "@dsiem/workbench-ui";
+import {
+  metricGrid,
+  recordTable,
+  segmentedControlClasses,
+  seriesChart,
+} from "@dsiem/workbench-ui";
 import { ask } from "../../domain/analysis";
 import { AppRoute } from "../../app/route";
 import { money, formatInteger } from "../../lib/format";
@@ -100,19 +105,23 @@ function overviewData(
                           tabs
                             .list(
                               h.div
-                                .class("tabs")
+                                .class(segmentedControlClasses.group)
                                 .attr("aria-label", "Daily chart metric"),
                             )
                             .children(
                               tabs
                                 .tab({
-                                  element: h.button.class("tab"),
+                                  element: h.button.class(
+                                    segmentedControlClasses.option,
+                                  ),
                                   value: "trips",
                                 })
                                 .children("Trips"),
                               tabs
                                 .tab({
-                                  element: h.button.class("tab"),
+                                  element: h.button.class(
+                                    segmentedControlClasses.option,
+                                  ),
                                   value: "revenue",
                                 })
                                 .children("Revenue"),

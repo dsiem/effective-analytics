@@ -2,6 +2,7 @@ import { composerRef } from "./focus";
 import { Option } from "effect";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { GenieMode, type GenieContext } from "@dsiem/taxi-contracts/genie";
+import { segmentedControlClasses } from "@dsiem/workbench-ui";
 import { filterSummary } from "../../domain/filter-summary";
 import { dialog } from "../../ui/dialog";
 import { icon } from "../../ui/icons";
@@ -149,7 +150,7 @@ function composer(
           ),
         h.div.class("flex items-center justify-between gap-2 mt-2").children(
           h.div
-            .class("tabs genie-mode")
+            .class(segmentedControlClasses.group, "genie-mode")
             .attr("role", "radiogroup")
             .attr("aria-label", "Genie mode")
             .children(
@@ -162,7 +163,10 @@ function composer(
                     .checked(model.genieMode === mode)
                     .on("change", M.SetGenieMode({ mode })),
                   h.span
-                    .class("tab")
+                    .class(
+                      segmentedControlClasses.option,
+                      "pointer-coarse:min-[768px]:min-h-11",
+                    )
                     .children(mode === "chat" ? "Chat" : "Agent"),
                 ),
               ),
