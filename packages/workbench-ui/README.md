@@ -281,6 +281,36 @@ handle edits, selections, and clears through `onInput`. Use
 inclusive range of `YYYY-MM-DD` dates. `CalendarRange.Unbounded()` allows any
 date, and `CalendarRange.Unavailable()` disables the calendar trigger.
 
+### Add a date range filter
+
+Use `dateRangeField` to show a selected range in one control. The popup opens
+to a calendar and has a **Type dates** action for exact entry.
+
+```ts
+import { CalendarRange, dateRangeField } from "@dsiem/workbench-ui/filters";
+
+dateRangeField(h, {
+  id: "received-dates",
+  label: "Received dates",
+  value: draft.received,
+  bounds: CalendarRange.Bounded({
+    minDate: "2026-03-01",
+    maxDate: "2026-03-31",
+  }),
+  onInput: (update) => ChangedReceived(update),
+});
+```
+
+Keep `value` as a pair of strings named `from` and `to`. Merge each update into
+your latest draft. Typing updates one endpoint and preserves the raw text.
+Picking or clearing a range updates both endpoints together. An empty string
+leaves that endpoint open. Validate the draft when the user applies the filter.
+
+Give each field a unique `id`. Set `fromLabel` and `toLabel` to override **Start
+date** and **End date**, or set `locale` to change the date format and calendar
+labels. `CalendarRange.Unbounded()` allows any day.
+`CalendarRange.Unavailable()` opens typed entry directly.
+
 ### Use your own date field markup
 
 `dateField` renders the public `DateControl` from

@@ -2,9 +2,12 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 
 export const Message = UiSchema.TaggedEnum({
-  FilterChanged: {
-    field: Schema.Literals(["from", "to", "zip"]),
-    value: Schema.String,
+  ZipChanged: { zip: Schema.String },
+  DatesChanged: {
+    update: Schema.Struct({
+      from: Schema.optionalKey(Schema.String),
+      to: Schema.optionalKey(Schema.String),
+    }),
   },
   ApplyFilters: {},
   ResetFilters: {},

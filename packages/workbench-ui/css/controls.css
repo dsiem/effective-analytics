@@ -144,6 +144,43 @@
       outline-color: var(--wb-on-primary);
       outline-offset: -3px;
     }
+    .wb-date-range-trigger svg {
+      color: var(--wb-muted);
+    }
+    .wb-date-range-inputs .wb-input {
+      font-variant-numeric: tabular-nums;
+    }
+    .wb-date-range-actions {
+      padding-top: 0.5rem;
+      margin-top: 0.625rem;
+      border-top: 1px solid var(--wb-border);
+    }
+    .wb-date-range-popup .wb-calendar-grid td:has(button[data-in-range]) {
+      background: var(--wb-accent-soft);
+    }
+    .wb-date-range-popup
+      .wb-calendar-grid
+      button:not([data-range-start], [data-range-end])[data-selected] {
+      color: var(--wb-foreground);
+      background: transparent;
+    }
+    .wb-date-range-popup
+      .wb-calendar-grid
+      button:is([data-range-start], [data-range-end]) {
+      color: var(--wb-on-primary);
+      background: var(--wb-primary);
+      font-weight: 600;
+    }
+    .wb-date-range-popup
+      .wb-calendar-grid
+      button:is([data-range-start], [data-range-end])[data-focused] {
+      outline-color: var(--wb-on-primary);
+    }
+    .wb-date-range-popup
+      .wb-calendar-grid
+      button:not([data-range-start], [data-range-end])[data-focused] {
+      outline-color: var(--wb-accent);
+    }
     .wb-date-clear {
       margin-top: 0.5rem;
     }

@@ -103,6 +103,17 @@
         justify-self: end;
       }
     }
+    @container wb-filters (width < 26rem) {
+      .wb-filter-controls .wb-date-range-field {
+        grid-column: 1 / -1;
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    @container wb-filters (26rem <= width < 44rem) {
+      .wb-filter-bar:has(.wb-date-range-field) .wb-filter-actions {
+        grid-column: 1 / -1;
+      }
+    }
     @container wb-filters (width < 60rem) {
       .wb-filter-toolbar {
         padding-top: 0.75rem;
@@ -123,7 +134,8 @@
     }
     /* Keep a full ISO date beside its trigger. Stack labels in smaller embeds. */
     @container wb-filters (16rem <= width < 20rem) {
-      .wb-filter-controls .wb-field {
+      .wb-filter-controls
+        .wb-field:not(.wb-date-range-field, .wb-date-range-inputs .wb-field) {
         grid-template-columns: minmax(0, 1fr) minmax(9.75rem, 1.6fr);
         align-items: center;
       }

@@ -1,4 +1,5 @@
 import { expectUncovered } from "./layout";
+import { openPickupDateFields } from "./pickup-dates";
 import { expect, test } from "@playwright/test";
 
 const lightCanvas = "rgb(247, 247, 247)";
@@ -43,10 +44,12 @@ test("theme menu supports keyboard selection, navigation, persistence and prepai
   const dark = page.getByRole("button", { name: "Theme: Dark", exact: true });
   await expect(dark).toBeFocused();
   await expect(page.locator("body")).toHaveCSS("background-color", darkCanvas);
-  await expect(page.getByLabel("Pickup start date", { exact: true })).toHaveCSS(
+  const fields = await openPickupDateFields(page);
+  await expect(fields.getByLabel("Pickup start date")).toHaveCSS(
     "color-scheme",
     "dark",
   );
+  await fields.getByRole("button", { name: "Done" }).click();
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
     "content",
     "#191919",

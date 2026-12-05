@@ -1,5 +1,8 @@
-import { Option } from "effect";
-import { CalendarRange, dateField, field } from "@dsiem/workbench-ui/filters";
+import {
+  dateRangeField,
+  field,
+  type DateRangeUpdate,
+} from "@dsiem/workbench-ui/filters";
 import type { H } from "../../ui/primitives";
 import type { dateBounds } from "./dates";
 import type { Model } from "./model";
@@ -9,39 +12,27 @@ export function filterFields<Message>(
   h: H<Message>,
   options: {
     readonly draft: Model["filterDraft"];
-    readonly datePickers: ReturnType<typeof dateBounds>;
-    readonly onChange: (
-      field: keyof Model["filterDraft"],
-      value: string,
-    ) => Message;
+    readonly bounds: ReturnType<typeof dateBounds>;
+    readonly onZipChange: (zip: string) => Message;
+    readonly onDateChange: (update: DateRangeUpdate) => Message;
   },
 ) {
   return [
-    ...(
-      [
-        ["from", "Pickup start date"],
-        ["to", "Pickup end date"],
-      ] as const
-    ).map(([key, label]) =>
-      dateField(h, {
-        calendarLabel: key === "from" ? "Choose start date" : "Choose end date",
-        id: `pickup-${key}`,
-        preferEnd: key === "to",
-        label,
-        value: options.draft[key],
-        bounds: Option.match(options.datePickers, {
-          onNone: CalendarRange.Unavailable,
-          onSome: (pickers) => CalendarRange.Bounded(pickers[key]),
-        }),
-        onInput: (value) => options.onChange(key, value),
-      }),
-    ),
+    dateRangeField(h, {
+      id: "pickup-dates",
+      label: "Pickup dates",
+      fromLabel: "Pickup start date",
+      toLabel: "Pickup end date",
+      value: options.draft,
+      bounds: options.bounds,
+      onInput: options.onDateChange,
+    }),
     field(h, {
       id: "pickup-zip",
       label: "Pickup ZIP code",
       value: options.draft.zip,
       placeholder: "All pickup areas",
-      onInput: (value) => options.onChange("zip", value),
+      onInput: options.onZipChange,
       control: (element) =>
         element
           .attr("inputmode", "numeric")

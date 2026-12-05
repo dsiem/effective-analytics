@@ -7,6 +7,9 @@ import { Effect } from "effect";
 import { playWorkbench, runPlay } from "./app-play";
 
 const apply = HtmlLocator.role("button", { name: "Apply" });
+const dates = HtmlLocator.role("button", { name: /^Pickup dates\b/ });
+const typeDates = HtmlLocator.role("button", { name: "Type dates" });
+const done = HtmlLocator.role("button", { name: "Done" });
 const start = HtmlLocator.label("Pickup start date");
 const end = HtmlLocator.label("Pickup end date");
 const zip = HtmlLocator.label("Pickup ZIP code");
@@ -16,8 +19,8 @@ test("clearing both dates preserves the applied ZIP", () => {
     url,
     Effect.gen(function* () {
       const p = yield* playWorkbench();
-      yield* p.type(start, "");
-      yield* p.type(end, "");
+      yield* p.click(dates);
+      yield* p.click(HtmlLocator.role("button", { name: "Clear date range" }));
       yield* p.click(apply);
       assert.equal((yield* Router.Router).location().url, "/trips?zip=10001");
       yield* p.expect(zip).toHaveValue("10001");
@@ -34,8 +37,11 @@ for (const [query, from, to] of [
       url,
       Effect.gen(function* () {
         const p = yield* playWorkbench();
+        yield* p.click(dates);
+        yield* p.click(typeDates);
         yield* p.expect(start).toHaveValue(from);
         yield* p.expect(end).toHaveValue(to);
+        yield* p.click(done);
         yield* p.expect(apply).toBeDisabled(true);
       }),
     );
@@ -52,8 +58,11 @@ for (const [from, to] of [
       url,
       Effect.gen(function* () {
         const p = yield* playWorkbench();
+        yield* p.click(dates);
+        yield* p.click(typeDates);
         yield* p.type(start, from);
         yield* p.type(end, to);
+        yield* p.click(done);
         yield* p.click(apply);
         yield* p
           .expect(
@@ -64,8 +73,11 @@ for (const [from, to] of [
           )
           .toExist();
         assert.equal((yield* Router.Router).location().url, url);
+        yield* p.click(dates);
+        yield* p.click(typeDates);
         yield* p.type(start, "2016-01-03");
         yield* p.type(end, "2016-02-25");
+        yield* p.click(done);
         yield* p.click(apply);
         assert.equal(
           (yield* Router.Router).location().url,

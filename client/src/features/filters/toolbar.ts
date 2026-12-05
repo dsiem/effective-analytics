@@ -88,7 +88,12 @@ export const FilterToolbar = Html.component({
         }
         case "RefreshViewList":
           return $.run(search.refresh.make());
-        case "FilterChanged":
+        case "ZipChanged":
+        case "DatesChanged": {
+          const update =
+            message._tag === "ZipChanged"
+              ? { zip: message.zip }
+              : message.update;
           return $.evolve({
             edit: {
               visit,
@@ -96,11 +101,12 @@ export const FilterToolbar = Html.component({
                 error: "",
                 filterDraft: {
                   ...currentDraft($.model.edit, $.props).filterDraft,
-                  [message.field]: message.value,
+                  ...update,
                 },
               },
             },
           });
+        }
         case "ResetFilters":
           return $.evolve({ edit: null }).run(
             goTo(restoreScope(route, {}, true)),
@@ -140,8 +146,9 @@ export const FilterToolbar = Html.component({
           label: "Filters",
           fields: filterFields(h, {
             draft: draft.filterDraft,
-            datePickers: dateBounds(draft, metadata),
-            onChange: (field, value) => Edit.FilterChanged({ field, value }),
+            bounds: dateBounds(metadata),
+            onDateChange: (update) => Edit.DatesChanged({ update }),
+            onZipChange: (zip) => Edit.ZipChanged({ zip }),
           }),
           toolbar: [
             h.div.class("filter-view").children(
