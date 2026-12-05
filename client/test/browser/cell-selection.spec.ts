@@ -1,3 +1,4 @@
+import { expectUncovered } from "./layout";
 import { expect, test, type Page } from "@playwright/test";
 import { trip, tripPreviewResponse } from "../trip-fixture";
 
@@ -152,15 +153,7 @@ test("keyboard ranges span unmounted records and menu dismissal restores focus @
   await expect(cell(0, 0)).toBeFocused();
   await page.keyboard.press("Control+Shift+End");
   await expect(cell(499, 5)).toBeFocused();
-  await expect(cell(499, 5)).toBeInViewport();
-  const uncovered = () =>
-    cell(499, 5).evaluate((td) => {
-      const { x, y, width, height } = td.getBoundingClientRect();
-      return td.contains(
-        document.elementFromPoint(x + width / 2, y + height / 2),
-      );
-    });
-  await expect.poll(uncovered).toBe(true);
+  await expectUncovered(cell(499, 5));
   await expect(strip).toContainText("3,000 cells");
   await expect(strip).toContainText("Sum $130,750.00");
   await page.keyboard.press("Shift+F10");
@@ -175,14 +168,25 @@ test("keyboard ranges span unmounted records and menu dismissal restores focus @
   await expect(cell(499, 5)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(strip).toHaveCount(0);
+});
+
+test("select all reveals the last cell and keeps statistics accessible on narrow screens @webkit", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 800 });
+  const { cell, strip } = await trips(page, 500);
+  await expect(
+    page.getByText("Scroll horizontally to see all columns."),
+  ).toBeVisible();
+  const entry = page.getByRole("button", { name: "Select table cells" });
   await entry.focus();
   await page.keyboard.press("Enter");
   await expect(cell(0, 0)).toBeFocused();
   await page.keyboard.press("ControlOrMeta+a");
   const fare = strip.getByRole("rowheader", { name: "Fare" });
   await expect(fare).toBeHidden();
-  await expect.poll(uncovered).toBe(true);
+  await expect(cell(499, 5)).toBeFocused();
+  await expectUncovered(cell(499, 5));
   await strip.getByRole("button", { name: "Selection statistics" }).click();
   await expect(fare).toBeVisible();
 });
