@@ -11,3 +11,11 @@ test("a reversed date range explains how to correct the draft", () => {
   assert.ok(Result.isFailure(result));
   assert.match(result.failure, /start date must be on or before/);
 });
+
+test("unusable dataset metadata still lets the user apply a typed date", () => {
+  const result = validateDraft(
+    { from: "2016-01-15", to: "", zip: "" },
+    { from: "unavailable", to: "2016-02-25", trips: 0 },
+  );
+  assert.deepEqual(result, Result.succeed({ from: "2016-01-15" }));
+});

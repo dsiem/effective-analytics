@@ -1,4 +1,5 @@
 import { expectUncovered, fitsViewport } from "./layout";
+import { pickupDateTrigger } from "./pickup-dates";
 import { tripDetails, tripPreviewResponse } from "../trip-fixture";
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { gpsFixture } from "../gps-fixture";
@@ -444,20 +445,18 @@ test.describe("compact record layouts", () => {
         String(trips.length + 1),
       );
 
-      for (const label of ["Pickup start date", "Pickup end date"]) {
-        const input = page.getByRole("textbox", { name: label, exact: true });
-        await expect(input).toHaveValue(/^2016-01-/);
-        await expectUncovered(input);
-        await expect
-          .poll(() =>
-            input.evaluate(
-              (field) =>
-                (field.scrollWidth - field.clientWidth) /
-                parseFloat(getComputedStyle(field).fontSize),
-            ),
-          )
-          .toBeLessThan(0.25);
-      }
+      const dates = pickupDateTrigger(page);
+      const range = dates.getByText(/^Jan 1\s*–\s*31, 2016$/);
+      await expectUncovered(dates);
+      await expect
+        .poll(() =>
+          range.evaluate(
+            (label) =>
+              (label.scrollWidth - label.clientWidth) /
+              parseFloat(getComputedStyle(label).fontSize),
+          ),
+        )
+        .toBeLessThan(0.25);
 
       const row = table
         .getByRole("row")

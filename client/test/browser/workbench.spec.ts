@@ -1,5 +1,6 @@
 import { expectUncovered } from "./layout";
 import { settledFormDialog } from "./form-dialog";
+import { openPickupDateFields } from "./pickup-dates";
 import { expect, type Page, test } from "@playwright/test";
 import {
   enrichedTrip as trip,
@@ -237,7 +238,9 @@ test("Records browses all 10,000 returned rows without growing the table DOM", a
   await expect(lastFare).toBeInViewport();
   await expect.poll(() => table.getByRole("row").count()).toBeLessThan(50);
   expect(requests).toEqual([null]);
-  await page.getByLabel("Pickup start date").fill("2016-01-01");
+  const dateFields = await openPickupDateFields(page);
+  await dateFields.getByLabel("Pickup start date").fill("2016-01-01");
+  await dateFields.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page.getByText("1 trip", { exact: true })).toBeVisible();
   await expect(table.getByRole("row")).toHaveCount(2);

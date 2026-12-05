@@ -1,6 +1,7 @@
 import { fitsViewport } from "./layout";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { gpsFixture } from "../gps-fixture";
+import { openPickupDateFields } from "./pickup-dates";
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -195,10 +196,10 @@ test("date and pickup ZIP filters refresh drop-offs and clear the selection @web
     exact: true,
   });
   await closeGenie.click();
-  await page
-    .getByLabel("Pickup start date", { exact: true })
-    .fill("2016-01-10");
-  await page.getByLabel("Pickup end date", { exact: true }).fill("2016-01-10");
+  const dateFields = await openPickupDateFields(page);
+  await dateFields.getByLabel("Pickup start date").fill("2016-01-10");
+  await dateFields.getByLabel("Pickup end date").fill("2016-01-10");
+  await dateFields.getByRole("button", { name: "Done" }).click();
   await page.getByLabel("Pickup ZIP code", { exact: true }).fill("10001");
   const query = "from=2016-01-10&to=2016-01-10&zip=10001";
   const loading = page.getByRole("status").filter({ hasText: /^Loading…$/ });

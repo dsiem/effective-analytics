@@ -9,6 +9,7 @@ import {
 import {
   CalendarRange,
   dateField,
+  dateRangeField,
   field,
   filterPanel,
 } from "@dsiem/workbench-ui/filters";
@@ -61,10 +62,19 @@ function report<M>(h: H<M>) {
 
 const Stock = Schema.Literals(["open", "closed"]);
 const StockGroup = makeRadioGroup({ value: Stock });
+const Range = Schema.Struct({ from: Schema.String, to: Schema.String });
+const rangeFields = ["received", "audit"] as const;
 const Message = UiSchema.TaggedEnum({
   Selected: { stock: Stock },
   EditedBin: { bin: Schema.String },
   EditedDate: { date: Schema.String },
+  EditedRange: {
+    field: Schema.Literals(rangeFields),
+    update: Schema.Struct({
+      from: Schema.optionalKey(Schema.String),
+      to: Schema.optionalKey(Schema.String),
+    }),
+  },
   Applied: {},
 });
 const bounds = CalendarRange.Bounded({
@@ -77,14 +87,24 @@ const Inventory = Html.component({
     stock: Stock,
     bin: Schema.String,
     date: Schema.String,
+    received: Range,
+    audit: Range,
   }),
   message: Message,
 }).make({
-  init: () => ({ stock: "open", bin: "", date: "2026-03-15" }),
+  init: () => ({
+    stock: "open",
+    bin: "",
+    date: "2026-03-15",
+    received: { from: "2026-03-16", to: "2026-03-20" },
+    audit: { from: "2026-02-28", to: "" },
+  }),
   update: {
     Selected: ($, { stock }) => $.evolve({ stock }),
     EditedBin: ($, { bin }) => $.evolve({ bin }),
     EditedDate: ($, { date }) => $.evolve({ date }),
+    EditedRange: ($, { field, update }) =>
+      $.evolve({ [field]: { ...$.model[field], ...update } }),
     Applied: ($) => $.model,
   },
   view: (h, model) =>
@@ -135,6 +155,15 @@ const Inventory = Html.component({
             bounds,
             onInput: (date) => Message.EditedDate({ date }),
           }),
+          ...rangeFields.map((field) =>
+            dateRangeField(h, {
+              id: "inventory-" + field,
+              label: field === "received" ? "Received dates" : "Audit dates",
+              value: model[field],
+              bounds: field === "received" ? bounds : CalendarRange.Unbounded(),
+              onInput: (update) => Message.EditedRange({ field, update }),
+            }),
+          ),
         ],
         hasChanges: true,
         onApply: Message.Applied(),

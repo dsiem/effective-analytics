@@ -3,19 +3,13 @@ import { Html } from "effect/ui/html";
 import { Calendar, Input, Popover } from "effect/ui/kit";
 import { DateTime, Option, Schema, Stream } from "effect";
 
-const iso = DateTime.formatIsoDateUtc;
-const calendarDay = (value: string) =>
-  Option.filter(DateTime.make(value), (day) => iso(day) === value);
-const IsoDay = Schema.String.check(
-  Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/),
-  Schema.makeFilter((value) => Option.isSome(calendarDay(value))),
-);
+import {
+  CalendarRange,
+  calendarDay,
+  calendarMonth,
+  isoDay as iso,
+} from "./calendar-day.js";
 
-export const CalendarRange = UiSchema.TaggedEnum({
-  Unavailable: {},
-  Unbounded: {},
-  Bounded: { minDate: IsoDay, maxDate: IsoDay },
-});
 const Props = Schema.Struct({
   id: Schema.String,
   calendarLabel: Schema.String,
@@ -122,9 +116,7 @@ export const DateControl = Html.component({
         })
         .value(iso(shownMonth).slice(0, 7))
         .on("change", ({ value }) => {
-          if ((first && value < first) || (last && value > last))
-            return undefined;
-          return Option.match(calendarDay(value + "-01"), {
+          return Option.match(calendarMonth(value, first, last), {
             onNone: () => undefined,
             onSome: (month) => Message.ChangedMonth({ month }),
           });

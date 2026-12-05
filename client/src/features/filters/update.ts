@@ -1,7 +1,7 @@
 import { Option, Result, Schema } from "effect";
 import { Filters } from "@dsiem/taxi-contracts/filters";
 import { filterError } from "../../domain/filters";
-import type { Metadata } from "./dates";
+import { dateBounds, type Metadata } from "./dates";
 import type { Model } from "./model";
 
 export function validateDraft(draft: Model["filterDraft"], metadata: Metadata) {
@@ -10,14 +10,15 @@ export function validateDraft(draft: Model["filterDraft"], metadata: Metadata) {
   );
   const filters = Schema.decodeUnknownOption(Filters)(input);
   if (Option.isNone(filters)) return Result.fail(filterError);
+  const bounds = dateBounds(metadata);
   if (
-    metadata &&
+    bounds._tag === "Bounded" &&
     [filters.value.from, filters.value.to].some(
-      (day) => day && (day < metadata.from || day > metadata.to),
+      (day) => day && (day < bounds.minDate || day > bounds.maxDate),
     )
   ) {
     return Result.fail(
-      `Choose pickup dates between ${metadata.from} and ${metadata.to}.`,
+      `Choose pickup dates between ${bounds.minDate} and ${bounds.maxDate}.`,
     );
   }
   return Result.succeed(filters.value);

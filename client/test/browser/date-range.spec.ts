@@ -1,4 +1,9 @@
 import { expectUncovered } from "./layout";
+import {
+  openPickupDateFields,
+  openPickupDates,
+  pickupDateTrigger,
+} from "./pickup-dates";
 import { expect, type Page, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -9,199 +14,162 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-async function openTrips(page: Page, query = "zip=10001") {
-  await page.goto(`/trips?${query}`);
-  await expect(
-    page.getByRole("button", { name: "Choose start date" }),
-  ).toBeEnabled();
+async function openTrips(page: Page) {
+  const metadata = page.waitForResponse("**/api/metadata");
+  await page.goto("/trips?zip=10001");
+  await metadata;
 }
 
 for (const timezoneId of ["Europe/Berlin", "America/Los_Angeles"]) {
   test.describe(timezoneId, () => {
     test.use({ timezoneId });
 
-    test("applies typed calendar dates without shifting dates and restores them on reload @webkit", async ({
+    test("applies typed dates without shifting them and restores the range on reload @webkit", async ({
       page,
     }) => {
       await openTrips(page);
-      const start = page.getByLabel("Pickup start date", { exact: true });
-      const end = page.getByLabel("Pickup end date", { exact: true });
+      await expect(
+        page.getByRole("textbox", { name: /Pickup (start|end) date/ }),
+      ).toHaveCount(0);
+      const fields = await openPickupDateFields(page);
+      const start = fields.getByRole("textbox", { name: "Pickup start date" });
+      const end = fields.getByRole("textbox", { name: "Pickup end date" });
       await start.fill("2016-01-10");
       await end.fill("2016-02-20");
-      await expect(page).toHaveURL(/\/trips\?zip=10001$/);
+      await fields.getByRole("button", { name: "Done" }).click();
+      await expect(pickupDateTrigger(page)).toBeFocused();
+      await expect(page).toHaveURL("/trips?zip=10001");
       await page.getByRole("button", { name: "Apply", exact: true }).click();
       await expect(page).toHaveURL(
-        /\/trips\?from=2016-01-10&to=2016-02-20&zip=10001$/,
+        "/trips?from=2016-01-10&to=2016-02-20&zip=10001",
       );
       await page.reload();
+      await expect(pickupDateTrigger(page)).toContainText(
+        /Jan 10\s*–\s*Feb 20, 2016/,
+      );
+      await openPickupDateFields(page);
       await expect(start).toHaveValue("2016-01-10");
       await expect(end).toHaveValue("2016-02-20");
-      await page.getByRole("button", { name: "Reset", exact: true }).click();
-      await expect(page).toHaveURL(/\/trips$/);
-      await expect(start).toHaveValue("");
-      await expect(end).toHaveValue("");
-      await expect(page.getByLabel("Pickup ZIP code")).toHaveValue("");
     });
   });
 }
 
-test("date fields fit a mobile screen and apply a range @webkit", async ({
+test("the calendar and typed date fields fit a mobile screen @webkit", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await openTrips(page);
-  for (const label of ["Pickup start date", "Pickup end date"]) {
-    const input = page.getByLabel(label);
-    await expectUncovered(input);
-  }
-  await page.getByLabel("Pickup start date").fill("2016-01-31");
-  await page.getByLabel("Pickup end date").fill("2016-02-01");
+  const calendar = await openPickupDates(page);
+  await expectUncovered(calendar.getByRole("grid"));
+  await calendar.getByRole("button", { name: "Type dates" }).click();
+  const start = calendar.getByRole("textbox", { name: "Pickup start date" });
+  const end = calendar.getByRole("textbox", { name: "Pickup end date" });
+  await expect(start).toBeFocused();
+  await expectUncovered(start);
+  await expectUncovered(end);
+});
+
+test("the shared calendar enforces dataset bounds and picks a cross-month range @webkit", async ({
+  page,
+}) => {
+  await openTrips(page);
+  const trigger = pickupDateTrigger(page);
+  const calendar = await openPickupDates(page);
+  const month = calendar.getByLabel("Calendar month", { exact: true });
+  const previous = calendar.getByRole("button", { name: "Previous month" });
+  const next = calendar.getByRole("button", { name: "Next month" });
+  await expect(month).toHaveValue("2016-01");
+  await expect(previous).toBeDisabled();
+  await expect(
+    calendar.getByRole("button", { name: /January 2, 2016/ }),
+  ).toBeDisabled();
+
+  await next.click();
+  await expect(month).toHaveValue("2016-02");
+  await expect(next).toBeDisabled();
+  await expect(
+    calendar.getByRole("button", { name: /February 26, 2016/ }),
+  ).toBeDisabled();
+  await calendar.getByRole("button", { name: /February 25, 2016/ }).click();
+  await expect(trigger).toContainText("All dates");
+  await previous.click();
+  await calendar.getByRole("button", { name: /January 3, 2016/ }).click();
+  await expect(calendar).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toContainText(/Jan 3\s*–\s*Feb 25, 2016/);
+  await expect(page).toHaveURL("/trips?zip=10001");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page).toHaveURL(
-    /\/trips\?from=2016-01-31&to=2016-02-01&zip=10001$/,
+    "/trips?from=2016-01-03&to=2016-02-25&zip=10001",
   );
 });
 
-test("calendars open within the dataset and disable out-of-range dates before selection @webkit", async ({
+test("typed dates are selected in the calendar and can be cleared together", async ({
   page,
 }) => {
   await openTrips(page);
-  const start = page.getByLabel("Pickup start date", { exact: true });
-  await expect(start).toHaveValue("");
-  await page.getByRole("button", { name: "Choose start date" }).click();
-  const calendar = page.getByRole("dialog", {
-    name: "Choose start date",
-    exact: true,
-  });
+  const calendar = await openPickupDateFields(page);
+  await calendar.getByLabel("Pickup start date").fill("2016-01-10");
+  await calendar.getByLabel("Pickup end date").fill("2016-01-20");
+  await calendar.getByRole("button", { name: "Show calendar" }).click();
+  const selectedDays = calendar.getByRole("gridcell", { selected: true });
+  await expect(selectedDays).toHaveCount(11);
   await expect(
-    calendar.getByLabel("Calendar month", { exact: true }),
-  ).toHaveValue("2016-01");
-  await expect(
-    calendar.getByRole("button", { name: "Previous month", exact: true }),
-  ).toBeDisabled();
-  const disallowed = calendar.getByRole("button", { name: /January 2, 2016/ });
-  await expect(disallowed).toBeDisabled();
-  await expect(start).toHaveValue("");
-  await expect(calendar.getByRole("grid")).toBeVisible();
-  await calendar.getByRole("button", { name: /January 3, 2016/ }).click();
-  await expect(start).toHaveValue("2016-01-03");
-  await expect(calendar).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Choose end date", exact: true })
-    .click();
-  const endCalendar = page.getByRole("dialog", {
-    name: "Choose end date",
-    exact: true,
-  });
-  await expect(
-    endCalendar.getByLabel("Calendar month", { exact: true }),
-  ).toHaveValue("2016-02");
-  await expect(
-    endCalendar.getByRole("button", { name: /February 26, 2016/ }),
-  ).toBeDisabled();
-  await expect(
-    endCalendar.getByRole("button", { name: "Next month", exact: true }),
-  ).toBeDisabled();
-});
-
-test("each endpoint constrains the other and the calendar can clear a date", async ({
-  page,
-}) => {
-  await openTrips(page, "from=2016-01-10&to=2016-01-20");
-  await page
-    .getByRole("button", { name: "Choose start date", exact: true })
-    .click();
-  const startCalendar = page.getByRole("dialog", {
-    name: "Choose start date",
-    exact: true,
-  });
-  await expect(
-    startCalendar.getByRole("button", { name: /January 21, 2016/ }),
-  ).toBeDisabled();
-  await startCalendar
-    .getByRole("button", { name: "Clear date", exact: true })
-    .click();
-  await expect(
-    page.getByLabel("Pickup start date", { exact: true }),
-  ).toHaveValue("");
-  await expect(startCalendar).toHaveCount(0);
-  await page
-    .getByLabel("Pickup start date", { exact: true })
-    .fill("2016-01-10");
-  await page
-    .getByRole("button", { name: "Choose end date", exact: true })
-    .click();
-  const endCalendar = page.getByRole("dialog", {
-    name: "Choose end date",
-    exact: true,
-  });
-  await expect(
-    endCalendar.getByRole("button", { name: /January 9, 2016/ }),
-  ).toBeDisabled();
-  await expect(
-    endCalendar.getByRole("button", { name: /January 10, 2016/ }),
-  ).toBeEnabled();
-});
-
-test("calendar keyboard navigation cannot cross the earliest allowed date @webkit", async ({
-  page,
-}) => {
-  await openTrips(page);
-  await page
-    .getByRole("button", { name: "Choose start date", exact: true })
-    .click();
-  const calendar = page.getByRole("dialog", {
-    name: "Choose start date",
-    exact: true,
-  });
-  await expect(
-    calendar.getByRole("button", { name: /January 3, 2016/ }),
+    selectedDays.getByRole("button", { name: /January 10, 2016/ }),
   ).toBeFocused();
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("Enter");
   await expect(
-    page.getByLabel("Pickup start date", { exact: true }),
-  ).toHaveValue("2016-01-03");
+    selectedDays.getByRole("button", { name: /January 20, 2016/ }),
+  ).toBeVisible();
+  await calendar.getByRole("button", { name: "Clear date range" }).click();
   await expect(calendar).toHaveCount(0);
+  await expect(pickupDateTrigger(page)).toContainText("All dates");
 });
 
-test("reopening after typed edits shows a valid date without silently selecting it @webkit", async ({
+test("keyboard range selection stays in bounds and Escape cancels a partial pick @webkit", async ({
   page,
 }) => {
   await openTrips(page);
-  const start = page.getByLabel("Pickup start date", { exact: true });
-  const end = page.getByLabel("Pickup end date", { exact: true });
-  await start.fill("2026-11-15");
-  await end.fill("2016-01-20");
-  await page
-    .getByRole("button", { name: "Choose start date", exact: true })
-    .click();
-  const calendar = page.getByRole("dialog", {
-    name: "Choose start date",
-    exact: true,
-  });
-  await expect(
-    calendar.getByLabel("Calendar month", { exact: true }),
-  ).toHaveValue("2016-01");
-  await expect(
-    calendar.getByRole("button", { name: /January 21, 2016/ }),
-  ).toBeDisabled();
-  await expect(start).toHaveValue("2026-11-15");
+  const trigger = pickupDateTrigger(page);
+  const calendar = await openPickupDates(page);
+  const firstDay = calendar.getByRole("button", { name: /January 3, 2016/ });
+  await expect(firstDay).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(firstDay).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(calendar).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(calendar).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Choose start date", exact: true }),
-  ).toBeFocused();
-  await start.fill("");
-  await page
-    .getByRole("button", { name: "Choose start date", exact: true })
-    .click();
-  await expect(
-    calendar.getByLabel("Calendar month", { exact: true }),
-  ).toHaveValue("2016-01");
-  await expect(
-    calendar.getByRole("button", { name: /January 3, 2016/ }),
-  ).toBeFocused();
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toContainText("All dates");
+
   await page.keyboard.press("Enter");
-  await expect(start).toHaveValue("2016-01-03");
+  await expect(firstDay).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(calendar).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(calendar).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toContainText(/Jan 4\s*–\s*5, 2016/);
+});
+
+test("returning to the calendar preserves invalid typed input @webkit", async ({
+  page,
+}) => {
+  await openTrips(page);
+  const calendar = await openPickupDateFields(page);
+  const start = calendar.getByLabel("Pickup start date");
+  const end = calendar.getByLabel("Pickup end date");
+  await start.fill("2026-11-15");
+  await end.fill("2016-01-20");
+  await calendar.getByRole("button", { name: "Show calendar" }).click();
+  await expect(calendar.getByLabel("Calendar month")).toHaveValue("2016-01");
+  await expect(calendar.getByRole("gridcell", { selected: true })).toHaveCount(
+    0,
+  );
+  await calendar.getByRole("button", { name: "Type dates" }).click();
+  await expect(start).toHaveValue("2026-11-15");
+  await expect(end).toHaveValue("2016-01-20");
 });

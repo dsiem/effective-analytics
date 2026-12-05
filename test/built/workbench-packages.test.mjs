@@ -281,6 +281,7 @@ test("external applications can use the packed workbench modules", async (t) => 
         }
         await checkReport(page);
         await checkFilters(page);
+        await checkDateRanges(page);
         if (!tailwind) {
           await page.goto(page.url() + "?workspace");
           await expect(
@@ -429,4 +430,49 @@ async function checkFilters(page) {
   await expect(nextDay).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
+}
+
+async function checkDateRanges(page) {
+  const received = page.getByRole("button", { name: /^Received dates/ });
+  const audit = page.getByRole("button", { name: /^Audit dates/ });
+  const calendar = page.getByRole("dialog", {
+    name: "Received dates",
+    exact: true,
+  });
+  await received.press("Enter");
+  await expect(calendar).toHaveCSS("background-color", "rgb(35, 35, 35)");
+  const firstDay = calendar.getByRole("button", { name: /March 16, 2026/ });
+  await expect(firstDay).toBeFocused();
+  await expect(firstDay).toHaveCSS("background-color", "rgb(102, 51, 153)");
+  await expect(calendar.getByRole("gridcell", { selected: true })).toHaveCount(
+    5,
+  );
+  await expect(
+    calendar.getByRole("button", { name: /March 14, 2026/ }),
+  ).toBeDisabled();
+
+  await calendar.getByRole("button", { name: /March 24, 2026/ }).click();
+  await calendar.getByRole("button", { name: /March 23, 2026/ }).click();
+  await expect(received).toBeFocused();
+  await expect(received).toContainText(/Mar 23\s*–\s*24, 2026/);
+  await expect(audit).toContainText("From Feb 28, 2026");
+
+  await audit.press("Enter");
+  const editor = page.getByRole("dialog", { name: "Audit dates", exact: true });
+  await expect(
+    editor.getByRole("button", { name: /February 28, 2026/ }),
+  ).toBeFocused();
+  await expect(
+    editor.getByRole("button", { name: /February 1, 2026/ }),
+  ).toBeEnabled();
+  await editor.getByRole("button", { name: "Type dates" }).click();
+  const start = editor.getByRole("textbox", { name: "Start date" });
+  const end = editor.getByRole("textbox", { name: "End date" });
+  await expect(start).toBeFocused();
+  await expect(start).toHaveValue("2026-02-28");
+  await end.fill("2026-03-02");
+  await editor.getByRole("button", { name: "Done" }).click();
+  await expect(audit).toBeFocused();
+  await expect(audit).toContainText(/Feb 28\s*–\s*Mar 2, 2026/);
+  await expect(received).toContainText(/Mar 23\s*–\s*24, 2026/);
 }

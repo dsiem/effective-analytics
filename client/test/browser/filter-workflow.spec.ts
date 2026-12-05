@@ -1,4 +1,5 @@
 import { expectUncovered, fitsViewport } from "./layout";
+import { pickupDateTrigger } from "./pickup-dates";
 import { tripPreviewResponse } from "../trip-fixture";
 import { expect, test } from "@playwright/test";
 import { airportView } from "../saved-view-fixture";
@@ -10,13 +11,8 @@ for (const width of [360, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/trips?from=2016-01-10&to=2016-02-20&zip=10001");
     const form = page.getByRole("form", { name: "Filters" });
-    for (const label of [
-      "Pickup start date",
-      "Pickup end date",
-      "Pickup ZIP code",
-    ]) {
-      await expectUncovered(form.getByLabel(label, { exact: true }));
-    }
+    await expectUncovered(pickupDateTrigger(form));
+    await expectUncovered(form.getByLabel("Pickup ZIP code", { exact: true }));
     await expectUncovered(
       form.getByRole("button", { name: "Apply", exact: true }),
     );
@@ -88,8 +84,7 @@ test("opening a saved view applies its filters in place and identifies the activ
   await expect(page).toHaveURL(
     "/trips?from=2016-01-10&to=2016-01-20&zip=11430",
   );
-  await expect(page.getByLabel("Pickup start date")).toHaveValue("2016-01-10");
-  await expect(page.getByLabel("Pickup end date")).toHaveValue("2016-01-20");
+  await expect(pickupDateTrigger(page)).toContainText(/Jan 10\s*–\s*20, 2016/);
   await expect(page.getByLabel("Pickup ZIP code")).toHaveValue("11430");
   await expect(trigger).toContainText("Airport pickups");
   await expect(trigger).toBeFocused();
@@ -283,5 +278,5 @@ test("the desktop sidebar stays hidden on mobile before viewport detection @webk
   const sidebar = page.locator(".wb-workspace > .wb-sidebar");
   await expect(sidebar).toBeAttached();
   await expect(sidebar).toBeHidden();
-  await expect(page.getByLabel("Pickup start date")).toBeVisible();
+  await expect(pickupDateTrigger(page)).toBeVisible();
 });
