@@ -494,8 +494,10 @@ test("virtual rows keep their place at large text sizes and preserve keyboard ac
   await expect(firstAction).toBeFocused();
   await page.keyboard.press("PageDown");
   await expect.poll(scrollTop).toBeGreaterThan(200);
+  await expect(firstAction).toBeFocused();
   await page.keyboard.press("Home");
   await expect.poll(scrollTop).toBe(0);
+  await expect(firstAction).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(action).toBeFocused();
   await page.keyboard.press("Shift+Tab");
