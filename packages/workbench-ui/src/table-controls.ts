@@ -186,7 +186,7 @@ function choices<M>(
     ),
   );
 }
-function ruleError(field: TableField, { op, values }: typeof Rule.Type) {
+export function ruleError(field: TableField, { op, values }: typeof Rule.Type) {
   if (unary(op)) return;
   if (field.kind === "date" && op === "between" && (!values[0] || !values[1]))
     return "Choose a start and end date.";
@@ -700,7 +700,7 @@ export function tableControls<M>(
         ? "ascending"
         : "descending"
       : undefined;
-  function header(id: string, display?: string): Child<M> {
+  function header(id: string, display?: string, sortOnly = false): Child<M> {
     const f = field(id);
     const i = orders.findIndex((o) => o.field === id);
     const current = orders[i];
@@ -747,16 +747,22 @@ export function tableControls<M>(
               ]
             : []),
         ),
-      (options.exploreField
-        ? h.button.attr("type", "button").on("click", options.exploreField(id))
-        : trigger(headerId(id), active < 0 && !canAdd)
-      )
-        .class("wb-tq-icon")
-        .attr("aria-label", "Filter " + f.label)
-        .attr("title", "Filter " + f.label)
-        .attr("tabindex", options.skipHeaderTabStops ? "-1" : undefined)
-        .attr("data-active", active >= 0 ? "" : undefined)
-        .children(icon(h, "filter")),
+      ...(sortOnly
+        ? []
+        : [
+            (options.exploreField
+              ? h.button
+                  .attr("type", "button")
+                  .on("click", options.exploreField(id))
+              : trigger(headerId(id), active < 0 && !canAdd)
+            )
+              .class("wb-tq-icon")
+              .attr("aria-label", "Filter " + f.label)
+              .attr("title", "Filter " + f.label)
+              .attr("tabindex", options.skipHeaderTabStops ? "-1" : undefined)
+              .attr("data-active", active >= 0 ? "" : undefined)
+              .children(icon(h, "filter")),
+          ]),
     );
   }
   return {

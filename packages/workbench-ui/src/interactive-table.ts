@@ -62,6 +62,7 @@ export function interactiveTable<M, Row>(
     readonly remote?: boolean;
     readonly dataset?: object;
     readonly plainHeaders?: boolean;
+    readonly compact?: boolean;
     readonly hideEmptyGrid?: boolean;
   },
 ) {
@@ -95,7 +96,7 @@ export function interactiveTable<M, Row>(
     ...(tools.inspector ? { exploreField } : {}),
   });
   const panel = explorePanel(h, {
-    inspector: tools.inspector,
+    inspector: options.compact ? null : tools.inspector,
     change: inspect,
     fields: options.fields,
     query,
@@ -124,13 +125,17 @@ export function interactiveTable<M, Row>(
       query.filters.length < (options.maxFilters ?? Infinity) &&
       !options.validate?.(add(rule)),
     filter: (rule) => options.apply(add(rule)),
-    explore: exploreField,
-    columnsPanel: () =>
-      inspect({
-        _tag: "Columns",
-        field: tools.inspector?.field ?? null,
-        draft: tools.inspector?.draft ?? null,
-      }),
+    ...(options.compact
+      ? {}
+      : {
+          explore: exploreField,
+          columnsPanel: () =>
+            inspect({
+              _tag: "Columns",
+              field: tools.inspector?.field ?? null,
+              draft: tools.inspector?.draft ?? null,
+            }),
+        }),
   });
   const align = (column: Column<Row>, content: Child<M>) =>
     column.fields[0]?.kind === "number"
@@ -146,7 +151,7 @@ export function interactiveTable<M, Row>(
             c,
             options.plainHeaders
               ? c.label
-              : controls.header(c.fields[0]!.id, c.label),
+              : controls.header(c.fields[0]!.id, c.label, options.compact),
           ),
         ),
         ...(actions ? [actions.label] : []),
@@ -188,6 +193,7 @@ export function interactiveTable<M, Row>(
     panel: controls.panel,
     body: (extra: readonly Child<M>[] = []) =>
       cells.wrap([
+        ...(options.compact && rows.length ? [cells.keyboardEntry] : []),
         h.div
           .key("table-workspace")
           .class("wb-table-layout")
