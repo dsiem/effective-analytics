@@ -1,3 +1,9 @@
+import { TableDraft, TableTools, defaultTableTools } from "@dsiem/workbench-ui";
+import {
+  decodeRefinement,
+  refineTrips,
+  type TripSummary,
+} from "@dsiem/taxi-contracts/trips";
 import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";
@@ -18,6 +24,9 @@ export const emptyCommentCounts = (
   version: number,
 ): typeof CommentCounts.Type => ({ version, data: AsyncResult.initial() });
 export const Model = Schema.Struct({
+  draft: TableDraft,
+  tools: TableTools,
+  localQuery: Schema.String,
   inspectorFocus: Schema.Literals(["details", "comments"]),
   list: records.Model,
   selectedRow: Schema.Option(TripSnapshot),
@@ -31,6 +40,9 @@ export const previewRows = (preview: Model["list"]["preview"]) =>
   preview._tag === "Idle" ? [] : preview.rows;
 
 export const init = (): Model => ({
+  draft: null,
+  tools: defaultTableTools,
+  localQuery: "",
   inspectorFocus: "details",
   list: records.init(),
   selectedRow: Option.none(),
@@ -38,3 +50,20 @@ export const init = (): Model => ({
   visible: Option.none(),
   commentCounts: emptyCommentCounts(0),
 });
+
+// Scrolling and comment updates reuse the same ordered preview. Keep only the
+// latest projection per batch so editing filters cannot retain old results.
+const projections = new WeakMap<
+  readonly TripSummary[],
+  { key: string; rows: readonly TripSummary[] }
+>();
+export function visibleRows(model: Model) {
+  const rows = previewRows(model.list.preview);
+  const key = model.localQuery;
+  if (!key) return rows;
+  const cached = projections.get(rows);
+  if (cached?.key === key) return cached.rows;
+  const result = refineTrips(rows, decodeRefinement(key));
+  projections.set(rows, { key, rows: result });
+  return result;
+}

@@ -182,6 +182,7 @@ test("saved view management returns to the chooser after editing and deletion", 
     name: "Delete this saved view?",
     exact: true,
   });
+  await expect(deletion.getByRole("button", { name: "Cancel" })).toBeFocused();
   await deletion
     .getByRole("button", { name: "Delete view", exact: true })
     .click();

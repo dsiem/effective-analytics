@@ -36,9 +36,21 @@
       min-height: calc(var(--wb-table-row-height) - 1px);
     }
   }
-  .trip-sort-trigger {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
+  .trip-records
+    .wb-table-layout[data-wide]:has(.wb-table-inspector)
+    .wb-table-scroll {
+    --wb-table-cell-padding-inline: 0.5rem;
+  }
+  .trip-records
+    .wb-table-layout[data-wide]:has(.wb-table-inspector)
+    .wb-table-scroll
+    :is(
+      [data-field="pickup_at"],
+      [data-field="dropoff_at"],
+      [data-field="pickup_zip"]
+    ) {
+    white-space: normal;
+    line-height: 1.35;
   }
   @media (max-width: 1279px) {
     .trip-records .wb-table-scroll {
@@ -47,13 +59,16 @@
     .trip-records
       .wb-table-scroll
       tr:not([data-virtual-list-spacer])
-      > :is(:first-child, :nth-child(3)) {
+      > :is([data-field="pickup_at"], [data-field="dropoff_at"]) {
       white-space: normal;
       line-height: 1.35;
     }
   }
   @media (max-width: 959px) {
-    .trip-records .wb-table-scroll table {
+    .trip-records
+      .wb-grid-columns:not([data-custom], [data-resizing])
+      .wb-table-scroll
+      table {
       /* Fixed secondary columns leave the visible space to pickup, route and actions. */
       --dropoff-width: 7.5rem;
       --distance-width: 5rem;
@@ -65,22 +80,34 @@
           var(--duration-width) + var(--fare-width)
       );
     }
-    .trip-records .wb-table-scroll th:nth-child(3) {
+    .trip-records
+      .wb-grid-columns:not([data-custom], [data-resizing])
+      .wb-table-scroll
+      th[data-field="dropoff_at"] {
       width: var(--dropoff-width);
     }
-    .trip-records .wb-table-scroll th:nth-child(4) {
+    .trip-records
+      .wb-grid-columns:not([data-custom], [data-resizing])
+      .wb-table-scroll
+      th[data-field="distance"] {
       width: var(--distance-width);
     }
-    .trip-records .wb-table-scroll th:nth-child(5) {
+    .trip-records
+      .wb-grid-columns:not([data-custom], [data-resizing])
+      .wb-table-scroll
+      th[data-field="duration"] {
       width: var(--duration-width);
     }
-    .trip-records .wb-table-scroll th:nth-child(6) {
+    .trip-records
+      .wb-grid-columns:not([data-custom], [data-resizing])
+      .wb-table-scroll
+      th[data-field="fare"] {
       width: var(--fare-width);
     }
     .trip-records
       .wb-table-scroll
       tr:not([data-virtual-list-spacer])
-      > :nth-child(-n + 2) {
+      > :is([data-field="pickup_at"], [data-field="pickup_zip"]) {
       white-space: normal;
       line-height: 1.35;
     }
@@ -98,54 +125,40 @@
     }
   }
   @media (min-width: 480px) and (max-width: 959px) {
-    .trip-records .wb-table-scroll table {
+    .trip-records
+      .wb-grid-columns:not([data-custom], [data-resizing])
+      .wb-table-scroll
+      table {
       width: calc(
         100% + var(--distance-width) + var(--duration-width) + var(--fare-width)
       );
     }
-    .trip-records .wb-table-scroll th:nth-child(3) {
+    .trip-records
+      .wb-grid-columns:not([data-custom], [data-resizing])
+      .wb-table-scroll
+      th[data-field="dropoff_at"] {
       width: auto;
     }
   }
-  .sort-control {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-  .sort-select {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    width: auto;
-    min-width: 9.5rem;
-    font-size: 0.75rem;
-    text-align: left;
-    cursor: pointer;
-  }
-  .sort-select-icon {
-    display: flex;
+  .trip-default-order {
+    display: grid;
+    gap: 0.35rem;
+    padding-top: 0.75rem;
+    width: 100%;
+    border-top: 1px solid var(--wb-border);
     color: var(--wb-muted);
   }
-  .sort-control .wb-action-menu {
-    min-width: var(--anchor-width);
-    max-height: var(--available-height);
-    overflow-y: auto;
-  }
-  .sort-control .wb-action-menu-option {
+  .trip-default-choice {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 0.5rem;
+    color: var(--wb-foreground);
   }
-  .trip-inspector .wb-dialog-header {
-    padding: 1rem 3.5rem 1rem 1.25rem;
-  }
-  .trip-inspector .wb-dialog-close {
-    top: 0.75rem;
-  }
-  .trip-inspector .wb-sheet-body {
-    padding: 1rem 1.25rem;
+  .trip-default-order small {
+    font-size: 0.75rem;
+    line-height: 1.45;
   }
   .trip-summary {
     margin-bottom: 1.25rem;
@@ -237,5 +250,55 @@
   }
   .comment-composer .wb-btn {
     grid-column: 2;
+  }
+}
+@layer components {
+  .trip-result-summary,
+  .trip-scope {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .trip-scope {
+    color: var(--wb-muted);
+    font-size: 0.76rem;
+  }
+  .trip-scope button {
+    color: var(--wb-accent);
+    font-weight: 500;
+  }
+  .trip-scope button:hover {
+    text-decoration: underline;
+  }
+  .trip-scope button:disabled {
+    opacity: 0.55;
+  }
+  .trip-records .wb-table-scroll th {
+    padding-block: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 550;
+  }
+  .trip-records
+    .wb-table-scroll
+    tr:not([data-virtual-list-spacer])
+    > :is(
+      [data-field="distance"],
+      [data-field="duration"],
+      [data-field="fare"]
+    ) {
+    text-align: right;
+  }
+  .trip-records .wb-table-scroll td[data-field="fare"] {
+    font-weight: 550;
+  }
+  @media (max-width: 959px) {
+    .trip-records .wb-table-scroll .wb-tq-head .wb-tq-icon {
+      display: none;
+    }
+    .trip-records .wb-panel-header {
+      padding: 0.8rem;
+      gap: 0.65rem;
+    }
   }
 }

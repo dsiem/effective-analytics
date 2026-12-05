@@ -6,7 +6,8 @@ import type { Transition as Change } from "./transition.js";
 import { UiSchema } from "effect/ui";
 import type { Child as ViewChild } from "./primitives.js";
 import { AssistantAnswer } from "./assistant-answer.js";
-import { table, type H } from "./primitives.js";
+import { localTable } from "./local-table.js";
+import type { H } from "./primitives.js";
 
 const maxQuestionLength = 2000;
 function normalizedQuestion(draft: string) {
@@ -19,18 +20,20 @@ const Turn = Schema.Struct({
   answer: AssistantAnswer,
 });
 
-function answerView<P>(h: H<P>, { question, answer }: typeof Turn.Type) {
+function answerView<P>(
+  h: H<P>,
+  { question, answer }: typeof Turn.Type,
+  turnIndex: number,
+) {
   return h.article.class("wb-assistant-answer").children(
     h.h2.children(question),
     ...answer.text.map((text) => h.p.children(text)),
     ...answer.tables.flatMap((result, i) => [
-      table(h, {
+      localTable(h, {
+        key: `${turnIndex}-${i}`,
         caption: `Genie result ${i + 1}`,
-        headers: result.columns,
-        rows: result.rows.map((cells, index) => ({
-          key: String(index),
-          cells: cells.map((cell) => cell ?? ""),
-        })),
+        columns: result.columns,
+        rows: result.rows,
       }),
       ...(result.truncated
         ? [h.p.children("Showing a partial query result.")]
@@ -332,7 +335,7 @@ export function make<C, R = never, Receipt = never>(
       ...(model._tag === "Offline"
         ? [h.p.attr("role", "status").children(options.setup)]
         : []),
-      ...turns.map((turn) => answerView(h, turn)),
+      ...turns.map((turn, index) => answerView(h, turn, index)),
       h.form
         .on("submit", Message.Submit(), { preventDefault: true })
         .class("wb-assistant-form")

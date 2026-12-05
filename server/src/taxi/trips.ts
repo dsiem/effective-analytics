@@ -2,6 +2,8 @@ import { Effect, Schema, SchemaTransformation } from "effect";
 import { type DatabricksClient, ResultPage } from "@dsiem/sql-warehouse";
 import { Day } from "@dsiem/taxi-contracts/schema";
 import {
+  decodeRefinement,
+  type TripRefinement,
   type Trip,
   TripDetails,
   type TripSort,
@@ -26,6 +28,71 @@ const tripSummaryFields = (sql: Sql) => ({
   fare: sql`CAST(fare_amount AS DOUBLE)`,
   duration: sql`CAST(COALESCE(timestampdiff(SECOND,tpep_pickup_datetime,tpep_dropoff_datetime)/60.0,0) AS DOUBLE)`,
 });
+
+function refinedQuery(
+  sql: Sql,
+  query: TripRefinement,
+  fields: ReturnType<typeof tripSummaryFields>,
+) {
+  // Match the displayed null defaults, but retain timestamp precision for sorting.
+  const columns = {
+    ...fields,
+    pickup_at: sql`tpep_pickup_datetime`,
+    dropoff_at: sql`tpep_dropoff_datetime`,
+    fare: sql`COALESCE(${fields.fare}, 0)`,
+    distance: sql`COALESCE(${fields.distance}, 0)`,
+  };
+  const active = query.filters.filter((rule) => !rule.disabled);
+  const conditions = active.map(({ field, op, values }) => {
+    const column = columns[field];
+    switch (op) {
+      case "in":
+      case "notIn": {
+        const list = sql.in(values.map((v) => v.toLowerCase()));
+        return op === "in"
+          ? sql`LOWER(${column}) IN ${list}`
+          : sql`LOWER(${column}) NOT IN ${list}`;
+      }
+      case "contains":
+        return sql`instr(LOWER(${column}), ${values[0].toLowerCase()}) > 0`;
+      case "startsWith":
+        return sql`instr(LOWER(${column}), ${values[0].toLowerCase()}) = 1`;
+    }
+    const day = field === "pickup_at" || field === "dropoff_at";
+    const left = day ? sql`CAST(${column} AS DATE)` : column;
+    const bind = (value: string) => sql.param(day ? "DATE" : "DOUBLE", value);
+    const right = bind(values[0]);
+    switch (op) {
+      case "eq":
+        return sql`${left} = ${right}`;
+      case "neq":
+        return sql`${left} <> ${right}`;
+      case "gt":
+        return sql`${left} > ${right}`;
+      case "gte":
+        return sql`${left} >= ${right}`;
+      case "lt":
+        return sql`${left} < ${right}`;
+      case "lte":
+        return sql`${left} <= ${right}`;
+      case "between":
+        return sql`${left} BETWEEN ${right} AND ${bind(values[1])}`;
+    }
+  });
+  return {
+    ...(conditions.length
+      ? {
+          where:
+            query.match === "all" ? sql.and(conditions) : sql.or(conditions),
+        }
+      : {}),
+    order: query.sorts.map(({ field, direction }) =>
+      direction === "asc"
+        ? sql`${columns[field]} ASC NULLS LAST`
+        : sql`${columns[field]} DESC NULLS LAST`,
+    ),
+  };
+}
 
 function tripOrder(sql: Sql, sort: typeof TripSort.Type) {
   const metrics = { fare: sql`fare_amount`, distance: sql`trip_distance` };
@@ -91,14 +158,19 @@ const decodeTripRow = Schema.decodeUnknownEffect(WarehouseTripSummary);
 export const makeTrips = (taxi: TaxiSnapshot) =>
   Effect.gen(function* () {
     const { trips, tripPage } = yield* makeTripPages(
-      ({ limit, sort, ...filters }) =>
+      ({ limit, sort, refine, ...filters }) =>
         Effect.gen(function* () {
           const { sql, source, run } = yield* taxi;
+          const fields = tripSummaryFields(sql);
+          const { order, ...restriction } = refine
+            ? refinedQuery(sql, decodeRefinement(refine), fields)
+            : { order: [] };
           const first = sql.jsonPage(
             source.records({
               filters,
-              fields: tripSummaryFields(sql),
-              orderBy: tripOrder(sql, sort),
+              fields,
+              ...restriction,
+              orderBy: [...order, ...tripOrder(sql, sort)],
               limit: sql.param("INT", String(limit + 1)),
             }),
             { rowLimit: limit },

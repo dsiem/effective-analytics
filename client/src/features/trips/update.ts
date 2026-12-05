@@ -1,3 +1,4 @@
+import { resetTableResult } from "@dsiem/workbench-ui";
 import { Option, Result } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { UiStruct } from "effect/ui";
@@ -7,7 +8,7 @@ import type { Transition } from "@dsiem/workbench-ui/transition";
 import { records, type TripQuery } from "./records";
 import * as TripsCommands from "./commands";
 import type { GridAction, Message } from "./messages";
-import { emptyCommentCounts, type Model, previewRows } from "./model";
+import { emptyCommentCounts, type Model, visibleRows } from "./model";
 
 type Change = Transition<Model, Message, TripsCommands.LoadCommentCounts>;
 
@@ -16,7 +17,7 @@ function countComments(model: Model, retry = false): Change {
   if (counts.data.waiting || (AsyncResult.isFailure(counts.data) && !retry))
     return { model };
   const loaded = Option.getOrUndefined(AsyncResult.value(counts.data));
-  const rows = previewRows(model.list.preview);
+  const rows = visibleRows(model);
   if (Option.isNone(model.visible)) return { model };
   const { first, last } = model.visible.value;
   const tripIds = rows
@@ -50,6 +51,20 @@ function invalidateCommentCounts(
 
 export function updateTrips(model: Model, message: GridAction): Change {
   switch (message._tag) {
+    case "ChangeTools":
+      return { model: { ...model, tools: message.tools } };
+    case "EditTable":
+      return { model: { ...model, draft: message.draft } };
+    case "PreviewChanged":
+      return {
+        model: {
+          ...model,
+          draft: null,
+          localQuery: message.preview,
+          tools: resetTableResult(model.tools),
+          visible: Option.none(),
+        },
+      };
     case "InspectTrip":
     case "InspectComments":
       return {
@@ -74,7 +89,14 @@ export function updateTrips(model: Model, message: GridAction): Change {
       const list = records.update(model.list, message);
       return list === model.list
         ? { model }
-        : countComments({ ...model, list });
+        : countComments({
+            ...model,
+            list,
+            tools:
+              message._tag === "RecordBatch" && model.localQuery
+                ? { ...model.tools, selection: null }
+                : model.tools,
+          });
     }
     case "LoadedCommentCounts": {
       const counts = model.commentCounts;
@@ -120,6 +142,8 @@ export function updateTrips(model: Model, message: GridAction): Change {
 export function reloadTrips(model: Model, query: typeof TripQuery.Type): Model {
   return {
     ...model,
+    draft: null,
+    tools: resetTableResult(model.tools),
     list: records.load(model.list, query),
     visible: Option.none(),
     selectedRow: Option.none(),

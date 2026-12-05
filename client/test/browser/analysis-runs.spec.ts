@@ -341,7 +341,7 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   await expect(baseline).toHaveValue(input.baselineWeek);
   await expect(comparison).toHaveValue(input.comparisonWeek);
   await expect(minimum).toHaveValue(String(input.minimumTrips));
-  await form.getByRole("button", { name: "Cancel" }).click();
+  await form.getByRole("button", { name: "Close", exact: true }).click();
   await expect(reuse).toBeFocused();
   await page.getByRole("button", { name: "New run", exact: true }).click();
   await expect(baseline).toHaveValue("");
@@ -633,12 +633,18 @@ test("the analysis calendar opens without dataset bounds", async ({ page }) => {
   await page.goto("/analysis");
   await page.getByRole("button", { name: "New run" }).click();
   const form = await settledFormDialog(page, "New analysis run");
-  await form
-    .getByRole("button", { name: "Choose baseline week start" })
-    .click();
+  const picker = form.getByRole("button", {
+    name: "Choose baseline week start",
+  });
+  await picker.click();
   await expect(page.getByLabel("Calendar month")).toBeVisible();
   await expect(page.getByLabel("Calendar month")).not.toHaveAttribute(
     "min",
     /.+/,
   );
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Calendar month")).toBeHidden();
+  await expect(picker).toBeFocused();
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "New run" })).toBeFocused();
 });

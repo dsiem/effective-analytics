@@ -4,7 +4,8 @@ import { AppApi } from "@dsiem/taxi-contracts/api";
 import type { GenieContext, GenieReply } from "@dsiem/taxi-contracts/genie";
 import { filterSummary } from "../../domain/filter-summary";
 import { icon } from "../../ui/icons";
-import { alert, button, type Child, table } from "../../ui/primitives";
+import { localTable } from "@dsiem/workbench-ui";
+import { alert, button, type Child } from "../../ui/primitives";
 import { markdown } from "./markdown-view";
 import { type Model, stoppableOperation, type Turn } from "./model";
 import type { Html } from "effect/ui/html";
@@ -66,23 +67,19 @@ function answer(h: H, clipboard: string, reply: GenieReply): Child<Action>[] {
                 : `Genie returned ${warning.count} attachments this app can’t display.`,
             ),
         ]),
-    ...reply.queries.map((result) =>
+    ...reply.queries.map((result, index) =>
       h.div.class("query-result").children(
         h.p
           .class(
             "text-xs font-medium px-3 py-2 border-b bg-(--wb-surface-soft)",
           )
           .children(result.description),
-        h.div.class("max-h-72 overflow-auto").children(
-          table(h, {
-            caption: result.description || "Genie query result",
-            headers: result.columns,
-            rows: result.rows.map((row, index) => ({
-              key: String(index),
-              cells: row.map((cell) => cell ?? "—"),
-            })),
-          }),
-        ),
+        localTable(h, {
+          key: JSON.stringify([reply.conversationId, reply.messageId, index]),
+          caption: result.description || "Genie query result",
+          columns: result.columns,
+          rows: result.rows,
+        }),
         ...(result.truncated
           ? [
               h.p
@@ -123,7 +120,9 @@ function answer(h: H, clipboard: string, reply: GenieReply): Child<Action>[] {
                   }),
                   h.p
                     .class("wb-muted mt-1 text-xs")
-                    .children("Reruns the query with the latest data."),
+                    .children(
+                      "Reruns the original query with the latest data. Table filters and sorting apply only to the returned rows.",
+                    ),
                 ),
             ]
           : []),

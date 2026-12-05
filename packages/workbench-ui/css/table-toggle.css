@@ -1,0 +1,7 @@
+@layer components {
+  :where([data-workbench]) .wb-tq-chip[data-paused] {
+    color: var(--wb-muted);
+    background: var(--wb-surface-soft);
+    border: 1px dashed var(--wb-border-strong);
+  }
+}

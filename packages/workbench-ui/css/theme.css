@@ -12,6 +12,8 @@
     --wb-subtle: light-dark(#ebeae7, #313131);
     --wb-workspace-highlight: light-dark(#e95132, #ff8266);
     --wb-radius: 0.625rem;
+    --wb-popover-shadow:
+      0 12px 38px rgb(0 0 0 / 0.17), 0 2px 6px rgb(0 0 0 / 0.08);
     --wb-accent: light-dark(#2459d3, #79a4ff);
     --wb-accent-soft: color-mix(
       in srgb,

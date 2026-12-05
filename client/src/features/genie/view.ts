@@ -1,4 +1,5 @@
-import { composerRef } from "./focus";
+import { Mount } from "effect/ui";
+import { composerRef, PanelReturnFocus } from "./focus";
 import { Option } from "effect";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { GenieMode, type GenieContext } from "@dsiem/taxi-contracts/genie";
@@ -7,7 +8,6 @@ import { filterSummary } from "../../domain/filter-summary";
 import { dialog } from "../../ui/dialog";
 import { icon } from "../../ui/icons";
 import { alert, button, type Child } from "../../ui/primitives";
-import { PanelReturnFocus } from "./focus";
 import { history, turnProgress } from "./history-view";
 import { activeTurn, type Model, stoppableOperation } from "./model";
 import type { Html } from "effect/ui/html";
@@ -233,14 +233,9 @@ export function genieHelperView(
   // The desktop helper stays non-modal so the user can explore alongside it.
   return h.dialog
     .key("genie-helper")
-    .onMount(PanelReturnFocus())
+    .onMount(PanelReturnFocus().pipe(Mount.map(() => M.CloseGenie())))
     .attr("open", "")
     .attr("aria-labelledby", "genie-title")
     .class(classes)
-    .on(
-      "keydown",
-      ({ key }) => (key === "Escape" ? M.CloseGenie() : undefined),
-      { preventDefault: true },
-    )
     .children(content());
 }

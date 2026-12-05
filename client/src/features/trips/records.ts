@@ -12,6 +12,7 @@ import {
 } from "@dsiem/taxi-contracts/trip-comments";
 import {
   Trip,
+  TripRefinementText,
   TripSnapshot,
   TripSort,
   TripSummary,
@@ -24,7 +25,11 @@ import {
   accessObservation,
 } from "../../lib/request-state";
 
-export const TripQuery = Schema.Struct({ filters: Filters, sort: TripSort });
+export const TripQuery = Schema.Struct({
+  filters: Filters,
+  sort: TripSort,
+  refine: Schema.optionalKey(TripRefinementText),
+});
 const name = "Trip";
 
 export const records = recordList({
@@ -32,7 +37,7 @@ export const records = recordList({
   row: TripSummary,
   query: TripQuery,
   error: Notice,
-  pages: ({ filters, sort }) =>
+  pages: ({ filters, ...table }) =>
     Stream.suspend(() => {
       const visited = new Set<string>();
       return Stream.paginate(
@@ -40,7 +45,7 @@ export const records = recordList({
         Effect.fnUntraced(function* (cursor: string | null) {
           const page = yield* request((client) =>
             cursor === null
-              ? client.analytics.trips({ query: { ...filters, sort } })
+              ? client.analytics.trips({ query: { ...filters, ...table } })
               : client.analytics.tripPage({ params: { cursor } }),
           ).pipe(Effect.scoped, Effect.mapError(failure));
           if (page.nextCursor !== null) {

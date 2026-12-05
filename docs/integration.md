@@ -106,6 +106,24 @@ default is 10,000. Two fields answer different questions.
 | `nextCursor`     | More rows are available **within** the limit. Fetch `/api/trips/pages/:cursor` until the cursor is `null`. |
 | `hasMoreMatches` | More rows matched **beyond** the limit. Narrow the filters or request a larger preview.                    |
 
+Trip explorer keeps local rules in the browser URL as `preview`. Only an
+explicit full query sends rules to the API in `refine`, a URL-encoded JSON
+string. The warehouse combines them with workspace filters before ordering
+and limiting the result. For example, pass the following object through
+`JSON.stringify` and `URLSearchParams` to find the shortest trips costing at
+least $20.
+
+```json
+{
+  "match": "all",
+  "filters": [{ "field": "fare", "op": "gte", "values": ["20"] }],
+  "sorts": [{ "field": "distance", "direction": "asc" }]
+}
+```
+
+The [rule schema](../packages/taxi-contracts/src/trip-refinement.ts) limits
+fields, operators, values and query size. The existing `sort` preset breaks ties.
+
 If a cursor expires or the app process restarts, begin again at `/api/trips`.
 Paging still counts toward the warehouse's 25 MiB inline result limit. For
 wide rows, select fewer columns or use [Arrow](../packages/sql-warehouse/README.md#choose-a-result-format),

@@ -5,6 +5,7 @@ import { DateTime, Option, Schema, Stream } from "effect";
 
 import {
   CalendarRange,
+  IsoDay,
   calendarDay,
   calendarMonth,
   isoDay as iso,
@@ -15,6 +16,7 @@ const Props = Schema.Struct({
   calendarLabel: Schema.String,
   value: Schema.String,
   bounds: CalendarRange,
+  initialDate: Schema.optionalKey(IsoDay),
   preferEnd: Schema.optionalKey(Schema.Boolean),
   autoFocus: Schema.optionalKey(Schema.Boolean),
   locale: Schema.optionalKey(Schema.String),
@@ -34,7 +36,9 @@ const clampDay = (day: string, min: string, max: string) =>
 
 const startDay = (props: DateControlProps, today: DateTime.Utc) => {
   const { bounds } = props;
-  const entered = calendarDay(props.value);
+  const entered = Option.orElse(calendarDay(props.value), () =>
+    calendarDay(props.initialDate ?? ""),
+  );
   switch (bounds._tag) {
     case "Unavailable":
       return null;

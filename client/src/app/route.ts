@@ -6,7 +6,7 @@ import {
 } from "@dsiem/workbench-core/contracts";
 import { Filters } from "@dsiem/taxi-contracts/filters";
 import { pagePaths } from "@dsiem/taxi-contracts/page-paths";
-import { TripSort } from "@dsiem/taxi-contracts/trips";
+import { TripRefinementText, TripSort } from "@dsiem/taxi-contracts/trips";
 
 const searchValue = Schema.Union([Schema.String, Schema.Array(Schema.String)]);
 const field = Schema.optionalKey(searchValue);
@@ -22,6 +22,8 @@ export const AppRoute = Route.union({
       sort: TripSort.pipe(
         Schema.withDecodingDefaultKey(Effect.succeed("newest" as const)),
       ),
+      refine: field,
+      preview: field,
     },
   }),
   TripMap: Route.make(pagePaths.TripMap, { search }),
@@ -31,6 +33,16 @@ export const AppRoute = Route.union({
   NotFound: Route.make("/*"),
 });
 export type AppRoute = typeof AppRoute.Type;
+const readTable = Schema.decodeUnknownOption(
+  Schema.Struct({
+    refine: Schema.optionalKey(TripRefinementText),
+    preview: Schema.optionalKey(TripRefinementText),
+  }),
+);
+export function tripSettings(route: Extract<AppRoute, { _tag: "Trips" }>) {
+  const { refine } = route.search;
+  return readTable(refine === undefined ? route.search : { refine });
+}
 type AnalysisRoute = Extract<AppRoute, { _tag: "AnalysisRuns" }>;
 export type AnalysisScreen = JobRunId | "history" | "invalid";
 
@@ -71,10 +83,15 @@ export function scopedRoute(
 export const restoreScope = (
   route: AppRoute,
   filters: Filters,
-  keepSort: boolean,
+  keepTable: boolean,
 ) => {
-  if (route._tag === "Trips" && keepSort)
-    return AppRoute.Trips({ search: { ...filters, sort: route.search.sort } });
+  if (route._tag === "Trips" && keepTable)
+    return AppRoute.Trips({
+      search: {
+        ...filters,
+        ...Struct.pick(route.search, ["sort", "refine", "preview"]),
+      },
+    });
   return scopedRoute(
     route._tag === "NotFound" ? "Overview" : route._tag,
     filters,

@@ -1,4 +1,5 @@
 import { Notice } from "../../lib/request-state";
+import { TableDraft, TableTools } from "@dsiem/workbench-ui";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";
@@ -14,11 +15,18 @@ const pageActions = {
   MoreComments: {},
   RetryComments: {},
   RetryDetail: {},
-  SortTrips: { sort: Sort },
+  ChangeTable: {
+    sort: Sort,
+    scope: Schema.Literals(["refine", "preview"]),
+    rules: Schema.String,
+  },
 };
 
 const gridActions = {
   ...records.messageFields,
+  PreviewChanged: { preview: Schema.String },
+  EditTable: { draft: TableDraft },
+  ChangeTools: { tools: TableTools },
   CommentWriterChanged: { lastPost: Schema.Int },
   Close: {},
   TripsScrolled: { visible: VisibleTrips, generation: Schema.Int },

@@ -6,7 +6,7 @@ import { AsyncResult } from "effect/reactivity";
 import type { Html } from "effect/ui/html";
 import type { Coordinates } from "@dsiem/taxi-contracts/trips";
 import { money } from "../../lib/format";
-import { dialog } from "../../ui/dialog";
+import { dialog, dialogHeader } from "../../ui/dialog";
 import { icon } from "../../ui/icons";
 import {
   alert,
@@ -21,13 +21,6 @@ import type { Model } from "./model";
 
 type H = Html.H<typeof M.Type>;
 
-const close = (h: H, label = "Close") =>
-  button(h, {
-    label: icon(h, "x"),
-    onClick: M.Close(),
-    className: " wb-dialog-close",
-    variant: "ghost",
-  }).attr("aria-label", label);
 type Reads = {
   detail: TripDetailRead;
   comments: Parameters<typeof tripComments.rows>[2];
@@ -136,16 +129,16 @@ export function inspectorView(
     onClose: M.Close(),
     className: "wb-dialog-panel wb-sheet trip-inspector",
     children: (title) => [
-      close(h),
-      h.div.class("wb-dialog-header").children(
-        title
+      dialogHeader(h, {
+        title: title
           .attr(
             "autofocus",
             model.inspectorFocus === "details" ? "" : undefined,
           )
           .attr("tabindex", "-1")
           .children("Record details"),
-      ),
+        onClose: M.Close(),
+      }),
       h.div.class("wb-sheet-body").children(
         h.section
           .attr("aria-label", "Selected trip")

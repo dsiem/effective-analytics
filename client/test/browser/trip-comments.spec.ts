@@ -1,4 +1,5 @@
 import { expectUncovered, fitsViewport } from "./layout";
+import { choose } from "./table-select";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
@@ -508,8 +509,9 @@ test("drafts follow the trip ID when refreshed record details change", async ({
   await page.route("**/api/trip-details?**", (route) =>
     route.fulfill({ json: { ...trip, fare: 25 } }),
   );
-  await page.getByRole("combobox", { name: "Sort by" }).click();
-  await page.getByRole("option", { name: "Highest fare" }).click();
+  await page.getByRole("button", { name: "Sort order" }).click();
+  await choose(page.getByLabel("Default order"), "Highest fare");
+  await page.getByRole("button", { name: "Apply sort" }).click();
   await expect(
     page.getByRole("cell", { name: "$25.00", exact: true }),
   ).toBeVisible();

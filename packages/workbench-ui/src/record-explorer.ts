@@ -4,6 +4,7 @@ import { Effect, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { UiSchema } from "effect/ui";
 import { type Child, type H, card, panelHeader } from "./primitives.js";
+import { tableSelect } from "./table-select.js";
 import { recordGrid } from "./record-grid.js";
 import { recordDetail } from "./record-detail.js";
 import { commentThread } from "./comment-thread.js";
@@ -191,20 +192,21 @@ function explorerParts<
   ) {
     const { action, status, alert } = controls(h);
     const selected = Option.getOrUndefined(model.selectedRow);
-    const sort = h.label.children(
-      "Sort by ",
-      h.select
-        .attr("aria-label", "Sort records")
-        .value(model.sort)
-        .disabled(navigationLocked)
-        .on("change", ({ value }) => M.Sort({ sort: decodeSort(value) }))
-        .children(
-          options.sorts.map((value) =>
-            h.option
-              .attr("value", value)
-              .children(options.sortLabel?.(value) ?? value),
-          ),
+    const sort = h.div.class("wb-record-sort").children(
+      "Sort by",
+      tableSelect(
+        h,
+        "Sort records",
+        model.sort,
+        Object.fromEntries(
+          options.sorts.map((value) => [
+            value,
+            options.sortLabel?.(value) ?? value,
+          ]),
         ),
+        (value) => M.Sort({ sort: decodeSort(value) }),
+        { disabled: navigationLocked },
+      ),
     );
     const records = model.list.preview;
 

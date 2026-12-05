@@ -17,9 +17,9 @@
     width: min(32rem, var(--available-width));
     max-height: min(38rem, var(--available-height));
     border: 1px solid var(--wb-border);
-    border-radius: 0.75rem;
+    border-radius: var(--wb-radius);
     background: var(--wb-surface);
-    box-shadow: 0 12px 40px rgb(16 24 40 / 0.14);
+    box-shadow: var(--wb-popover-shadow);
     outline: none;
     overflow: hidden;
   }

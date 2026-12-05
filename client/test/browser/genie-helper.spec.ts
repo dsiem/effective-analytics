@@ -1,4 +1,5 @@
 import { fitsViewport } from "./layout";
+import { choose } from "./table-select";
 import { tripPreviewResponse } from "../trip-fixture";
 import { expect, type Page, test } from "@playwright/test";
 import { gpsFixture } from "../gps-fixture";
@@ -316,8 +317,9 @@ test("a Records follow-up sends the applied filters after viewing a chart", asyn
     )
     .toContain('"state":"complete"');
   expect(submissions).toHaveLength(1);
-  await page.getByRole("combobox", { name: "Sort by" }).click();
-  await page.getByRole("option", { name: "Highest fare" }).click();
+  await page.getByRole("button", { name: "Sort order" }).click();
+  await choose(page.getByLabel("Default order"), "Highest fare");
+  await page.getByRole("button", { name: "Apply sort" }).click();
   await expect(page).toHaveURL(/sort=fare$/);
   await expect(
     page.getByText("1 shown · more match", { exact: true }),

@@ -1,6 +1,30 @@
 import { Dialog } from "effect/ui/kit";
 import type { View } from "effect/ui";
-import type { H } from "../primitives.js";
+import type { Child, H } from "../primitives.js";
+import { button } from "./button.js";
+import { icon } from "./icons.js";
+
+export function dialogHeader<M>(
+  h: H<M>,
+  options: {
+    readonly title: Child<M>;
+    readonly description?: string | undefined;
+    readonly onClose: M;
+    readonly disabled?: boolean;
+  },
+) {
+  return h.div.class("wb-dialog-header").children(
+    options.title,
+    button(h, {
+      label: icon(h, "x"),
+      variant: "ghost",
+      size: "icon",
+      disabled: !!options.disabled,
+      onClick: options.onClose,
+    }).attrs({ "aria-label": "Close", title: "Close" }),
+    ...(options.description ? [h.p.children(options.description)] : []),
+  );
+}
 
 export function dialog<Message, C extends View.Children<Message>>(
   h: H<Message>,

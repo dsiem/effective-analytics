@@ -13,6 +13,8 @@ import {
 import * as TestClock from "effect/testing/TestClock";
 import {
   defaultTripLimit,
+  refineTrips,
+  type TripRefinement,
   TripPage,
   type TripSearch,
 } from "@dsiem/taxi-contracts/trips";
@@ -409,6 +411,7 @@ function postgresTripQuery(statement: string) {
       "timestampdiff(SECOND,tpep_pickup_datetime,tpep_dropoff_datetime)",
       "EXTRACT(EPOCH FROM tpep_dropoff_datetime - tpep_pickup_datetime)",
     )
+    .replaceAll("instr(", "strpos(")
     .replaceAll("named_struct(", "json_build_object(")
     .replace(", map('ignoreNullFields', 'false'))", ")::text")
     .replaceAll("double('Infinity')", "'Infinity'::float8");
@@ -478,6 +481,117 @@ test("warehouse trip details reject nonfinite durations", async (t) => {
     ]),
   );
   await assert.rejects(getTripDetails("invalid-duration"), ServiceUnavailable);
+});
+
+test("refinements agree locally and before the warehouse preview limit", async (t) => {
+  const db = await PGlite.create();
+  t.after(() => db.close());
+  await db.exec(`
+    CREATE DOMAIN STRING AS text;
+    CREATE DOMAIN DOUBLE AS float8;
+    CREATE TABLE trips AS SELECT trip_id, tpep_pickup_datetime,
+      tpep_pickup_datetime + interval '15 minutes' AS tpep_dropoff_datetime,
+      pickup_zip, dropoff_zip, trip_distance::float8, fare_amount::float8
+    FROM (VALUES
+      ('a', timestamp '2016-01-01 23:59:59.000002','01001','10002',5,10),
+      ('b', timestamp '2016-01-01 23:59:59.000001','01001',NULL,5,10),
+      ('c', timestamp '2016-01-01 08:00:00','01001',NULL,1,NULL),
+      ('d', timestamp '2016-01-02 10:00:00','01001','10002',4,20),
+      ('e', timestamp '2016-01-02 11:00:00','99999','10002',4,2)
+    ) AS t(trip_id,tpep_pickup_datetime,pickup_zip,dropoff_zip,trip_distance,fare_amount)
+  `);
+  t.mock.method(
+    globalThis,
+    "fetch",
+    warehouseFetch(async (statement, _, parameters) => {
+      assert.doesNotMatch(statement, /OR 1=1/i);
+      const { rows } = await db.query<Record<string, string | number | null>>(
+        postgresTripQuery(statement),
+        parameters.map(({ value }) => value),
+      );
+      return rows;
+    }),
+  );
+  const base = { zip: "01001" };
+  const { rows } = await runTrips(collectTrips(base));
+  assert.deepEqual(
+    rows.map((row) => row.trip_id),
+    ["d", "a", "b", "c"],
+  );
+  async function check(query: TripRefinement, ids: string[]) {
+    const local = refineTrips(rows, query);
+    assert.deepEqual(
+      local.map((row) => row.trip_id),
+      ids,
+    );
+    const result = await runTrips(
+      collectTrips({ ...base, refine: JSON.stringify(query), limit: 2 }),
+    );
+    assert.deepEqual(result, {
+      rows: local.slice(0, 2),
+      hasMoreMatches: ids.length > 2,
+    });
+  }
+  await check(
+    {
+      match: "all",
+      filters: [
+        { field: "pickup_at", op: "eq", values: ["2016-01-01"] },
+        { field: "fare", op: "between", values: ["0", "10"] },
+        { field: "duration", op: "gte", values: ["15"] },
+        { field: "distance", op: "gt", values: ["500"], disabled: true },
+        { field: "pickup_zip", op: "startsWith", values: ["01"] },
+        { field: "dropoff_zip", op: "in", values: ["UNKNOWN", "10002"] },
+      ],
+      sorts: [
+        { field: "distance", direction: "asc" },
+        { field: "pickup_at", direction: "asc" },
+      ],
+    },
+    ["c", "b", "a"],
+  );
+  await check(
+    {
+      match: "any",
+      filters: [
+        { field: "dropoff_zip", op: "contains", values: ["nKno"] },
+        { field: "dropoff_at", op: "lt", values: ["2016-01-02"] },
+        { field: "pickup_zip", op: "notIn", values: ["01001"] },
+        { field: "pickup_zip", op: "in", values: ["' OR 1=1 --"] },
+        {
+          field: "pickup_at",
+          op: "gte",
+          values: ["2010-01-01"],
+          disabled: true,
+        },
+      ],
+      sorts: [{ field: "fare", direction: "desc" }],
+    },
+    ["b", "c"],
+  );
+  await check(
+    {
+      match: "any",
+      filters: [
+        {
+          field: "dropoff_zip",
+          op: "notIn",
+          values: ["Unknown", "10002"],
+          disabled: true,
+        },
+      ],
+      sorts: [],
+    },
+    ["d", "a", "b", "c"],
+  );
+  await check(
+    {
+      match: "any",
+      filters: [],
+      sorts: [{ field: "dropoff_zip", direction: "asc" }],
+    },
+    ["d", "a", "b", "c"],
+  );
 });
 
 test("trip pages preserve warehouse order across ties and nulls", async (t) => {

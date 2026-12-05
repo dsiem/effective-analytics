@@ -1,7 +1,6 @@
 import * as SavedViews from "@dsiem/workbench-ui/saved-views";
 import { filterSummary } from "../../domain/filter-summary";
-import { dialog } from "../../ui/dialog";
-import { icon } from "../../ui/icons";
+import { dialog, dialogHeader } from "../../ui/dialog";
 import { alert, button } from "../../ui/primitives";
 import type { Model } from "./model";
 import type { Html } from "effect/ui/html";
@@ -10,13 +9,6 @@ import { Message as M } from "./messages";
 import { savedViewWrite } from "./messages";
 import { writes } from "./workflow";
 
-const close = (h: H, label = "Close") =>
-  button(h, {
-    label: icon(h, "x"),
-    onClick: savedViewWrite(writes.Message.Cancel()),
-    className: " wb-dialog-close",
-    variant: "ghost",
-  }).attr("aria-label", label);
 function editor(h: H, model: Model) {
   const panel = model.writes.panel;
   if (panel._tag !== "Editor") return null;
@@ -31,23 +23,17 @@ function editor(h: H, model: Model) {
     onClose: M.CloseSavedViewDialog(),
     className: "wb-dialog-panel overflow-y-auto",
     children: (title) => [
-      close(h),
-      h.div
-        .class("wb-dialog-header")
-        .children(
-          title.children(name),
-          ...(draft.version !== null
-            ? [
-                h.p
-                  .class("wb-muted text-sm mt-2")
-                  .children("Update the name or finding for your team."),
-              ]
-            : []),
-        ),
-      h.form
-        .on("submit", savedViewWrite(writes.Message.Save()))
-        .class("p-6 space-y-5")
-        .children(
+      dialogHeader(h, {
+        title: title.children(name),
+        description:
+          draft.version === null
+            ? undefined
+            : "Update the name or finding for your team.",
+        onClose: M.CloseSavedViewDialog(),
+        disabled: saving,
+      }),
+      h.form.on("submit", savedViewWrite(writes.Message.Save())).children(
+        h.div.class("wb-dialog-body space-y-5").children(
           ...SavedViews.fields(h, {
             id: "saved-view",
             autoFocusTitle: true,
@@ -76,20 +62,21 @@ function editor(h: H, model: Model) {
                 ),
             ),
           ...(editor.error ? [alert(h, editor.error)] : []),
-          h.div.class("flex justify-end gap-2").children(
-            button(h, {
-              label: "Cancel",
-              onClick: savedViewWrite(writes.Message.Cancel()),
-              disabled: saving,
-            }),
-            button(h, {
-              type: "submit",
-              label: saving ? "Saving…" : "Save view",
-              disabled: saving || !draft.title.trim(),
-              variant: "primary",
-            }),
-          ),
         ),
+        h.div.class("wb-dialog-footer").children(
+          button(h, {
+            label: "Cancel",
+            onClick: M.CloseSavedViewDialog(),
+            disabled: saving,
+          }),
+          button(h, {
+            type: "submit",
+            label: saving ? "Saving…" : "Save view",
+            disabled: saving || !draft.title.trim(),
+            variant: "primary",
+          }),
+        ),
+      ),
     ],
   });
 }
@@ -101,19 +88,19 @@ function deleteDialog(h: H, model: Model) {
     onClose: M.CloseSavedViewDialog(),
     className: "wb-dialog-panel overflow-y-auto",
     children: (title) => [
-      h.div
-        .class("wb-dialog-header")
-        .children(
-          title.children("Delete this saved view?"),
-          h.p
-            .class("wb-muted text-sm mt-2")
-            .children(`“${panel.row.title}” will be removed from saved views.`),
-        ),
-      ...(panel.error ? [alert(h, panel.error)] : []),
+      dialogHeader(h, {
+        title: title.children("Delete this saved view?"),
+        description: `“${panel.row.title}” will be removed from saved views.`,
+        onClose: M.CloseSavedViewDialog(),
+        disabled: panel.busy,
+      }),
+      ...(panel.error
+        ? [h.div.class("wb-dialog-body").children(alert(h, panel.error))]
+        : []),
       h.div.class("wb-dialog-footer").children(
         button(h, {
           label: "Cancel",
-          onClick: savedViewWrite(writes.Message.Cancel()),
+          onClick: M.CloseSavedViewDialog(),
           disabled: panel.busy,
         }).attr("autofocus", ""),
         button(h, {
