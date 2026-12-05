@@ -10,6 +10,24 @@ import "./styles.css";
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing workbench root");
 
+const notice = document.getElementById("demo-notice");
+const noticeStorageKey = "databricks-effect-app.demo-notice-dismissed";
+try {
+  if (localStorage.getItem(noticeStorageKey) === "true") notice?.remove();
+} catch {
+  // The notice remains dismissible when storage is disabled.
+}
+document
+  .getElementById("dismiss-demo-notice")
+  ?.addEventListener("click", () => {
+    notice?.remove();
+    try {
+      localStorage.setItem(noticeStorageKey, "true");
+    } catch {
+      // The dismissal still applies to the current page.
+    }
+  });
+
 const props = Effect.gen(function* () {
   const frame = yield* FrameBrowser;
   return { ...(yield* Router.props(AppRoute)), ...frame.readPreferences() };

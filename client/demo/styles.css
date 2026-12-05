@@ -2,8 +2,22 @@
 @source "../src";
 @source "../../packages/workbench-ui/src";
 
+#root {
+  min-height: 100dvh;
+}
+
 .demo-notice {
-  padding: 0.4rem 1rem;
-  text-align: center;
-  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.demo-notice strong {
+  color: var(--foreground);
 }
