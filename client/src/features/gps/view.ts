@@ -8,7 +8,7 @@ import { activityGradient } from "../../lib/map-colors";
 import { icon } from "../../ui/icons";
 import { card, error } from "../../ui/primitives";
 import { mapInsights } from "./insights-view";
-import { dataKey, endpointName, frameKey, type Model } from "./model";
+import { endpointName, frameKey, type Model } from "./model";
 import { GpsMount, gpsHostId, type MapData } from "./mount";
 import type { Html } from "effect/ui/html";
 import { Message as M } from "./messages";
@@ -35,7 +35,6 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
         "aria-label": `GPS ${endpointName(endpoint)} density map`,
         "aria-busy": loading ? "true" : "false",
         "data-gps-ready": String(ready),
-        "data-gps-key": ready ? dataKey(query, endpoint) : "",
       })
       .onMount(
         GpsMount({

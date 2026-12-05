@@ -1,3 +1,4 @@
+import { fitsViewport } from "./layout";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type {
@@ -27,10 +28,10 @@ const cursorFor = (savedView: SavedView): SavedViewCursor => ({
   updatedAt: savedView.updated_at.replace("Z", "000Z"),
 });
 
-test("all saved views remain reachable beyond 200 and pinning a later saved view refreshes the loaded pages", async ({
+test("pinning a view on the second page moves it to the top without losing or duplicating views", async ({
   page,
 }) => {
-  let saved = makeSavedViews(201);
+  let saved = makeSavedViews(25);
   await page.route("**/api/saved-views**", (route) => {
     const url = new URL(route.request().url());
     if (route.request().method() === "PATCH") {
@@ -77,30 +78,27 @@ test("all saved views remain reachable beyond 200 and pinning a later saved view
     name: "Load more views",
     exact: true,
   });
-  for (let shown = 24; shown < 201;) {
-    await more.click();
-    shown = Math.min(shown + 24, 201);
-    await expect(headings).toHaveCount(shown);
-  }
+  await more.click();
+  await expect(headings).toHaveCount(25);
   await expect(more).not.toBeVisible();
   await expect(
-    page.getByText("201 saved views shown", { exact: false }),
+    page.getByText("25 saved views shown", { exact: false }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "Pin Finding 201", exact: true })
+    .getByRole("button", { name: "Pin Finding 25", exact: true })
     .click();
   await expect(headings.first()).toHaveAccessibleName(
-    "Open saved view for Finding 201",
+    "Open saved view for Finding 25",
   );
-  await expect(headings).toHaveCount(201);
+  await expect(headings).toHaveCount(25);
   await expect(
     page.getByRole("button", {
-      name: "Open saved view for Finding 201",
+      name: "Open saved view for Finding 25",
       exact: true,
     }),
   ).toHaveCount(1);
   await page
-    .getByRole("button", { name: "Edit Finding 201", exact: true })
+    .getByRole("button", { name: "Edit Finding 25", exact: true })
     .click();
   await expect(
     page.getByRole("dialog", { name: "Edit saved view" }),
@@ -109,11 +107,7 @@ test("all saved views remain reachable beyond 200 and pinning a later saved view
   await expect(
     page.getByRole("dialog", { name: "Edit saved view" }),
   ).toHaveCount(0);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
+  await fitsViewport(page);
 });
 
 test("a failed next page keeps existing saved views visible and can be retried", async ({

@@ -1,3 +1,4 @@
+import { fitsViewport } from "./layout";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
@@ -327,11 +328,7 @@ test("same-name views expose different dates, remain selectable on mobile, and r
   await expect(first).toHaveAccessibleDescription(new RegExp(firstDates));
   await expect(second.getByText(secondDates, { exact: true })).toBeVisible();
   await expect(second).toHaveAccessibleDescription(new RegExp(secondDates));
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
+  await fitsViewport(page);
   await second.click();
   await expect(page).toHaveURL(
     "/trips?from=2016-01-08&to=2016-01-14&zip=10001",

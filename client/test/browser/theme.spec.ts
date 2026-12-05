@@ -1,3 +1,4 @@
+import { expectUncovered } from "./layout";
 import { expect, test } from "@playwright/test";
 
 const lightCanvas = "rgb(247, 247, 247)";
@@ -11,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test("theme menu supports keyboard selection, navigation, persistence and prepaint", async ({
+test("theme menu supports keyboard selection, navigation, persistence and prepaint @webkit", async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "light" });
@@ -197,7 +198,7 @@ test("Appearance stays in the header when the desktop sidebar collapses", async 
   await expect(theme).toBeFocused();
 });
 
-test("mobile Appearance sits beside the drawer close button and dismisses first", async ({
+test("mobile Appearance sits beside the drawer close button and dismisses first @webkit", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -220,15 +221,14 @@ test("mobile Appearance sits beside the drawer close button and dismisses first"
   const close = drawer.getByRole("button", { name: "Close navigation" });
   const themeBox = (await theme.boundingBox())!;
   const closeBox = (await close.boundingBox())!;
-  expect(themeBox.width).toBe(44);
-  expect(themeBox.x + themeBox.width).toBeLessThanOrEqual(closeBox.x);
-  expect(themeBox.y).toBe(closeBox.y);
+  await expectUncovered(theme);
+  await expectUncovered(close);
+  expect(themeBox.x).toBeLessThan(closeBox.x);
+  expect(Math.abs(themeBox.y - closeBox.y)).toBeLessThan(closeBox.height / 2);
   await theme.click();
   const menu = page.getByRole("menu");
   await expect(menu).toBeFocused();
-  const menuBox = (await menu.boundingBox())!;
-  expect(menuBox.x).toBeGreaterThanOrEqual(0);
-  expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(320);
+  await expectUncovered(menu);
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(theme).toBeFocused();

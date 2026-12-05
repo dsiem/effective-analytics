@@ -15,18 +15,9 @@ export default defineConfig({
     {
       name: "webkit",
       use: { browserName: "webkit" },
-      testMatch: [
-        "analysis-runs.spec.ts",
-        "date-range.spec.ts",
-        "explore-context.spec.ts",
-        "filter-workflow.spec.ts",
-        "workbench.spec.ts",
-        "gps-map.spec.ts",
-        "saved-views-conflicts.spec.ts",
-        "saved-views-pagination.spec.ts",
-        "trip-comments.spec.ts",
-        "ui.spec.ts",
-      ],
+      ...(process.env.EXTENDED_WEBKIT === "1"
+        ? { grepInvert: /@chromium\b/ }
+        : { grep: /@webkit\b/ }),
     },
   ],
   webServer: {

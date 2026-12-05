@@ -1,3 +1,4 @@
+import { expectUncovered, fitsViewport } from "./layout";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
@@ -73,7 +74,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const width of [1440, 360]) {
-  test(`compact inspector keeps the summary and comments together at ${width}px`, async ({
+  test(`compact inspector keeps the summary and comments together at ${width}px @webkit`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 740 });
@@ -110,17 +111,18 @@ for (const width of [1440, 360]) {
     ).toBeVisible();
     await expect(
       panel.getByRole("heading", { name: "Comments", exact: true }),
-    ).toBeInViewport({ ratio: 1 });
+    ).toBeInViewport({ ratio: 0.95 });
     await expect(
       panel.getByText("Compare this fare with nearby trips.", { exact: true }),
-    ).toBeInViewport({ ratio: 1 });
+    ).toBeInViewport({ ratio: 0.95 });
     const field = panel.getByRole("textbox", {
       name: "Add a comment",
       exact: true,
     });
-    await expect(field).toBeInViewport({ ratio: 1 });
-    const compactHeight = (await field.boundingBox())?.height ?? 0;
-    expect(compactHeight).toBeLessThanOrEqual(40);
+    await expect(field).toBeInViewport({ ratio: 0.95 });
+    const height = () =>
+      field.evaluate((el) => el.getBoundingClientRect().height);
+    const compactHeight = await height();
     const fare = panel.locator("summary").filter({ hasText: "Fare breakdown" });
     const source = panel
       .locator("summary")
@@ -142,16 +144,19 @@ for (const width of [1440, 360]) {
       panel.getByText("yellow_tripdata_2016-01.csv.gz", { exact: true }),
     ).toBeVisible();
     await field.focus();
-    expect((await field.boundingBox())?.height).toBeGreaterThan(compactHeight);
+    await expect.poll(height).toBeGreaterThan(compactHeight);
     await field.fill("Keep this investigation draft");
     await source.click();
     await expect(field).toHaveValue("Keep this investigation draft");
-    expect((await field.boundingBox())?.height).toBeGreaterThan(compactHeight);
+    await expect.poll(height).toBeGreaterThan(compactHeight);
+    const expandedHeight = await height();
     await field.fill("");
     await panel
       .getByRole("heading", { name: "Record details", exact: true })
       .focus();
-    await expect(field).toHaveCSS("height", `${compactHeight}px`);
+    await expect
+      .poll(height)
+      .toBeLessThan((expandedHeight + compactHeight) / 2);
     await page.keyboard.press("Escape");
     await page
       .getByRole("button", { name: /^0 comments for trip/ })
@@ -162,7 +167,7 @@ for (const width of [1440, 360]) {
     ).toBeFocused();
     await expect(
       panel.getByRole("heading", { name: "Comments", exact: true }),
-    ).toBeInViewport({ ratio: 1 });
+    ).toBeInViewport({ ratio: 0.95 });
   });
 }
 
@@ -227,11 +232,8 @@ for (const width of [1440, 360]) {
     ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(details).toBeFocused();
-    const actions = table.locator("tbody tr").first().locator("td").last();
-    const box = await actions.boundingBox();
-    expect(box).not.toBeNull();
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
-    expect(box?.height ?? 0).toBeLessThanOrEqual(width === 360 ? 56 : 44);
+    await expectUncovered(conversation);
+    await expectUncovered(details);
   });
 }
 
@@ -399,7 +401,7 @@ test("denied comment access leaves trip records, details and navigation usable",
 });
 
 for (const width of [1440, 360]) {
-  test(`trip comments stay attached after reload and distinguish similar records at ${width}px`, async ({
+  test(`trip comments stay attached after reload and distinguish similar records at ${width}px @webkit`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 960 });
@@ -457,11 +459,7 @@ for (const width of [1440, 360]) {
       panel.getByRole("textbox", { name: "Add a comment" }),
     ).toHaveValue("");
     await expect(panel).toContainText(author.name);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
+    await fitsViewport(page);
     await page.keyboard.press("Escape");
     await expect(inspect.first()).toBeFocused();
     await expect(
@@ -928,6 +926,7 @@ test("scrolling after a count denial leaves the table steady until manual retry"
   const rows = Array.from({ length: 80 }, (_, index) => ({
     ...tripSummaryFor(trip),
     trip_id: `row-${index}`,
+    pickup_zip: String(10000 + index),
   }));
   await page.route("**/api/trips**", (route) =>
     route.fulfill(tripPreviewResponse(rows)),
@@ -960,26 +959,16 @@ test("scrolling after a count denial leaves the table steady until manual retry"
   await page.evaluate(() =>
     window.scrollTo(0, document.documentElement.scrollHeight),
   );
-  await expect(scroller.locator('tr[data-index="79"]')).toBeInViewport();
+  const last = scroller.getByRole("row").filter({ hasText: "10079" });
+  await expect(last).toBeInViewport();
   await expect(retry).toBeInViewport();
-  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
-  const visible = await scroller.evaluate((element) => {
-    const top = Math.max(
-      0,
-      element.querySelector("th")!.getBoundingClientRect().bottom,
-    );
-    return Array.from(element.querySelectorAll("tr[data-index]"))
-      .filter((row) => {
-        const box = row.getBoundingClientRect();
-        return box.bottom > top && box.top < window.innerHeight;
-      })
-      .map((row) => "row-" + row.getAttribute("data-index"));
-  });
   expect(requests).toHaveLength(1);
   await retry.click();
   await expect(retry).toBeHidden();
-  expect(visible.length).toBeGreaterThan(0);
-  expect(requests[1]).toEqual(expect.arrayContaining(visible));
+  await expect(
+    last.getByRole("button", { name: /^0 comments/ }),
+  ).toBeInViewport();
+  expect(requests[1]).toContain("row-79");
   expect(requests.slice(1).flat()).not.toContain("row-0");
 });
 

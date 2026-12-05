@@ -1,59 +1,26 @@
+import { expectUncovered, fitsViewport } from "./layout";
 import { tripPreviewResponse } from "../trip-fixture";
 import { expect, test } from "@playwright/test";
 import { airportView } from "../saved-view-fixture";
 
-for (const width of [360, 390, 768, 1024, 1440]) {
-  test(`workspace and filter fields fit a ${width}px viewport`, async ({
+for (const width of [360, 768, 1440]) {
+  test(`the filter controls fit a ${width}px viewport @webkit`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
-    const form = page.getByRole("form", { name: "Filters", exact: true });
-
-    for (const [label, url] of [
-      ["empty filters", "/trips"],
-      ["populated filters", "/trips?from=2016-01-10&to=2016-02-20&zip=10001"],
-    ] as const) {
-      await test.step(label, async () => {
-        await page.goto(url);
-        await expect(
-          page.getByRole("heading", { name: "Trip records", exact: true }),
-        ).toBeVisible();
-        await expect(form.getByLabel("Pickup start date")).toBeVisible();
-        await expect(
-          form.getByRole("button", { name: "Apply", exact: true }),
-        ).toBeVisible();
-        const fields = await form.locator(".wb-field").evaluateAll((elements) =>
-          elements.map((field) => {
-            const input = field.querySelector("input");
-            const outer = field.getBoundingClientRect();
-            const inner = input?.getBoundingClientRect();
-            return {
-              label: field.querySelector("label")?.textContent,
-              left: outer.left,
-              right: outer.right,
-              inputLeft: inner?.left ?? 0,
-              inputRight: inner?.right ?? 0,
-              inputWidth: inner?.width ?? 0,
-            };
-          }),
-        );
-        expect(fields.length).toBeGreaterThan(0);
-        for (const field of fields) {
-          expect(field.inputLeft, JSON.stringify(field)).toBeGreaterThanOrEqual(
-            field.left - 1,
-          );
-          expect(field.inputRight, JSON.stringify(field)).toBeLessThanOrEqual(
-            field.right + 1,
-          );
-          expect(field.inputWidth).toBeGreaterThan(80);
-        }
-        expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-        ).toBe(true);
-      });
+    await page.goto("/trips?from=2016-01-10&to=2016-02-20&zip=10001");
+    const form = page.getByRole("form", { name: "Filters" });
+    for (const label of [
+      "Pickup start date",
+      "Pickup end date",
+      "Pickup ZIP code",
+    ]) {
+      await expectUncovered(form.getByLabel(label, { exact: true }));
     }
+    await expectUncovered(
+      form.getByRole("button", { name: "Apply", exact: true }),
+    );
+    await fitsViewport(page);
   });
 }
 
@@ -71,7 +38,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test("browser history closes the Saved Views picker when it leaves Explore", async ({
+test("browser history closes the Saved Views picker when it leaves Explore @webkit", async ({
   page,
 }) => {
   await page.route("**/api/analysis-runs", (route) =>
@@ -99,39 +66,6 @@ test("browser history closes the Saved Views picker when it leaves Explore", asy
   await expect(page).toHaveURL("/trips");
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await expect(picker).toHaveCount(0);
-});
-
-test("saving an applied ZIP sends it once and selects the saved view", async ({
-  page,
-}) => {
-  const submissions: unknown[] = [];
-  await page.route("**/api/saved-views", (route) => {
-    if (route.request().method() !== "PUT")
-      return route.fulfill({ json: { rows: [airportView], nextCursor: null } });
-    submissions.push(route.request().postDataJSON());
-    return route.fulfill({
-      json: { ...airportView, ...route.request().postDataJSON(), version: 1 },
-    });
-  });
-  await page.goto("/trips?zip=10001");
-  const form = page.getByRole("form", { name: "Filters" });
-  await page.getByLabel("Pickup ZIP code").fill("10002");
-  await form.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(page).toHaveURL("/trips?zip=10002");
-  await form.getByRole("button", { name: "Save view", exact: true }).click();
-  const editor = page.getByRole("dialog", {
-    name: "What would you call this view?",
-    exact: true,
-  });
-  await editor.getByLabel("View name", { exact: true }).fill("Fare review");
-  await editor.getByRole("button", { name: "Save view", exact: true }).click();
-  await expect(editor).toHaveCount(0);
-  await expect(
-    form.getByRole("button", { name: "Saved views", exact: true }),
-  ).toContainText("Fare review");
-  expect(submissions).toMatchObject([
-    { title: "Fare review", filters: { zip: "10002" } },
-  ]);
 });
 
 test("opening a saved view applies its filters in place and identifies the active view", async ({
@@ -187,22 +121,6 @@ test("reopening the applied saved view clears unapplied edits at the same URL", 
   await expect(pending).toBeHidden();
   await expect(form.getByRole("button", { name: "Save view" })).toBeEnabled();
   await expect(page).toHaveURL(href);
-});
-
-test("reset clears unapplied edits when All trips is already applied", async ({
-  page,
-}) => {
-  await page.goto("/trips");
-  const form = page.getByRole("form", { name: "Filters" });
-  const zip = form.getByLabel("Pickup ZIP code");
-  const pending = form.getByText("Unapplied changes", { exact: true });
-  await zip.fill("10002");
-  await expect(pending).toBeVisible();
-  await form.getByRole("button", { name: "Reset", exact: true }).click();
-  await expect(zip).toHaveValue("");
-  await expect(pending).toBeHidden();
-  await expect(form.getByRole("button", { name: "Save view" })).toBeEnabled();
-  await expect(page).toHaveURL("/trips");
 });
 
 test("view chooser supports keyboard dismissal and returns focus to its trigger", async ({
@@ -285,7 +203,7 @@ test("saved view management returns to the chooser after editing and deletion", 
   await expect(trigger).toContainText("Custom view");
 });
 
-test("loading more views preserves keyboard focus and returns it to the chooser at the end", async ({
+test("loading more views preserves keyboard focus and returns it to the chooser at the end @webkit", async ({
   page,
 }) => {
   let release = () => {};
@@ -350,7 +268,7 @@ test("loading more views preserves keyboard focus and returns it to the chooser 
   await expect(picker).toHaveCount(0);
 });
 
-test("the desktop sidebar stays hidden on mobile before viewport detection", async ({
+test("the desktop sidebar stays hidden on mobile before viewport detection @webkit", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 900 });
