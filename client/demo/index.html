@@ -8,11 +8,21 @@
     <script src="/theme-init.js"></script>
   </head>
   <body>
-    <p class="demo-notice">
-      Read-only demo with synthetic taxi data. Genie, editing, and new analysis
-      runs require Databricks.
-    </p>
     <div id="root"></div>
+    <footer id="demo-notice" class="demo-notice">
+      <p>
+        <strong>Read-only demo.</strong> Uses synthetic taxi data. Genie,
+        editing, and new analysis runs require Databricks.
+      </p>
+      <button
+        id="dismiss-demo-notice"
+        class="btn"
+        type="button"
+        aria-label="Dismiss demo notice"
+      >
+        Dismiss
+      </button>
+    </footer>
     <script type="module" src="/main.ts"></script>
   </body>
 </html>
