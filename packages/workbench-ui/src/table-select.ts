@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Select } from "effect/ui/kit";
@@ -83,12 +83,12 @@ const Dropdown = Html.component({
   },
 });
 
-export function tableSelect<M>(
+export function tableSelect<M, Items extends Readonly<Record<string, string>>>(
   h: H<M>,
   label: string,
-  value: string,
-  items: Readonly<Record<string, string>>,
-  change: (value: string) => M | undefined,
+  value: keyof Items & string,
+  items: Items,
+  change: (value: keyof Items & string) => M | undefined,
   { key = label, disabled = false }: { key?: string; disabled?: boolean } = {},
 ) {
   return Dropdown(h, {
@@ -99,6 +99,11 @@ export function tableSelect<M>(
       disabled,
       items: Object.entries(items).map(([value, label]) => ({ value, label })),
     },
-    onEmit: { Changed: ({ value }) => change(value) },
+    onEmit: {
+      Changed: ({ value }) => {
+        const selected = Struct.keys(items).find((key) => key === value);
+        return selected === undefined ? undefined : change(selected);
+      },
+    },
   });
 }

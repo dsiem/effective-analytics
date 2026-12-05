@@ -1,11 +1,10 @@
-import { Mount } from "effect/ui";
-import { composerRef, PanelReturnFocus } from "./focus";
+import { Dialog } from "effect/ui/kit";
+import { composerRef, returnToOpener } from "./focus";
 import { Option } from "effect";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
-import { GenieMode, type GenieContext } from "@dsiem/taxi-contracts/genie";
-import { segmentedControlClasses } from "@dsiem/workbench-ui";
-import { filterSummary } from "../../domain/filter-summary";
-import { dialog } from "../../ui/dialog";
+import type { GenieContext, GenieMode } from "@dsiem/taxi-contracts/genie";
+import { tableSelect } from "@dsiem/workbench-ui";
+import { compactDateLabel, dateLabel } from "../../lib/format";
 import { icon } from "../../ui/icons";
 import { alert, button, type Child } from "../../ui/primitives";
 import { history, turnProgress } from "./history-view";
@@ -33,12 +32,7 @@ function header(
   },
 ) {
   return h.div.class("genie-header").children(
-    h.div
-      .class("flex items-center gap-3")
-      .children(
-        h.span.class("wb-icon-tile").children(icon(h, "sparkles")),
-        title,
-      ),
+    h.div.class("flex items-center gap-3").children(icon(h, "sparkles"), title),
     h.div.class("flex items-center gap-1").children(
       button(h, {
         label: icon(h, "plus"),
@@ -47,13 +41,13 @@ function header(
         variant: "ghost",
       }).attr("aria-label", "New conversation"),
       button(h, {
-        label: icon(h, model.genieExpanded ? "minimize-2" : "maximize-2"),
+        label: icon(h, model.panel?.expanded ? "minimize-2" : "maximize-2"),
         onClick: M.ExpandGenie(),
         className: " hidden md:inline-flex",
         variant: "ghost",
       }).attr(
         "aria-label",
-        model.genieExpanded ? "Minimize Genie" : "Expand Genie",
+        model.panel?.expanded ? "Minimize Genie" : "Expand Genie",
       ),
       button(h, {
         label: icon(h, "x"),
@@ -69,33 +63,60 @@ function scope(
   model: Model,
   { context, filters }: Pick<ViewInputs, "context" | "filters">,
 ) {
+  const summary = filters
+    ? [
+        context.title,
+        compactDateLabel(filters),
+        filters.zip && `ZIP ${filters.zip}`,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
   return h.section
     .attr("aria-label", "Explore view for your next question")
     .class("genie-context")
     .children(
-      h.div.class("flex items-center justify-between gap-2 mb-2").children(
-        h.div.children(
-          h.p.class("wb-muted text-xs font-medium mb-1").children("Looking at"),
-          h.h3.class("text-sm font-medium").children(context.title),
-        ),
-        ...(Option.isSome(model.genieSelection)
-          ? [
-              button(h, {
-                label: icon(h, "x"),
-                onClick: M.ClearSelection(),
-                variant: "ghost",
-              }).attr("aria-label", "Use whole page"),
-            ]
-          : []),
-      ),
-      ...(filters
-        ? [filterSummary(h, filters)]
-        : [alert(h, "Correct the page filters before asking Genie.")]),
-      h.p
-        .class("wb-muted text-[11px] leading-4 mt-2")
-        .children(
-          `${context.data ? "Displayed data and applied filters included." : "Applied filters included."} Earlier answers keep their original view.`,
-        ),
+      filters
+        ? h.details.children(
+            h.summary
+              .attr("title", summary)
+              .children(
+                icon(h, "table-2"),
+                h.span.children(summary),
+                icon(h, "chevron-down"),
+              ),
+            h.div
+              .class("genie-context-details")
+              .children(
+                h.p.class("font-medium").children(context.title),
+                h.p.children(
+                  dateLabel(filters),
+                  " · ",
+                  filters.zip
+                    ? `Pickup ZIP ${filters.zip}`
+                    : "All pickup areas",
+                ),
+                h.p.children(
+                  context.data
+                    ? "Displayed data and applied filters included."
+                    : "Applied filters included.",
+                  " Earlier answers keep their original view.",
+                ),
+                h.p.children(
+                  "Genie can make mistakes. Check the SQL and results.",
+                ),
+              ),
+          )
+        : alert(h, "Correct the page filters before asking Genie."),
+      Option.isSome(model.genieSelection) &&
+        button(h, {
+          label: icon(h, "x"),
+          onClick: M.ClearSelection(),
+          variant: "ghost",
+          size: "icon",
+        })
+          .attr("aria-label", "Use whole page")
+          .attr("title", "Use whole page"),
     );
 }
 
@@ -104,7 +125,6 @@ function composer(
   model: Model,
   enabled: boolean,
   turn: ReturnType<typeof activeTurn>,
-  modal: boolean,
 ) {
   const draft = model.genieDraft;
   const stop = turn && stoppableOperation(turn) && M.StopTurn({ id: turn.id });
@@ -131,12 +151,13 @@ function composer(
       .children(
         h.textarea
           .ref(composerRef)
-          .attr("autofocus", modal ? "" : undefined)
+          .attr("autofocus", "")
           .id("genie-composer")
           .attrs({
             "aria-label": "Ask a question about taxi data",
             placeholder: "Ask about this view…",
             maxlength: "3500",
+            rows: "1",
           })
           .disabled(!enabled)
           .value(draft)
@@ -146,31 +167,20 @@ function composer(
             ({ key, shift, composing }) =>
               key === "Enter" && !shift && !composing
                 ? M.SubmittedQuestion()
-                : key === "Escape"
-                  ? M.CloseGenie()
-                  : undefined,
+                : undefined,
             { preventDefault: true },
           ),
-        h.div.class("flex items-center justify-between gap-2 mt-2").children(
-          h.div
-            .class(segmentedControlClasses.group, "genie-mode")
-            .attr("role", "radiogroup")
-            .attr("aria-label", "Genie mode")
-            .children(
-              GenieMode.literals.map((mode) =>
-                h.label.children(
-                  h.input
-                    .attr("type", "radio")
-                    .attr("name", "genie-mode")
-                    .value(mode)
-                    .checked(model.genieMode === mode)
-                    .on("change", M.SetGenieMode({ mode })),
-                  h.span
-                    .class(segmentedControlClasses.option)
-                    .children(mode === "chat" ? "Chat" : "Agent"),
-                ),
-              ),
-            ),
+        h.div.class("genie-compose-actions").children(
+          tableSelect(
+            h,
+            "Genie mode",
+            model.genieMode,
+            { chat: "Chat", agent: "Agent" } satisfies Record<
+              GenieMode,
+              string
+            >,
+            (mode) => M.SetGenieMode({ mode }),
+          ),
           button(
             h,
             showStop
@@ -201,9 +211,6 @@ function composer(
             .attr("title", showStop ? actionLabel : undefined),
         ),
       ),
-    h.p
-      .class("wb-muted text-[11px] text-center mt-2")
-      .children("Genie can make mistakes. Check the SQL and results."),
   );
 }
 
@@ -216,26 +223,56 @@ export function genieHelperView(
   const enabled = filters !== null;
   const active = activeTurn(model);
   const working = model.clearingConversation || active !== undefined;
-  const content = (heading = h.h2.id("genie-title")): Child<Action>[] => [
-    header(h, model, { title: heading.children("Genie"), working }),
-    scope(h, model, { context, filters }),
-    history(h, model, context.page, enabled, working, active?.id),
-    composer(h, model, enabled, active, mobile),
-  ];
-  const classes = `genie-panel ${model.genieExpanded ? "expanded" : ""}`;
-  if (mobile)
-    return dialog(h, {
+  return Dialog(h, {
+    key: "genie-helper",
+    props: {
       id: "genie-helper",
-      onClose: M.CloseGenie(),
-      className: classes,
-      children: content,
-    });
-  // The desktop helper stays non-modal so the user can explore alongside it.
-  return h.dialog
-    .key("genie-helper")
-    .onMount(PanelReturnFocus().pipe(Mount.map(() => M.CloseGenie())))
-    .attr("open", "")
-    .attr("aria-labelledby", "genie-title")
-    .class(classes)
-    .children(content());
+      open: true,
+      modal: mobile,
+      finalFocus: false,
+      topLayer: mobile,
+      disablePointerDismissal: !mobile,
+    },
+    onEmit: {
+      RequestedClose: ({ reason }) =>
+        reason === "escape-key" &&
+        !mobile &&
+        !document.activeElement?.closest("#genie-helper")
+          ? undefined
+          : M.DismissGenie(),
+      RequestedOpen: () => undefined,
+      Settled: () => undefined,
+    },
+    view: (parts) => {
+      const panel = parts.popup(
+        h.div.class(
+          model.panel?.expanded ? "genie-panel expanded" : "genie-panel",
+        ),
+      );
+      const viewport = parts.viewport(
+        h.div.key("viewport").class(mobile ? "wb-modal-viewport" : "contents"),
+      );
+      const portal = parts.portal(
+        h.div.class(mobile ? "wb-modal-host" : "contents"),
+      );
+      const content = panel.children(
+        header(h, model, {
+          title: parts.title(h.h2).children("Genie"),
+          working,
+        }),
+        history(h, model, context.page, enabled, working, active?.id),
+        scope(h, model, { context, filters }),
+        composer(h, model, enabled, active),
+      );
+      return h.div
+        .class("contents")
+        .onMount(returnToOpener())
+        .children(
+          portal?.children(
+            mobile && parts.backdrop(h.div.class("wb-modal-backdrop")),
+            viewport.children(content),
+          ),
+        );
+    },
+  });
 }

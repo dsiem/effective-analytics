@@ -61,10 +61,17 @@ test("downloads the full Chat CSV on demand without navigating away @chromium", 
     .fill("How many trips?");
   await page.getByRole("button", { name: "Send question" }).click();
   await expect(page.getByText("Query ready")).toBeVisible();
+  const downloadButton = page.getByRole("button", {
+    name: "Download full CSV",
+  });
+  await expect(downloadButton).toBeHidden();
+  await page.getByLabel("Result details", { exact: true }).click();
+  await expect(page.getByText("SELECT 1", { exact: true })).toBeVisible();
+  await expect(downloadButton).toBeVisible();
   expect(downloads).toBe(0);
 
   const pending = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download full CSV" }).click();
+  await downloadButton.click();
   const download = await pending;
   expect(download.suggestedFilename()).toBe("genie-results.csv");
   expect(await readFile(await download.path(), "utf8")).toBe(csv);

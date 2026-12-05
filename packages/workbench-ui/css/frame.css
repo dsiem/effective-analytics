@@ -7,6 +7,10 @@
       --wb-workspace-header-height: 3.75rem;
       --wb-workspace-content-padding: clamp(1.25rem, 2vw, 2rem);
       --wb-workspace-content-top: var(--wb-workspace-content-padding);
+      --wb-workspace-content-background: light-dark(
+        var(--wb-surface),
+        var(--wb-canvas)
+      );
       --wb-workspace-frame: light-dark(#f5f5f3, #131313);
       --wb-workspace-edge: light-dark(#e6e5e2, #2b2b2b);
       padding: var(--wb-workspace-gutter);
@@ -14,10 +18,6 @@
       background: var(--wb-workspace-frame);
     }
     .wb-workspace-main {
-      --wb-workspace-content-background: light-dark(
-        var(--wb-surface),
-        var(--wb-canvas)
-      );
       background: var(--wb-workspace-content-background);
       border: 1px solid var(--wb-workspace-edge);
       border-radius: var(--wb-workspace-radius);

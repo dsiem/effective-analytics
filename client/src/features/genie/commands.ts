@@ -8,7 +8,7 @@ import {
 import { clientRequests } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import { Message as M } from "./messages";
-import { History, StoppingTurn, Turn, turnBase } from "./model";
+import { History, ResultId, StoppingTurn, Turn, turnBase } from "./model";
 const genieStorageKey = "databricks-effect-app.genie.v1";
 
 export const RestoreConversation = Command.make("RestoreConversation", {}, () =>
@@ -247,15 +247,12 @@ export const PersistConversation = Command.make(
 );
 export const CopySql = Command.make(
   "CopySql",
-  { args: { sql: Schema.String } },
-  ({ sql }) =>
+  { args: { id: ResultId, sql: Schema.String } },
+  ({ id, sql }) =>
     Effect.tryPromise(() => navigator.clipboard.writeText(sql)).pipe(
       Effect.match({
-        onSuccess: () => M.CopiedSql({ text: "Copied" }),
-        onFailure: () =>
-          M.CopiedSql({
-            text: "Unable to copy. Select the SQL above to copy it.",
-          }),
+        onSuccess: () => M.CopiedSql({ outcome: { id, status: "copied" } }),
+        onFailure: () => M.CopiedSql({ outcome: { id, status: "failed" } }),
       }),
     ),
 );

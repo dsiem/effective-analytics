@@ -78,6 +78,66 @@ async function fixture(page: Page, getRows: () => SavedView[]) {
   });
 }
 
+test("the saved views popover allows outside interaction and uses nested menu focus @webkit", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const rows = makeViews().slice(0, 3);
+  await fixture(page, () => rows);
+  await page.goto("/trips");
+  await openPicker(page);
+  const views = picker(page);
+  const search = views.getByRole("searchbox");
+  const allTrips = views.getByRole("button", { name: "Show all trips" });
+  const firstView = views.getByRole("button", {
+    name: "Open saved view for Finding 1",
+    exact: true,
+  });
+  await expect(firstView).toBeVisible();
+  await search.press("ArrowDown");
+  await expect(allTrips).toBeFocused();
+  await allTrips.press("ArrowDown");
+  await expect(firstView).toBeFocused();
+  await firstView.press("ArrowUp");
+  await expect(allTrips).toBeFocused();
+  const more = views.getByRole("button", {
+    name: "More actions for Finding 1",
+  });
+  await more.press("ArrowDown");
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "Edit" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
+  const zip = page.getByRole("textbox", { name: "Pickup ZIP code" });
+  await zip.click();
+  await expect(views).toBeHidden();
+  await expect(zip).toBeFocused();
+  await zip.fill("10001");
+  await expect(zip).toHaveValue("10001");
+
+  await openPicker(page);
+  await more.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const editor = page.getByRole("dialog", { name: "Edit saved view" });
+  await expect(
+    editor.getByRole("textbox", { name: "View name" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+  await expect(more).toBeFocused();
+
+  await more.press("ArrowDown");
+  await menu.getByRole("menuitem", { name: "Delete" }).click();
+  const confirmation = page.getByRole("dialog", {
+    name: "Delete this saved view?",
+  });
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmation).toBeHidden();
+  await expect(more).toBeFocused();
+});
+
 test("the picker can replace a pending search and open the new result by keyboard", async ({
   page,
 }) => {

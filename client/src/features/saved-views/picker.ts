@@ -3,6 +3,7 @@ import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
 import type { Model } from "./browser-model";
 
 export const searchId = "saved-view-search";
+export const menuId = (id: string) => `saved-view-menu-${id}`;
 export const resultId = (id: string) => `saved-view-result-${id}`;
 
 export function shortcutGroups(model: Model) {

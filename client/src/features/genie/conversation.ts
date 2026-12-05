@@ -39,9 +39,20 @@ export const Conversation = Html.component({
   init: ($) => $.set(init()).run(RestoreConversation.make()),
   update: updateConversation,
   subscriptions: ({ model }) => subscriptions(model),
-  parts: (p) => ({
+  parts: (p, model) => ({
     trigger: p.part("button", (b) =>
-      b.on("click", Actions.OpenGenie({ context: null, question: null })),
+      b
+        .attrs({
+          "aria-haspopup": "dialog",
+          "aria-controls": model.panel ? "genie-helper" : undefined,
+          "aria-expanded": model.panel ? "true" : "false",
+        })
+        .on(
+          "click",
+          model.panel
+            ? Actions.CloseGenie()
+            : Actions.OpenGenie({ context: null, question: null }),
+        ),
     ),
   }),
 });
@@ -54,10 +65,18 @@ export const conversationCommands = Layer.mergeAll(
 export const ConversationSurface = Html.component({
   name: "ConversationSurface",
   restore: false,
-  props: Schema.Struct({}),
+  props: Schema.Struct({ visible: Schema.Boolean }),
   model: Schema.Null,
   message: Actions,
-  reads: { conversation: Conversation },
+  reads: {
+    conversation: {
+      owner: Conversation,
+      onChange: ({ model, context }) =>
+        model.panel?.result && model.panel.result.page !== context.page
+          ? Actions.ShowResult({ id: null })
+          : undefined,
+    },
+  },
 }).make({
   init: () => null,
   update: ($, action) => {
@@ -71,7 +90,9 @@ export const ConversationSurface = Html.component({
     return h.div
       .class("contents")
       .children(
-        inputs.model.genieOpen && genieHelperView(h, inputs.model, inputs),
+        h.props.visible &&
+          inputs.model.panel !== null &&
+          genieHelperView(h, inputs.model, inputs),
       );
   },
 });

@@ -1,3 +1,4 @@
+import { choose } from "./table-select";
 import { expectUncovered, fitsViewport } from "./layout";
 import { pickupDateTrigger } from "./pickup-dates";
 import { tripDetails, tripPreviewResponse } from "../trip-fixture";
@@ -284,11 +285,10 @@ for (const colorScheme of ["light", "dark"] as const) {
           exact: true,
         }),
       ).toBeVisible();
-      const chat = helper.getByRole("radio", { name: "Chat" });
-      await expect(chat).toBeChecked();
-      await chat.focus();
-      await page.keyboard.press("ArrowRight");
-      await expect(helper.getByRole("radio", { name: "Agent" })).toBeChecked();
+      const mode = helper.getByLabel("Genie mode");
+      await expect(mode).toHaveText("Chat");
+      await choose(mode, "Agent");
+      await expect(mode).toHaveText("Agent");
       await capture(page, info, "genie-helper", false);
       await helper
         .getByRole("button", { name: "Close Genie", exact: true })

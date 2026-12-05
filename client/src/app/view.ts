@@ -232,7 +232,7 @@ export function view(
               ),
             ]
           : [],
-        overlays: explore ? [ConversationSurface(h, { props: {} })] : [],
+        overlays: [ConversationSurface(h, { props: { visible: explore } })],
       }),
   });
 }

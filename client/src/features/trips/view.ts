@@ -123,7 +123,8 @@ function trips(
         : [],
   }));
   const draft = model.draft;
-  const preset = draft?._tag === "Sort" ? (draft.preset ?? sort) : sort;
+  const preset =
+    draft?._tag === "Sort" && draft.preset ? decodeSort(draft.preset) : sort;
   const change = (scope: "preview" | "refine", rules: string, order = sort) =>
     M.ChangeTable({ scope, rules, sort: order });
   const controls = interactiveTable(h, rows, {
@@ -201,7 +202,7 @@ function trips(
         "Default order",
         tableSelect(h, "Default order", preset, sortLabels, (value) =>
           draft?._tag === "Sort"
-            ? M.EditTable({ draft: { ...draft, preset: decodeSort(value) } })
+            ? M.EditTable({ draft: { ...draft, preset: value } })
             : undefined,
         ),
       ),

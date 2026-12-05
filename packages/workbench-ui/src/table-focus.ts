@@ -25,10 +25,14 @@ const FocusTools = Mount.makeStream(
     Stream.callback<void>((queue) =>
       Effect.gen(function* () {
         const doc = element.ownerDocument;
-        const opener = element
-          .closest(".wb-card,.wb-local-table")
-          ?.querySelector<HTMLElement>(".wb-explore-trigger");
-        if (!element.querySelector(".wb-facet-body")) {
+        const table = element.closest(".wb-card,.wb-local-table");
+        const quick = element.matches(".wb-quick-editor");
+        if (quick) {
+          (
+            element.querySelector<HTMLInputElement>("input:not([disabled])") ??
+            element.querySelector<HTMLElement>('[role="combobox"]')
+          )?.focus({ preventScroll: true });
+        } else if (!element.querySelector(".wb-facet-body")) {
           const tab = element.querySelector<HTMLElement>(
             '[aria-pressed="true"]',
           );
@@ -40,9 +44,7 @@ const FocusTools = Mount.makeStream(
             event.key !== "Escape" ||
             !(event.target instanceof Element) ||
             event.target.closest("[popover]") ||
-            element.querySelector(
-              '[aria-haspopup="listbox"][aria-expanded="true"]',
-            ) ||
+            element.querySelector('[aria-haspopup][aria-expanded="true"]') ||
             !element.contains(event.target)
           )
             return;
@@ -54,14 +56,19 @@ const FocusTools = Mount.makeStream(
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             doc.defaultView?.removeEventListener("keydown", escape, true);
-            if (
-              opener instanceof HTMLElement &&
-              opener.isConnected &&
-              (!doc.activeElement ||
+            // The inline trigger replaces the editor in the same render.
+            queueMicrotask(() => {
+              if (
+                !doc.activeElement ||
                 doc.activeElement === doc.body ||
-                element.contains(doc.activeElement))
-            )
-              opener.focus({ preventScroll: true });
+                element.contains(doc.activeElement)
+              )
+                table
+                  ?.querySelector<HTMLElement>(
+                    quick ? ".wb-quick-heading button" : ".wb-explore-trigger",
+                  )
+                  ?.focus({ preventScroll: true });
+            });
           }),
         );
       }),

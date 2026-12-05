@@ -24,8 +24,8 @@ type Options<M> = {
   readonly columns: readonly CellColumn[];
   readonly filter: (rule: Rule) => M;
   readonly canFilter: (rule: Rule) => boolean;
-  readonly explore: (field: string) => M;
-  readonly columnsPanel: () => M;
+  readonly explore?: (field: string) => M;
+  readonly columnsPanel?: () => M;
 };
 type Cell<M> = Html.Element<
   M,
@@ -86,15 +86,23 @@ function contextMenu<M>(
               .on("click", options.filter(rule))
               .children(label);
           }),
-          item()
-            .on("click", options.explore(field.id))
-            .children("Explore " + field.label),
+          ...(options.explore
+            ? [
+                item()
+                  .on("click", options.explore(field.id))
+                  .children("Explore " + field.label),
+              ]
+            : []),
         );
       }),
-      item()
-        .class("wb-cell-columns")
-        .on("click", options.columnsPanel())
-        .children("Manage columns"),
+      ...(options.columnsPanel
+        ? [
+            item()
+              .class("wb-cell-columns")
+              .on("click", options.columnsPanel())
+              .children("Manage columns"),
+          ]
+        : []),
     );
 }
 type Summary = ReturnType<typeof currentRange>;

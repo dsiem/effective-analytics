@@ -1,5 +1,6 @@
 import { fitsViewport } from "./layout";
 import { settledFormDialog } from "./form-dialog";
+import { savedViewAction } from "./saved-view-action";
 import { expect, test } from "@playwright/test";
 import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
 
@@ -105,9 +106,7 @@ test("editing a saved view retains its original view and the visible action rest
 }) => {
   await page.goto(`/trips?${query}`);
   await page.getByRole("button", { name: "Saved views", exact: true }).click();
-  await page
-    .getByRole("button", { name: `Edit ${savedView.title}`, exact: true })
-    .click();
+  await savedViewAction(page, savedView.title, "Edit");
   const dialog = page.getByRole("dialog", { name: "Edit saved view" });
   await expect(dialog).toContainText("Through Feb 20, 2016");
   await expect(dialog).toContainText("Pickup ZIP 11430");

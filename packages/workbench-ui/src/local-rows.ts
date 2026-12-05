@@ -117,8 +117,10 @@ function matches(
         compare(kind, value, first) >= 0 &&
         compare(kind, value, values[1]!) <= 0
       );
-    default:
-      throw new Error(`Unknown result filter ${op}`);
+    default: {
+      const exhaustive: never = op;
+      return exhaustive;
+    }
   }
 }
 

@@ -1,3 +1,4 @@
+import { savedViewAction } from "./saved-view-action";
 import { fitsViewport } from "./layout";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
@@ -97,9 +98,7 @@ test("pinning a view on the second page moves it to the top without losing or du
       exact: true,
     }),
   ).toHaveCount(1);
-  await page
-    .getByRole("button", { name: "Edit Finding 25", exact: true })
-    .click();
+  await savedViewAction(page, "Finding 25", "Edit");
   await expect(
     page.getByRole("dialog", { name: "Edit saved view" }),
   ).toContainText("Pickup ZIP 10001");

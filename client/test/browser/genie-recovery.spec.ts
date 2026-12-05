@@ -1,3 +1,4 @@
+import { choose } from "./table-select";
 import { expect, type Page, test } from "@playwright/test";
 
 const operation = { conversationId: "conversation", messageId: "message" };
@@ -323,7 +324,7 @@ for (const { name, status, error } of [
     await page.goto("/");
     await openGenie(page);
     if (name === "Agent mode unavailable")
-      await page.getByRole("radio", { name: "Agent", exact: true }).check();
+      await choose(page.getByLabel("Genie mode"), "Agent");
     await send(page);
     const expectedMessage =
       name === "permission"
@@ -350,9 +351,7 @@ for (const { name, status, error } of [
       await expect(
         page.getByRole("cell", { name: "21932", exact: true }),
       ).toBeVisible();
-      await expect(
-        page.getByRole("radio", { name: "Chat", exact: true }),
-      ).toBeChecked();
+      await expect(page.getByLabel("Genie mode")).toHaveText("Chat");
       expect(submissions).toHaveLength(2);
       expect(submissions[1]).toEqual({ ...submissions[0], mode: "chat" });
       return;
@@ -452,19 +451,19 @@ test("Chat and Agent mode use separate follow-up conversations", async ({
 
   await page.goto("/?zip=10001");
   await openGenie(page);
-  const modes = page.getByRole("radiogroup", { name: "Genie mode" });
-  const chatMode = modes.getByRole("radio", { name: "Chat", exact: true });
-  const agentMode = modes.getByRole("radio", { name: "Agent", exact: true });
+  const mode = page.getByLabel("Genie mode");
   const composer = page.getByLabel("Ask a question about taxi data");
-  await expect(chatMode).toBeChecked();
+  await expect(mode).toHaveText("Chat");
   await send(page);
   await expect(page.getByText("Recovered answer", { exact: true })).toHaveCount(
     1,
   );
   await composer.fill("Break that down by neighborhood");
-  await chatMode.press("ArrowRight");
-  await expect(agentMode).toBeChecked();
-  await expect(agentMode).toBeFocused();
+  await mode.press("Enter");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(mode).toHaveText("Agent");
+  await expect(mode).toBeFocused();
   await expect(composer).toHaveValue("Break that down by neighborhood");
   expect(submissions).toHaveLength(1);
   await composer.press("Enter");
@@ -474,7 +473,7 @@ test("Chat and Agent mode use separate follow-up conversations", async ({
 
   await page.reload();
   await openGenie(page);
-  await expect(agentMode).toBeChecked();
+  await expect(mode).toHaveText("Agent");
   await send(page);
   await expect(page.getByText("Agent report", { exact: true })).toHaveCount(2);
   expect(submissions[2]).toMatchObject({
@@ -482,7 +481,7 @@ test("Chat and Agent mode use separate follow-up conversations", async ({
     conversationId: agent.conversationId,
   });
 
-  await chatMode.check();
+  await choose(mode, "Chat");
   await send(page);
   await expect(page.getByText("Recovered answer", { exact: true })).toHaveCount(
     2,
@@ -527,7 +526,7 @@ test("Agent mode shows live progress and resumes with the accepted response afte
   await page.clock.install();
   await page.goto("/");
   await openGenie(page);
-  await page.getByRole("radio", { name: "Agent", exact: true }).check();
+  await choose(page.getByLabel("Genie mode"), "Agent");
   await send(page);
   await expect(
     geniePanel(page).getByRole("status").filter({ hasText: "Running SQL" }),
