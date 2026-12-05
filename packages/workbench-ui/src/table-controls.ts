@@ -1,22 +1,23 @@
-import { isCalendarDay } from "./calendar-day.js";
+import {
+  Rule,
+  type TableField,
+  multiple,
+  unary,
+  newRule,
+  operators,
+  ruleError,
+  setRule,
+} from "./table-rule.js";
 import { tableSelect as select } from "./table-select.js";
 import { tableDates } from "./table-dates.js";
-import {
-  compareNumbers,
-  formatValue as format,
-  rangePicker,
-} from "./table-distribution.js";
+import { formatValue as format, rangePicker } from "./table-distribution.js";
 import { Popover, PopoverTrigger } from "effect/ui/kit";
 import { Schema } from "effect";
 import { icon } from "./frame/icons.js";
 import type { H, Child } from "./primitives.js";
 
-const Rule = Schema.Struct({
-  disabled: Schema.optionalKey(Schema.Literal(true)),
-  field: Schema.String,
-  op: Schema.String,
-  values: Schema.Array(Schema.String),
-});
+export type { TableField } from "./table-rule.js";
+
 const Orders = Schema.Array(
   Schema.Struct({
     field: Schema.String,
@@ -50,58 +51,6 @@ type Draft = typeof TableDraft.Type;
 type Filter = Extract<Draft, { _tag: "Filter" }>;
 type Order = Query["sorts"][number];
 export const emptyQuery: Query = { match: "all", filters: [], sorts: [] };
-export type TableField = {
-  readonly id: string;
-  readonly label: string;
-  readonly kind: "number" | "date" | "text";
-  readonly unit?: string;
-  readonly nullable?: boolean;
-  readonly values: readonly (string | null)[];
-};
-const conditions = {
-  number: {
-    gte: "at least",
-    lte: "at most",
-    between: "between",
-    eq: "equals",
-    neq: "does not equal",
-    gt: "greater than",
-    lt: "less than",
-  },
-  date: {
-    eq: "on",
-    between: "between",
-    gte: "on or after",
-    lte: "on or before",
-    gt: "after",
-    lt: "before",
-    neq: "not on",
-  },
-  text: {
-    in: "is one of",
-    notIn: "is none of",
-    contains: "contains",
-    startsWith: "starts with",
-  },
-};
-function operators(field: TableField): Record<string, string> {
-  return {
-    ...conditions[field.kind],
-    ...(field.nullable ? { empty: "is empty", notEmpty: "is not empty" } : {}),
-  };
-}
-const multiple = (op: string) => op === "in" || op === "notIn";
-const unary = (op: string) => op === "empty" || op === "notEmpty";
-export function newRule(
-  field: TableField,
-  op = Object.keys(operators(field))[0]!,
-) {
-  return {
-    field: field.id,
-    op,
-    values: multiple(op) || unary(op) ? [] : op === "between" ? ["", ""] : [""],
-  };
-}
 function direction(field: TableField, dir: Order["direction"]) {
   const labels = {
     number: ["Lowest first", "Highest first"],
@@ -185,31 +134,6 @@ function choices<M>(
         : "Counts reflect loaded rows. Select one or more values.",
     ),
   );
-}
-export function ruleError(field: TableField, { op, values }: typeof Rule.Type) {
-  if (unary(op)) return;
-  if (field.kind === "date" && op === "between" && (!values[0] || !values[1]))
-    return "Choose a start and end date.";
-  if (!values.length || values.some((v) => !v.trim()))
-    return "Choose a value for each input.";
-  if (field.kind === "text") return;
-  if (
-    field.kind === "number" &&
-    values.some((v) => !Number.isFinite(Number(v)))
-  )
-    return "Enter a finite number.";
-  if (field.kind === "date" && values.some((v) => !isCalendarDay(v)))
-    return "Enter a valid date in YYYY-MM-DD format.";
-  if (
-    op === "between" &&
-    (field.kind === "number"
-      ? compareNumbers(values[0]!, values[1]!) > 0
-      : values[0]! > values[1]!)
-  )
-    return field.kind === "date"
-      ? "The end date must be on or after the start date."
-      : "The upper bound must be at least the lower bound.";
-  return undefined;
 }
 const labels = (fields: readonly TableField[]) =>
   Object.fromEntries(fields.map((f) => [f.id, f.label]));
@@ -308,7 +232,7 @@ function filterEditor<M>(
               "Match filters",
               d.match,
               { all: "Match all", any: "Match any" },
-              (v) => edit({ ...d, match: v === "any" ? "any" : "all" }),
+              (match) => edit({ ...d, match }),
               { key: fixedField ? "facet-match" : "filter-match" },
             ),
           ),
@@ -348,7 +272,7 @@ function sortEditor<M>(
             set(
               orders.with(i, {
                 ...order,
-                direction: dir === "asc" ? "asc" : "desc",
+                direction: dir,
               }),
             ),
         ),
@@ -495,10 +419,7 @@ export function tableControls<M>(
       ? {
           ...query,
           match: d.match,
-          filters:
-            d.index >= query.filters.length
-              ? [...query.filters, d.rule]
-              : query.filters.with(d.index, d.rule),
+          filters: setRule(query.filters, d.index, d.rule),
         }
       : { ...query, sorts: d.sorts };
     const limitError =
@@ -575,7 +496,7 @@ export function tableControls<M>(
         "Match filters",
         query.match,
         { all: "Match all", any: "Match any" },
-        (value) => apply({ ...query, match: value === "any" ? "any" : "all" }),
+        (match) => apply({ ...query, match }),
       ),
     );
   query.filters.forEach((rule, i) => {

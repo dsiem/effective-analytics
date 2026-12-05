@@ -4,7 +4,7 @@ import { resultFields, resultOrder } from "../src/local-rows.js";
 
 test("paused rules are absent from both match modes and retain the sort order", () => {
   const fields = resultFields(["fare"], [["1"], ["2"], ["3"]]);
-  const middle = { field: "0", op: "eq", values: ["2"] };
+  const middle = { field: "0", op: "eq", values: ["2"] } as const;
   const paused = {
     field: "0",
     op: "eq",

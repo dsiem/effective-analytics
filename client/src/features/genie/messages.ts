@@ -7,7 +7,7 @@ import {
   GenieMode,
   GenieOperation,
 } from "@dsiem/taxi-contracts/genie";
-import { Displayed, History, Turn } from "./model";
+import { CopyOutcome, Displayed, History, ResultId, Turn } from "./model";
 
 export const PollTarget = Schema.Struct({
   id: Schema.String,
@@ -29,7 +29,7 @@ const PollOutcome = Schema.Union([
 const actions = {
   CloseGenie: {},
   DismissGenie: {},
-  ShowResult: { key: Schema.NullOr(Schema.String) },
+  ShowResult: { id: Schema.NullOr(ResultId) },
   OpenGenie: {
     context: Schema.NullOr(GenieContext),
     question: Schema.NullOr(Schema.String),
@@ -45,7 +45,7 @@ const actions = {
   StopTurn: { id: Schema.String },
   EditQuestion: { question: Schema.String },
   NewConversation: {},
-  CopySql: { sql: Schema.String },
+  CopySql: { id: ResultId, sql: Schema.String },
 };
 export const Actions = UiSchema.TaggedEnum(actions);
 export type Action = typeof Actions.Type;
@@ -62,6 +62,6 @@ export const Message = UiSchema.TaggedEnum({
   },
   Persisted: { error: Schema.String },
   ClearedConversation: { error: Schema.String },
-  CopiedSql: { text: Schema.String },
+  CopiedSql: { outcome: CopyOutcome },
 });
 export type Message = typeof Message.Type;

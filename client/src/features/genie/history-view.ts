@@ -1,19 +1,19 @@
 import { resultFocus } from "./focus";
 import { answerResult } from "./result-view";
 import { Lexer } from "marked";
-import type { GenieContext, GenieReply } from "@dsiem/taxi-contracts/genie";
+import type { GenieContext } from "@dsiem/taxi-contracts/genie";
 import { filterSummary } from "../../domain/filter-summary";
 import { icon } from "../../ui/icons";
 import { alert, button, type Child } from "../../ui/primitives";
 import { markdown } from "./markdown-view";
-import { type Model, stoppableOperation, type Turn } from "./model";
+import { type Model, resultId, stoppableOperation, type Turn } from "./model";
 import type { Html } from "effect/ui/html";
 import type { Action } from "./messages";
 import { Message as M } from "./messages";
 
 type H = Html.H<Action>;
 
-type AnswerModel = Pick<Model, "clipboard" | "openResult">;
+type AnswerModel = Pick<Model, "clipboard" | "panel">;
 
 const questions = {
   overview: [
@@ -41,7 +41,12 @@ const questions = {
     "Show total trips and fare revenue by month.",
   ],
 };
-function answer(h: H, model: AnswerModel, reply: GenieReply): Child<Action>[] {
+function answer(
+  h: H,
+  model: AnswerModel,
+  turn: Extract<Turn, { state: "complete" }>,
+): Child<Action>[] {
+  const { reply } = turn;
   const { warning } = reply;
   const showMarkdown =
     warning === undefined ||
@@ -68,7 +73,7 @@ function answer(h: H, model: AnswerModel, reply: GenieReply): Child<Action>[] {
             ),
         ]),
     ...reply.queries.map((result, index) =>
-      answerResult(h, model, reply, result, index),
+      answerResult(h, model, { reply, result, id: resultId(turn.id, index) }),
     ),
   ];
 }
@@ -126,7 +131,7 @@ function response(
 ): Child<Action>[] {
   switch (turn.state) {
     case "complete":
-      return answer(h, model, turn.reply);
+      return answer(h, model, turn);
     case "failed":
     case "submission-unknown":
       return [alert(h, turn.error)];
@@ -249,7 +254,7 @@ export function history(
 ) {
   return h.div
     .class("genie-messages")
-    .onMount(resultFocus({ open: model.openResult !== null }))
+    .onMount(resultFocus({ open: !!model.panel?.result }))
     .children(
       ...(model.persistenceError ? [alert(h, model.persistenceError)] : []),
       ...(!model.turns.length && enabled ? [suggestions(h, page)] : []),

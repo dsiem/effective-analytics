@@ -1,41 +1,22 @@
-import { icon } from "./frame/icons.js";
-import type { H } from "./primitives.js";
+import type { TableQuery } from "./table-controls.js";
 import {
   newRule,
+  quickOperators,
   ruleError,
-  type TableDraft,
+  setRule,
+  unary,
   type TableField,
-  type TableQuery,
-} from "./table-controls.js";
+  type Rule,
+} from "./table-rule.js";
+import { icon } from "./frame/icons.js";
+import type { H } from "./primitives.js";
 import { tableDates } from "./table-dates.js";
 import { focusTools } from "./table-focus.js";
 import { tableSelect } from "./table-select.js";
 
 type Query = typeof TableQuery.Type;
-type Draft = typeof TableDraft.Type;
-type Rule = Query["filters"][number];
-
-// The inline editor handles one value. Ranges, sets and combinations stay
-// intact when returning from the full table and can be edited there.
-function conditions(field: TableField): Record<string, string> {
-  return {
-    ...(field.kind === "text"
-      ? {
-          contains: "contains",
-          startsWith: "starts with",
-          in: "is",
-          notIn: "is not",
-        }
-      : { gte: "≥", lte: "≤", eq: "=", neq: "≠", gt: ">", lt: "<" }),
-    ...(field.nullable ? { empty: "empty", notEmpty: "not empty" } : {}),
-  };
-}
-
 function firstRule(field: TableField) {
-  return newRule(
-    field,
-    { text: "contains", number: "gte", date: "eq" }[field.kind],
-  );
+  return newRule(field, field.kind === "text" ? "contains" : undefined);
 }
 
 export function quickFilter<M>(
@@ -45,12 +26,12 @@ export function quickFilter<M>(
     readonly count: string;
     readonly fields: readonly TableField[];
     readonly query: Query;
-    readonly draft: Draft;
-    readonly edit: (draft: Draft) => M;
+    readonly rule: typeof Rule.Type | null;
+    readonly edit: (rule: typeof Rule.Type | null) => M;
     readonly apply: (query: Query) => M;
   },
 ) {
-  const { caption, count, fields, query, draft, edit, apply } = options;
+  const { caption, count, fields, query, rule, edit, apply } = options;
   const fieldFor = (id: string) => fields.find((f) => f.id === id)!;
   const cancel = edit(null);
   const dismiss = (label: string, message: M) =>
@@ -61,11 +42,9 @@ export function quickFilter<M>(
       .attr("title", label)
       .on("click", message)
       .children(icon(h, "x"));
-  if (draft?._tag === "Filter" && !draft.triggerId) {
-    const { rule } = draft;
+  if (rule) {
     const field = fieldFor(rule.field);
-    const change = (rule: Rule) => edit({ ...draft, rule });
-    const set = (values: string[]) => change({ ...rule, values });
+    const set = (values: string[]) => edit({ ...rule, values });
     const error = ruleError(field, rule);
     return h.form
       .class("wb-quick-editor")
@@ -73,7 +52,10 @@ export function quickFilter<M>(
       .onMount(focusTools(cancel))
       .on(
         "submit",
-        () => (error ? undefined : apply({ ...query, filters: [rule] })),
+        () =>
+          error
+            ? undefined
+            : apply({ ...query, filters: setRule(query.filters, 0, rule) }),
         { preventDefault: true },
       )
       .children(
@@ -82,12 +64,12 @@ export function quickFilter<M>(
           "Filter column",
           field.id,
           Object.fromEntries(fields.map((f) => [f.id, f.label])),
-          (id) => change(firstRule(fieldFor(id))),
+          (id) => edit(firstRule(fieldFor(id))),
         ),
-        tableSelect(h, "Condition", rule.op, conditions(field), (op) =>
-          change(newRule(field, op)),
+        tableSelect(h, "Condition", rule.op, quickOperators(field), (op) =>
+          edit(newRule(field, op)),
         ),
-        ...(rule.op === "empty" || rule.op === "notEmpty"
+        ...(unary(rule.op)
           ? []
           : field.kind === "date"
             ? tableDates(h, "quick-date", field, rule.values, set)
@@ -111,8 +93,6 @@ export function quickFilter<M>(
       );
   }
   const active = query.filters[0];
-  const start = (rule: Rule) =>
-    edit({ _tag: "Filter", index: 0, match: query.match, rule, search: "" });
   const status = h.span
     .class("wb-quick-count")
     .attr("role", "status")
@@ -132,13 +112,13 @@ export function quickFilter<M>(
               .attr("type", "button")
               .class("wb-btn wb-btn-ghost wb-btn-small")
               .attr("title", "Filter this answer only")
-              .on("click", start(firstRule(fields[0])))
+              .on("click", edit(firstRule(fields[0])))
               .children(icon(h, "filter"), "Filter"),
           ]
         : []),
     );
   const field = fieldFor(active.field);
-  const op = conditions(field)[active.op];
+  const op = quickOperators(field)[active.op];
   const simple =
     query.filters.length === 1 &&
     !active.disabled &&
@@ -156,7 +136,7 @@ export function quickFilter<M>(
           .attr("type", "button")
           .class("wb-quick-rule")
           .attr("title", summary)
-          .on("click", start(active))
+          .on("click", edit(active))
           .children(summary)
       : h.span
           .class("wb-quick-rule")

@@ -30,7 +30,7 @@ test("closing Genie retains the question draft", () => {
     .send(Message.OpenGenie({ context: null, question: "Explain" }))
     .emitted(Events.Opened())
     .send(Message.CloseGenie());
-  assert.equal(scene.model.genieOpen, false);
+  assert.equal(scene.model.panel, null);
   assert.equal(scene.model.genieDraft, "Explain");
 });
 

@@ -82,20 +82,32 @@ export const ConversationProps = Schema.Struct({
   fallback: GenieContext,
 });
 export type ConversationProps = typeof ConversationProps.Type;
+export const ResultId = Schema.String.pipe(Schema.brand("GenieResultId"));
+export const resultId = (turnId: Turn["id"], index: number) =>
+  ResultId.make(JSON.stringify([turnId, index]));
+
+export const CopyOutcome = Schema.Struct({
+  id: ResultId,
+  status: Schema.Literals(["copied", "failed"]),
+});
+
+const Panel = Schema.Struct({
+  expanded: Schema.Boolean,
+  result: Schema.NullOr(
+    Schema.Struct({ id: ResultId, page: GenieContext.fields.page }),
+  ),
+});
+
 export const Model = Schema.Struct({
   displayed: Schema.NullOr(Displayed),
-  genieOpen: Schema.Boolean,
-  genieExpanded: Schema.Boolean,
-  openResult: Schema.NullOr(
-    Schema.Struct({ key: Schema.String, page: GenieContext.fields.page }),
-  ),
+  panel: Schema.NullOr(Panel),
   genieDraft: Schema.String,
   genieMode: GenieMode,
   genieSelection: Schema.Option(GenieContext),
   turns: History,
   clearingConversation: Schema.Boolean,
   persistenceError: Schema.String,
-  clipboard: Schema.String,
+  clipboard: Schema.NullOr(CopyOutcome),
 });
 
 export type Model = typeof Model.Type;
@@ -121,14 +133,12 @@ export const stoppableOperation = (turn: Turn) =>
 
 export const init = (): Model => ({
   displayed: null,
-  genieOpen: false,
-  genieExpanded: false,
-  openResult: null,
+  panel: null,
   genieDraft: "",
   genieMode: "chat",
   genieSelection: Option.none(),
   turns: [],
   clearingConversation: false,
   persistenceError: "",
-  clipboard: "",
+  clipboard: null,
 });

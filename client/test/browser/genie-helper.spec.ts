@@ -441,6 +441,10 @@ test("Genie docks beside Trips and can expand without losing its draft @webkit",
   await expect(guidance).toBeVisible();
   await summary.click();
   await composer.fill("Compare these fares");
+  const zip = page.getByRole("textbox", { name: "Pickup ZIP code" });
+  await zip.press("Escape");
+  await expect(helper).toBeVisible();
+  await expect(zip).toBeFocused();
   const room = async () => {
     const main = (await workspace.boundingBox())!;
     const genie = (await helper.boundingBox())!;

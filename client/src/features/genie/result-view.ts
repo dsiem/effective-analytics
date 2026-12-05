@@ -7,7 +7,7 @@ import { icon } from "../../ui/icons";
 import { alert, button } from "../../ui/primitives";
 
 import { Message, type Action } from "./messages";
-import type { Model } from "./model";
+import type { Model, ResultId } from "./model";
 
 type H = Html.H<Action>;
 type Result = GenieReply["queries"][number];
@@ -40,7 +40,18 @@ function download(h: H, reply: GenieReply, attachmentId: string) {
     );
 }
 
-function details(h: H, clipboard: string, reply: GenieReply, result: Result) {
+type AnswerResult = {
+  readonly id: typeof ResultId.Type;
+  readonly reply: GenieReply;
+  readonly result: Result;
+};
+
+function details(
+  h: H,
+  clipboard: Model["clipboard"],
+  { id, reply, result }: AnswerResult,
+) {
+  const status = clipboard?.id === id ? clipboard.status : undefined;
   return h.details.class("genie-result-details").children(
     h.summary
       .attrs({
@@ -65,28 +76,27 @@ function details(h: H, clipboard: string, reply: GenieReply, result: Result) {
         .class("whitespace-pre-wrap break-all text-xs leading-5 wb-muted")
         .children(result.sql),
       button(h, {
-        label: clipboard === "Copied" ? "Copied" : "Copy SQL",
-        onClick: Message.CopySql({ sql: result.sql }),
+        label: status === "copied" ? "Copied" : "Copy SQL",
+        onClick: Message.CopySql({ id, sql: result.sql }),
         size: "small",
       }),
-      clipboard && clipboard !== "Copied" && alert(h, clipboard),
+      status === "failed" &&
+        alert(h, "Unable to copy. Select the SQL above to copy it."),
     ),
   );
 }
 
 export function answerResult(
   h: H,
-  model: Pick<Model, "clipboard" | "openResult">,
-  reply: GenieReply,
-  result: Result,
-  index: number,
+  model: Pick<Model, "clipboard" | "panel">,
+  answer: AnswerResult,
 ) {
-  const key = JSON.stringify([reply.conversationId, reply.messageId, index]);
-  const open = model.openResult?.key === key;
+  const { id, result } = answer;
+  const open = model.panel?.result?.id === id;
   const caption = result.description || "Genie query result";
   const label = open ? "Back to conversation" : "Open result in workspace";
   return h.section
-    .key(key)
+    .key(id)
     .class(open ? "query-result genie-result-open" : "query-result")
     .children(
       h.div.class("genie-result-heading").children(
@@ -98,13 +108,13 @@ export function answerResult(
             : icon(h, "arrow-up-right"),
           variant: "ghost",
           size: "small",
-          onClick: Message.ShowResult({ key: open ? null : key }),
+          onClick: Message.ShowResult({ id: open ? null : id }),
         }).attrs({ "aria-label": label, title: label }),
         open && h.h3.children(caption),
       ),
-      details(h, model.clipboard, reply, result),
+      details(h, model.clipboard, answer),
       localTable(h, {
-        key,
+        key: id,
         caption,
         columns: result.columns,
         rows: result.rows,

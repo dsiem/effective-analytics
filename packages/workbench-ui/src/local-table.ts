@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import type { H } from "./primitives.js";
+import { Rule } from "./table-rule.js";
 import { quickFilter } from "./quick-filter.js";
 import { resultFields, resultOrder } from "./local-rows.js";
 import { emptyQuery, TableDraft, TableQuery } from "./table-controls.js";
@@ -19,8 +20,12 @@ const Props = Schema.Struct({
   columns: Schema.Array(Schema.String),
   rows: Schema.Array(Schema.Array(Schema.NullOr(Schema.String))),
 });
+const Draft = Schema.Union([
+  TableDraft,
+  Schema.TaggedStruct("Quick", { rule: Rule }),
+]);
 const Message = UiSchema.TaggedEnum({
-  Edit: { draft: TableDraft },
+  Edit: { draft: Draft },
   Apply: { query: TableQuery },
   ChangeTools: { tools: TableTools },
 });
@@ -56,7 +61,7 @@ const Result = Html.component({
   props: Props,
   model: Schema.Struct({
     query: TableQuery,
-    draft: TableDraft,
+    draft: Draft,
     tools: TableTools,
   }),
   message: Message,
@@ -71,18 +76,16 @@ const Result = Html.component({
   view: (h, { query, draft, tools }) => {
     const { caption, rows, compact = false, truncated } = h.props;
     const { fields, visible } = project(h.props, query);
-    const actions = {
-      edit: (draft: typeof TableDraft.Type) => Message.Edit({ draft }),
-      apply: (query: typeof TableQuery.Type) => Message.Apply({ query }),
-    };
+    const apply = (query: typeof TableQuery.Type) => Message.Apply({ query });
     const controls = interactiveTable(h, visible, {
       compact,
       fields,
       query,
-      draft,
+      draft: draft?._tag === "Quick" ? null : draft,
       tools,
       change: (tools) => Message.ChangeTools({ tools }),
-      ...actions,
+      edit: (draft) => Message.Edit({ draft }),
+      apply,
       grid: { caption, key: String },
       plainHeaders: rows.length < 2,
       columns: fields.map((field) => ({
@@ -125,8 +128,10 @@ const Result = Html.component({
               count: shortCount,
               fields,
               query,
-              draft,
-              ...actions,
+              rule: draft?._tag === "Quick" ? draft.rule : null,
+              edit: (rule) =>
+                Message.Edit({ draft: rule && { _tag: "Quick", rule } }),
+              apply,
             })
           : h.div.class("wb-panel-header").children(
               h.span

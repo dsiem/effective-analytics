@@ -1,52 +1,31 @@
-import { Effect, Queue, Schema, Stream } from "effect";
+import { Effect, Schema, Stream } from "effect";
 import { Component, Mount } from "effect/ui";
 import { Html } from "effect/ui/html";
 
 export const composerRef = Html.ref("genie-composer", "textarea");
 
-export const PanelReturnFocus = Mount.makeStream(
-  "PanelReturnFocus",
-  {},
-  (element: HTMLElement) =>
-    Stream.callback<void>((queue) =>
-      Effect.gen(function* () {
-        const document = element.ownerDocument;
-        const opener = document.activeElement;
-        element.querySelector("textarea")?.focus({ preventScroll: true });
-        // Nested dialogs handle Escape on the document before it reaches the window.
-        const escape = (event: KeyboardEvent) => {
-          if (
-            event.key !== "Escape" ||
-            event.defaultPrevented ||
-            event.isComposing ||
-            !(event.target instanceof Node) ||
-            !element.contains(event.target)
-          )
-            return;
-          event.preventDefault();
-          Queue.offerUnsafe(queue, undefined);
-        };
-        document.defaultView?.addEventListener("keydown", escape);
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            document.defaultView?.removeEventListener("keydown", escape);
-            const active = document.activeElement;
-            if (active && active !== document.body && !element.contains(active))
-              return;
-            if (
-              opener instanceof HTMLElement &&
-              opener !== document.body &&
-              opener.isConnected
-            )
-              opener.focus({ preventScroll: true });
-            else
-              document
-                .querySelector<HTMLElement>("#genie-trigger")
-                ?.focus({ preventScroll: true });
-          }),
-        );
-      }),
-    ),
+// Genie can be opened by a chart as well as the header button.
+export const returnToOpener = Mount.make(
+  "GenieOpener",
+  { beforeCommit: true },
+  (panel: HTMLElement) =>
+    Effect.callback<never>(() => {
+      const doc = panel.ownerDocument;
+      const opener = doc.activeElement;
+      // The mobile dialog must release the page's inert state before focus moves.
+      const restore = () => {
+        const active = doc.activeElement;
+        if (active && active !== doc.body && !panel.contains(active)) return;
+        const target =
+          opener instanceof HTMLElement &&
+          opener !== doc.body &&
+          opener.isConnected
+            ? opener
+            : doc.getElementById("genie-trigger");
+        target?.focus({ preventScroll: true });
+      };
+      return Effect.sync(() => queueMicrotask(restore));
+    }),
 );
 
 // Keep the reading position outside the table. Expanding an answer hides

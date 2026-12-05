@@ -4,8 +4,8 @@ import { tableSelect } from "./table-select.js";
 import { focusTools, revealField } from "./table-focus.js";
 import { icon } from "./frame/icons.js";
 import type { Child, H } from "./primitives.js";
+import { newRule } from "./table-rule.js";
 import {
-  newRule,
   TableDraft,
   type TableField,
   type TableQuery,

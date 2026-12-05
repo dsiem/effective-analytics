@@ -44,12 +44,12 @@ export const Conversation = Html.component({
       b
         .attrs({
           "aria-haspopup": "dialog",
-          "aria-controls": model.genieOpen ? "genie-helper" : undefined,
-          "aria-expanded": model.genieOpen ? "true" : "false",
+          "aria-controls": model.panel ? "genie-helper" : undefined,
+          "aria-expanded": model.panel ? "true" : "false",
         })
         .on(
           "click",
-          model.genieOpen
+          model.panel
             ? Actions.CloseGenie()
             : Actions.OpenGenie({ context: null, question: null }),
         ),
@@ -65,15 +65,15 @@ export const conversationCommands = Layer.mergeAll(
 export const ConversationSurface = Html.component({
   name: "ConversationSurface",
   restore: false,
-  props: Schema.Struct({}),
+  props: Schema.Struct({ visible: Schema.Boolean }),
   model: Schema.Null,
   message: Actions,
   reads: {
     conversation: {
       owner: Conversation,
       onChange: ({ model, context }) =>
-        model.openResult && model.openResult.page !== context.page
-          ? Actions.ShowResult({ key: null })
+        model.panel?.result && model.panel.result.page !== context.page
+          ? Actions.ShowResult({ id: null })
           : undefined,
     },
   },
@@ -90,7 +90,9 @@ export const ConversationSurface = Html.component({
     return h.div
       .class("contents")
       .children(
-        inputs.model.genieOpen && genieHelperView(h, inputs.model, inputs),
+        h.props.visible &&
+          inputs.model.panel !== null &&
+          genieHelperView(h, inputs.model, inputs),
       );
   },
 });

@@ -1,11 +1,10 @@
-import { Mount } from "effect/ui";
-import { composerRef, PanelReturnFocus } from "./focus";
+import { Dialog } from "effect/ui/kit";
+import { composerRef, returnToOpener } from "./focus";
 import { Option } from "effect";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import type { GenieContext, GenieMode } from "@dsiem/taxi-contracts/genie";
 import { tableSelect } from "@dsiem/workbench-ui";
 import { compactDateLabel, dateLabel } from "../../lib/format";
-import { dialog } from "../../ui/dialog";
 import { icon } from "../../ui/icons";
 import { alert, button, type Child } from "../../ui/primitives";
 import { history, turnProgress } from "./history-view";
@@ -42,13 +41,13 @@ function header(
         variant: "ghost",
       }).attr("aria-label", "New conversation"),
       button(h, {
-        label: icon(h, model.genieExpanded ? "minimize-2" : "maximize-2"),
+        label: icon(h, model.panel?.expanded ? "minimize-2" : "maximize-2"),
         onClick: M.ExpandGenie(),
         className: " hidden md:inline-flex",
         variant: "ghost",
       }).attr(
         "aria-label",
-        model.genieExpanded ? "Minimize Genie" : "Expand Genie",
+        model.panel?.expanded ? "Minimize Genie" : "Expand Genie",
       ),
       button(h, {
         label: icon(h, "x"),
@@ -126,7 +125,6 @@ function composer(
   model: Model,
   enabled: boolean,
   turn: ReturnType<typeof activeTurn>,
-  modal: boolean,
 ) {
   const draft = model.genieDraft;
   const stop = turn && stoppableOperation(turn) && M.StopTurn({ id: turn.id });
@@ -153,7 +151,7 @@ function composer(
       .children(
         h.textarea
           .ref(composerRef)
-          .attr("autofocus", modal ? "" : undefined)
+          .attr("autofocus", "")
           .id("genie-composer")
           .attrs({
             "aria-label": "Ask a question about taxi data",
@@ -169,9 +167,7 @@ function composer(
             ({ key, shift, composing }) =>
               key === "Enter" && !shift && !composing
                 ? M.SubmittedQuestion()
-                : key === "Escape"
-                  ? M.DismissGenie()
-                  : undefined,
+                : undefined,
             { preventDefault: true },
           ),
         h.div.class("genie-compose-actions").children(
@@ -183,10 +179,7 @@ function composer(
               GenieMode,
               string
             >,
-            (mode) =>
-              mode === "chat" || mode === "agent"
-                ? M.SetGenieMode({ mode })
-                : undefined,
+            (mode) => M.SetGenieMode({ mode }),
           ),
           button(
             h,
@@ -230,27 +223,56 @@ export function genieHelperView(
   const enabled = filters !== null;
   const active = activeTurn(model);
   const working = model.clearingConversation || active !== undefined;
-  const content = (heading = h.h2.id("genie-title")): Child<Action>[] => [
-    header(h, model, { title: heading.children("Genie"), working }),
-    history(h, model, context.page, enabled, working, active?.id),
-    scope(h, model, { context, filters }),
-    composer(h, model, enabled, active, mobile),
-  ];
-  const classes = `genie-panel ${model.genieExpanded ? "expanded" : ""}`;
-  if (mobile)
-    return dialog(h, {
+  return Dialog(h, {
+    key: "genie-helper",
+    props: {
       id: "genie-helper",
-      onClose: M.DismissGenie(),
-      className: classes,
-      children: content,
-    });
-  // The desktop helper stays non-modal so the user can explore alongside it.
-  return h.dialog
-    .key("genie-helper")
-    .id("genie-helper")
-    .onMount(PanelReturnFocus().pipe(Mount.map(() => M.DismissGenie())))
-    .attr("open", "")
-    .attr("aria-labelledby", "genie-title")
-    .class(classes)
-    .children(content());
+      open: true,
+      modal: mobile,
+      finalFocus: false,
+      topLayer: mobile,
+      disablePointerDismissal: !mobile,
+    },
+    onEmit: {
+      RequestedClose: ({ reason }) =>
+        reason === "escape-key" &&
+        !mobile &&
+        !document.activeElement?.closest("#genie-helper")
+          ? undefined
+          : M.DismissGenie(),
+      RequestedOpen: () => undefined,
+      Settled: () => undefined,
+    },
+    view: (parts) => {
+      const panel = parts.popup(
+        h.div.class(
+          model.panel?.expanded ? "genie-panel expanded" : "genie-panel",
+        ),
+      );
+      const viewport = parts.viewport(
+        h.div.key("viewport").class(mobile ? "wb-modal-viewport" : "contents"),
+      );
+      const portal = parts.portal(
+        h.div.class(mobile ? "wb-modal-host" : "contents"),
+      );
+      const content = panel.children(
+        header(h, model, {
+          title: parts.title(h.h2).children("Genie"),
+          working,
+        }),
+        history(h, model, context.page, enabled, working, active?.id),
+        scope(h, model, { context, filters }),
+        composer(h, model, enabled, active),
+      );
+      return h.div
+        .class("contents")
+        .onMount(returnToOpener())
+        .children(
+          portal?.children(
+            mobile && parts.backdrop(h.div.class("wb-modal-backdrop")),
+            viewport.children(content),
+          ),
+        );
+    },
+  });
 }

@@ -1,14 +1,13 @@
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
 import { icon } from "../../ui/icons";
 
-const items = [
-  { value: "Edit", label: "Edit", icon: "pencil" },
-  { value: "Delete", label: "Delete", icon: "trash-2" },
-] as const;
-const Action = Schema.Literals(["Edit", "Delete"]);
+const icons = { Edit: "pencil", Delete: "trash-2" } as const;
+const Action = Schema.Literals(Struct.keys(icons));
+const isAction = Schema.is(Action);
+const items = Action.literals.map((value) => ({ value, label: value }));
 const Message = UiSchema.TaggedEnum({
   Opened: {},
   Closed: {},
@@ -18,7 +17,11 @@ const Message = UiSchema.TaggedEnum({
 export const SavedViewRowMenu = Html.component({
   name: "SavedViewRowMenu",
   restore: false,
-  props: Schema.Struct({ title: Schema.String, disabled: Schema.Boolean }),
+  props: Schema.Struct({
+    id: Schema.String,
+    title: Schema.String,
+    disabled: Schema.Boolean,
+  }),
   model: Schema.Boolean,
   message: Message,
   events: Message.cases.Picked,
@@ -44,9 +47,7 @@ export const SavedViewRowMenu = Html.component({
         RequestedOpen: () => Message.Opened(),
         RequestedClose: () => Message.Closed(),
         Picked: ({ value }) =>
-          Schema.is(Action)(value)
-            ? Message.Picked({ action: value })
-            : undefined,
+          isAction(value) ? Message.Picked({ action: value }) : undefined,
         Highlighted: () => undefined,
         RequestedQuery: () => undefined,
         Settled: () => undefined,
@@ -56,6 +57,7 @@ export const SavedViewRowMenu = Html.component({
           menu
             .trigger({
               element: h.button
+                .id(h.props.id)
                 .class("wb-btn wb-btn-ghost wb-btn-icon")
                 .on("mousedown", () => undefined, { preventDefault: "always" })
                 .attr("aria-label", `More actions for ${h.props.title}`),
@@ -63,7 +65,7 @@ export const SavedViewRowMenu = Html.component({
             .children(icon(h, "ellipsis")),
           menu.positioner(h.div).children(
             menu.popup(h.div.class("wb-action-menu")).children(
-              items.map(({ value, label, icon: name }) =>
+              items.map(({ value, label }) =>
                 menu
                   .item({
                     element: h.div.class("wb-action-menu-option"),
@@ -73,7 +75,7 @@ export const SavedViewRowMenu = Html.component({
                   .children(
                     h.div
                       .class("flex items-center gap-3")
-                      .children(icon(h, name), h.span.children(label)),
+                      .children(icon(h, icons[value]), h.span.children(label)),
                   ),
               ),
             ),

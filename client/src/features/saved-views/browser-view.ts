@@ -9,6 +9,7 @@ import { alert, button, type Child, error, loading } from "../../ui/primitives";
 import { viewOption, viewPicker } from "../../ui/view-picker";
 import type { Model } from "./browser-model";
 import {
+  menuId,
   resultId,
   searchId,
   shortcutGroups,
@@ -80,7 +81,11 @@ function viewRow(
           `${savedView.pinned ? "Unpin" : "Pin"} ${savedView.title}`,
         ),
         SavedViewRowMenu(h, {
-          props: { title: savedView.title, disabled: model.mutationBusy },
+          props: {
+            id: menuId(savedView.id),
+            title: savedView.title,
+            disabled: model.mutationBusy,
+          },
           onEmit: {
             Picked: ({ action }) =>
               savedViewWrite(writes.Message[action]({ row: savedView })),

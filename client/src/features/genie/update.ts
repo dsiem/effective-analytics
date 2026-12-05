@@ -43,6 +43,7 @@ export function restoreConversation(
 
 export function updateConversation($: Update, message: Message) {
   const model = $.model;
+  const { panel } = model;
   switch (message._tag) {
     case "DisplayedContext":
       return $.evolve({
@@ -59,31 +60,33 @@ export function updateConversation($: Update, message: Message) {
       );
     case "OpenGenie":
       return $.evolve({
-        genieOpen: true,
-        openResult: null,
+        panel: { expanded: panel?.expanded ?? false, result: null },
         genieSelection: message.context
           ? Option.some(message.context)
           : model.genieSelection,
         genieDraft: message.question ?? model.genieDraft,
       }).emit(Events.Opened());
     case "ShowResult":
+      if (!panel) return $;
       return $.evolve({
-        openResult:
-          message.key === null
-            ? null
-            : { key: message.key, page: $.props.fallback.page },
+        panel: {
+          ...panel,
+          result:
+            message.id === null
+              ? null
+              : { id: message.id, page: $.props.fallback.page },
+        },
       });
     case "DismissGenie":
+      return $.evolve({
+        panel: panel?.result ? { ...panel, result: null } : null,
+      });
     case "CloseGenie":
-      return message._tag === "DismissGenie" && model.openResult !== null
-        ? $.evolve({ openResult: null })
-        : $.evolve({
-            genieOpen: false,
-            genieExpanded: false,
-            openResult: null,
-          });
+      return $.evolve({ panel: null });
     case "ExpandGenie":
-      return $.evolve({ genieExpanded: !model.genieExpanded });
+      return panel
+        ? $.evolve({ panel: { ...panel, expanded: !panel.expanded } })
+        : $;
     case "ClearSelection":
       return $.evolve({ genieSelection: Option.none() });
     case "GenieDraft":
@@ -208,16 +211,17 @@ export function updateConversation($: Update, message: Message) {
     case "ClearedConversation":
       return $.evolve({
         turns: [],
-        openResult: null,
+        panel: panel && { ...panel, result: null },
+        clipboard: null,
         clearingConversation: false,
         persistenceError: message.error,
       });
     case "Persisted":
       return $.evolve({ persistenceError: message.error });
     case "CopySql":
-      return $.run(Commands.CopySql.make({ sql: message.sql }));
+      return $.run(Commands.CopySql.make({ id: message.id, sql: message.sql }));
     case "CopiedSql":
-      return $.evolve({ clipboard: message.text });
+      return $.evolve({ clipboard: message.outcome });
   }
 }
 
