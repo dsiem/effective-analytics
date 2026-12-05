@@ -4,6 +4,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { Popover, RangeCalendar } from "effect/ui/kit";
 import {
   CalendarRange,
+  IsoDay,
   calendarDay,
   calendarMonth,
   isoDay,
@@ -26,6 +27,9 @@ export interface DateRangeFieldOptions<M> {
   readonly id: string;
   readonly label: string;
   readonly fromLabel?: string;
+  readonly emptyLabel?: string;
+  /** Starting day for an empty range. Does not constrain selection. */
+  readonly initialDate?: string;
   readonly toLabel?: string;
   readonly value: DateRangeValue;
   readonly bounds: typeof CalendarRange.Type;
@@ -37,6 +41,8 @@ const Props = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
   fromLabel: Schema.String,
+  emptyLabel: Schema.String,
+  initialDate: Schema.optionalKey(IsoDay),
   toLabel: Schema.String,
   value: RangeValue,
   bounds: CalendarRange,
@@ -63,13 +69,13 @@ const Message = UiSchema.TaggedEnum({
 });
 type Message = typeof Message.Type;
 
-function rangeLabel({ value, locale }: Props) {
+function rangeLabel({ value, locale, emptyLabel }: Props) {
   const { from, to } = value;
   const start = Option.getOrNull(calendarDay(from));
   const end = Option.getOrNull(calendarDay(to));
   if ((from && !start) || (to && !end) || (start && end && from > to))
     return "Check dates";
-  if (!start && !end) return "All dates";
+  if (!start && !end) return emptyLabel;
   const formatter = new Intl.DateTimeFormat(locale, {
     month: "short",
     day: "numeric",
@@ -89,7 +95,7 @@ function calendarAvailable(bounds: Props["bounds"]) {
   );
 }
 
-function calendarSelection({ value, bounds }: Props) {
+function calendarSelection({ value, bounds, initialDate }: Props) {
   if (!calendarAvailable(bounds)) return null;
   const minDate = bounds._tag === "Bounded" ? bounds.minDate : undefined;
   const maxDate = bounds._tag === "Bounded" ? bounds.maxDate : undefined;
@@ -111,7 +117,8 @@ function calendarSelection({ value, bounds }: Props) {
     firstMonth: minDate?.slice(0, 7),
     lastMonth: maxDate?.slice(0, 7),
     today,
-    initial: start ?? end ?? min ?? today,
+    initial:
+      start ?? end ?? (initialDate ? parse(initialDate) : null) ?? min ?? today,
     value: start && end && value.from <= value.to ? { start, end } : null,
   };
 }
@@ -341,6 +348,8 @@ export function dateRangeField<M>(h: H<M>, options: DateRangeFieldOptions<M>) {
     id,
     label,
     fromLabel = "Start date",
+    emptyLabel = "All dates",
+    initialDate,
     toLabel = "End date",
     value,
     bounds,
@@ -349,7 +358,17 @@ export function dateRangeField<M>(h: H<M>, options: DateRangeFieldOptions<M>) {
   } = options;
   return DateRangeField(h, {
     key: id,
-    props: { id, label, fromLabel, toLabel, value, bounds, locale },
+    props: {
+      id,
+      label,
+      fromLabel,
+      toLabel,
+      value,
+      bounds,
+      locale,
+      emptyLabel,
+      ...(initialDate ? { initialDate } : {}),
+    },
     onEmit: {
       Edited: ({ field, value }) =>
         onInput(field === "from" ? { from: value } : { to: value }),

@@ -188,6 +188,8 @@ function choices<M>(
 }
 function ruleError(field: TableField, { op, values }: typeof Rule.Type) {
   if (unary(op)) return;
+  if (field.kind === "date" && op === "between" && (!values[0] || !values[1]))
+    return "Choose a start and end date.";
   if (!values.length || values.some((v) => !v.trim()))
     return "Choose a value for each input.";
   if (field.kind === "text") return;
@@ -204,7 +206,9 @@ function ruleError(field: TableField, { op, values }: typeof Rule.Type) {
       ? compareNumbers(values[0]!, values[1]!) > 0
       : values[0]! > values[1]!)
   )
-    return "The upper bound must be at least the lower bound.";
+    return field.kind === "date"
+      ? "The end date must be on or after the start date."
+      : "The upper bound must be at least the lower bound.";
   return undefined;
 }
 const labels = (fields: readonly TableField[]) =>
