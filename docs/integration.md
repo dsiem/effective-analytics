@@ -1,240 +1,170 @@
-# Effect and Effect UI patterns for Databricks Apps
+# Adapt the workbench to your data
 
-Use **Trip overview** as the example for a query and **Analysis runs** as the
-example for work that continues after an HTTP request ends. Both use the same
-Effect HTTP contract to connect the server to Effect UI.
+If you only need a report, start with the [standalone inventory example](../packages/workbench-ui/README.md).
+It runs on local rows. If you want the taxi app's filters, navigation, and
+shared workspace, start by changing one measure.
 
-## How the workbench fits together
+## Trace a measure from SQL to the screen
 
-The taxi browser and server import their feature schemas from `packages/taxi-contracts/src/`.
-Independent applications can compose the query, report, Jobs and persistence packages.
-[Analytics package](../packages/workbench-core/README.md) · [Workbench UI package](../packages/workbench-ui/README.md)
+The [demo walkthrough](../README.md) gives you two fares you can average by
+hand. In the demo, [the fixtures](../client/demo/fixtures.ts) calculate that
+average in the browser. In a deployed app, the warehouse does the calculation
+over the full selection, even if the explorer shows only a preview.
 
-`AppApi` describes the HTTP operations, and the server supplies their handlers
-with Effect services at startup. [HTTP contract](../packages/taxi-contracts/src/api.ts) ·
-[Server layers](../server/src/main.ts)
+For a first change, try adding **Highest fare** beside **Average fare**.
+Follow `avg_fare` through the app.
 
-- **Filters** select the records included in an exploration. **Trip explorer**
-  and **Trip map** share pickup dates and ZIP, and saved views use the same
-  filter comparison.
-  [Filter schema](../packages/taxi-contracts/src/filters.ts)
-- **A cursor page** contains rows and an optional continuation cursor. Saved
-  views and trip comments fetch one extra row to tell whether another page
-  exists, and build the cursor from the last returned row.
-  [Page schema and construction](../packages/taxi-contracts/src/cursor-page.ts)
-- **A route component** owns its model, messages, subscriptions and commands. It receives the active scope through props and sends a question to the conversation provider when the user asks Genie about a chart. [Overview component](../client/src/features/overview/page.ts) · [Workspace](../client/src/app/component.ts)
-- **A Genie answer** contains ordered attachments and an optional warning.
-  Chat and Agent both return this shape. The server turns it into the text and
-  query tables the workbench displays. [Answer type](../packages/genie-client/src/answer.ts) · [Genie service](../server/src/genie/service.ts)
+1. **Define the result.** The [overview schemas](../packages/taxi-contracts/src/overview.ts)
+   give `Summary.avg_fare` the type `Schema.Finite`. Add `max_fare` alongside it.
+   If you're adding a separate request, declare its inputs, result, and errors
+   in [AppApi](../packages/taxi-contracts/src/api.ts). Both the server and the
+   browser use this contract.
+2. **Calculate it.** In the [overview query](../server/src/taxi/overview.ts),
+   add `MAX(fare_amount)` to the summary measures under `max_fare`. The
+   [snapshot](../server/src/taxi/snapshot.ts) applies shared filters. The
+   [warehouse reader](../server/src/warehouse.ts) decodes text values.
+   Decide what an empty selection means. Average fare uses `COALESCE` to display zero. If zero would mislead your readers,
+   allow `null` in the schema and display a label such as “No trips”.
+3. **Follow the request.** The [handler](../server/src/routes.ts) serves
+   `GET /api/overview`. The [client query](../client/src/features/overview/query.ts)
+   calls it with the applied filters. Adding a summary field needs no extra
+   request. For a new endpoint, wire its handler to a service in the
+   [server layers](../server/src/main.ts).
+4. **Show the value.** Follow `avg_fare` in the [metric definitions](../client/src/features/overview/report.ts).
+   Give your measure a label and units. If Genie should explain it, include
+   the same value and units in the [relevant context](../client/src/features/overview/context.ts).
+5. **Check both data sources.** Calculate the maximum in the [demo fixtures](../client/demo/fixtures.ts)
+   and update any test data that builds a summary. Rebuild the demo. The
+   two-trip example should show **$8.00** as the highest fare. Try an empty
+   selection too. Run the [local checks](../DEPLOYMENT.md#verify-the-app),
+   then compare the live value with the maximum for the same pickups in SQL.
 
-`GET /api/trips` returns a JSON page with `rows`, `nextCursor`, and
-`hasMoreMatches`. Each row carries a trip summary with numeric distance, fare,
-and duration. The server validates Databricks chunks and converts the rows
-before sending them to the browser.
+For a new dataset, start at the [snapshot definition](../server/src/taxi/snapshot.ts).
+Point it at your relation and bind filter values as SQL parameters. The
+[seed job](../jobs/seed-trip-snapshot.sql) prepares taxi-specific columns and
+ZIP labels. If you already have a suitable table, grant the app access to it
+and update the [app configuration](../resources/app.yml) and any jobs that
+refer to the snapshot.
 
-When `nextCursor` is present, pass it to `GET /api/trips/pages/:cursor` to read
-the next page. Continue until `nextCursor` is `null`. The browser can render
-each page as it arrives. Responses use gzip when the client accepts it and the
-body is at least 1 KiB. [Trip page schema](../packages/taxi-contracts/src/trips.ts)
+## Decide who can see the data
 
-The optional positive integer `limit` defaults to 10,000. For example,
-`/api/trips?limit=500` requests at most 500 rows in the selected sort order.
-`hasMoreMatches` reports whether more trips matched beyond that limit.
-`nextCursor` points to rows within the requested limit.
+The deployed app queries Databricks as its service principal. Two viewers
+with the same filters can receive the same cached result. The app uses the viewer's
+identity for attribution on comments and runs. It shares saved views and
+comments across viewers.
 
-The server can reuse encoded pages for the two most recent previews with
-limits up to 10,000 for 60 seconds. Continuation cursors are temporary and
-specific to the app process that issued them. If a cursor expires, restart
-the preview at `/api/trips`.
+| Identity              | What it needs                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| Setup identity        | Create bundle resources, seed data, grant access, and initialize Lakebase.                        |
+| Release identity      | Deploy the bundle and start the app.                                                              |
+| App service principal | Use the warehouse, Genie space, Lakebase tables, and analysis job.                                |
+| Analysis job identity | Read the SQL file and input table, use the warehouse, and write reports.                          |
+| Viewer                | Open the app. The proxy supplies the identity used for attribution and Genie conversation access. |
 
-Larger limits are allowed up to 2,147,483,646. Databricks aborts the statement
-if the entire inline result exceeds 25 MiB, even when it spans multiple pages.
-Request fewer rows or narrow the filters to retry. [Databricks Statement Execution API](https://docs.databricks.com/api/statement-execution/v1/execute-statement)
+Check the [app resource grants](../resources/app.yml), [table grants](../jobs/grant-trip-access.sql),
+and [Lakebase setup](../server/src/lakebase-schema.ts) together. For production,
+set `run_as.service_principal_name` on the [analysis job](../resources/jobs.yml)
+to the execution principal's application ID. By default, the job runs as its creator.
 
-Open a row to load the full record through `/api/trip-details`. Comments
-from a listed row can use its summary while details load.
-[Trip ordering and limit](../server/src/taxi/trips.ts) ·
-[Trip records view](../client/src/features/trips/view.ts)
+If viewers need different Unity Catalog permissions, configure
+[Databricks user authorization](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth).
+Require the viewer's token on each affected route and use it for the query.
+Disable shared caching there or include the authorization context in the
+cache key. Check record details, saved snapshots, reports, and exports too.
+Test the same filters with two viewers who have different grants.
+See [viewer lookup](../server/src/current-user.ts) and the [overview cache](../server/src/taxi/overview.ts).
 
-## Build a second data app
+## Add a filter that follows the reader
 
-Start with the data the page already has. A report can pass the same array of
-stock records to a chart and a table. A `TableColumn<Stock>` pairs a heading
-with the function that renders a stock record. Pass the columns to
-`recordTable` for a summary or to `RecordExplorer.make` to inspect a row.
-The shared renderer owns table captions, column headings and row identity.
-The explorer adds record selection and discussion.
+Keep the text someone is typing in the form. Put the validated selection in
+the URL so a colleague can open the same view.
 
-| Concern                   | Shared implementation                                                        | The application supplies                                              |
-| ------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Metrics and charts        | `metricGrid`, `seriesChart`                                                  | Measures, units, labels and links                                     |
-| Filters                   | `filterPanel`, `field`                                                       | Typed draft, fields, validation and apply message                     |
-| Record list and inspector | Loading, selection, stale responses, comment drafts and retries              | Row and detail schemas, record identity, data access and presentation |
-| Saved views               | Search, paging, versioned writes and draft recovery                          | Filter schema, persistence, picker layout and navigation              |
-| Report assistant          | `Assistant.make` manages a scoped question, pending turn and follow-up token | How the scope becomes evidence, how to ask, and setup instructions    |
+- Define the field and cross-field checks in [Filters](../packages/taxi-contracts/src/filters.ts).
+  Update the [route](../client/src/app/route.ts) and form together. Try an
+  invalid link, such as a reversed date range. The reader should be able to
+  correct it before the page requests filtered data.
+- Apply the predicate in the [dataset](../server/src/taxi/snapshot.ts) so
+  totals and individual records agree. Include every input that changes the
+  result in the query key. The [overview page](../client/src/features/overview/page.ts)
+  reads the result for the applied filters and invalidates that entry on retry.
+- Save and reopen a view, then try the browser's Back button. Check the chart,
+  record list, and any context sent to Genie. The [filter tests](../client/test/browser/filter-validation.spec.ts)
+  cover malformed links.
 
-The taxi picker has a shortcut mode, pinned and recent views, and keyboard
-focus rules. The trip table can show the first warehouse page while later
-pages arrive. The package and the app share the state transitions these
-surfaces have in common. Each surface can render them using its own layout.
-A configurable all-purpose page would force another app to account for
-taxi dialogs, routes and shortcuts just to show a table.
+## Let people inspect a record
 
-The taxi Genie workspace also manages accepted operations, Stop, CSV downloads
-and permission grants. Those behaviors belong to its conversation service and
-workspace. A report that only needs a scoped question and answer can embed
-the smaller assistant. See the package guide for working component signatures.
-[Workbench UI usage](../packages/workbench-ui/README.md)
+Use a stable ID that still identifies the same record after a refresh.
+A table only needs a summary. Fetch the full record when someone opens it.
+The [trip list](../server/src/taxi/trips.ts) and [inspector](../client/src/features/trips/page.ts)
+show how to display the first rows while later pages arrive.
 
-## Carry a query through one HTTP contract
+For example, `GET /api/trips?limit=500` selects up to 500 sorted rows. The
+default is 10,000. Two fields answer different questions.
 
-1. Define the endpoint's input, response, and error schemas in `AppApi`. The
-   `overview` endpoint takes `Filters` and returns `Overview`. `HttpApiBuilder`
-   decodes the input and passes it to the handler, which calls `Analytics.overview`.
-   [HTTP contract](../packages/taxi-contracts/src/api.ts) · [Server handlers](../server/src/routes.ts)
-2. Bind user values as SQL parameters and quote table identifiers through the
-   adapter. Ordinary warehouse queries return inline JSON. Overview uses
-   `SqlSchema.findAll` to decode numeric text into numbers for the browser.
-   The map requests Arrow explicitly for its query of up to 100,000 cell
-   polygons. [Overview queries](../server/src/taxi/overview.ts) · [Map queries](../server/src/taxi/trip-map.ts) ·
-   [Snapshot table and filters](../server/src/taxi/snapshot.ts) ·
-   [Warehouse service](../server/src/warehouse.ts) · [SQL adapter](../packages/sql-warehouse/README.md)
-3. Provide `ApiClient.layer` when mounting the browser host. The Overview component provides its own query implementation. Each set of applied filters identifies a cache entry. [Browser entry](../client/src/main.ts) · [Overview query](../client/src/features/overview/query.ts)
-4. Read the query result in the page's view. Changing filters changes the query arguments. When the arguments change, Effect UI interrupts an obsolete fetch if no other consumer needs it. Unmounting releases the watcher. A fetch already in flight can still populate the cache. [Overview component](../client/src/features/overview/page.ts) · [Overview tests](../client/test/overview.test.ts)
+| Field            | Meaning                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| `nextCursor`     | More rows are available **within** the limit. Fetch `/api/trips/pages/:cursor` until the cursor is `null`. |
+| `hasMoreMatches` | More rows matched **beyond** the limit. Narrow the filters or request a larger preview.                    |
 
-The API groups endpoints by feature. The HTTP boundary maps service failures to
-stable codes. Use those codes in a command when the next action depends on the
-failure. Overview only needs a display message. The Genie submit
-command uses the code and upstream status to distinguish rejection from
-uncertain acceptance.
-[Server error mapping](../server/src/api-boundary.ts) · [Genie commands](../client/src/features/genie/commands.ts)
+If a cursor expires or the app process restarts, begin again at `/api/trips`.
+Paging still counts toward the warehouse's 25 MiB inline result limit. For
+wide rows, select fewer columns or use [Arrow](../packages/sql-warehouse/README.md#choose-a-result-format),
+as the [map query](../server/src/taxi/trip-map.ts) does.
 
-## Submit, poll, and retrieve long-running work
+For comments and saved views, decide what should survive navigation. The
+[workspace](../client/src/app/component.ts) keeps drafts and pending writes
+while the page owns reads. That lets someone leave a trip while a comment
+posts. Reuse the posting ID on retry and check access before showing cached
+comments. See the [comment editor](../client/src/features/trips/comment-editor.ts)
+and [saved views](../client/src/features/saved-views/update.ts).
 
-1. **Submit.** The Analysis Runs command keeps its request ID when the user
-   retries the same submission. The reusable job binding derives a Jobs idempotency token from
-   the job ID, request ID, and parameters. Once Databricks accepts the run, the
-   API returns `202` with its run ID. The page puts that ID in `/analysis?run=<id>`
-   so a reload or shared link can reopen the run.
-   [Analysis commands](../client/src/features/analysis-runs/commands.ts) ·
-   [Taxi job binding](../server/src/analysis-runs.ts) · [Jobs lifecycle](../packages/workbench-core/src/jobs.ts)
-2. **Poll.** The taxi app and the packaged run page use `RunLifecycle.make`. Its status and report queries use the run ID and a run-visit token as their key. The token stays stable across filter-only navigation and advances when entering a run again, which starts a fresh access check. Its `refetchInterval` function returns three seconds while a run is queued or running. A terminal state stops polling, and success enables the dependent report query. A permission denial hides previously displayed run details. [Queries](../client/src/features/analysis-runs/queries.ts) · [Page](../client/src/features/analysis-runs/page.ts)
-3. **Retrieve.** The SQL job merges its report by `{{job.run_id}}`. Before
-   reading the report, the API checks that the run belongs to the configured job
-   and has succeeded. Fetch the report by run ID so the browser can retry that
-   read independently of submission.
-   [Job configuration](../resources/jobs.yml) · [Report SQL](../jobs/route-reliability.sql) ·
-   [Taxi job binding](../server/src/analysis-runs.ts) · [Jobs lifecycle](../packages/workbench-core/src/jobs.ts)
+## Run an analysis that takes longer than a request
 
-The Genie composer offers Chat and Agent mode. Both use `GENIE_SPACE_ID`
-and keep their follow-up conversations separate. Agent mode needs workspace
-access to the Databricks Agent mode API.
+Give the reader a link as soon as the job starts. They can close the tab
+and come back for the report.
 
-Genie keeps polling across navigation. Save the mode, conversation ID, and
-message or response ID so the tab can resume after a reload. Agent mode reads the
-response ID from the initial SSE event and retrieves the final report through
-the conversation items API. If a submission response is lost before the IDs
-arrive, show the uncertain state and let the user check Genie before submitting
-again. Capture the question's filters and context when the user sends it.
-[Genie update](../client/src/features/genie/update.ts) ·
-[Genie commands](../client/src/features/genie/commands.ts) · [Recovery tests](../client/test/browser/genie-recovery.spec.ts)
+1. **Submit once.** The [job binding](../server/src/analysis-runs.ts) uses
+   the job ID, request ID, and inputs to identify a submission. Keep the
+   request ID if a timeout leaves the outcome uncertain. On acceptance,
+   the API returns HTTP 202 and the app opens `/analysis?run=<id>`.
+2. **Poll status.** The [run queries](../client/src/features/analysis-runs/queries.ts)
+   poll every three seconds while the job waits or runs. The workspace
+   counts visits to a run so reopening the link checks access afresh.
+   Changing only the filters leaves the current visit alone.
+3. **Read the report.** The [SQL job](../jobs/route-reliability.sql) stores
+   the report by run ID. Before reading the report, the API checks that
+   the run succeeded and belongs to the configured job. If the read fails, retry that read without starting another job.
 
-The taxi app requires Genie. The server fails startup if `DATABRICKS_HOST` or
-`GENIE_SPACE_ID` is missing. Each Databricks request checks access to the space.
-[Genie service](../server/src/genie/service.ts) · [Startup smoke test](../server/test/built/smoke.test.mjs)
+For a calculation that fits in one PostgreSQL transaction, consider
+[local runs](../packages/workbench-core/README.md#submit-a-local-sql-analysis).
 
-In Databricks Apps, Genie binds each conversation to the authenticated viewer
-from the Databricks proxy. The browser keeps the signed grant with the
-conversation IDs. Follow-ups, polling, result retrieval, Stop, and CSV export
-require that viewer's grant. The viewer-bound Genie service verifies grants before
-calling Databricks. CSV downloads wait for transfer capacity before sending
-headers and hold it until the body closes. Databricks runs the queries with the
-app service principal. Local development uses the configured workspace identity.
-[Viewer authorization](../server/src/genie/access.ts) ·
-[Forwarded Databricks headers](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/http-headers)
+## Give Genie the context behind a question
 
-## Assign permissions to the identity that uses them
+Configure the [space](../resources/genie.yml) for your tables and terminology.
+The full app needs `DATABRICKS_HOST` and `GENIE_SPACE_ID` at startup. Both
+Chat and Agent use that space and keep separate conversations.
 
-| Identity              | What it does in this app                                                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Setup identity        | Provisions the bundle resources, runs the seed and grant jobs, and initializes the Lakebase schema.                                   |
-| Release identity      | Deploys the bundle and starts the app.                                                                                                |
-| App service principal | Uses the warehouse, runs Genie requests, connects to Lakebase, and calls Jobs with `CAN_MANAGE_RUN`.                                  |
-| Analysis job `run_as` | Reads the snapshot and writes the report. The principal needs access to the SQL file, the warehouse, and the input and output tables. |
-| Viewer                | Supplies the identity shown by `/api/me` and recorded on comments and analysis runs.                                                  |
+Capture the filters and visible evidence when the reader sends the question.
+They may switch charts before the answer arrives. The
+[conversation provider](../client/src/features/genie/conversation.ts) keeps
+the turn alive across pages. The [turn handler](../client/src/features/genie/update.ts)
+keeps the operation IDs so the tab can resume polling after a reload. If the
+submission response is lost before those IDs arrive, check Genie before asking again.
 
-The bundle lists the app's workspace resource permissions and uses `value_from`
-to supply resource IDs to the server. The grant job gives the app access to
-the published taxi data and analysis results. Lakebase setup grants access to
-the app's PostgreSQL tables.
-[App resources](../resources/app.yml) · [Trip access grants](../jobs/grant-trip-access.sql) ·
-[Lakebase schema setup](../server/src/lakebase-schema.ts)
+In the deployed app, the [Genie service](../server/src/genie/access.ts) checks a
+signed grant for the current viewer before follow-ups, result reads, cancellation,
+and CSV export. Queries still use the app's data permissions. For a single-user
+report, the [Genie client](../packages/genie-client/README.md) has a smaller example.
 
-For a production deployment, set `run_as.service_principal_name` on the job's
-production resource definition. Use the execution principal's application ID
-and grant it access to the job inputs and outputs. Databricks uses the job
-creator by default. [Job definition](../resources/jobs.yml) ·
-[Databricks Jobs permissions](https://docs.databricks.com/aws/en/jobs/privileges)
+## Keep requests within a deadline
 
-The sample uses shared app authorization. The viewer headers provide attribution
-and analytics results are cached by query inputs. For a feature that needs
-per-viewer Unity Catalog permissions, use Databricks user authorization and
-provide the proxy's user token to the server-side query for that request. Require
-that credential on the route. Disable shared caching there or key it by the
-authorization context. Test identical filters for two viewers with different
-grants. [Viewer lookup](../server/src/current-user.ts) · [Overview cache](../server/src/taxi/overview.ts) ·
-[Databricks user authorization](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth)
+One overview request can run several SQL queries. The [warehouse service](../server/src/warehouse.ts)
+shares a concurrency limit across queries in each app process. Genie has a
+separate limit for submissions. Include time spent waiting for a slot in the
+[request deadline](../server/src/admission.ts), so an expired request cannot
+start fresh work. Keep the [Lakebase pool](../server/src/lakebase.ts) open
+for the server's lifetime so requests can reuse connections.
 
-Keep the Lakebase connection pool scoped to the server runtime. The sample
-initializes it on first use and retries failed discovery on the next operation.
-With Lakebase OAuth, each new connection uses a fresh database credential.
-Initialize the schema during target setup. [Lakebase service](../server/src/lakebase.ts) ·
-[Lakebase setup](../scripts/setup-lakebase.ts)
-
-## Bound upstream work and verify real requests
-
-Create one concurrency limiter per service instance. The warehouse limiter
-shares permits across taxi snapshot queries and analysis report reads. Each
-query in an Overview request takes a permit. Genie has its own limiter for
-submissions. Apply the deadline to permit acquisition and execution so an
-expired request cannot start work after waiting in the queue. Each app process
-has its own limits.
-[Admission control](../server/src/admission.ts) · [Warehouse service](../server/src/warehouse.ts) ·
-[Genie service](../server/src/genie/service.ts)
-
-Put cancellation in the Effect that owns the upstream statement. When its
-scope closes, the SQL adapter attempts to cancel a known pending or running
-statement. A submission timeout before the statement ID arrives leaves the
-outcome uncertain. The adapter retries transient connection errors on metadata
-reads and leaves submission recovery to the caller.
-[Statement lifecycle](../packages/sql-warehouse/src/internal/execution.ts) ·
-[Retry policy](../packages/sql-warehouse/src/internal/transport.ts)
-
-Use the hosted smoke check to exercise the resources through the deployed app
-and detect missing grants or setup. Playwright waits for the built app to serve
-`/`. Databricks Apps also supports an optional deployment check on any HTTP
-path you configure.
-[Hosted verification](../DEPLOYMENT.md#verify-the-app) · [Playwright config](../playwright.config.ts) ·
-[Databricks deployment health checks](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/app-runtime#configure-a-deployment-health-check)
-
-## Run the examples locally
-
-After `pnpm install --frozen-lockfile`, run the tests that exercise the contract,
-request lifecycle, and identity handling with local fixtures. The HTTP contract
-test runs the generated client through the real handlers with test Layers.
-
-```sh
-node --conditions=development --conditions=workbench-source --import tsx --test server/test/http-api.test.ts client/test/api-client.test.ts \
-  client/test/overview.test.ts server/test/analysis-runs.test.ts \
-  server/test/current-user.test.ts server/test/lakebase.test.ts \
-  server/test/admission.test.ts
-```
-
-For browser coverage, install the Playwright browsers, then build and run the
-Analysis Runs and Genie tests. These exercise the built UI with fixture API
-responses. [Browser setup](../DEPLOYMENT.md#verify-the-app)
-
-```sh
-pnpm run build
-pnpm run test:browser analysis-runs.spec.ts genie-recovery.spec.ts
-```
+Before sharing the app, [check the hosted APIs](../DEPLOYMENT.md#check-hosted-apis).
+Local fixtures can tell you whether the page renders. The hosted check also
+exercises the grants and connections in your workspace.

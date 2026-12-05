@@ -1,18 +1,27 @@
-# SQL Warehouse Adapter for Effect
+# Query a Databricks SQL warehouse with Effect
 
-Query a Databricks SQL warehouse from Node.js 22.19+ with Effect `~4.2.0`. The adapter provides Effect's `SqlClient` for rows and `DatabricksClient` for inline JSON and Apache Arrow results.
-
-This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.
+Use Effect's `SqlClient` for ordinary queries. Reach for `DatabricksClient`
+when you need to page through JSON or read Apache Arrow results. The adapter
+runs on Node.js 22.19+ with Effect `~4.2.0`.
 
 ## Install from this workspace
 
-Run `pnpm install --frozen-lockfile` and
-`pnpm --filter @dsiem/sql-warehouse pack --pack-destination /tmp` at the repository
-root. In your application, run `npm install /tmp/dsiem-sql-warehouse-0.1.0.tgz effect@4.2.0`.
+From the repository root, pack the adapter.
 
-## A small query helper
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @dsiem/sql-warehouse pack --out "$PWD/sql-warehouse.tgz"
+```
 
-`countRows` quotes the table identifier and decodes the warehouse count as a `bigint`. The helper only needs Effect's `SqlClient`. Supply the Databricks layer once at application startup.
+Copy the archive into your application and run
+`npm install ./sql-warehouse.tgz effect@4.2.0`.
+
+## Count rows in a table
+
+Set `DATABRICKS_HOST` to your HTTPS workspace URL, `DATABRICKS_WAREHOUSE_ID`
+to the warehouse ID, and `DATABRICKS_TOKEN` to a server-side token. Choose
+a table your identity can read. This example prints its row count as a
+`bigint`, so even large counts keep their precision.
 
 ```ts
 import { Config, Effect, Schema } from "effect";
@@ -41,7 +50,16 @@ const { total } = await Effect.runPromise(
 console.log(total);
 ```
 
-Use a table your identity can read. Use `DatabricksClient.layer` when you already have resolved configuration values. For OAuth, create one `Credentials.clientCredentials(...)` provider per identity and pass it as `accessToken`. To reuse your Effect HTTP middleware for warehouse requests, pass its client as `workspaceHttpClient`. Configure it to send each submission once. Signed storage downloads use a separate fetch client.
+The helper quotes the table name with `sql(table)`. Bind ordinary values
+directly in the SQL template. For an explicit type, use
+`sql.param("DATE", "2026-11-19")`, including inside `sql.in([...])`.
+
+In a server, provide the warehouse layer once at startup. Use
+`DatabricksClient.layer` for resolved settings. For OAuth, create one
+`Credentials.clientCredentials(...)` provider per identity and pass it as
+`accessToken`. To reuse Effect HTTP middleware, pass `workspaceHttpClient`
+and configure it to send each submission once. Signed storage downloads
+use a separate fetch client.
 
 ## Choose a result format
 
@@ -93,16 +111,31 @@ const consumePages = Effect.gen(function* () {
 });
 ```
 
-Each execution of a continuation fetches the same chunk under its own deadline.
-The driver carries the expected chunk index and cumulative row offset and
-validates the response on every read. `ResultPage.mapRowsEffect` decodes rows
-in order on the first page and every continuation. Wrap a mapped read with
-`ResultPage.withRead(mapped, admit)` to apply a concurrency limit or error
-translation to each fetch and its decoding.
+Run `consumePages.pipe(Effect.provide(Warehouse))` with `Effect.runPromise`
+using the layer above and a table with a string `id`. Each execution of
+`page.next` fetches the same chunk under a fresh deadline.
+`ResultPage.mapRowsEffect` decodes every page in order. To limit concurrency
+or translate errors on each read, wrap the mapped result with
+`ResultPage.withRead(mapped, admit)`.
 
-## Arrow and Spark SQL
+## Stream Arrow results
 
-- Use `sql.arrow(statement)` for a table or `sql.arrowBatches(statement)` for record batches. The adapter buffers one result chunk at a time when streaming. Each element of `sql.arrowIpcStreams(statement, { maxBytes })` is an independent IPC stream. Wrap downstream processing in `sql.withQueryTimeout` to include it in the deadline.
-- Bind values with template substitutions. For an explicit type, use `sql.param("DATE", "2026-11-19")`, including inside `sql.in([...])`.
-- Execute independent statements. Sessions, reserved connections, and transactions are unsupported. For bulk updates, `sql.updateValues` is unsupported. Write Spark SQL such as `UPDATE orders SET status = ${status} WHERE id = ${id}` inside the SQL template. Use `onDialectOrElse` to select Spark's fallback branch.
-- A lost submission response can leave a write committed. Check the warehouse outcome before resubmitting. Ambiguous timeouts are non-retryable `SqlError`s. `error.reason.operation` identifies the phase, `error.reason.cause.reason` holds `"StatementTimeoutError"`, and `error.reason.cause.statementId` holds the ID when available.
+Use `sql.arrow` if the whole table fits in memory. When streaming, the
+adapter buffers one warehouse chunk at a time. For encoded data, each element
+of `sql.arrowIpcStreams(statement, { maxBytes })` is an independent IPC stream.
+Wrap downstream processing in `sql.withQueryTimeout` to include it in the deadline.
+
+## Write data and handle timeouts
+
+Each statement runs independently. The adapter has no sessions, reserved
+connections, or transactions. Write Spark SQL directly for updates, such as
+`UPDATE orders SET status = ${status} WHERE id = ${id}` inside a tagged SQL
+template. The adapter does not implement `sql.updateValues`.
+
+If you lose the submission response, check the warehouse before retrying.
+A write may have committed. The adapter reports an ambiguous timeout as a
+non-retryable `SqlError`. Inspect `error.reason.operation` for the phase.
+On `error.reason.cause`, look for `reason: "StatementTimeoutError"` and a
+`statementId` when available.
+
+This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.

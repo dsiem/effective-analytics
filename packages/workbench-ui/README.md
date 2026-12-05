@@ -1,21 +1,47 @@
 # Analytics workspaces for Effect UI
 
-Use `@dsiem/workbench-ui` to render typed rows as a chart, a table, or a set
-of metric cards in an Effect UI component. Effect 4.2 includes the UI runtime and kit.
+Build a replenishment report in a Vite TypeScript app. You'll use the same
+five inventory rows for the totals, chart, and table. You can run the report
+without a server connection.
+
+For a larger app, jump to [filters](#compose-filters-with-a-report),
+[records and comments](#browse-and-annotate-individual-records),
+[saved views](#save-and-reopen-views), [analysis runs](#submit-a-run-and-open-its-history),
+[Genie](#embed-genie-chat-in-a-report), or the [workspace frame](#compose-a-workspace).
+The [inventory app](../../test/built/browser/app.mts) shows how the pieces fit together.
+
+## Install local packages
+
+Inside this workspace, declare `@dsiem/workbench-ui` as a `workspace:*`
+dependency and install `effect@4.2.0`. For a separate Vite app, follow the
+steps below.
+
+From the repository root, install dependencies and pack both libraries.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm -r run build
+pnpm --filter @dsiem/workbench-core pack --out "$PWD/workbench-core.tgz"
+pnpm --filter @dsiem/workbench-ui pack --out "$PWD/workbench-ui.tgz"
+```
+
+Copy both archives to the root of your Vite app. In its `pnpm-workspace.yaml`,
+tell pnpm to use the local core archive for the UI package too.
+
+```yaml
+overrides:
+  "@dsiem/workbench-core": file:./workbench-core.tgz
+```
+
+In the app, run `pnpm add effect@4.2.0 ./workbench-core.tgz ./workbench-ui.tgz`.
+The [external consumer test](../../test/built/workbench-packages.test.mjs)
+checks the quickstart against these archives.
 
 ## Run your first report
 
-In this monorepo, depend on `@dsiem/workbench-ui` via `workspace:*` and install
-`effect@4.2.0`. For a separate project, pack both `@dsiem/workbench-core` and
-`@dsiem/workbench-ui` and resolve the core dependency to its local tarball.
-See [install local packages](#install-local-packages) for the commands.
-
-Import the default stylesheet once. It includes reports, controls and the
-workspace frame. The compiled CSS works with or without Tailwind.
-
-In a Vite TypeScript app with the usual `vite/client` types, use this `index.html`. Put `data-workbench` on the element
-that owns the theme. For an embedded report, move the attribute from
-`html` to the report mount so the host page keeps its own styling.
+Use this `index.html` with the usual `vite/client` types. The `data-workbench`
+attribute sets the theme for the page. If you're embedding the report in an
+existing page, put the attribute on the report container instead.
 
 ```html
 <!doctype html>
@@ -32,8 +58,8 @@ that owns the theme. For an embedded report, move the attribute from
 </html>
 ```
 
-Save the following as `app.ts` and start Vite. The example uses local rows.
-Replace `load` with your own request when you are ready to connect data.
+Save this as `app.ts` beside `index.html`. Import the stylesheet once.
+It works with or without Tailwind.
 
 ```ts
 import { Effect, Layer, Schema } from "effect";
@@ -137,50 +163,28 @@ if (!root) throw new Error("Missing report container");
 Effect.runFork(Layer.launch(BrowserHost.mount(InventoryReport, {}, root)));
 ```
 
-The optional `wb-report` class centers the report and adds a gutter.
-`wb-report-panels` places cards side by side when the report has room.
-Omit chart `width` for responsive labels or specify the SVG coordinate width
-for a custom layout. Long labels can wrap or shorten. The pointer tooltip and
-keyboard inspector retain the full text. Include a table for exact values on
-touch screens. [Loading and retry](#load-a-report-with-retry)
+Run `pnpm exec vite` and open the local URL. You should see **47** units to
+restock across **4** bins below target. Try changing A2's stock from 5 to 25.
+The total drops to 27, and the chart and table update together.
 
-Charts default to `formatInteger` for point tooltips and `formatCompactNumber`
-for axis labels. Override them with `formatValue` and `formatTick`.
-Supply `"area"` to plot a time series. The table preserves
-row order and uses the supplied key to identify each rendered row. Cell
-callbacks can return Effect UI children, including links or buttons with your
-application's messages. A metric's optional `icon` accepts a rendered child.
-The default view places it in a `wb-metric-icon` tile.
+### Connect your data
 
-`card`, `title` and `panelHeader` arrange these report components.
+Replace `load` with an Effect that returns rows matching `Bins`. Map request
+errors to a message the reader can act on. **Try again** reruns the query.
+Give each report a distinct `name`. A parent component can supply services
+and embed the report with `InventoryReport(h, { props: {} })`.
+See the [embedded report test](test/query-page.test.ts).
 
-Pass `binColumns` to the `columns` option of `RecordExplorer.make` to use
-the same cells in a sortable list with an inspector.
+Keep a stable key for each row. Cells can render links and buttons, and you can
+reuse `binColumns` in a [record explorer](#browse-and-annotate-individual-records).
+Keep the table if readers need exact values on touch screens.
 
-### Install local packages
+The chart adapts to its container when you omit `width`. Hover or use the
+keyboard to read long labels. For fractional values, supply `formatValue`
+for tooltips and `formatTick` for the axis. By default, tooltips round to integers
+and axis labels use compact notation. Use `kind: "area"` for a time series.
 
-From the repository root, build the workspace and pack both dependencies.
-Copy the two archives to the root of your Vite app.
-
-```sh
-pnpm -r run build
-pnpm --filter @dsiem/workbench-core pack --out "$PWD/workbench-core.tgz"
-pnpm --filter @dsiem/workbench-ui pack --out "$PWD/workbench-ui.tgz"
-```
-
-Add this override to the app's `pnpm-workspace.yaml` so the UI package also
-resolves the local core archive.
-
-```yaml
-overrides:
-  "@dsiem/workbench-core": file:./workbench-core.tgz
-```
-
-In the app, run `pnpm add effect@4.2.0 ./workbench-core.tgz ./workbench-ui.tgz`.
-The [external consumer test](../../test/built/workbench-packages.test.mjs)
-checks the quickstart against these archives.
-
-## Choose how much styling to use
+## Style the report
 
 | What you want                                           | What to import                                  |
 | ------------------------------------------------------- | ----------------------------------------------- |
@@ -243,7 +247,9 @@ uses the same order and watches the local stylesheet during development.
 
 ## Compose filters with a report
 
-Place the form inside the same mount as the report. This example filters inventory by storage bin.
+Keep the editable `draft` separate from the `applied` filters that produced
+the visible rows. In your parent view, render the form alongside the report.
+Here `ChangedBin` edits the draft and `ApplyFilters` submits it.
 
 ```ts
 import { field, filterPanel } from "@dsiem/workbench-ui/filters";
@@ -319,30 +325,12 @@ For complete control, render the supplied calendar parts yourself. The
 and navigation buttons. These parts carry the keyboard and accessibility
 behavior even if you omit both stylesheets.
 
-## Load a report with retry
-
-`QueryPage.make` returns a component that renders the page heading and runs the supplied Effect when
-the page opens. On failure, the user can retry the same request. The result
-schema describes the rows supplied to `content`.
-
-Replace `load` with a typed HTTP client request and map request failures to
-messages for the reader.
-
-The component declares a `Query.Service` for the report and renders its
-`AsyncResult`. Give each report query a distinct `name`. To embed it, render
-the same component in the parent view. A report named `InventoryBins` registers its query as
-`@dsiem/workbench-ui/QueryPage/InventoryBins/Report`. Use the query or command returned by the factory when referring to a workflow from code.
-
-```ts
-view: (h) => h.main.children(InventoryReport(h, { props: {} }));
-```
-
-A load Effect can require services supplied by the parent. Clicking **Try
-again** invalidates the report query. [Embedded report test](test/query-page.test.ts)
-
 ## Compose a workspace
 
-Declare page paths and search schemas with `Route.union`. Build links with its route constructors and `print`, and pass the route union to `BrowserRouter.layer`. The taxi app shares path constants with the server. [Workbench routes](../../client/src/app/route.ts)
+When your report grows into several pages, declare their paths and search
+schemas with `Route.union`. Build links with the route constructors and
+`print`. Pass the union to `BrowserRouter.layer`. The [taxi routes](../../client/src/app/route.ts)
+share path constants with the server.
 
 For a full-page workbench, add `data-workbench` to `<html>`. The appearance
 menu switches the document palette by toggling the `dark` class on `<html>`.
@@ -403,7 +391,10 @@ application loads.
 
 ## Embed Genie chat in a report
 
-`Assistant.make` takes the schema of the selection your page wants to discuss. Your API decides which evidence and instructions to send to Genie. Supply separate submission and answer callbacks for Genie turns that can be resumed.
+Let readers ask about the selection on screen. Pass its schema to
+`Assistant.make`. Your server decides which evidence and instructions to
+send to Genie. The [Genie client](../genie-client/README.md) shows how to
+submit a question and retrieve its answer separately.
 
 ```ts
 import * as Assistant from "@dsiem/workbench-ui/assistant";
@@ -427,17 +418,15 @@ The optional description can identify the actual dataset and filters used.
 an accepted receipt. `readReadingAnswer` takes that receipt and returns the
 answer text, tables and next continuation. Both callbacks return Effects with a
 string error channel and can require services supplied by the parent runtime.
-The UI stores the receipt and offers **Retry answer** after a failed read. The
+The mounted assistant keeps the receipt and offers **Retry answer** after a failed read. The
 retry uses the same receipt. **New conversation** discards it and clears the
-conversation. The one-step `ask` callback remains available for APIs that return
-an answer in a single operation.
+conversation. If your API returns the answer in one request, supply `ask` instead of `turn`.
 
 Pass the selection as the assistant's `scope`. Include every filter that
 changes the evidence. The assistant compares immutable scopes with Effect's
 `Equal.equals`. An equal scope preserves the draft, conversation and pending
 work. A changed scope interrupts pending work, checks the new connection and
-starts a fresh conversation. This also applies when updating a root assistant's
-props.
+starts a fresh conversation.
 
 ```ts
 view: (h, model) =>
@@ -448,17 +437,12 @@ view: (h, model) =>
 
 ## Save and reopen views
 
-Import the saved views module once.
-
-```ts
-import * as SavedViews from "@dsiem/workbench-ui/saved-views";
-```
-
-`SavedViews.makePanel` returns an Effect UI component. Give it an instance
-name, the filter schema, an Effect that reads the active filters and the four
-operations that list, save, pin and delete views. Its `describe` function
-summarizes the stored filters and `href` opens the matching report. Render
-the returned panel with `Panel(h, { props: {} })`.
+Import `* as SavedViews` from `@dsiem/workbench-ui/saved-views`. Use
+`SavedViews.makePanel` when readers want to return to a set of filters.
+Supply a name, filter schema, an Effect that reads the active filters, and
+operations to list, save, pin, and delete views. Use `describe` for a readable
+summary and `href` for a link to the filtered report. Render the panel with
+`Panel(h, { props: {} })`.
 
 The panel owns search, cursor paging, editing and delete confirmation. Edits,
 pins and deletes use the version the user saw. A failed write refreshes the
@@ -479,13 +463,10 @@ notices and set a request deadline.
 
 ## Browse and annotate individual records
 
-Use `RecordExplorer.make` to build a component with a sorted list and inspector. Supply the row and detail
-schemas, a nonempty list of sort keys, column formatters, a stable row key,
-and two Effects. `load(sort)`
-returns the selected records in the requested order. `inspect(row)` fetches the
-full record on demand. Capture the current filters when creating these Effects.
-Render domain-specific details with `inspector`. Add a `heading`, a
-`sortLabel` or an `inspectLabel` when the defaults need more context.
+Use `RecordExplorer.make` when a reader needs to open a row. Keep the list
+small by fetching details on selection. In this example, `load(sort)` reads
+the sorted bins and `inspect(bin)` fetches the location. Both return Effects.
+The bin name is a stable key. Use an ID if names can change.
 
 ```ts
 import * as RecordExplorer from "@dsiem/workbench-ui/record-explorer";
@@ -522,75 +503,33 @@ enables its detail query and, when configured, its comment query. The explorer
 renders all rows by default. Set `fixedRowHeight` in CSS pixels to virtualize a table whose rows
 all have the same height. Cells clip content to that height.
 
-For a custom record screen, use `recordList` for progressive results and
-`recordDetail` for on-demand detail. Add `commentThread` only when the screen
-needs discussion. Each factory is exported from
-`@dsiem/workbench-ui/record-explorer`.
+### Build a custom inspector
 
-```ts
-const detail = RecordExplorer.recordDetail({
-  name: "Inventory",
-  row: BinSummary,
-  detail: BinDetail,
-  error: Schema.String,
-  inspect: (bin) => inventory.lookup(bin.name),
-});
-const thread = RecordExplorer.commentThread({
-  name: "Inventory",
-  row: BinSummary,
-  key: (bin) => bin.name,
-  note: Comment,
-  cursor: Schema.String,
-  error: Schema.String,
-  list: (bin, cursor) => inventory.comments(bin.name, cursor),
-  post: (bin, id, body) => inventory.postComment(bin, id, body),
-});
+If you need a different layout, compose the factories from
+`@dsiem/workbench-ui/record-explorer`. The [Trips page](../../client/src/features/trips/page.ts)
+shows how to connect them. Give independent explorers distinct names.
 
-const select = ({
-  model,
-}: {
-  model: { selectedRow: Option.Option<typeof BinSummary.Type> };
-}) => Option.getOrUndefined(model.selectedRow);
-
-const queries = {
-  detail: detail.query(select),
-  comments: thread.query(select),
-};
-```
-
-Pass `queries` to `Html.component` and provide `detail.layer` and `thread.layer` on the page. Each
-`query(select)` takes a function returning the selected row or `undefined`.
-Use `detail.refresh(row)` or `thread.refresh(row)` with `$.run` to retry a
-read. `thread.rows(editorModel, row, read)` combines loaded comments with
-confirmed posts, and `thread.denial(read)` identifies a denied read. Use the
-thread's `editor.Model`, `editor.Message`, `editor.init`, `editor.update`,
-and `editor.layer` to own drafts and posting. Send an edit with the row key
-and body, and post with the row snapshot. A retry retains the original ID,
-body, and snapshot.
-
-When drafts and pending posts must survive a page remount, keep the editor in a
-longer-lived component. Forward edit, post, and read-reconciliation messages
-from the page to that owner. Give independent workflows
-distinct names so their queries and commands do not collide. A list, detail,
-and thread for the same workflow can share a name. Keep the list model in its
-own field and pass it to `load`, `update`, and `subscriptions`. When streaming
-pages, the final page's `hasMoreMatches` tells the list whether additional
-records matched beyond the preview limit.
-[Taxi record integration](../../client/src/features/trips/page.ts)
+- `recordList` streams pages for the current sort. Keep its model in a
+  separate field and pass it to `load`, `update`, and `subscriptions`.
+  The last page's `hasMoreMatches` tells you whether the preview hit its limit.
+- `recordDetail` loads the selected row. Register `detail.query(select)` in
+  the component's queries and provide `detail.layer`. Return `undefined`
+  from `select` when nothing is selected. Retry with `$.run(detail.refresh(row))`.
+- `commentThread` follows the same query pattern. Use `thread.denial(read)`
+  to check access before displaying `thread.rows(editorModel, row, read)`.
+  If drafts should survive navigation, keep the [editor](../../client/src/features/trips/comment-editor.ts)
+  above the page. Retry a post with its original ID, body, and snapshot.
 
 ## Submit a run and open its history
 
-Create the page once. Pass the run ID as `selected`, or `null` for history
-alone. Keep a counter in the workspace and pass it as `visit`. Increment it
-when entering a run, including when returning to the same run after leaving.
-Each new visit triggers a fresh status check. Keep the counter stable when
-only the filters change. Handle the page's `Accepted` event in the workspace
-to open the new run.
+Use `RunPage.make` for a submission form, history, and a report that readers
+can reopen by URL. Supply a `summary` schema for history rows and a `status`
+schema for the selected run. The page calls `phase` to decide when it can
+fetch the report.
 
-Give `summary` the schema for one history row. The page passes those rows to
-`historyEntry`. Give `status` the schema returned by `loadStatus` for a selected
-ID. Both `phase` and `result` receive that value. If the two reads return the
-same shape, pass its schema to both options.
+In this example, `inventoryOptions` supplies the draft and report schemas,
+initial draft, heading, form, and result view. The form submits a category.
+See the [complete routed example](../../test/built/browser/app.mts).
 
 ```ts
 import * as RunPage from "@dsiem/workbench-ui/run-page";
@@ -637,25 +576,23 @@ inventory.Page(h, {
 });
 ```
 
-Provide `inventory.submissionLayer` on the workspace or at its browser mount.
-The page's read Effects and the submission Layer can use services supplied by
-the host. The workspace handles `Open` by pushing its run route. Its
-submission Layer refreshes history when a submission settles, even if the
-original form has closed. [Packed routed application](../../test/built/browser/app.mts)
+Wire the page into the workspace in three places.
 
-Give each run page a unique name and choose a key that identifies the input.
-The backend must honor the request ID supplied to `submit`. Forms in the
-same workspace share a pending request for the same key. The failure policy
-receives the original typed error. Return `true` when the server may have
-accepted the request and a retry should reuse its ID. Success releases the
-key for a deliberate rerun. The workspace retains IDs until it is destroyed.
+1. Provide `inventory.submissionLayer` above the routes. A pending submission
+   can then finish and refresh history even if the reader closes the form.
+2. Handle `Accepted` by navigating to the run. Pass its ID as `selected`,
+   or `null` for history alone. Increment `visit` on each entry to a run
+   so the page checks access again. Keep it stable for filter changes.
+3. Choose a submission key that identifies the input. Forms share a pending
+   request for the same key. Make the server honor the request ID. If a
+   failure leaves acceptance uncertain, return `true` from
+   `retainIdOnFailure` to reuse the ID on retry. Success frees the key for
+   a deliberate rerun. Retained IDs last only as long as the workspace.
 
-For a custom form, acquire `RunSubmission.make` from
-`@dsiem/workbench-ui/run-submission` in a layer above the routes. Supply
-`submit`, `idempotency` and an optional `onSettled` Effect. The returned
-operation accepts the input and preserves the submission's typed success
-and failure. Its owner keeps the request running if a form stops waiting.
-[Taxi analysis integration](../../client/src/features/analysis-runs/commands.ts)
+For a custom form, use `RunSubmission.make` from
+`@dsiem/workbench-ui/run-submission` above the routes. Supply `submit`,
+`idempotency`, and an optional `onSettled` Effect.
+See the [taxi submission commands](../../client/src/features/analysis-runs/commands.ts).
 
 ### Use run queries in a custom screen
 
@@ -684,15 +621,11 @@ const Page = Html.component({
   .pipe(Component.provide(lifecycle.layer));
 ```
 
-A pending observation schedules another status read. A successful ready
-observation enables the report. A terminal observation stops polling and
-leaves the report closed. Each read can be retried independently for the
-current visit. The caller maps transport failures to its own errors. For
-example, the taxi client represents an access denial as a status observation
-so a later timeout cannot restore previously visible data.
-
-Render `h.queries.status` and `h.queries.report` in your view. For a
-selected visit, `lifecycle.retryStatus(visit)` and `lifecycle.retryReport(visit)`
-return commands that can be passed directly to `$.run`.
+Return `Pending` to schedule another status read, `Ready` to load the
+report, or `Terminal` to stop without a report. Render `h.queries.status`
+and `h.queries.report`. To retry either read, pass the selected `{ id, visit }`
+to `lifecycle.retryStatus` or `lifecycle.retryReport` and run the command
+with `$.run`. The taxi page treats denied access as a status so a later
+timeout cannot reveal the previous result.
 [Taxi queries](../../client/src/features/analysis-runs/queries.ts) ·
 [Taxi page](../../client/src/features/analysis-runs/page.ts)

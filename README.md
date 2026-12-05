@@ -1,67 +1,78 @@
 # Effective Analytics Workbench
 
-Effective Analytics Workbench is a TypeScript starter for building analytics
-apps on Databricks with Effect and Effect UI. Adapt it to your own data, or reuse
-its packages for analytics, SQL Warehouse access, Genie, and UI components.
+Build a TypeScript analytics app on Databricks with Effect and Effect UI.
+The starter uses NYC taxi trips to show how a chart, a record browser, and
+a conversation with Genie can all answer questions about the same data.
 
-The included NYC taxi demo uses Databricks SQL to explore historical trips,
-Genie to answer questions about the current view, Lakebase to save shared work,
-and Databricks Jobs to run analyses.
+[Try the read-only demo](https://dsiem.github.io/effective-analytics-workbench/) ·
+[Deploy to Databricks](DEPLOYMENT.md) ·
+[Adapt the app](docs/integration.md) ·
+[Reuse a package](#reuse-a-package)
 
-This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.
+Try following one number through the demo. In **Trip overview**, set both
+pickup dates to `2016-01-04`, enter ZIP code `10001`, and select **Apply**.
+The average fare is **$7.50**. Open **Trip explorer** and you'll find the two
+trips behind that number. Their fares were **$7** and **$8**.
 
-[Try the read-only Pages demo](https://dsiem.github.io/effective-analytics-workbench/) ·
-[Deploy the workbench](DEPLOYMENT.md) ·
-[Use your own data](#use-your-own-data) ·
-[Integration patterns](docs/integration.md) ·
-[Effect UI migration notes](docs/effect-ui-migration.md) ·
-[Reuse the SQL adapter](packages/sql-warehouse/README.md)
+![The taxi demo shows daily fare revenue, trips sorted by distance, a trip detail, and a route reliability report.](.github/assets/nyc-taxi-demo.webp)
 
-![Animated walkthrough of inspecting daily fare revenue, sorting trips by distance, opening trip details, and reviewing a route reliability report.](.github/assets/nyc-taxi-demo.webp)
+## Run the demo locally
 
-The walkthrough uses synthetic trips from the read-only Pages demo.
+The public demo uses synthetic trips and a sample analysis report. You can
+run the same UI on your machine without a Databricks account.
 
-## What the taxi demo does
+From the repository root, use nvm and Corepack to pick up the versions in
+[.nvmrc](.nvmrc) and [package.json](package.json).
 
-- **Databricks SQL** shows up to 10,000 sorted, filtered trips in **Trip explorer**.
-  It also computes the overview charts and the busiest H3 cells on the map.
-- **Genie** answers questions using the active filters and explains selected
-  charts or map areas. The app displays answers, result tables, and generated SQL.
-- **Lakebase** stores saved filters, findings, and comments on trip records.
-- **Databricks Jobs** runs a SQL task to compare 90th-percentile trip times by
+```sh
+nvm install
+nvm use
+corepack enable
+pnpm install --frozen-lockfile
+pnpm run build:pages
+pnpm exec vite preview --config vite.pages.config.mjs
+```
+
+Open the local URL that Vite prints. To experiment with the sample data, edit
+[the fixtures](client/demo/fixtures.ts) and rebuild the preview.
+
+## Work with live data
+
+[Set up a Databricks target](DEPLOYMENT.md#set-up-a-target) to run the full app.
+You can then [develop locally](DEPLOYMENT.md#develop-locally) against the same resources.
+
+- Databricks SQL computes the charts and map over the filtered snapshot.
+  **Trip explorer** previews up to 10,000 matching trips.
+- Genie answers questions about your selection and shows the SQL behind query results.
+- Lakebase stores saved views, findings, and trip comments that viewers share.
+- Databricks Jobs runs analyses you can reopen by URL. In **Analysis runs**,
+  select **New run**, choose two weeks and a minimum trip count, then select
+  **Run analysis**. The report compares 90th-percentile journey times by
   pickup ZIP, drop-off ZIP, and time of day.
 
-Effect manages server services and their lifetimes. The server and the Effect UI
-client share the same HTTP contract and runtime schemas. [HTTP contract](packages/taxi-contracts/src/api.ts)
-
-## Run an analysis
-
-In **Analysis runs**, select **New run**. Choose the start dates for two
-seven-day windows and set the minimum trips per route in each window. Select
-**Run analysis**. Open completed reports from **Recent runs** or the run link.
-
-## Build with the workbench packages
-
-Use `@dsiem/workbench-core` to define filtered SQL datasets, bind typed Databricks jobs, and store saved views and record comments. The workbench UI package provides the report components, record explorer, and workspace frame used by the taxi app. [Workbench core package](packages/workbench-core/README.md) · [Workbench UI package](packages/workbench-ui/README.md) · [Genie client](packages/genie-client/README.md)
+The deployed app queries data as its service principal. Before sharing private
+data, [decide what each viewer may see](docs/integration.md#decide-who-can-see-the-data).
 
 ## Use your own data
 
-Set up the workbench and run it locally with your Databricks CLI login.
-[Set up a target](DEPLOYMENT.md#set-up-a-target) · [Develop locally](DEPLOYMENT.md#develop-locally)
+Start with one measure you can check by hand. The [integration guide](docs/integration.md)
+traces average fare from SQL to the screen. Once your first measure agrees
+with the warehouse, add the filters and record details people need to explain it.
 
-| Replace                       | Start here                                                                                                      |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Sample data and queries       | [Seed job](jobs/seed-trip-snapshot.sql) and [analytics service](server/src/taxi/analytics.ts)                   |
-| API and data types            | [Taxi HTTP contract](packages/taxi-contracts/src/api.ts) and [schemas by feature](packages/taxi-contracts/src/) |
-| Filters and views             | [Effect UI features](client/src/features)                                                                       |
-| Genie tables and instructions | [Genie resource](resources/genie.yml)                                                                           |
-| Route analysis                | [Route reliability SQL](jobs/route-reliability.sql)                                                             |
-| Workspace resources           | [Databricks bundle](databricks.yml)                                                                             |
+If you're adapting the whole app, replace the [taxi snapshot](jobs/seed-trip-snapshot.sql),
+[Genie instructions](resources/genie.yml), and [route analysis](jobs/route-reliability.sql)
+with your own data and questions. The [bundle](databricks.yml) defines the
+workspace resources. [Run the checks](DEPLOYMENT.md#verify-the-app) as you go.
 
-The deployed app uses its service principal for data access. Saved views and
-comments are shared across viewers. If your users have different permissions,
-enforce record access in the API handlers. [API handlers](server/src/routes.ts)
+## Reuse a package
 
-Run `pnpm run check` to verify a change. [Browser and deployment checks](DEPLOYMENT.md#verify-the-app)
+| If you need to…                                            | Start with                                          |
+| ---------------------------------------------------------- | --------------------------------------------------- |
+| Query a SQL warehouse and decode JSON or Arrow results     | [SQL Warehouse](packages/sql-warehouse/README.md)   |
+| Share filters across queries, store comments, or run a job | [Workbench core](packages/workbench-core/README.md) |
+| Build a report, record browser, or workspace in Effect UI  | [Workbench UI](packages/workbench-ui/README.md)     |
+| Ask Genie questions from a Node server                     | [Genie client](packages/genie-client/README.md)     |
 
-[Taxi data and asset sources](client/public/SOURCES.md)
+[Taxi data and asset sources](client/public/SOURCES.md) · [License](LICENSE)
+
+This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.

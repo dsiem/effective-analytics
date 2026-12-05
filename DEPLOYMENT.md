@@ -1,16 +1,29 @@
 # Deploy the Databricks app
 
-Use the Node version in [.nvmrc](.nvmrc), the pnpm version pinned in
-[package.json](package.json), and Databricks CLI 1.26 or later in the 1.x series.
-Start in the repository root.
+Use this guide for the full taxi app. To explore the UI without creating
+workspace resources, [run the read-only demo](README.md#run-the-demo-locally).
 
-Use a workspace with Databricks Apps, SQL, Genie, Lakebase Autoscaling, and the
-NYC taxi sample files. Your deployment identity needs permission to manage the
-bundle resources, create a schema in the selected catalog, and grant access to
-the app. Lakebase setup needs a PostgreSQL role that can create tables
-and grant access. [Lakebase permissions](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/lakebase)
+For a first deployment, [set up a target](#set-up-a-target). After that, you
+can [develop locally](#develop-locally), [release changes](#release-an-app-update),
+or [verify the app](#verify-the-app).
 
 ## Set up a target
+
+A target is one installation of the app and its data resources. Start with
+`dev`. Setup provisions a SQL warehouse, Jobs, a Genie space, a Lakebase
+Autoscaling project, and a Databricks App. Running these resources can incur
+workspace charges.
+
+Check these prerequisites before you start.
+
+- Node from [.nvmrc](.nvmrc), pnpm from [package.json](package.json), and
+  Databricks CLI 1.26 or later in the 1.x series.
+- Access to the NYC yellow taxi sample files and a catalog in Unity Catalog. Setup needs permission to create a schema, manage the bundle
+  resources, and grant the app access. See [which identity needs each grant](docs/integration.md#decide-who-can-see-the-data).
+- A [Lakebase role](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/lakebase)
+  that can create the app schema and tables and grant access.
+
+Run the commands from the repository root.
 
 1. Install dependencies and sign in to your workspace.
 
@@ -24,61 +37,28 @@ and grant access. [Lakebase permissions](https://docs.databricks.com/aws/en/dev-
 
    If you use a named profile, export `DATABRICKS_CONFIG_PROFILE` in your shell.
 
-2. Review the bundle plan. By default, the `dev` target names the app and
-   schema `databricks-effect-app-dev` and puts the schema in the `workspace`
-   catalog. Set any name overrides before you run the plan. [Choose resource names](#choose-resource-names)
+2. Check the names and dates before you create resources. By default, both
+   the app and schema are named `databricks-effect-app-dev`. The schema lives
+   in the `workspace` catalog. The snapshot covers January and February 2016.
+   If needed, [choose resource names](#choose-resource-names) or
+   [change the dates](#choose-the-taxi-snapshot-dates) before reviewing the plan.
 
    ```sh
    databricks bundle validate --strict -t dev
    databricks bundle plan -t dev
    ```
 
-3. Set up the taxi demo once per target. The command creates the data resources
-   and seeds the taxi snapshot. It deploys Genie and sets up Unity Catalog and
-   Lakebase access before it deploys the app release.
+3. Run setup once for this target. The [setup script](scripts/deploy-taxi-demo.mjs)
+   seeds the snapshot before creating the Genie space. It grants access to
+   the data and initializes Lakebase before starting the app.
 
    ```sh
    databricks bundle run deploy-taxi-demo -t dev
    ```
 
-   In Databricks Apps, open the app when its status is **Running**.
-
-## Choose the taxi snapshot dates
-
-Set `snapshot_start_date` and `snapshot_end_date` in the target's
-`variable-overrides.json`. Use `YYYY-MM-DD` for both dates. Both are inclusive
-and refer to New York local pickup time. The default is January 1 through
-February 29, 2016.
-
-To apply new defaults, deploy the bundle and rerun `seed_trip_snapshot`.
-To override the dates for one run, pass both job parameters.
-
-```sh
-databricks bundle run seed_trip_snapshot -t dev \
-  --params snapshot_start_date=2016-02-01,snapshot_end_date=2016-02-15
-```
-
-Each month needs a sample yellow taxi CSV with the 19-column schema that
-includes pickup and drop-off coordinates. To list the files, run
-`LIST '/Volumes/samples/databricks/datasets/nyctaxi/tripdata/yellow/'` in
-Databricks SQL. Reruns reuse trip IDs, including when you change the range.
-
-Open the `seed_trip_snapshot` task output to see ingestion counts by source
-file. Rejected counts include pickups outside the selected date range.
-
-## Release an app update
-
-Update the bundle resources and sync the source files to the workspace.
-
-```sh
-databricks bundle deploy -t dev
-```
-
-Deploy the synced source to the app. The CLI starts app compute first if needed.
-
-```sh
-databricks bundle run app -t dev
-```
+4. In Databricks Apps, open the app when its status is **Running**. Check that
+   **Trip overview** shows trips in your date range. Then [check the hosted APIs](#check-hosted-apis)
+   to exercise Lakebase and both Genie modes.
 
 ## Develop locally
 
@@ -92,8 +72,7 @@ databricks bundle run app-local -t dev
 Open the frontend URL printed after the API starts. Set `DATABRICKS_APP_PORT`
 to choose a different API port, or use `0` to let the OS choose one. The local
 API uses your Databricks CLI login and the resources recorded in the deployed
-bundle. In both bundle modes, the API reads local settings such as
-`GENIE_MAX_CONCURRENCY` from your shell and skips `.env`.
+bundle. Local writes reach that same target.
 
 To check the built app with Databricks viewer headers, start it through the
 Databricks CLI proxy.
@@ -106,27 +85,79 @@ Open the proxy URL printed by the CLI, usually `http://localhost:8001`. The
 proxy forwards your signed-in identity on each request. Run the command again
 after editing the app to rebuild it.
 
-If you authenticate with a personal access token, select a named CLI profile
-for the proxy.
+For token authentication, select a named CLI profile for the proxy. Both
+bundle commands read settings such as `GENIE_MAX_CONCURRENCY` from your shell
+and skip `.env`.
 
-To supply your own connections, export the settings from `.env.example` or put
-them in `.env`, then run `pnpm run dev`.
+To supply your own connections, copy [.env.example](.env.example) to `.env`,
+fill in the values, and run `pnpm run dev`. You can also export the values
+in your shell.
 
-## Initialize or repair Lakebase
+## Release an app update
 
-To create the application tables and grant access to the deployed app, run the
-setup command as a workspace user with the required PostgreSQL permissions.
+After the initial setup, deploy the bundle to sync resources and source files,
+then start the release. The CLI starts app compute if needed.
+
+```sh
+databricks bundle deploy -t dev
+databricks bundle run app -t dev
+```
+
+## Choose resource names
+
+Set workspace-specific values in `.databricks/bundle/dev/variable-overrides.json`.
+Create the parent directory if needed. `data_catalog` names an existing
+catalog in Unity Catalog. By default, `data_name` also names the schema.
+Set `data_schema` to choose a separate schema name. Local development and
+hosted checks use the deployed target's resource names.
+
+```json
+{
+  "app_name": "your-app-dev",
+  "data_name": "your-data-dev",
+  "data_catalog": "workspace"
+}
+```
+
+For production, use `prod` in the commands and override path. Use distinct app
+and data names for each target.
+
+## Choose the taxi snapshot dates
+
+Each seed run replaces the published snapshot and preserves IDs for trips
+that appear again. To set the range, add `snapshot_start_date` and
+`snapshot_end_date` to the [target overrides](#choose-resource-names). Use
+`YYYY-MM-DD` for both dates. The range includes both days in New York local
+pickup time. The default is January 1 through February 29, 2016.
+
+Initial setup uses these dates. To apply changes later, deploy the bundle
+and rerun `seed_trip_snapshot`.
+To override the dates for one run, pass both job parameters.
+
+```sh
+databricks bundle run seed_trip_snapshot -t dev \
+  --params snapshot_start_date=2016-02-01,snapshot_end_date=2016-02-15
+```
+
+Each month needs a sample yellow taxi CSV with the 19-column schema that
+includes pickup and drop-off coordinates. To list the files, run
+`LIST '/Volumes/samples/databricks/datasets/nyctaxi/tripdata/yellow/'` in
+Databricks SQL.
+
+Open the `seed_trip_snapshot` task output to see ingestion counts by source
+file. Rejected counts include pickups outside the selected date range.
+
+## Set up Lakebase separately
+
+Initial setup creates `app.saved_views` and `app.trip_comments` and grants
+the app access. App startup leaves the schema alone. To repeat setup, use a
+workspace identity with the [required PostgreSQL permissions](#set-up-a-target).
 
 ```sh
 databricks bundle run setup-lakebase -t dev
 ```
 
-Use the same target as your deployment. The command updates the selected
-Lakebase database and can be rerun independently of taxi demo setup.
-
-This release requires the current saved-view schema with a non-null
-`last_write` column and nonblank titles. Setup creates new tables.
-Existing installations must migrate their data separately before deployment.
+See the [table definitions and grants](server/src/lakebase-schema.ts).
 
 For a standalone database, supply its connection settings in your shell or in
 `.env` and run `pnpm run db:setup`.
@@ -135,13 +166,15 @@ For a standalone database, supply its connection settings in your shell or in
 
 ### Run local checks
 
-Run the Effect UI Play tests to exercise rendered controls, routing and commands against fixture services.
+For a UI change, start with the Effect UI Play tests. They exercise controls,
+routing, and commands with local fixtures.
 
 ```sh
 pnpm run test:play
 ```
 
-The full check includes these tests. Run Playwright against the built app for browser focus, history, layout and network behavior.
+Before a release, run the full check and the browser suite. The full check
+includes the Play tests and builds the app that Playwright serves.
 
 ```sh
 pnpm exec playwright install chromium webkit
@@ -161,12 +194,10 @@ CAPTURE_TEST_SCREENSHOTS=1 pnpm run test:browser design.spec.ts
 
 ### Check hosted APIs
 
-After a release, run the check to verify SQL queries, trip maps, Lakebase, and
-both Genie modes. The check polls the deployed app for up to 10 minutes and
-calls its APIs once it reaches `RUNNING`. A local check uses the target's CLI
-login. The GitHub workflow supplies a short-lived OAuth token from its federated
-identity. The app runs Genie with its service principal. The check creates and
-deletes a temporary saved view and submits one read-only question per mode.
+Use the target's CLI login to test the deployed app. The check waits up to
+ten minutes for the app to reach `RUNNING`. It queries trips and maps, creates
+and deletes a temporary saved view, and asks one read-only question in each
+Genie mode. Genie uses the app service principal.
 
 ```sh
 databricks bundle run check-hosted-apis -t dev
@@ -211,32 +242,16 @@ an included date in `YYYY-MM-DD`. Choose a day with enough pickups in ZIP
 pnpm run test:browser:deployed
 ```
 
-## Choose resource names
-
-Set workspace-specific values in `.databricks/bundle/dev/variable-overrides.json`.
-Create the parent directory if needed. `data_catalog` names an existing Unity
-Catalog catalog. The schema defaults to `data_name`. Set `data_schema` to use a
-different schema name. Apply name changes by deploying the bundle. Local dev and
-the hosted API check use the names recorded in the target's deployment state.
-
-```json
-{
-  "app_name": "your-app-dev",
-  "data_name": "your-data-dev",
-  "data_catalog": "workspace"
-}
-```
-
-For production, use `prod` in the commands and override path. Use distinct app
-and data names for each target.
-
 ## Release from GitHub Actions
 
 1. Create a GitHub environment called `dev` or `prod`. Configure federation for
    the Databricks service principal and that environment. [GitHub federation guide](https://docs.databricks.com/aws/en/dev-tools/auth/provider-github)
 2. In the GitHub environment's **Variables** settings, set `DATABRICKS_HOST` and
    `DATABRICKS_CLIENT_ID`. Set `DATABRICKS_APP_NAME` to the target's `app_name`.
-3. Use the same bundle variable values for setup and releases.
+3. Match the bundle variables used for setup. The workflow passes the app
+   name explicitly. If you changed other defaults locally, set the matching
+   `BUNDLE_VAR_<name>` values in the workflow or define them in the bundle.
+   The runner cannot read your local `variable-overrides.json`.
 
    If `dev` uses different identities for setup and releases, set a restricted
    `workspace.root_path` in `databricks.yml`. Give both identities access to the
@@ -258,9 +273,4 @@ In the repository's **Settings → Pages**, set **Source** to **GitHub Actions**
 The [GitHub Pages demo workflow](.github/workflows/pages.yml) publishes the
 fixture-backed build on pushes to `main`.
 
-To preview the Pages build locally, run:
-
-```sh
-pnpm run build:pages
-pnpm exec vite preview --config vite.pages.config.mjs
-```
+[Preview the same build locally](README.md#run-the-demo-locally) before publishing.
