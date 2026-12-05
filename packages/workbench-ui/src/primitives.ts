@@ -9,11 +9,7 @@ export const card = <Message, C extends View.Children<Message>>(
   h: H<Message>,
   children: C,
   classes = "",
-) =>
-  h.div
-    .class(`wb-card ${classes}`)
-    .attr("data-slot", "card")
-    .children(children);
+) => h.div.class(`wb-card ${classes}`).children(children);
 
 /** Presentation only: callers own the metric's meaning and formatting. */
 export const metric = <Message>(

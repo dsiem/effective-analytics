@@ -241,19 +241,6 @@ under your control. In a Tailwind app, put `@import "@dsiem/workbench-ui/styles.
 after `@import "tailwindcss";`. The [taxi app](../../client/src/styles.css)
 uses the same order and watches the local stylesheet during development.
 
-### Upgrade from the global styles
-
-1. Add the mount attribute. Existing unmarked markup no longer picks up styles.
-2. Keep the `styles.css` import and remove `workspace.css` (now an alias).
-   Remove any Tailwind source scanning added only for Workbench.
-3. Move theme overrides onto the mount. For example, change `--surface` to
-   `--wb-surface`, `--panel-border` to `--wb-panel-border`, `--chart-color`
-   to `--wb-chart-color` and `--color-accent` to `--wb-accent`.
-4. Update custom selectors and hand-written markup to the namespaced classes
-   above. Replace the old `.tabs` and `.tab` styling with the segmented
-   control hooks below. Keep app-specific overrides after the package import.
-5. Pass metric icons directly. Remove any wrapper that added the old icon tile.
-
 ## Compose filters with a report
 
 Place the form inside the same mount as the report. This example filters inventory by storage bin.

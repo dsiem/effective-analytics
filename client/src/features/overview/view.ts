@@ -86,7 +86,7 @@ function overviewData(
                       M.SelectedMetric({ series: value }),
                   },
                   view: (tabs) =>
-                    tabs.root(h.div.attr("data-slot", "tabs")).children(
+                    tabs.root(h.div).children(
                       panelHeader(h, {
                         title: dailyChart.title,
                         description:

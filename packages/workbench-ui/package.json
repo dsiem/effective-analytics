@@ -7,10 +7,8 @@
   "files": [
     "dist",
     "src",
-    "styles.css",
     "structure.css",
     "README.md",
-    "css",
     "lucide-LICENSE.txt"
   ],
   "exports": {
@@ -30,10 +28,7 @@
       "import": "./dist/saved-views.js"
     },
     "./structure.css": "./structure.css",
-    "./styles.css": {
-      "workbench-source": "./styles.css",
-      "default": "./dist/styles.css"
-    },
+    "./styles.css": "./dist/styles.css",
     "./assistant": {
       "types": "./dist/assistant.d.ts",
       "workbench-source": "./src/assistant.ts",
@@ -78,10 +73,6 @@
       "types": "./dist/frame/theme.d.ts",
       "workbench-source": "./src/frame/theme.ts",
       "import": "./dist/frame/theme.js"
-    },
-    "./workspace.css": {
-      "workbench-source": "./styles.css",
-      "default": "./dist/styles.css"
     },
     "./filters": {
       "types": "./dist/filters.d.ts",

@@ -90,7 +90,7 @@ test("external applications can use the packed workbench modules", async (t) => 
         "font-weight",
         "400",
       );
-      const card = page.locator('[data-slot="card"]').first();
+      const card = page.locator(".wb-card").first();
       await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await expect(card).toHaveCSS("border-top-color", "rgb(233, 232, 229)");
       const workbench = page.locator("#app");
