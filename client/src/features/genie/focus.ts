@@ -11,7 +11,7 @@ export const PanelReturnFocus = Mount.makeStream(
       Effect.gen(function* () {
         const document = element.ownerDocument;
         const opener = document.activeElement;
-        element.querySelector("textarea")?.focus();
+        element.querySelector("textarea")?.focus({ preventScroll: true });
         // Nested dialogs handle Escape on the document before it reaches the window.
         const escape = (event: KeyboardEvent) => {
           if (
@@ -29,9 +29,15 @@ export const PanelReturnFocus = Mount.makeStream(
         yield* Effect.addFinalizer(() =>
           Effect.sync(() => {
             document.defaultView?.removeEventListener("keydown", escape);
+            const active = document.activeElement;
+            if (active && active !== document.body && !element.contains(active))
+              return;
             if (opener instanceof HTMLElement && opener.isConnected)
-              opener.focus();
-            else document.querySelector<HTMLElement>("#genie-trigger")?.focus();
+              opener.focus({ preventScroll: true });
+            else
+              document
+                .querySelector<HTMLElement>("#genie-trigger")
+                ?.focus({ preventScroll: true });
           }),
         );
       }),

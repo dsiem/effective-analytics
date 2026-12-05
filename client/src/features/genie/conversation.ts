@@ -39,9 +39,20 @@ export const Conversation = Html.component({
   init: ($) => $.set(init()).run(RestoreConversation.make()),
   update: updateConversation,
   subscriptions: ({ model }) => subscriptions(model),
-  parts: (p) => ({
+  parts: (p, model) => ({
     trigger: p.part("button", (b) =>
-      b.on("click", Actions.OpenGenie({ context: null, question: null })),
+      b
+        .attrs({
+          "aria-haspopup": "dialog",
+          "aria-controls": model.genieOpen ? "genie-helper" : undefined,
+          "aria-expanded": model.genieOpen ? "true" : "false",
+        })
+        .on(
+          "click",
+          model.genieOpen
+            ? Actions.CloseGenie()
+            : Actions.OpenGenie({ context: null, question: null }),
+        ),
     ),
   }),
 });

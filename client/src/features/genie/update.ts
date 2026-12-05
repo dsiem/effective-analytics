@@ -66,7 +66,7 @@ export function updateConversation($: Update, message: Message) {
         genieDraft: message.question ?? model.genieDraft,
       }).emit(Events.Opened());
     case "CloseGenie":
-      return $.evolve({ genieOpen: false });
+      return $.evolve({ genieOpen: false, genieExpanded: false });
     case "ExpandGenie":
       return $.evolve({ genieExpanded: !model.genieExpanded });
     case "ClearSelection":

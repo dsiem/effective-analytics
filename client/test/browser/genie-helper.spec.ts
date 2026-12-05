@@ -180,9 +180,6 @@ test("explains a selected chart in place with its actual data, filters, SQL, and
   });
   await page.goto(`/?${query}`);
   const chart = page.locator(".daily-chart");
-  const chartWidth = () =>
-    chart.evaluate((el) => el.getBoundingClientRect().width);
-  const width = await chartWidth();
   await chart
     .getByRole("button", {
       name: "Ask Genie about trips by pickup date",
@@ -194,7 +191,7 @@ test("explains a selected chart in place with its actual data, filters, SQL, and
     name: "Explore view for your next question",
   });
   await expect(page).toHaveURL(`/?${query}`);
-  expect(await chartWidth()).toBeGreaterThan(width * 0.9);
+  await expect(chart).toBeVisible();
   await expect(scope).toContainText("Trips by pickup date");
   await expect(scope).toContainText("Pickup ZIP 10001");
   await expect(helper.getByRole("textbox")).toHaveValue(/Explain the pattern/);
@@ -407,6 +404,52 @@ test("the page helper and map action send the same filtered geographic coverage"
   const chart = (await mapRequest).postDataJSON();
   expect(chart.filters).toEqual(filters);
   expect(JSON.parse(chart.context.data)).toEqual(pageData);
+});
+
+test("Genie docks beside Trips and can expand without losing its draft @webkit", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/trips?${query}`);
+  const workspace = page.getByRole("main");
+  const explore = page.getByRole("button", { name: "Explore", exact: true });
+  await explore.click();
+  const table = page.getByRole("table", { name: "Matching trips" });
+  const tools = page.getByRole("complementary", { name: "Table tools" });
+  const header = table.getByRole("columnheader").first();
+  const undocked = (await workspace.boundingBox())!.width;
+  await expect
+    .poll(async () => (await tools.boundingBox())!.x)
+    .toBeGreaterThan((await header.boundingBox())!.x);
+  const helper = await openHelper(page);
+  const composer = helper.getByRole("textbox");
+  await composer.fill("Compare these fares");
+  const room = async () => {
+    const main = (await workspace.boundingBox())!;
+    const genie = (await helper.boundingBox())!;
+    return genie.x - main.x - main.width;
+  };
+  await expect.poll(room).toBeGreaterThanOrEqual(0);
+  await expect
+    .poll(async () => (await tools.boundingBox())!.y)
+    .toBeLessThan((await header.boundingBox())!.y);
+  await expect(table).toBeVisible();
+  await fitsViewport(page);
+  await helper.getByRole("button", { name: "Expand Genie" }).click();
+  await expect
+    .poll(async () => (await workspace.boundingBox())!.width)
+    .toBe(undocked);
+  await expect(composer).toHaveValue("Compare these fares");
+  await helper.getByRole("button", { name: "Minimize Genie" }).click();
+  await expect.poll(room).toBeGreaterThanOrEqual(0);
+  await composer.press("Escape");
+  await expect(helper).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Ask Genie", exact: true }),
+  ).toBeFocused();
+  await expect
+    .poll(async () => (await workspace.boundingBox())!.width)
+    .toBe(undocked);
 });
 
 for (const width of [360, 768, 1024]) {

@@ -233,6 +233,7 @@ export function genieHelperView(
   // The desktop helper stays non-modal so the user can explore alongside it.
   return h.dialog
     .key("genie-helper")
+    .id("genie-helper")
     .onMount(PanelReturnFocus().pipe(Mount.map(() => M.CloseGenie())))
     .attr("open", "")
     .attr("aria-labelledby", "genie-title")
