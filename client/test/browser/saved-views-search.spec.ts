@@ -127,6 +127,15 @@ test("the saved views popover allows outside interaction and uses nested menu fo
   await page.keyboard.press("Escape");
   await expect(editor).toBeHidden();
   await expect(more).toBeFocused();
+
+  await more.press("ArrowDown");
+  await menu.getByRole("menuitem", { name: "Delete" }).click();
+  const confirmation = page.getByRole("dialog", {
+    name: "Delete this saved view?",
+  });
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmation).toBeHidden();
+  await expect(more).toBeFocused();
 });
 
 test("the picker can replace a pending search and open the new result by keyboard", async ({

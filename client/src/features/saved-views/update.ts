@@ -1,5 +1,5 @@
 import type { SavedViewServices } from "./workflow";
-import { searchId } from "./picker";
+import { menuId, searchId } from "./picker";
 import { Command, type Component } from "effect/ui";
 import { type Filters, sameFilters } from "@dsiem/taxi-contracts/filters";
 import { Option } from "effect";
@@ -109,12 +109,26 @@ export function updateSavedViews(
   return M.match(message, {
     CloseSavedViewDialog: () => {
       const panel = model.writes.panel;
+      const closed = updateWrites(model, writes.Message.Cancel(), context);
       if (
-        (panel._tag === "Editor" && panel.editor.saving) ||
-        (panel._tag === "Delete" && panel.busy)
+        closed.model.writes.panel._tag !== "Browse" ||
+        !model.browser.pickerOpen
       )
-        return { model };
-      return updateWrites(model, writes.Message.Cancel(), context);
+        return closed;
+      const rowId =
+        panel._tag === "Delete"
+          ? panel.row.id
+          : panel._tag === "Editor" && panel.editor.draft.version !== null
+            ? panel.editor.draft.id
+            : null;
+      if (rowId === null) return closed;
+      return {
+        ...closed,
+        commands: [
+          ...(closed.commands ?? []),
+          SavedViewsCommands.FocusSavedView.make({ id: menuId(rowId) }),
+        ],
+      };
     },
     NewSavedView: () =>
       context.filters

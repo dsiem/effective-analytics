@@ -1,6 +1,6 @@
 import { expectUncovered, fitsViewport } from "./layout";
 import { settledFormDialog } from "./form-dialog";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test("an invalid run link shows the notice and keeps recent runs available", async ({
   page,
@@ -185,9 +185,7 @@ test("a status permission denial clears the stale running state", async ({
   await expect(running).toBeVisible();
 });
 
-test("analysis retries safely and a run link resumes monitoring and reuses inputs @webkit", async ({
-  page,
-}) => {
+async function analysisRun(page: Page) {
   const input = {
     baselineWeek: "2016-01-04",
     comparisonWeek: "2016-01-18",
@@ -212,7 +210,10 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   );
   await page.route("**/api/analysis-runs", (route) => {
     if (route.request().method() === "GET") {
-      return route.fulfill({ json: submissions.length > 1 ? [summary()] : [] });
+      return route.fulfill({
+        json:
+          state === "succeeded" || submissions.length > 1 ? [summary()] : [],
+      });
     }
     submissions.push(route.request().postDataJSON());
     return submissions.length === 1
@@ -250,6 +251,23 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
     });
   });
 
+  return {
+    input,
+    submissions,
+    get reportReads() {
+      return reportReads;
+    },
+    complete() {
+      state = "succeeded";
+    },
+  };
+}
+
+test("analysis retries safely and a run link resumes monitoring @webkit", async ({
+  page,
+}) => {
+  const run = await analysisRun(page);
+  const { input, submissions } = run;
   await page.goto("/analysis");
   await expect(
     page.getByRole("heading", { name: "Analysis runs" }),
@@ -294,7 +312,7 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   expect(submissions).toHaveLength(2);
   expect(submissions[1]).toEqual(submissions[0]);
   expect(submissions[1]).toMatchObject({ input });
-  expect(reportReads).toBe(0);
+  expect(run.reportReads).toBe(0);
 
   await page.clock.install();
   await page.reload();
@@ -304,7 +322,7 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   await expect(
     page.getByText("Started by Avery Morgan", { exact: true }),
   ).toBeVisible();
-  state = "succeeded";
+  run.complete();
   await page.clock.fastForward(3_000);
   await expect(page.getByRole("cell", { name: "+3.5 min" })).toBeVisible({
     timeout: 10_000,
@@ -318,8 +336,17 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
     page.getByRole("link", { name: "Analysis runs", exact: true }),
   ).toHaveAttribute("href", "/analysis");
   expect(submissions).toHaveLength(2);
-  expect(reportReads).toBe(1);
+  expect(run.reportReads).toBe(1);
+});
 
+test("a completed run lets users reuse its inputs or start fresh @webkit", async ({
+  page,
+}) => {
+  const run = await analysisRun(page);
+  const { input } = run;
+  run.complete();
+  await page.goto("/analysis?run=123");
+  await expect(page.getByRole("cell", { name: "+3.5 min" })).toBeVisible();
   const reuse = page.getByRole("button", { name: "Reuse these inputs" });
   const tooltip = page.getByRole("tooltip", {
     name: "Same question, different week?",
@@ -338,6 +365,10 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   await reuse.hover();
   await expect(tooltip).toBeVisible();
   await reuse.click();
+  const form = await settledFormDialog(page, "New analysis run");
+  const baseline = form.getByLabel("Baseline week starts");
+  const comparison = form.getByLabel("Comparison week starts");
+  const minimum = form.getByLabel("Minimum trips per week");
   await expect(baseline).toHaveValue(input.baselineWeek);
   await expect(comparison).toHaveValue(input.comparisonWeek);
   await expect(minimum).toHaveValue(String(input.minimumTrips));
@@ -349,7 +380,7 @@ test("analysis retries safely and a run link resumes monitoring and reuses input
   await expect(minimum).toHaveValue("50");
   await page.keyboard.press("Escape");
   await expect(form).toHaveCount(0);
-  expect(submissions).toHaveLength(2);
+  expect(run.submissions).toHaveLength(0);
 });
 
 test("a late submission refreshes the reopened history and keeps the user on it", async ({

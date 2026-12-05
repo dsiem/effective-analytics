@@ -33,18 +33,12 @@ export function dialog<Message, C extends View.Children<Message>>(
     readonly onClose: Message;
     readonly className: string;
     readonly initialFocus?: boolean;
-    readonly triggerId?: string | undefined;
     readonly children: (title: ReturnType<H<Message>["h2"]["attr"]>) => C;
   },
 ) {
   return Dialog(h, {
     key: options.id,
-    props: {
-      id: options.id,
-      open: true,
-      triggerId: options.triggerId,
-      initialFocus: options.initialFocus,
-    },
+    props: { id: options.id, open: true, initialFocus: options.initialFocus },
     onEmit: {
       RequestedClose: () => options.onClose,
       RequestedOpen: () => undefined,
