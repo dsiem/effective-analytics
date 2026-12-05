@@ -89,9 +89,9 @@ test("chart inspection shows precise values across the plot", async ({
   );
   await page.goto("/");
 
-  const daily = page.locator(".daily-chart .chart-frame");
+  const daily = page.locator(".daily-chart .wb-chart-frame");
   const showDay = async (index: number) => {
-    const plot = daily.locator(".chart-hit-area");
+    const plot = daily.locator(".wb-chart-hit-area");
     await plot.scrollIntoViewIfNeeded();
     const bounds = await plot.boundingBox();
     if (!bounds) throw new Error("Missing daily plot");
@@ -103,7 +103,7 @@ test("chart inspection shows precise values across the plot", async ({
   const dailyTooltip = daily.getByRole("tooltip");
   await showDay(7);
   await expect(dailyTooltip).toHaveText("Jan 8: 1,207");
-  await expect(daily.locator(".chart-guide")).toHaveAttribute(
+  await expect(daily.locator(".wb-chart-guide")).toHaveAttribute(
     "visibility",
     "visible",
   );
@@ -137,10 +137,10 @@ test("chart inspection shows precise values across the plot", async ({
   await expect(dailyTooltip).toBeHidden();
 
   await revenueTab.focus();
-  const hourly = page.locator(".chart-frame").filter({
+  const hourly = page.locator(".wb-chart-frame").filter({
     has: page.getByRole("img", { name: "Trips by pickup hour" }),
   });
-  const hourlyPlot = hourly.locator(".chart-hit-area");
+  const hourlyPlot = hourly.locator(".wb-chart-hit-area");
   await hourlyPlot.hover({ position: { x: 4, y: 18 } });
   const hourlyTooltip = hourly.getByRole("tooltip");
   await expect(hourlyTooltip).toHaveText("12 am: 0");

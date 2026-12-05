@@ -14,7 +14,7 @@ export function metricGrid<Message, Summary>(
   summary: Summary,
   metrics: ReadonlyArray<Metric<Summary, Message>>,
 ) {
-  return h.div.class("metrics").children(
+  return h.div.class("wb-metrics").children(
     metrics.map((spec) =>
       metric(h, {
         label: spec.label,

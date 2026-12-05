@@ -5,41 +5,38 @@
     margin-bottom: 1.25rem;
     align-items: stretch;
   }
-  .metric-trips {
+  .wb-metric-icon:has(.metric-trips) {
     color: light-dark(#ad6800, #ffc65c);
   }
-  .metric-revenue {
+  .wb-metric-icon:has(.metric-revenue) {
     color: light-dark(#087961, #63d5b3);
   }
-  .metric-fare {
+  .wb-metric-icon:has(.metric-fare) {
     color: light-dark(#7850c5, #bd9aff);
   }
-  .metric-distance {
-    color: var(--chart-color);
-  }
   .daily-chart[data-series="revenue"] {
-    --chart-color: light-dark(#7738d5, #bf98ff);
+    --wb-chart-color: light-dark(#7738d5, #bf98ff);
   }
-  .dashboard-grid .card:has(.chart) {
+  .dashboard-grid .wb-card:has(.wb-chart) {
     min-width: 0;
     display: flex;
     flex-direction: column;
   }
-  .dashboard-grid .card:has(.chart) > .panel-footer {
+  .dashboard-grid .wb-card:has(.wb-chart) > .wb-panel-footer {
     margin-top: auto;
   }
-  .zip-ranking .table-scroll td:first-child {
+  .zip-ranking .wb-table-scroll td:first-child {
     font-weight: 600;
   }
-  .zip-ranking .table-scroll :is(th, td) {
+  .zip-ranking .wb-table-scroll :is(th, td) {
     padding-inline: 1rem;
   }
   .insight-card {
     padding: 1.25rem;
-    background: var(--surface-soft);
+    background: var(--wb-surface-soft);
   }
   .insight-card p {
-    color: var(--secondary);
+    color: var(--wb-secondary);
     font-size: 0.8125rem;
     line-height: 1.65;
   }
@@ -55,14 +52,14 @@
     margin-block: 0.875rem;
     overflow: hidden;
     border-radius: 1rem;
-    background: var(--subtle);
+    background: var(--wb-subtle);
   }
   .concentration-track > span {
     display: block;
     height: 100%;
-    background: var(--chart-color);
+    background: var(--wb-chart-color);
   }
-  .insight-card .btn {
+  .insight-card .wb-btn {
     margin-top: 1.25rem;
   }
 
@@ -75,7 +72,7 @@
     .dashboard-grid {
       gap: 1rem;
     }
-    .zip-ranking .table-scroll :is(th, td) {
+    .zip-ranking .wb-table-scroll :is(th, td) {
       padding-inline: 0.625rem;
     }
   }

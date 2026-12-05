@@ -120,7 +120,7 @@ export function recordGrid<Message, Row>(
 ) {
   const { caption, headers, cells, virtual } = options;
   const heading = [
-    h.caption.class("sr-only").children(caption),
+    h.caption.class("wb-visually-hidden").children(caption),
     h.thead.children(
       h.tr.children(
         headers.map((label) => h.th.attr("scope", "col").children(label)),
@@ -128,10 +128,10 @@ export function recordGrid<Message, Row>(
     ),
   ];
   const pageScroll = options.scroll === "page";
-  const wrapper = h.div.class("table-scroll");
+  const wrapper = h.div.class("wb-table-scroll");
   const region = options.region?.(wrapper) ?? wrapper;
   const viewport = pageScroll
-    ? region.class("table-scroll-page").onMount(TrackTableOverflow())
+    ? region.class("wb-table-scroll-page").onMount(TrackTableOverflow())
     : region;
   const setSize = options.loading ? -1 : rows.length + 1;
   const columns = (row: Row) => cells(row).map((cell) => h.td.children(cell));

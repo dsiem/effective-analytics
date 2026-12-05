@@ -135,7 +135,7 @@ try {
     new URL(import.meta.resolve("@dsiem/workbench-ui/styles.css")),
     "utf8",
   );
-  assert.match(css, /\.metric-grid|\.metrics/);
+  assert.doesNotMatch(css, /@(import|source|apply|custom-variant)\b/);
   assert.equal(typeof RecordExplorer.recordDetail, "function");
   assert.equal(typeof RecordExplorer.commentThread, "function");
   assert.equal(typeof RecordExplorer.makeWithComments, "function");

@@ -468,7 +468,7 @@ test("a phone can return from the end of a long report and reopen it from histor
   await expect(last).toBeInViewport();
   await expect(history).toBeInViewport();
   const headerBottom = await page
-    .locator(".workspace-header")
+    .locator(".wb-workspace-header")
     .evaluate((element) => element.getBoundingClientRect().bottom);
   const toolbar = await page
     .locator(".analysis-report-toolbar")

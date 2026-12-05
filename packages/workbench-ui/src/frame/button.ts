@@ -26,9 +26,9 @@ export const button = <Message>(
   })
     .attr("aria-busy", options.busy ? "true" : undefined)
     .class(
-      "btn",
-      `btn-${options.variant ?? "outline"}`,
-      `btn-${options.size ?? "default"}`,
+      "wb-btn",
+      `wb-btn-${options.variant ?? "outline"}`,
+      `wb-btn-${options.size ?? "default"}`,
       options.className,
     )
     .children(options.label);

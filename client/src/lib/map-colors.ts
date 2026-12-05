@@ -33,8 +33,8 @@ export function mapColors(element: HTMLElement) {
     const stops = activityStops.map(resolve);
     const high = resolve(highActivity);
     return {
-      surface: resolve("var(--surface)"),
-      outline: resolve("color-mix(in srgb, var(--muted) 55%, transparent)"),
+      surface: resolve("var(--wb-surface)"),
+      outline: resolve("color-mix(in srgb, var(--wb-muted) 55%, transparent)"),
       highActivity: high,
       activity(level: number): ReturnType<typeof resolve> {
         const position = level * stops.length;

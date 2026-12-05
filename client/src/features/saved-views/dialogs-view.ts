@@ -14,7 +14,7 @@ const close = (h: H, label = "Close") =>
   button(h, {
     label: icon(h, "x"),
     onClick: savedViewWrite(writes.Message.Cancel()),
-    className: " dialog-close",
+    className: " wb-dialog-close",
     variant: "ghost",
   }).attr("aria-label", label);
 function editor(h: H, model: Model) {
@@ -29,17 +29,17 @@ function editor(h: H, model: Model) {
   return dialog(h, {
     id: "saved-view-dialog",
     onClose: M.CloseSavedViewDialog(),
-    className: "dialog-panel overflow-y-auto",
+    className: "wb-dialog-panel overflow-y-auto",
     children: (title) => [
       close(h),
       h.div
-        .class("dialog-header")
+        .class("wb-dialog-header")
         .children(
           title.children(name),
           ...(draft.version !== null
             ? [
                 h.p
-                  .class("muted text-sm mt-2")
+                  .class("wb-muted text-sm mt-2")
                   .children("Update the name or finding for your team."),
               ]
             : []),
@@ -63,12 +63,12 @@ function editor(h: H, model: Model) {
               savedViewWrite(writes.Message.Change({ field, value })),
           }),
           h.div
-            .class("inset-panel")
+            .class("wb-inset-panel")
             .children(
               h.p.class("text-sm font-medium mb-2").children("Applied filters"),
               filterSummary(h, draft.filters),
               h.p
-                .class("muted text-xs leading-5 mt-3")
+                .class("wb-muted text-xs leading-5 mt-3")
                 .children(
                   draft.version !== null
                     ? "This saved view keeps its original filters, even when your Explore view changes."
@@ -99,18 +99,18 @@ function deleteDialog(h: H, model: Model) {
   return dialog(h, {
     id: "delete-saved-view",
     onClose: M.CloseSavedViewDialog(),
-    className: "dialog-panel overflow-y-auto",
+    className: "wb-dialog-panel overflow-y-auto",
     children: (title) => [
       h.div
-        .class("dialog-header")
+        .class("wb-dialog-header")
         .children(
           title.children("Delete this saved view?"),
           h.p
-            .class("muted text-sm mt-2")
+            .class("wb-muted text-sm mt-2")
             .children(`“${panel.row.title}” will be removed from saved views.`),
         ),
       ...(panel.error ? [alert(h, panel.error)] : []),
-      h.div.class("dialog-footer").children(
+      h.div.class("wb-dialog-footer").children(
         button(h, {
           label: "Cancel",
           onClick: savedViewWrite(writes.Message.Cancel()),

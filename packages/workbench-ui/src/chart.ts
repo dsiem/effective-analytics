@@ -20,10 +20,10 @@ const ChartHover = Mount.make(
   { args: { readings: Schema.Array(Reading) } },
   (frame: HTMLDivElement, initial, changes) =>
     Effect.gen(function* () {
-      const plot = frame.querySelector<SVGRectElement>(".chart-hit-area");
-      const guide = frame.querySelector<SVGLineElement>(".chart-guide");
+      const plot = frame.querySelector<SVGRectElement>(".wb-chart-hit-area");
+      const guide = frame.querySelector<SVGLineElement>(".wb-chart-guide");
       const control = frame.querySelector("input");
-      const tooltip = frame.querySelector<HTMLDivElement>(".chart-tooltip");
+      const tooltip = frame.querySelector<HTMLDivElement>(".wb-chart-tooltip");
       if (!plot || !guide || !control || !tooltip) return Component.noop;
 
       let readings = initial.readings;
@@ -133,7 +133,7 @@ export const chart = <Message>(
     kind,
     formatValue = formatInteger,
     formatTick = formatCompactNumber,
-    width = 700,
+    width: preferredWidth,
   }: {
     readonly data: ReadonlyArray<{
       readonly label: string;
@@ -146,6 +146,7 @@ export const chart = <Message>(
     readonly formatTick?: (value: number) => string;
   },
 ) => {
+  const width = preferredWidth ?? 480;
   const low = Math.min(0, ...data.map((row) => row.value));
   const high = Math.max(0, ...data.map((row) => row.value));
   // Round the domain to readable axis intervals while retaining zero and signed values.
@@ -170,7 +171,11 @@ export const chart = <Message>(
   const y = (value: number) =>
     plotBottom - ((value - min) / range) * (plotBottom - plotTop);
   const baseline = y(0);
-  const barWidth = Math.max(1, plotWidth / Math.max(1, data.length) - 5);
+  const slot = plotWidth / Math.max(1, data.length);
+  const barWidth = Math.max(
+    1,
+    preferredWidth === undefined ? Math.min(48, slot * 0.68) : slot - 5,
+  );
   const readings = data.map((row, i) => ({
     x: x(i),
     y: y(row.value),
@@ -178,11 +183,26 @@ export const chart = <Message>(
     value: formatValue(row.value),
   }));
   const points = readings.map(({ x, y }) => `${x},${y}`).join(" ");
+  const wrap =
+    preferredWidth === undefined &&
+    readings.some(({ label }) => label.length > 2);
+  const stride = Math.max(1, Math.ceil(readings.length / 6));
+  const last = readings.length - 1;
+  const labels =
+    wrap && readings.length > 6
+      ? readings.filter(
+          (_, i) =>
+            i === 0 ||
+            i === Math.round(last / 3) ||
+            i === Math.round((2 * last) / 3) ||
+            i === last,
+        )
+      : readings.filter((_, i) => i % stride === 0);
   const svg = h.svg
-    .attr("viewBox", `0 0 ${width} 260`)
+    .attr("viewBox", `0 0 ${width} ${wrap ? 282 : 260}`)
     .attr("role", "img")
     .attr("aria-label", title)
-    .class("chart")
+    .class("wb-chart")
     .children(
       ...ticks.flatMap((value) => [
         h.line
@@ -190,12 +210,12 @@ export const chart = <Message>(
           .attr("x2", String(width - 20))
           .attr("y1", String(y(value)))
           .attr("y2", String(y(value)))
-          .class("chart-grid"),
+          .class("wb-chart-grid"),
         h.svgText
           .attr("x", "48")
           .attr("text-anchor", "end")
           .attr("y", String(y(value) + 4))
-          .class("chart-tick")
+          .class("wb-chart-tick")
           .attr("font-size", "11")
           .children(formatTick(value)),
       ]),
@@ -204,7 +224,7 @@ export const chart = <Message>(
         .attr("x2", String(width - 20))
         .attr("y1", String(baseline))
         .attr("y2", String(baseline))
-        .attr("stroke", "var(--border, #e4e7ee)"),
+        .attr("stroke", "var(--wb-border, currentColor)"),
       ...(kind === "area" && data.length
         ? [
             h.polygon
@@ -212,12 +232,12 @@ export const chart = <Message>(
                 "points",
                 `${x(0)},${baseline} ${points} ${x(data.length - 1)},${baseline}`,
               )
-              .attr("fill", "var(--chart-color, #4f46e5)")
+              .attr("fill", "var(--wb-chart-color, currentColor)")
               .attr("opacity", "0.08"),
             h.polyline
               .attr("points", points)
               .attr("fill", "none")
-              .class("chart-line")
+              .class("wb-chart-line")
               .attr("stroke-width", "2.5"),
           ]
         : []),
@@ -229,30 +249,46 @@ export const chart = <Message>(
               .attr("width", String(barWidth))
               .attr("height", String(Math.abs(baseline - reading.y)))
               .attr("rx", "3")
-              .class("chart-bar")
-              .attr("fill", "var(--chart-color, #4f46e5)")
+              .class("wb-chart-bar")
+              .attr("fill", "var(--wb-chart-color, currentColor)")
               .attr("aria-label", readingText(reading))
           : h.circle
               .attr("cx", String(reading.x))
               .attr("cy", String(reading.y))
               .attr("r", data.length > 8 ? "2.5" : "4")
-              .class("chart-point")
-              .attr("fill", "var(--chart-color, #4f46e5)")
+              .class("wb-chart-point")
+              .attr("fill", "var(--wb-chart-color, currentColor)")
               .attr("aria-label", readingText(reading)),
       ),
-      ...readings.flatMap((reading, index) =>
-        index % Math.max(1, Math.ceil(data.length / 6)) === 0
-          ? [
-              h.svgText
-                .attr("x", String(reading.x))
-                .attr("y", "245")
-                .class("chart-tick")
-                .attr("font-size", "12")
-                .attr("text-anchor", "middle")
-                .children(reading.label),
-            ]
-          : [],
-      ),
+      ...labels.map(({ x, label }, index) => {
+        if (!wrap)
+          return h.svgText
+            .attr("x", String(x))
+            .attr("y", "245")
+            .class("wb-chart-tick")
+            .attr("font-size", "12")
+            .attr("text-anchor", "middle")
+            .children(label);
+
+        // A box ends halfway to its neighbour. HTML inside the SVG wraps
+        // using the actual font and ellipsizes without measuring on mount.
+        const previous = labels[index - 1];
+        const next = labels[index + 1];
+        const half = Math.min(
+          previous ? (x - previous.x) / 2 : width,
+          next ? (next.x - x) / 2 : width,
+        );
+        const left = Math.max(0, x - half);
+        const right = Math.min(width, x + half);
+        return h.foreignObject
+          .attr("x", String(left + 3))
+          .attr("width", String(right - left - 6))
+          .attr("y", "223")
+          .attr("height", "56")
+          .children(
+            h.div.class("wb-chart-tick wb-chart-label").children(label),
+          );
+      }),
       ...(readings.length
         ? [
             h.g
@@ -260,12 +296,12 @@ export const chart = <Message>(
               .attr("aria-hidden", "true")
               .children(
                 h.line
-                  .class("chart-guide")
+                  .class("wb-chart-guide")
                   .attr("y1", String(plotTop))
                   .attr("y2", String(plotBottom))
                   .attr("visibility", "hidden"),
                 h.rect
-                  .class("chart-hit-area")
+                  .class("wb-chart-hit-area")
                   .attr("x", String(plotLeft))
                   .attr("y", String(plotTop))
                   .attr("width", String(plotWidth))
@@ -276,20 +312,22 @@ export const chart = <Message>(
           ]
         : []),
     );
-  const frame = h.div.class("chart-frame");
+  const frame = h.div
+    .class("wb-chart-frame")
+    .attr("data-wb-fluid", preferredWidth === undefined ? "" : undefined);
   const first = readings[0];
   if (!first) return frame.children(svg);
 
   return frame.onMount(ChartHover({ readings })).children(
     svg,
     h.input
-      .class("chart-inspector")
+      .class("wb-chart-inspector")
       .attr("type", "range")
       .attr("min", "0")
       .attr("max", String(readings.length - 1))
       .attr("value", "0")
       .attr("aria-label", `Inspect ${title}`)
       .attr("aria-valuetext", readingText(first)),
-    h.div.class("chart-tooltip").attr("role", "tooltip").attr("hidden", ""),
+    h.div.class("wb-chart-tooltip").attr("role", "tooltip").attr("hidden", ""),
   );
 };

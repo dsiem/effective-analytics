@@ -76,7 +76,7 @@ export function applyTheme(preference: ThemePreference) {
     ?.setAttribute(
       "content",
       getComputedStyle(document.documentElement)
-        .getPropertyValue("--canvas")
+        .getPropertyValue("--wb-canvas")
         .trim(),
     );
 }

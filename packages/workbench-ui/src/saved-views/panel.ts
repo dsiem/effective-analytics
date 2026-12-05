@@ -104,10 +104,10 @@ export function makePanel<F, R, const Name extends string>(
         .on("click", message)
         .children(label);
     return h.section
-      .class("findings")
+      .class("wb-findings")
       .attr("aria-label", "Saved findings")
       .children(
-        h.div.class("findings-toolbar").children(
+        h.div.class("wb-findings-toolbar").children(
           h.label.children(
             "Search findings",
             h.input
@@ -127,7 +127,7 @@ export function makePanel<F, R, const Name extends string>(
         ...(editing
           ? [
               h.form
-                .class("finding-editor")
+                .class("wb-finding-editor")
                 .on("submit", M.Save(), { preventDefault: true })
                 .children(
                   h.h2.children(
@@ -157,7 +157,7 @@ export function makePanel<F, R, const Name extends string>(
                           : []),
                       ]
                     : []),
-                  h.div.class("findings-actions").children(
+                  h.div.class("wb-findings-actions").children(
                     h.button
                       .attr("type", "submit")
                       .disabled(editing.saving || !editing.draft.title.trim())
@@ -170,14 +170,14 @@ export function makePanel<F, R, const Name extends string>(
         ...(deleting
           ? [
               h.div
-                .class("finding-editor")
+                .class("wb-finding-editor")
                 .children(
                   h.h2.children(`Delete “${deleting.row.title}”?`),
                   ...(deleting.error
                     ? [h.p.attr("role", "alert").children(deleting.error)]
                     : []),
                   h.div
-                    .class("findings-actions")
+                    .class("wb-findings-actions")
                     .children(
                       action("Confirm delete", M.Confirm(), deleting.busy),
                       action("Cancel", M.Cancel(), deleting.busy),
@@ -210,7 +210,7 @@ export function makePanel<F, R, const Name extends string>(
                 h.p.children(options.describe(row.filters)),
                 ...(row.body ? [h.p.children(row.body)] : []),
                 h.div
-                  .class("findings-actions")
+                  .class("wb-findings-actions")
                   .children(
                     action(`Edit ${row.title}`, M.Edit({ row }), disabled),
                     action(

@@ -8,8 +8,8 @@
     "dist",
     "src",
     "styles.css",
+    "structure.css",
     "README.md",
-    "workspace.css",
     "css",
     "lucide-LICENSE.txt"
   ],
@@ -29,7 +29,11 @@
       "workbench-source": "./src/saved-views.ts",
       "import": "./dist/saved-views.js"
     },
-    "./styles.css": "./styles.css",
+    "./structure.css": "./structure.css",
+    "./styles.css": {
+      "workbench-source": "./styles.css",
+      "default": "./dist/styles.css"
+    },
     "./assistant": {
       "types": "./dist/assistant.d.ts",
       "workbench-source": "./src/assistant.ts",
@@ -75,7 +79,10 @@
       "workbench-source": "./src/frame/theme.ts",
       "import": "./dist/frame/theme.js"
     },
-    "./workspace.css": "./workspace.css",
+    "./workspace.css": {
+      "workbench-source": "./styles.css",
+      "default": "./dist/styles.css"
+    },
     "./filters": {
       "types": "./dist/filters.d.ts",
       "workbench-source": "./src/filters.ts",
@@ -93,13 +100,16 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node build-styles.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
     "prepack": "pnpm run build"
   },
   "dependencies": {
     "@dsiem/workbench-core": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "8.3.8"
   },
   "peerDependencies": {
     "effect": "~4.2.0"

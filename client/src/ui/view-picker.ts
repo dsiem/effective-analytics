@@ -40,7 +40,7 @@ export function viewPicker<M>(
           .trigger({
             element: popover
               .finalFocus(h.button)
-              .class("btn view-picker-trigger")
+              .class("wb-btn view-picker-trigger")
               .attr("aria-label", options.label),
           })
           .children(

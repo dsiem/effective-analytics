@@ -18,16 +18,16 @@ export function fields<M>(
   const titleId = `${options.id}-title`;
   const bodyId = `${options.id}-body`;
   return [
-    h.div.class("field").children(
+    h.div.class("wb-field").children(
       h.label
         .attr("for", titleId)
-        .class("field-label")
+        .class("wb-field-label")
         .children(options.titleLabel ?? "Title"),
       h.input
         .id(titleId)
         .attr("autofocus", options.autoFocusTitle ? "" : undefined)
         .attr("type", "text")
-        .class("input")
+        .class("wb-input")
         .attr("required", "")
         .attr("maxlength", "160")
         .value(options.title)
@@ -38,11 +38,11 @@ export function fields<M>(
     h.div.children(
       h.label
         .attr("for", bodyId)
-        .class("field-label")
+        .class("wb-field-label")
         .children(options.bodyLabel ?? "Finding"),
       h.textarea
         .id(bodyId)
-        .class("input mt-2 min-h-28")
+        .class("wb-input wb-finding-body")
         .attr("maxlength", "10000")
         .value(options.body)
         .attr("readonly", options.readOnly ? "" : undefined)

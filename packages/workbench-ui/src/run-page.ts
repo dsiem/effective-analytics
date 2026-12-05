@@ -202,7 +202,7 @@ export function make<
             panelHeader(h, { title: "New run" }),
             h.form
               .on("submit", M.Submit(), { preventDefault: true })
-              .class("run-form")
+              .class("wb-run-form")
               .children(
                 options.form(
                   h,
@@ -211,6 +211,7 @@ export function make<
                   busy,
                 ),
                 h.button
+                  .class("wb-btn wb-btn-primary")
                   .attr("type", "submit")
                   .disabled(busy)
                   .children(busy ? "Running…" : "Start run"),
@@ -224,10 +225,11 @@ export function make<
                 h.p.attr("role", "status").children("Loading run…"),
               onFailure: ({ cause }) =>
                 h.div
-                  .class("contents")
+                  .class("wb-contents")
                   .children(
                     failure(cause),
                     h.button
+                      .class("wb-btn")
                       .on("click", M.RetryStatus())
                       .children("Retry status"),
                   ),
@@ -240,16 +242,17 @@ export function make<
                     h.p.attr("role", "status").children("Loading report…"),
                   onFailure: ({ cause }) =>
                     h.div
-                      .class("contents")
+                      .class("wb-contents")
                       .children(
                         failure(cause),
                         h.button
+                          .class("wb-btn")
                           .on("click", M.RetryReport())
                           .children("Retry report"),
                       ),
                   onSuccess: ({ value }) =>
                     h.div
-                      .class("contents")
+                      .class("wb-contents")
                       .children(options.result(h, status, value)),
                 });
               },
@@ -259,6 +262,7 @@ export function make<
               title: "Recent runs",
               actions: [
                 h.button
+                  .class("wb-btn")
                   .on("click", M.Refresh())
                   .disabled(h.queries.history.waiting)
                   .children("Refresh"),
@@ -270,7 +274,7 @@ export function make<
               onFailure: ({ cause }) => failure(cause),
               onSuccess: ({ value }) =>
                 value.length
-                  ? h.ol.class("run-history").children(
+                  ? h.ol.class("wb-run-history").children(
                       value.map((summary) => {
                         const entry = options.historyEntry(summary);
                         return h.li

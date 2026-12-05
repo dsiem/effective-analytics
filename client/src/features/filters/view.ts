@@ -1,6 +1,5 @@
 import { Option } from "effect";
-import { CalendarRange, dateField } from "../../ui/date-field";
-import { field } from "@dsiem/workbench-ui/filters";
+import { CalendarRange, dateField, field } from "@dsiem/workbench-ui/filters";
 import type { H } from "../../ui/primitives";
 import type { dateBounds } from "./dates";
 import type { Model } from "./model";

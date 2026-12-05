@@ -1,5 +1,12 @@
 import { button } from "./frame/button.js";
 import type { Child, H } from "./primitives.js";
+export {
+  CalendarRange,
+  DateControl,
+  type DateControlProps,
+  type DateCalendar,
+} from "./date-control.js";
+export { dateField, dateCalendar } from "./date-field.js";
 export { field } from "./field.js";
 
 export function filterPanel<Message>(
@@ -18,12 +25,12 @@ export function filterPanel<Message>(
 ) {
   return h.form
     .attr("aria-label", options.label)
-    .class("filter-bar")
+    .class("wb-filter-bar")
     .on("submit", options.onApply, { preventDefault: true })
     .children(
-      h.div.class("filter-controls").children(
-        h.div.class("filter-fields").children(...options.fields),
-        h.div.class("filter-actions").children(
+      h.div.class("wb-filter-controls").children(
+        h.div.class("wb-filter-fields").children(...options.fields),
+        h.div.class("wb-filter-actions").children(
           button(h, {
             type: "submit",
             label: "Apply",
@@ -42,27 +49,27 @@ export function filterPanel<Message>(
         ),
       ),
       ...(options.toolbar?.length
-        ? [h.div.class("filter-toolbar").children(...options.toolbar)]
+        ? [h.div.class("wb-filter-toolbar").children(...options.toolbar)]
         : []),
       ...(options.error
         ? [
             h.p
               .attr("role", "alert")
-              .class("filter-error")
+              .class("wb-filter-error")
               .children(options.error),
           ]
         : []),
       ...(options.hasChanges
         ? [
             h.div
-              .class("filter-pending")
+              .class("wb-filter-pending")
               .attr("role", "status")
               .children(
                 h.span.children("Unapplied changes"),
                 ...(options.appliedSummary
                   ? [
                       h.div
-                        .class("filter-applied")
+                        .class("wb-filter-applied")
                         .children(
                           h.span.children("Showing:"),
                           options.appliedSummary,
@@ -75,7 +82,7 @@ export function filterPanel<Message>(
           ? [
               h.p
                 .attr("role", "status")
-                .class("filter-notice")
+                .class("wb-filter-notice")
                 .children(options.notice),
             ]
           : []),

@@ -14,7 +14,7 @@ test("chart axes use readable intervals rather than fractional trip counts", () 
     }),
   );
   const labels = elements(rendered)
-    .filter((node) => node.tag === "text")
+    .filter((node) => node.tag === "text" || node.tag === "foreignObject")
     .map(View.textOf);
   assert.deepEqual(labels, ["0", "1000", "2000", "3000", "4000", "Monday"]);
 });
@@ -29,7 +29,7 @@ for (const values of [[-10, 0, 20], [-10, -5], [0, 0], [0.05, 0.1], [3]]) {
       }),
     );
     const bars = elements(rendered).filter(
-      (element) => element.attrs.class === "chart-bar",
+      (element) => element.attrs.class === "wb-chart-bar",
     );
     assert.equal(bars.length, values.length);
     for (const bar of bars) {
@@ -38,7 +38,7 @@ for (const values of [[-10, 0, 20], [-10, -5], [0, 0], [0.05, 0.1], [3]]) {
       const width = Number(bar.attrs?.width);
       const height = Number(bar.attrs?.height);
       assert.ok(width > 0 && height >= 0, "SVG dimensions must be valid");
-      assert.ok(x >= 0 && x + width <= 700, "bars fit horizontally");
+      assert.ok(x >= 0 && x + width <= 480, "bars fit horizontally");
       assert.ok(y >= 0 && y + height <= 260, "bars fit vertically");
     }
   });
@@ -53,7 +53,7 @@ test("chart bars extend above and below the same zero baseline", () => {
     }),
   );
   const [negative, zero, positive] = elements(rendered).filter(
-    (element) => element.attrs.class === "chart-bar",
+    (element) => element.attrs.class === "wb-chart-bar",
   );
   const baseline = Number(zero?.attrs?.y);
   assert.equal(Number(zero?.attrs?.height), 0);
@@ -118,5 +118,77 @@ test("empty and fractional charts have finite geometry and scale small values", 
         Math.abs(Number(points[0]?.attrs?.cy) - Number(points[1]?.attrs?.cy)) >
           50,
       );
+  }
+});
+
+test("a single bar leaves space around it while a requested chart width keeps its scale", () => {
+  const draw = (options: { width?: number }) =>
+    elements(
+      render((h) =>
+        chart(h, {
+          ...options,
+          title: "Restock",
+          kind: "bar",
+          data: [{ label: "A1", value: 4 }],
+        }),
+      ),
+    );
+  const auto = draw({});
+  const bar = auto.find((node) => node.attrs.class === "wb-chart-bar");
+  const plot = auto.find((node) => node.attrs.class === "wb-chart-hit-area");
+  assert.ok(Number(bar?.attrs.width) < Number(plot?.attrs.width) / 2);
+  const fixed = draw({ width: 360 });
+  assert.equal(
+    fixed.find((node) => node.tag === "svg")?.attrs.viewBox,
+    "0 0 360 260",
+  );
+});
+
+test("fluid labels stay in disjoint boxes and inspection retains every full reading", () => {
+  for (const names of [
+    ["A single very long name that occupies most of the available axis"],
+    Array.from({ length: 5 }, (_, i) => `Distribution centre in region ${i}`),
+    Array.from(
+      { length: 12 },
+      (_, i) => `2026-01-${String(i + 1).padStart(2, "0")}`,
+    ),
+  ]) {
+    for (const kind of ["area", "bar"] as const) {
+      const nodes = elements(
+        render((h) =>
+          chart(h, {
+            kind,
+            title: "Stock",
+            data: names.map((label, value) => ({ label, value })),
+          }),
+        ),
+      );
+      const boxes = nodes.filter((node) => node.tag === "foreignObject");
+      const labels = boxes.map(View.textOf);
+      assert.equal(labels[0], names[0]);
+      assert.equal(labels.at(-1), names.at(-1));
+      let right = 0;
+      for (const box of boxes) {
+        const x = Number(box.attrs.x),
+          width = Number(box.attrs.width);
+        assert.ok(x >= right && width > 0);
+        right = x + width;
+      }
+      assert.ok(right <= 480);
+      assert.deepEqual(
+        nodes
+          .filter(
+            (node) =>
+              node.tag === (kind === "area" ? "circle" : "rect") &&
+              node.attrs["aria-label"],
+          )
+          .map((node) => node.attrs["aria-label"]),
+        names.map((label, value) => `${label}: ${value}`),
+      );
+      assert.equal(
+        nodes.find((node) => node.tag === "input")?.attrs.max,
+        String(names.length - 1),
+      );
+    }
   }
 });

@@ -200,7 +200,7 @@ for (const width of [390, 1280]) {
 
     const overflowingTicks = await chart.evaluate((svg) => {
       const bounds = svg.getBoundingClientRect();
-      return [...svg.querySelectorAll(".chart-tick")]
+      return [...svg.querySelectorAll(".wb-chart-tick")]
         .filter((tick) => {
           const label = tick.getBoundingClientRect();
           return (
@@ -236,12 +236,12 @@ for (const colorScheme of ["light", "dark"] as const) {
       await primaryIsDistinct(page);
       await fitsViewport(page);
       const tickHeights = await page
-        .locator(".chart-tick")
+        .locator(".wb-chart-tick")
         .evaluateAll((elements) =>
           elements.map((element) => element.getBoundingClientRect().height),
         );
       expect(tickHeights.every((height) => height >= 8)).toBe(true);
-      const metrics = page.locator(".metrics > .card");
+      const metrics = page.locator(".wb-metrics > .wb-card");
       await expect(metrics).toHaveCount(4);
       const bounds = await metrics.evaluateAll((elements) =>
         elements.map((element) => element.getBoundingClientRect().y),
@@ -376,7 +376,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       ).toHaveCSS(
         "background-color",
         await page
-          .locator(".card")
+          .locator(".wb-card")
           .filter({ has: map })
           .evaluate((card) => getComputedStyle(card).backgroundColor),
       );
@@ -452,7 +452,9 @@ test.describe("compact record layouts", () => {
       const table = page.getByRole("table", { name: "Matching trips" });
       await expect(table.getByRole("row")).toHaveCount(9);
 
-      for (const input of await page.locator(".date-input").all()) {
+      for (const input of await page
+        .getByRole("textbox", { name: /^Pickup (start|end) date$/ })
+        .all()) {
         const { available, required } = await input.evaluate(
           (node: HTMLInputElement) => {
             const style = getComputedStyle(node);

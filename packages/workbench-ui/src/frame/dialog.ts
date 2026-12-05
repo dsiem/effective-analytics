@@ -22,14 +22,14 @@ export function dialog<Message, C extends View.Children<Message>>(
     },
     view: (parts) => {
       const panel = parts.popup(h.div.class(options.className));
-      const portal = parts.portal(h.div.class("modal-host"));
+      const portal = parts.portal(h.div.class("wb-modal-host"));
       return h.div
-        .class("contents")
+        .class("wb-contents")
         .children(
           portal?.children(
-            parts.backdrop(h.div.class("modal-backdrop")),
+            parts.backdrop(h.div.class("wb-modal-backdrop")),
             parts
-              .viewport(h.div.class("modal-viewport"))
+              .viewport(h.div.class("wb-modal-viewport"))
               .children(panel.children(options.children(parts.title(h.h2)))),
           ),
         );

@@ -16,9 +16,9 @@ export {
 } from "@dsiem/workbench-ui";
 
 export const badge = <Message>(h: H<Message>, text: string) =>
-  h.span.class("badge").children(text);
+  h.span.class("wb-badge").children(text);
 export const loading = <Message>(h: H<Message>, text = "Loading…") =>
-  card(h, [h.p.attr("role", "status").children(text)], "loading");
+  card(h, [h.p.attr("role", "status").children(text)], "wb-loading");
 export const error = <Message>(h: H<Message>, text: Notice, retry?: Message) =>
   card(
     h,
@@ -26,7 +26,7 @@ export const error = <Message>(h: H<Message>, text: Notice, retry?: Message) =>
       ...(typeof text === "string"
         ? [
             h.h2.children("Request failed"),
-            h.p.attr("role", "alert").class("muted mt-2").children(text),
+            h.p.attr("role", "alert").class("wb-muted mt-2").children(text),
           ]
         : [alert(h, text)]),
       ...(retry
@@ -45,11 +45,11 @@ export const alert = <Message>(h: H<Message>, notice: Notice, detail = "") =>
   typeof notice === "string"
     ? h.p
         .attr("role", "alert")
-        .class("text-sm error-text")
+        .class("text-sm wb-error-text")
         .children(notice + detail)
     : h.p
         .attr("role", "alert")
-        .class("permission-notice")
+        .class("wb-permission-notice")
         .children(icon(h, "lock"), h.span.children(notice.message + detail));
 
 export type Child<M = import("../app/message").Message> =

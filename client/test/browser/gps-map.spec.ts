@@ -97,12 +97,14 @@ test("GPS map selects areas by keyboard and pointer and switches endpoints witho
   await expect(page.getByText("$13.00", { exact: true })).toBeVisible();
 
   const pickups = page.getByRole("radio", { name: "Pickups", exact: true });
+  const dropoffs = page.getByRole("radio", { name: "Drop-offs", exact: true });
+  await expect(pickups).toHaveCSS("font-weight", "600");
   await pickups.focus();
   await page.keyboard.press("ArrowRight");
   await ready(page, "drop-offs");
-  await expect(
-    page.getByRole("radio", { name: "Drop-offs", exact: true }),
-  ).toHaveAttribute("aria-checked", "true");
+  await expect(dropoffs).toBeChecked();
+  await expect(dropoffs).toHaveCSS("font-weight", "600");
+  await expect(pickups).toHaveCSS("font-weight", "500");
   expect(await canvas?.evaluate((element) => element.isConnected)).toBe(true);
   await expect(selected).toHaveCount(0);
 });

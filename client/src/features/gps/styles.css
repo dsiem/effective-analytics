@@ -6,43 +6,43 @@
   .map-panel.maplibregl-map {
     width: 100%;
     z-index: 0;
-    background: var(--subtle);
+    background: var(--wb-subtle);
     font-family: inherit;
   }
   .map-panel .maplibregl-ctrl-group {
-    border: 1px solid var(--border);
+    border: 1px solid var(--wb-border);
     border-radius: 0.5rem;
     overflow: hidden;
-    box-shadow: var(--shadow);
+    box-shadow: var(--wb-shadow);
   }
   .map-panel .maplibregl-ctrl-group button {
-    background: var(--surface);
-    color: var(--foreground);
-    border-color: var(--border);
+    background: var(--wb-surface);
+    color: var(--wb-foreground);
+    border-color: var(--wb-border);
   }
   :root.dark .map-panel .maplibregl-ctrl-icon {
     filter: invert(1);
   }
   .map-panel .maplibregl-ctrl-attrib,
   .map-panel .maplibregl-ctrl-scale {
-    background: color-mix(in srgb, var(--surface) 90%, transparent);
-    color: var(--muted);
+    background: color-mix(in srgb, var(--wb-surface) 90%, transparent);
+    color: var(--wb-muted);
     font-size: 0.625rem;
   }
   .map-panel .maplibregl-ctrl-scale {
-    border-color: var(--muted);
+    border-color: var(--wb-muted);
   }
   .map-panel :where(.maplibregl-ctrl-attrib) a {
-    color: var(--color-brand-700);
+    color: var(--wb-primary-hover);
   }
   .map-panel .map-tooltip .maplibregl-popup-content {
     pointer-events: none;
     padding: 0.5rem 0.75rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--wb-border);
     border-radius: 0.5rem;
-    background: var(--surface);
-    color: var(--foreground);
-    box-shadow: var(--shadow);
+    background: var(--wb-surface);
+    color: var(--wb-foreground);
+    box-shadow: var(--wb-shadow);
   }
   .map-panel .map-tooltip .maplibregl-popup-tip {
     display: none;
@@ -51,7 +51,7 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    background: color-mix(in srgb, var(--wb-surface) 85%, transparent);
   }
   .rank {
     display: inline-flex;
@@ -59,9 +59,9 @@
     justify-content: center;
     width: 1.5rem;
     height: 1.5rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--wb-border);
     border-radius: 0.375rem;
-    color: var(--muted);
+    color: var(--wb-muted);
     font-size: 0.6875rem;
   }
 
@@ -108,15 +108,15 @@
     border-radius: 0.5rem;
   }
   .gps-area:hover {
-    background: var(--subtle);
+    background: var(--wb-subtle);
   }
   .gps-area[aria-pressed="true"] {
-    background: var(--color-brand-50);
-    color: var(--color-brand-700);
+    background: var(--wb-neutral);
+    color: var(--wb-primary-hover);
   }
   .gps-area[aria-pressed="true"] .rank {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
+    border-color: var(--wb-accent);
+    color: var(--wb-accent);
   }
   .gps-area-label {
     display: grid;
@@ -146,17 +146,17 @@
     min-height: 31px;
     padding: 0;
     place-items: center;
-    border: 1px solid var(--border);
+    border: 1px solid var(--wb-border);
     border-radius: 0.5rem;
-    background: var(--surface);
-    box-shadow: var(--shadow);
+    background: var(--wb-surface);
+    box-shadow: var(--wb-shadow);
   }
   .gps-layer-button:hover {
-    background: var(--surface-hover);
+    background: var(--wb-surface-hover);
   }
   .gps-layer-button[aria-pressed="true"] {
-    border-color: var(--color-accent);
-    color: var(--color-accent);
+    border-color: var(--wb-accent);
+    color: var(--wb-accent);
   }
   .gps-layer-tooltip {
     position: absolute;
@@ -180,7 +180,7 @@
     .gps-panel {
       height: 25rem;
     }
-    .gps-layout .panel-header {
+    .gps-layout .wb-panel-header {
       flex-wrap: wrap;
       gap: 1rem;
     }

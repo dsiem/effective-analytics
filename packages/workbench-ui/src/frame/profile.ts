@@ -43,22 +43,17 @@ export const Profile = Html.component({
           popover
             .trigger({
               element: h.button
-                .class("profile")
+                .class("wb-profile")
                 .attr("aria-label", "Signed in as " + name),
               openOnHover: true,
             })
             .children(
-              h.span.class("avatar").children(initials),
+              h.span.class("wb-avatar").children(initials),
               h.span
-                .class("sidebar-label min-w-0")
+                .class("wb-sidebar-label")
                 .children(
-                  h.span
-                    .class("block text-sm font-medium truncate")
-                    .children(name),
-                  email &&
-                    h.span
-                      .class("block muted text-xs truncate")
-                      .children(email),
+                  h.span.class("wb-profile-name").children(name),
+                  email && h.span.class("wb-caption").children(email),
                 ),
             ),
           popover
@@ -68,14 +63,14 @@ export const Profile = Html.component({
                 .positioner(h.div)
                 .children(
                   popover
-                    .popup(h.div.class("action-menu profile-details"))
+                    .popup(h.div.class("wb-action-menu wb-profile-details"))
                     .children(
                       popover
-                        .title(h.h2.class("text-sm font-medium"))
+                        .title(h.h2.class("wb-profile-name"))
                         .children(name),
                       email &&
                         popover
-                          .description(h.p.class("muted text-xs"))
+                          .description(h.p.class("wb-caption"))
                           .children(email),
                     ),
                 ),

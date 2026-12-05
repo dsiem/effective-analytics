@@ -20,7 +20,7 @@ const Turn = Schema.Struct({
 });
 
 function answerView<P>(h: H<P>, { question, answer }: typeof Turn.Type) {
-  return h.article.class("assistant-answer").children(
+  return h.article.class("wb-assistant-answer").children(
     h.h2.children(question),
     ...answer.text.map((text) => h.p.children(text)),
     ...answer.tables.flatMap((result, i) => [
@@ -335,11 +335,12 @@ export function make<C, R = never, Receipt = never>(
       ...turns.map((turn) => answerView(h, turn)),
       h.form
         .on("submit", Message.Submit(), { preventDefault: true })
-        .class("assistant-form")
+        .class("wb-assistant-form")
         .children(
           h.label.children(
             questionLabel,
             h.textarea
+              .class("wb-input")
               .attr("aria-label", questionLabel)
               .attr("rows", "3")
               .attr("maxlength", String(maxQuestionLength))
@@ -348,6 +349,7 @@ export function make<C, R = never, Receipt = never>(
               .on("input", ({ value: draft }) => Message.Changed({ draft })),
           ),
           h.button
+            .class("wb-btn wb-btn-primary")
             .attr("type", "submit")
             .disabled(
               model._tag !== "Ready" || !normalizedQuestion(model.draft),
@@ -356,6 +358,7 @@ export function make<C, R = never, Receipt = never>(
           ...(failedRead
             ? [
                 h.button
+                  .class("wb-btn")
                   .attr("type", "button")
                   .on("click", Message.RetryAnswer())
                   .children("Retry answer"),
@@ -364,6 +367,7 @@ export function make<C, R = never, Receipt = never>(
           ...(turns.length || failedRead
             ? [
                 h.button
+                  .class("wb-btn")
                   .attr("type", "button")
                   .disabled(pending)
                   .on("click", Message.Reset())
@@ -380,6 +384,7 @@ export function make<C, R = never, Receipt = never>(
       ...(model._tag === "ConnectionFailed"
         ? [
             h.button
+              .class("wb-btn")
               .attr("type", "button")
               .on("click", Message.RetryConnection())
               .children("Retry connection"),
@@ -404,7 +409,7 @@ export function make<C, R = never, Receipt = never>(
       return $.set(result.model).run(...(result.commands ?? []));
     },
     view: (h, model) =>
-      h.section.class("report-assistant").children(view(model, h)),
+      h.section.class("wb-assistant").children(view(model, h)),
   });
 
   const Assistant = Html.component({

@@ -60,12 +60,13 @@ export function make<A, R>(
                     ),
                   ),
                 h.button
+                  .class("wb-btn")
                   .attr("type", "button")
                   .on("click", Message.Retry())
                   .children("Try again"),
               ),
             onSuccess: ({ value }) =>
-              h.div.class("contents").children(options.content(h, value)),
+              h.div.class("wb-contents").children(options.content(h, value)),
           }),
         ),
     })

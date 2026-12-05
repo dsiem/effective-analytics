@@ -58,7 +58,7 @@ function answer(h: H, clipboard: string, reply: GenieReply): Child<Action>[] {
       ? []
       : [
           h.p
-            .class("muted text-sm")
+            .class("wb-muted text-sm")
             .attr("role", "status")
             .children(
               warning.count === 1
@@ -69,7 +69,9 @@ function answer(h: H, clipboard: string, reply: GenieReply): Child<Action>[] {
     ...reply.queries.map((result) =>
       h.div.class("query-result").children(
         h.p
-          .class("text-xs font-medium px-3 py-2 border-b bg-(--surface-soft)")
+          .class(
+            "text-xs font-medium px-3 py-2 border-b bg-(--wb-surface-soft)",
+          )
           .children(result.description),
         h.div.class("max-h-72 overflow-auto").children(
           table(h, {
@@ -84,7 +86,7 @@ function answer(h: H, clipboard: string, reply: GenieReply): Child<Action>[] {
         ...(result.truncated
           ? [
               h.p
-                .class("border-t px-3 py-2 text-xs muted")
+                .class("border-t px-3 py-2 text-xs wb-muted")
                 .children("Showing a bounded preview of the query result."),
             ]
           : []),
@@ -120,7 +122,7 @@ function answer(h: H, clipboard: string, reply: GenieReply): Child<Action>[] {
                     size: "small",
                   }),
                   h.p
-                    .class("muted mt-1 text-xs")
+                    .class("wb-muted mt-1 text-xs")
                     .children("Reruns the query with the latest data."),
                 ),
             ]
@@ -130,7 +132,9 @@ function answer(h: H, clipboard: string, reply: GenieReply): Child<Action>[] {
             .class("text-xs font-medium cursor-pointer")
             .children("View generated SQL"),
           h.pre
-            .class("mt-3 whitespace-pre-wrap break-all text-xs leading-5 muted")
+            .class(
+              "mt-3 whitespace-pre-wrap break-all text-xs leading-5 wb-muted",
+            )
             .children(result.sql),
           button(h, {
             label: clipboard === "Copied" ? "Copied" : "Copy SQL",
@@ -149,7 +153,7 @@ function suggestions(h: H, page: GenieContext["page"]) {
   return h.div.class("genie-welcome").children(
     h.h3.class("text-lg font-semibold").children("What caught your eye?"),
     h.p
-      .class("muted text-sm leading-6 mt-2 mb-5")
+      .class("wb-muted text-sm leading-6 mt-2 mb-5")
       .children(
         "Explain what you’re seeing or ask Genie to run another analysis.",
       ),
@@ -238,14 +242,14 @@ function response(
       ];
     case "cancelled":
       return [
-        h.p.class("muted text-sm py-2").children("Agent response stopped."),
+        h.p.class("wb-muted text-sm py-2").children("Agent response stopped."),
       ];
     case "waiting":
     case "stopping":
     case "retrieving":
     case "submitting":
       return showProgress
-        ? [h.p.class("muted text-sm py-2").children(turnProgress(turn))]
+        ? [h.p.class("wb-muted text-sm py-2").children(turnProgress(turn))]
         : [];
   }
 }
@@ -267,7 +271,7 @@ function conversationTurn(
         ...(turn.context && turn.filters
           ? [
               h.details
-                .class("text-xs muted mt-2")
+                .class("text-xs wb-muted mt-2")
                 .children(
                   h.summary
                     .class("cursor-pointer")
