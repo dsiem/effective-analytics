@@ -38,10 +38,6 @@
     font-size: 0.875rem;
     font-weight: 600;
   }
-  .view-picker-header .wb-btn-icon {
-    width: 2rem;
-    min-height: 2rem;
-  }
   .view-picker-list {
     min-height: 0;
     overflow-y: auto;
@@ -59,7 +55,8 @@
   .view-picker-search-input > .wb-icon {
     position: absolute;
     left: 0.75rem;
-    top: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
     width: 1rem;
     color: var(--wb-muted);
     pointer-events: none;
@@ -170,8 +167,8 @@
     text-align: left;
   }
   .view-option-actions .wb-btn-icon {
-    width: 1.75rem;
-    min-height: 1.75rem;
+    width: var(--wb-control-height-compact);
+    min-height: var(--wb-control-height-compact);
   }
   .view-option-actions .wb-icon {
     width: 0.875rem;
@@ -210,13 +207,6 @@
     }
     .view-picker-trigger {
       max-width: 44vw;
-    }
-  }
-  @media (pointer: coarse) {
-    .view-option-actions .wb-btn-icon,
-    .view-picker-header .wb-btn-icon {
-      width: 2.75rem;
-      min-height: 2.75rem;
     }
   }
 }

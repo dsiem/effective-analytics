@@ -6,10 +6,6 @@
       align-items: center;
       gap: 0.4rem;
     }
-    .wb-table-tools .wb-explore-trigger {
-      font-size: 0.78rem;
-      min-height: 2.15rem;
-    }
     .wb-explore-trigger[aria-expanded="true"] {
       color: var(--wb-accent);
       background: var(--wb-accent-soft);
@@ -148,10 +144,9 @@
         grid-row: 1;
       }
     }
-    @media (pointer: coarse) {
-      .wb-table-tools .wb-btn,
+    @media (max-width: 767px), (any-pointer: coarse) {
       .wb-inspector-tabs button {
-        min-height: 2.75rem;
+        min-height: var(--wb-control-height);
       }
     }
   }

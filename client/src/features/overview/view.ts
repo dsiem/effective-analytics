@@ -196,7 +196,7 @@ function overviewData(
                         "href",
                         AppRoute.print(AppRoute.TripMap({ search: filters })),
                       )
-                      .class("wb-btn wb-btn-small")
+                      .class("wb-btn wb-btn-outline")
                       .attr("aria-label", "View pickup map")
                       .children(icon(h, "map"), "Map"),
                   ],

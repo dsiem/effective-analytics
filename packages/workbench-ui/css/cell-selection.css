@@ -95,7 +95,7 @@
       flex-wrap: wrap;
     }
     .wb-cell-strip .wb-btn {
-      min-height: 2rem;
+      min-height: var(--wb-control-height-compact);
       padding: 0.3rem 0.5rem;
       font-size: inherit;
     }
@@ -244,9 +244,8 @@
       .wb-cell-hint {
         display: none;
       }
-      .wb-cell-menu button,
-      .wb-cell-tools .wb-btn {
-        min-height: 2.75rem;
+      .wb-cell-menu button {
+        min-height: var(--wb-control-height);
       }
     }
   }
