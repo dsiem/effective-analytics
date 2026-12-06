@@ -183,6 +183,7 @@ separate limit for submissions. Include time spent waiting for a slot in the
 start fresh work. Keep the [Lakebase pool](../server/src/lakebase.ts) open
 for the server's lifetime so requests can reuse connections.
 
-Before sharing the app, [check the hosted APIs](../DEPLOYMENT.md#check-hosted-apis).
-Local fixtures can tell you whether the page renders. The hosted check also
-exercises the grants and connections in your workspace.
+Before sharing the app, [run the hosted browser tests](../DEPLOYMENT.md#run-hosted-browser-tests).
+The deployment health check confirms that the app serves its home page.
+The browser tests exercise the workspace grants and connections for SQL,
+Lakebase, and Genie.

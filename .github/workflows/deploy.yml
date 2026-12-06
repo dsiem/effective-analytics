@@ -45,22 +45,7 @@ jobs:
           test -n "$BUNDLE_VAR_app_name"
       - name: Validate
         run: databricks bundle validate --strict -t "$BUNDLE_TARGET"
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version-file: .nvmrc
       - name: Update bundle resources and sync source
         run: databricks bundle deploy -t "$BUNDLE_TARGET"
       - name: Deploy the app release
         run: databricks bundle run app -t "$BUNDLE_TARGET"
-      - name: Check hosted APIs
-        timeout-minutes: 18
-        run: |
-          python3 -m venv "$RUNNER_TEMP/databricks-hosted-check"
-          "$RUNNER_TEMP/databricks-hosted-check/bin/python" -m pip install databricks-sdk==0.169.0
-          "$RUNNER_TEMP/databricks-hosted-check/bin/python" - <<'PY'
-          import os
-          from databricks.sdk.core import Config
-
-          os.environ["DATABRICKS_APP_OAUTH_TOKEN"] = Config().oauth_token().access_token
-          os.execvp("databricks", ["databricks", "bundle", "run", "check-hosted-apis", "-t", os.environ["BUNDLE_TARGET"]])
-          PY

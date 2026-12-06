@@ -24,5 +24,3 @@ scripts:
     content: node scripts/dev.mjs --bundle-proxy
   setup-lakebase:
     content: node scripts/setup-bundle-lakebase.mjs
-  check-hosted-apis:
-    content: node scripts/check-hosted-apis.mjs

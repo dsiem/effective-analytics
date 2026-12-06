@@ -57,8 +57,8 @@ Run the commands from the repository root.
    ```
 
 4. In Databricks Apps, open the app when its status is **Running**. Check that
-   **Trip overview** shows trips in your date range. Then [check the hosted APIs](#check-hosted-apis)
-   to exercise Lakebase and both Genie modes.
+   **Trip overview** shows trips in your date range. To verify workspace grants
+   and connections, [run the hosted browser tests](#run-hosted-browser-tests).
 
 ## Develop locally
 
@@ -109,13 +109,21 @@ databricks bundle deploy -t dev
 databricks bundle run app -t dev
 ```
 
+On each deployment or start, Databricks [checks the app](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/app-runtime#configure-a-deployment-health-check)
+by requesting `/`, as configured in [app.yaml](app.yaml). The app has five
+minutes to serve its built home page with a successful HTTP status. If the
+check fails, inspect the deployment logs.
+
+This check can pass while a workspace service is unavailable. After changing
+resources or permissions, [run the hosted browser tests](#run-hosted-browser-tests).
+
 ## Choose resource names
 
 Set workspace-specific values in `.databricks/bundle/dev/variable-overrides.json`.
 Create the parent directory if needed. `data_catalog` names an existing
 catalog in Unity Catalog. By default, `data_name` also names the schema.
-Set `data_schema` to choose a separate schema name. Local development and
-hosted checks use the deployed target's resource names.
+Set `data_schema` to choose a separate schema name. Local development uses
+the deployed target's resource names.
 
 ```json
 {
@@ -214,27 +222,11 @@ enabled. Playwright saves the images in `test-results/`.
 CAPTURE_TEST_SCREENSHOTS=1 pnpm run test:browser design.spec.ts
 ```
 
-### Check hosted APIs
-
-Use the target's CLI login to test the deployed app. The check waits up to
-ten minutes for the app to reach `RUNNING`. It queries trips and maps, creates
-and deletes a temporary saved view, and asks one read-only question in each
-Genie mode. Genie uses the app service principal.
-
-```sh
-databricks bundle run check-hosted-apis -t dev
-```
-
-Each Genie check has a three-minute deadline. The check fails if either mode
-cannot complete or returns a count that differs from the warehouse count.
-If the app returns `genie_agent_mode_unavailable`, have a workspace admin
-verify that Agent mode is available in the target workspace before rerunning.
-
 ### Run hosted browser tests
 
 Run this suite manually with a signed-in Databricks browser session. The
-[Deploy workflow](.github/workflows/deploy.yml) runs the hosted API check after
-release.
+[Deploy workflow](.github/workflows/deploy.yml) relies on the Databricks
+startup check and leaves live integration tests to this suite.
 
 Use a test deployment and an account with `CAN USE` permission on the app. Set
 `DATABRICKS_APP_URL` to the URL shown in Databricks Apps.
@@ -254,7 +246,11 @@ file local and repeat the sign-in when it expires. If you use a different
 session file, set `DATABRICKS_APP_STORAGE_STATE` to its path.
 
 The tests cover trip filtering, scrolling, source details, and map hotspots.
-They also create, reopen, and delete a temporary saved view in Lakebase.
+They create, reopen, and delete a temporary saved view in Lakebase. They also
+submit one question each to Genie Chat and Agent using the app identity.
+Both answers must return a single `total_trips` count that matches the full
+snapshot. These requests can incur workspace charges. If Agent mode is
+unavailable, check with your workspace admin.
 
 If the snapshot excludes January 15, 2016, set `DATABRICKS_APP_TEST_DATE` to
 an included date in `YYYY-MM-DD`. Choose a day with enough pickups in ZIP

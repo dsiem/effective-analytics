@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { Schema } from "effect";
+import { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
 import { SavedViewsPage } from "@dsiem/taxi-contracts/saved-views";
+import { choose } from "../browser/table-select";
 
 const pickupDate = process.env.DATABRICKS_APP_TEST_DATE ?? "2016-01-15";
 const date = new URLSearchParams({
@@ -85,6 +87,40 @@ test("loads live pickup and drop-off hotspots", async ({ page }) => {
     timeout: warehouseTimeout,
   });
 });
+
+for (const mode of ["Chat", "Agent"]) {
+  test(`Genie ${mode} counts all trips`, async ({ page }) => {
+    await openApp(page, "/");
+    const metadata = await page.request.get("/api/metadata");
+    await expect(metadata).toBeOK();
+    const { trips } = Schema.decodeUnknownSync(DatasetMetadata)(
+      await metadata.json(),
+    );
+
+    await page.getByRole("button", { name: "Ask Genie", exact: true }).click();
+    const genie = page.getByRole("dialog", { name: "Genie", exact: true });
+    await choose(genie.getByLabel("Genie mode"), mode);
+    await genie
+      .getByLabel("Ask a question about taxi data")
+      .fill(
+        "Count all rows in the trips table, ignoring view filters. Return one row with a single column named total_trips.",
+      );
+    await genie.getByRole("button", { name: "Send question" }).click();
+
+    const results = genie.locator(".query-result");
+    const error = genie.getByRole("alert");
+    await results.or(error).first().waitFor({ timeout: 0 });
+    expect(await error.allTextContents()).toEqual([]);
+    const aggregate = results.filter({
+      has: page.getByRole("columnheader", { name: "total_trips", exact: true }),
+    });
+    await expect(aggregate).toHaveCount(1);
+    await expect(aggregate.getByRole("status")).toHaveText("1 row");
+    const headers = await aggregate.getByRole("columnheader").allTextContents();
+    const cells = await aggregate.getByRole("cell").allTextContents();
+    expect(cells[headers.indexOf("total_trips")]).toBe(String(trips));
+  });
+}
 
 test("reopens a saved view after a full reload", async ({ page }) => {
   await openApp(page, `/trips?${filters}`);
