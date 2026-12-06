@@ -13,6 +13,12 @@
       "groupName": "Playwright",
       "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"],
       "minimumGroupSize": 2
+    },
+    {
+      "groupName": "Databricks CLI",
+      "matchPackageNames": ["databricks/cli", "databricks/setup-cli"],
+      "allowedVersions": "<2",
+      "minimumGroupSize": 2
     }
   ]
 }

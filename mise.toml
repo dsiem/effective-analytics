@@ -1,0 +1,20 @@
+[settings]
+idiomatic_version_file_enable_tools = ["node"]
+
+[tools]
+"aqua:databricks/cli" = "1.26.0"
+
+[tasks.demo-preview]
+description = "Build and preview the demo locally"
+run = [
+  "corepack pnpm run build:pages",
+  "corepack pnpm exec vite preview --config vite.pages.config.mjs",
+]
+
+[tasks.bundle-check]
+description = "Validate the bundle and preview changes for a target"
+usage = 'arg "<target>" help="Databricks bundle target"'
+run = [
+  'databricks bundle validate --strict --target "${usage_target}"',
+  'databricks bundle plan --target "${usage_target}"',
+]

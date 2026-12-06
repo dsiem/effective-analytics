@@ -36,6 +36,8 @@ Run the commands from the repository root.
    ```
 
    If you use a named profile, export `DATABRICKS_CONFIG_PROFILE` in your shell.
+   If you use mise, prefix `databricks` commands with `mise exec --` to use
+   the repo's pinned CLI.
 
 2. Check the names and dates before you create resources. By default, both
    the app and schema are named `databricks-effect-app-dev`. The schema lives
@@ -47,6 +49,8 @@ Run the commands from the repository root.
    databricks bundle validate --strict -t dev
    databricks bundle plan -t dev
    ```
+
+   With mise, `mise run bundle-check dev` runs both commands.
 
 3. Run setup once for this target. The [setup script](scripts/deploy-taxi-demo.mjs)
    seeds the snapshot before creating the Genie space. It grants access to

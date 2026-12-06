@@ -33,6 +33,15 @@ pnpm run build:pages
 pnpm exec vite preview --config vite.pages.config.mjs
 ```
 
+With [mise](https://mise.jdx.dev/installing-mise.html), you can use the repo's
+Node and pnpm versions and start the same preview with one task.
+
+```sh
+mise install
+mise exec -- corepack pnpm install --frozen-lockfile
+mise run demo-preview
+```
+
 Open the local URL that Vite prints. To experiment with the sample data, edit
 [the fixtures](client/demo/fixtures.ts) and rebuild the preview.
 
