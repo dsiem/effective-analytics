@@ -192,3 +192,63 @@ test("table dates use the workspace calendar and keep nested edits open @webkit"
   await expect(panel).toBeVisible();
   await expect(page).toHaveURL(/2016-01-02/);
 });
+
+test("Back and Forward discard unfinished filters when switching query scope @webkit", async ({
+  page,
+}) => {
+  await page.route("**/api/trips**", (r) =>
+    r.fulfill(tripPreviewResponse(rows)),
+  );
+  const rules = JSON.stringify({
+    match: "all",
+    filters: [{ field: "distance", op: "gte", values: ["1"] }],
+    sorts: [],
+  });
+  await page.goto("/trips?preview=" + encodeURIComponent(rules));
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Apply filters to all trips").click();
+  await expect(button("Use loaded trips")).toBeVisible();
+  await button("Explore").click();
+  const value = page
+    .getByRole("form", { name: "Edit filter" })
+    .getByLabel(/Value/);
+  await value.fill("3");
+  await page.goBack();
+  await expect(button("Apply filters to all trips")).toBeVisible();
+  await expect(value).toHaveValue("");
+  await value.fill("4");
+  await page.goForward();
+  await expect(button("Use loaded trips")).toBeVisible();
+  await expect(value).toHaveValue("");
+  await expect(
+    page.getByRole("table", { name: "Matching trips" }),
+  ).toBeVisible();
+});
+
+test("Back closes an unfinished popover when the previous query has the same rule count", async ({
+  page,
+}) => {
+  await page.route("**/api/trips**", (r) =>
+    r.fulfill(tripPreviewResponse(rows)),
+  );
+  const rules = JSON.stringify({
+    match: "all",
+    filters: [{ field: "fare", op: "gte", values: ["1"] }],
+    sorts: [],
+  });
+  await page.goto("/trips?refine=" + encodeURIComponent(rules));
+  const chip = page.getByRole("button", { name: /^Fare at least/ });
+  const editor = page.getByRole("form", { name: "Edit filter" });
+  await chip.click();
+  await editor.getByLabel(/Value/).fill("2");
+  await editor.getByRole("button", { name: "Apply filter" }).click();
+  await expect(chip).toContainText("$2");
+  await chip.click();
+  await editor.getByLabel(/Value/).fill("3");
+  await page.goBack();
+  await expect(editor).toHaveCount(0);
+  await expect(chip).toContainText("$1");
+  await chip.click();
+  await expect(editor.getByLabel(/Value/)).toHaveValue("1");
+});

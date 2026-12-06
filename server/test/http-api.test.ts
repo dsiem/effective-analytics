@@ -20,6 +20,7 @@ import type {
   SavedView,
   SavedViewInput,
 } from "@dsiem/taxi-contracts/saved-views";
+import type { TripComments as TripCommentPage } from "@dsiem/taxi-contracts/trip-comments";
 import { type Trip } from "@dsiem/taxi-contracts/trips";
 import { AnalysisRuns } from "../src/analysis-runs.js";
 import { Analytics } from "../src/taxi/analytics.js";
@@ -99,7 +100,12 @@ const nextTripPage = {
 const bytes = (value: unknown) =>
   new TextEncoder().encode(JSON.stringify(value));
 
-const fixture = () => {
+const fixture = (
+  history: TripCommentPage = {
+    rows: [],
+    nextCursor: null,
+  },
+) => {
   const calls: Array<readonly [string, unknown]> = [];
   let savedViews: SavedView[] = [];
   const record = <A>(name: string, input: unknown, output: A) =>
@@ -185,7 +191,10 @@ const fixture = () => {
           Layer.succeed(TripComments, {
             counts: (search) => record("tripCommentCounts", search, {}),
             list: (search) =>
-              record("tripComments", search, { rows: [], nextCursor: null }),
+              record("tripComments", search, {
+                ...history,
+                rows: [...history.rows],
+              }),
             add: (input, author) =>
               record(
                 "addTripComment",
@@ -319,6 +328,56 @@ test("trip refinements reject invalid fields, operators, values and sizes before
       ),
     );
     assert.equal(response.status, 400, refine);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("historical comments with lost measures round-trip through the HTTP reader", async (t) => {
+  const history = {
+    rows: [
+      {
+        id: "00000000-0000-4000-8000-000000000001",
+        trip: { ...trip, distance: null },
+        body: "Earlier note",
+        author: null,
+        created_at: "2026-11-14T10:00:00Z",
+      },
+    ],
+    nextCursor: null,
+  };
+  const { app, client } = fixture(history);
+  t.after(app.dispose);
+  assert.deepEqual(
+    await Effect.runPromise(
+      client.tripComments
+        .list({ query: { tripId: trip.trip_id } })
+        .pipe(Effect.scoped),
+    ),
+    history,
+  );
+});
+
+test("non-finite comment measures are rejected before storage", async (t) => {
+  const { app, calls } = fixture();
+  t.after(app.dispose);
+  for (const [field, value] of [
+    ["distance", "Infinity"],
+    ["duration", "-Infinity"],
+    ["fare", "NaN"],
+    ["distance", null],
+  ] as const) {
+    const response = await app.handler(
+      new Request("http://local.test/api/trip-comments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id: "00000000-0000-4000-8000-000000000001",
+          body: "Check fare",
+          trip: { ...trip, [field]: value },
+        }),
+      }),
+    );
+    assert.equal(response.status, 400, field);
   }
   assert.deepEqual(calls, []);
 });

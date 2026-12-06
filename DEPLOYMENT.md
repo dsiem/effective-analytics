@@ -74,6 +74,12 @@ to choose a different API port, or use `0` to let the OS choose one. The local
 API uses your Databricks CLI login and the resources recorded in the deployed
 bundle. Local writes reach that same target.
 
+The built server also defaults to loopback. The hosted bundle explicitly sets
+`APP_BIND_HOST=0.0.0.0` behind the Databricks authentication proxy. If you
+manage an existing deployment outside the bundle, set that variable in the
+hosted app configuration before upgrading. Keep local servers on loopback
+because API requests use the server’s credentials.
+
 To check the built app with Databricks viewer headers, start it through the
 Databricks CLI proxy.
 

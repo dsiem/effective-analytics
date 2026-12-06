@@ -8,6 +8,7 @@ import { records, tripComments } from "./records";
 import { Sort, VisibleTrips } from "./model";
 
 const pageActions = {
+  RouteChanged: {},
   ReloadRecords: {},
   Edit: tripComments.editor.messageFields.Edit,
   Post: tripComments.editor.messageFields.Post,
@@ -24,7 +25,6 @@ const pageActions = {
 
 const gridActions = {
   ...records.messageFields,
-  PreviewChanged: { preview: Schema.String },
   EditTable: { draft: TableDraft },
   ChangeTools: { tools: TableTools },
   CommentWriterChanged: { lastPost: Schema.Int },

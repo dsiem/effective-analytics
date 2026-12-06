@@ -31,12 +31,12 @@ export const TripDetails = Schema.Struct({
   payment_type: Schema.NullOr(Schema.Int),
   pickup_location: Schema.NullOr(Coordinates),
   dropoff_location: Schema.NullOr(Coordinates),
-  tip_amount: Schema.NullOr(Schema.Number),
-  tolls_amount: Schema.NullOr(Schema.Number),
-  extra: Schema.NullOr(Schema.Number),
-  mta_tax: Schema.NullOr(Schema.Number),
-  improvement_surcharge: Schema.NullOr(Schema.Number),
-  total_amount: Schema.NullOr(Schema.Number),
+  tip_amount: Schema.NullOr(Schema.Finite),
+  tolls_amount: Schema.NullOr(Schema.Finite),
+  extra: Schema.NullOr(Schema.Finite),
+  mta_tax: Schema.NullOr(Schema.Finite),
+  improvement_surcharge: Schema.NullOr(Schema.Finite),
+  total_amount: Schema.NullOr(Schema.Finite),
 });
 export const TripSummary = Schema.Struct({
   trip_id: boundedText(256),
@@ -44,9 +44,9 @@ export const TripSummary = Schema.Struct({
   dropoff_at: boundedText(80),
   pickup_zip: boundedText(32),
   dropoff_zip: boundedText(32),
-  distance: Schema.Number,
-  fare: Schema.Number,
-  duration: Schema.Number,
+  distance: Schema.Finite,
+  fare: Schema.Finite,
+  duration: Schema.Finite,
 });
 export type TripSummary = typeof TripSummary.Type;
 export const TripSnapshot = Schema.Struct({

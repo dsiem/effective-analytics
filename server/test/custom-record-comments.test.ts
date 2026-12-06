@@ -34,7 +34,7 @@ test("an order annotation preserves its original snapshot on resubmission and ke
         table,
         snapshot: Schema.Struct({
           reference: Schema.String,
-          remaining: Schema.Natural,
+          remaining: Schema.Number,
         }),
         recordId: (order) => order.reference,
       });
@@ -47,6 +47,15 @@ test("an order annotation preserves its original snapshot on resubmission and ke
         body: "Expedite the outstanding units",
       };
       const author = { name: "Sam", email: null };
+      const invalid = {
+        ...draft,
+        id: randomUUID(),
+        record: { ...draft.record, remaining: Infinity },
+      };
+      assert.equal(
+        (yield* Effect.flip(notes.add(invalid, author)))._tag,
+        "InvalidRequest",
+      );
       const note = yield* notes.add(draft, author);
       assert.deepEqual(note.record, draft.record);
       assert.deepEqual(

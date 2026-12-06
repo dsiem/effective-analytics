@@ -45,12 +45,12 @@ for (const stream of [app.stdout, app.stderr]) {
 
 try {
   const deadline = Date.now() + 10000;
-  let address = output.match(/http:\/\/0\.0\.0\.0:(\d+)/);
+  let address = output.match(/http:\/\/127\.0\.0\.1:(\d+)/);
   while (!address) {
     assert.equal(app.exitCode, null, `App exited during startup:\n${output}`);
     assert.ok(Date.now() < deadline, `App startup timed out:\n${output}`);
     await delay(50);
-    address = output.match(/http:\/\/0\.0\.0\.0:(\d+)/);
+    address = output.match(/http:\/\/127\.0\.0\.1:(\d+)/);
   }
   const origin = `http://127.0.0.1:${address[1]}`;
   const request = async (path) => {

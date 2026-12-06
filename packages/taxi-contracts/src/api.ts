@@ -36,7 +36,11 @@ import {
 } from "./genie.js";
 import { GpsSearch, TripMap } from "./map-dataset.js";
 import { Overview } from "./overview.js";
-import { TripCommentCountSearch, TripCommentSearch } from "./trip-comments.js";
+import {
+  TripCommentCountSearch,
+  TripCommentSearch,
+  StoredTripSnapshot,
+} from "./trip-comments.js";
 import { Filters } from "./filters.js";
 import { DatasetMetadata } from "./dataset.js";
 import {
@@ -382,6 +386,7 @@ export const AppApi = HttpApi.make("taxi")
       path: "/api/trip-comments",
       countsPath: "/api/trip-comment-counts",
       fields: { trip: TripSnapshot },
+      historicalFields: { trip: StoredTripSnapshot },
       search: TripCommentSearch,
       counts: TripCommentCountSearch,
     }).middleware(RequestValidationErrors),
