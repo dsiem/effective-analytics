@@ -1,0 +1,18 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "semanticCommits": "enabled",
+  "packageRules": [
+    {
+      "description": "Use the Node.js major provided by Databricks Apps",
+      "matchManagers": ["nvm"],
+      "matchPackageNames": ["node"],
+      "allowedVersions": "22.x"
+    },
+    {
+      "groupName": "Playwright",
+      "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"],
+      "minimumGroupSize": 2
+    }
+  ]
+}
