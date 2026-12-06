@@ -5,6 +5,7 @@ import { filteredSearch } from "./filters.js";
 import { TripRefinementText } from "./trip-refinement.js";
 export {
   TripRefinementText,
+  maxTripRefinementLength,
   decodeRefinement,
   refineTrips,
   type TripRefinement,
