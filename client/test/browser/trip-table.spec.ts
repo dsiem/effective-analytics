@@ -153,7 +153,11 @@ test("table dates use the workspace calendar and keep nested edits open @webkit"
   await page.keyboard.press("Escape");
   await expect(condition).toBeFocused();
   await condition.press("Enter");
-  await page.keyboard.press("b");
+  const option = (name: string) =>
+    page.getByRole("option", { name, exact: true });
+  await expect(option("on")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(option("between")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(condition).toHaveText("between");
   const range = button(/^Date range/);
