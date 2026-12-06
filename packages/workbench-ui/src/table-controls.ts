@@ -655,7 +655,12 @@ export function tableControls<M>(
         )
         .attr("title", title)
         .attr("tabindex", options.skipHeaderTabStops ? "-1" : undefined)
-        .on("click", apply({ ...query, sorts: next }))
+        .on("click", () => {
+          const proposed = { ...query, sorts: next };
+          return options.validate?.(proposed)
+            ? edit({ _tag: "Sort", triggerId: sortId, sorts: next })
+            : apply(proposed);
+        })
         .children(
           display ?? f.label,
           ...(current

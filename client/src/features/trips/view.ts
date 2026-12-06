@@ -10,6 +10,7 @@ import {
 } from "@dsiem/workbench-ui";
 import {
   defaultTripLimit,
+  maxTripRefinementLength,
   refineTrips,
   decodeRefinement,
   TripRefinementText,
@@ -217,10 +218,14 @@ function trips(
       direction: "desc",
     },
     edit: (draft) => M.EditTable({ draft }),
-    validate: (next) =>
-      valid(JSON.stringify(next))
+    validate: (next) => {
+      const text = JSON.stringify(next);
+      if (text.length > maxTripRefinementLength)
+        return `Filters and sorting exceed the ${formatInteger(maxTripRefinementLength)}-character limit. Shorten or remove a filter and try again.`;
+      return valid(text)
         ? undefined
-        : "Check the values or shorten the filter. Select up to 50 ZIP codes per rule.",
+        : "Check the values or shorten the filter. Select up to 50 ZIP codes per rule.";
+    },
     apply: (next, preset) => {
       const value =
         next.filters.length || next.sorts.length ? JSON.stringify(next) : "";

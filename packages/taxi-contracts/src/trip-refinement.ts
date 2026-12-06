@@ -80,7 +80,8 @@ export type TripRefinement = typeof Refinement.Type;
 const Json = Schema.fromJsonString(Refinement);
 export const decodeRefinement = Schema.decodeSync(Json);
 const parse = Schema.decodeOption(Json);
-export const TripRefinementText = boundedText(8000).check(
+export const maxTripRefinementLength = 8000;
+export const TripRefinementText = boundedText(maxTripRefinementLength).check(
   Schema.makeFilter(
     (value) =>
       Option.isSome(parse(value)) || "Invalid trip filters or sorting.",
