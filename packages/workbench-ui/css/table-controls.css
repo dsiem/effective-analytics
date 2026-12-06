@@ -12,10 +12,6 @@
       align-items: center;
       gap: 0.4rem;
     }
-    .wb-tq-buttons .wb-btn {
-      font-size: 0.78rem;
-      min-height: 2.15rem;
-    }
     .wb-tq-buttons [aria-expanded="true"],
     .wb-tq-chip,
     .wb-tq-picked {
@@ -100,7 +96,7 @@
       padding: 0 1.2rem 0.85rem;
     }
     .wb-tq-chips > .wb-tq-select button.wb-input {
-      min-height: 2rem;
+      min-height: var(--wb-control-height-compact);
       padding-block: 0.25rem;
       font-size: 0.78rem;
     }
@@ -216,11 +212,6 @@
       color: var(--wb-muted);
       font-size: 0.77rem;
     }
-    .wb-tq-editor .wb-tq-match button.wb-input {
-      min-height: 1.85rem;
-      padding-block: 0.2rem;
-      font-size: inherit;
-    }
     .wb-tq-popover .wb-tq-footer {
       padding-top: 0.8rem;
       border-top: 1px solid var(--wb-row-border);
@@ -251,8 +242,6 @@
       width: auto;
       max-width: 100%;
       min-width: 0;
-      min-height: 2.25rem;
-      font-size: 0.8125rem;
       background: var(--wb-surface);
       color: var(--wb-foreground);
     }
@@ -312,10 +301,9 @@
       opacity: 0.55;
       cursor: default;
     }
-    @media (pointer: coarse) {
-      .wb-tq-panel button,
-      .wb-tq-buttons .wb-btn {
-        min-height: 2.6rem;
+    @media (max-width: 767px), (any-pointer: coarse) {
+      .wb-tq-panel button:where(:not(.wb-btn)) {
+        min-height: var(--wb-control-height);
       }
     }
     @media (max-width: 600px) {

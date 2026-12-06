@@ -10,14 +10,14 @@
       font-weight: 600;
     }
     .wb-input {
-      min-height: 2.25rem;
-      padding: 0.4375rem 0.6875rem;
+      min-height: var(--wb-control-height);
+      padding: var(--wb-control-padding);
       border: 1px solid var(--wb-input-border, var(--wb-border-strong));
       border-radius: 0.5rem;
       color: var(--wb-foreground);
       background: var(--wb-surface);
       font-size: 0.8125rem;
-      line-height: 1.25rem;
+      line-height: var(--wb-control-line-height);
       box-shadow: var(--wb-shadow);
       transition:
         border-color 140ms,
@@ -46,7 +46,7 @@
       resize: vertical;
     }
     @media (pointer: coarse) {
-      .wb-input {
+      :is(input, textarea).wb-input {
         font-size: 1rem;
       }
     }

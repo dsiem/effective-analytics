@@ -180,6 +180,61 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+for (const { width, hasTouch } of [
+  { width: 390, hasTouch: true },
+  { width: 1280, hasTouch: false },
+]) {
+  test.describe(`overview controls at ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 }, hasTouch });
+    test("buttons, fields, and dropdowns share a height @webkit", async ({
+      page,
+    }) => {
+      await page.goto(`/${query}`);
+      const genie = page.getByRole("button", {
+        name: "Ask Genie",
+        exact: true,
+      });
+      const map = page.getByRole("link", { name: "View pickup map" });
+      const chartAction = page.getByRole("button", {
+        name: "Ask Genie about top pickup ZIP codes",
+      });
+      const zip = page.getByRole("textbox", { name: "Pickup ZIP code" });
+      const dates = pickupDateTrigger(page);
+      await expect(map).toBeVisible();
+      for (const control of [
+        map,
+        genie,
+        chartAction,
+        zip,
+        dates,
+        page.getByRole("tablist", { name: "Daily chart metric" }),
+        page.getByRole("button", { name: "Apply", exact: true }),
+        page.getByRole("button", { name: "Saved views", exact: true }),
+      ]) {
+        await expect(control).toHaveCSS("height", "36px");
+      }
+      await expect(chartAction).toHaveCSS("width", "36px");
+      const inset = await genie.evaluate(
+        (control) => getComputedStyle(control).paddingInlineStart,
+      );
+      for (const control of [map, zip, dates]) {
+        await expect(control).toHaveCSS("padding-inline-start", inset);
+      }
+      await fitsViewport(page);
+
+      await genie.click();
+      const helper = page.getByRole("dialog", { name: "Genie", exact: true });
+      for (const control of [
+        helper.getByRole("textbox", { name: "Ask a question about taxi data" }),
+        helper.getByLabel("Genie mode"),
+        helper.getByRole("button", { name: "Send" }),
+      ]) {
+        await expect(control).toHaveCSS("height", "36px");
+      }
+    });
+  });
+}
+
 for (const width of [390, 1280]) {
   test(`revenue axis labels fit the chart at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

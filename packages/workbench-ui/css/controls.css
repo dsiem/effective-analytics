@@ -11,7 +11,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-height: 1.875rem;
+      min-height: calc(var(--wb-control-height) - 0.25rem - 2px);
       border: 1px solid transparent;
       border-radius: 0.3125rem;
       padding: 0.25rem 0.625rem;
@@ -190,7 +190,6 @@
       outline-color: var(--wb-accent);
     }
     @media (pointer: coarse) {
-      .wb-segment,
       .wb-calendar-grid button,
       .wb-calendar-nav button {
         min-height: 2.75rem;
