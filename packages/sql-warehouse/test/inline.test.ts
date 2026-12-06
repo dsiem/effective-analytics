@@ -49,7 +49,6 @@ const warehouse = (meta: unknown, firstChunk: unknown, nextChunk?: unknown) => {
           result: firstChunk,
         });
       }
-      assert.equal(url.pathname, path + "/id/result/chunks/1");
       chunkRequests.push(url.pathname);
       return Response.json(nextChunk);
     },
@@ -87,14 +86,45 @@ test("inline rows preserve wire values and fetch later chunks on demand", async 
   ]);
 });
 
-test("inline statements accept zero rows without fetching another chunk", async () => {
+test("inline streams fetch an omitted first chunk when the manifest declares one", async () => {
   const server = warehouse(
-    { ...manifest, total_chunk_count: 0, total_row_count: 0 },
+    {
+      format: "JSON_ARRAY",
+      schema: { columns: [{ name: "id" }] },
+      total_chunk_count: 1,
+    },
     undefined,
+    { chunk_index: 0, data_array: [["42"]] },
   );
-  const rows = await Effect.runPromise(Stream.runCollect(server.rows));
-  assert.deepEqual(server.chunkRequests, []);
-  assert.deepEqual(rows, []);
+  assert.deepEqual(await Effect.runPromise(Stream.runCollect(server.rows)), [
+    { id: "42" },
+  ]);
+  assert.deepEqual(server.chunkRequests, [
+    "/api/2.0/sql/statements/id/result/chunks/0",
+  ]);
+});
+
+test("inline statements check supplied results even when no chunks are declared", async () => {
+  const empty = { ...manifest, total_chunk_count: 0, total_row_count: 0 };
+  for (const result of [undefined, { data_array: [] }]) {
+    const server = warehouse(empty, result);
+    assert.deepEqual(
+      await Effect.runPromise(Stream.runCollect(server.rows)),
+      [],
+    );
+    assert.deepEqual(server.chunkRequests, []);
+  }
+  for (const total_row_count of [0, undefined]) {
+    const server = warehouse(
+      { ...empty, total_row_count },
+      { data_array: first.data_array },
+    );
+    await assert.rejects(
+      Effect.runPromise(Stream.runCollect(server.rows)),
+      /row count does not match manifest/,
+    );
+    assert.deepEqual(server.chunkRequests, []);
+  }
 });
 
 test("inline streams fail for truncated, malformed, or incomplete results", async () => {

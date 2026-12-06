@@ -4,10 +4,10 @@ import {
   Table,
   util,
 } from "apache-arrow";
-import { Effect, Schema, Stream } from "effect";
+import { Effect, Option, Schema, Stream } from "effect";
 import type { Connection } from "effect/sql/SqlConnection";
 import type { SqlError } from "effect/sql/SqlError";
-import type { ResultPage } from "../ResultPage.js";
+import { withRead } from "../ResultPage.js";
 import type { DatabricksClientConfig } from "../DatabricksClient.js";
 import {
   afterSubmission,
@@ -23,12 +23,10 @@ import {
   timeout,
 } from "./protocol.js";
 import {
-  inlineChunks,
   InlineStatementResponse,
   namedRows,
   positionalRows,
-  validateChunk,
-  validateFirstPage,
+  readInline,
   type ProjectRows,
 } from "./inline.js";
 import { makeTransport } from "./transport.js";
@@ -295,12 +293,12 @@ export const makeExecution = (options: DatabricksClientConfig) =>
         "JSON_ARRAY",
         InlineStatementResponse,
         (current, fetchChunk) =>
-          inlineChunks(
-            current.manifest,
-            current.result,
-            fetchChunk,
-            project,
-          ).pipe(Stream.flattenIterable),
+          Stream.paginate(readInline(current, fetchChunk, project), (read) =>
+            Effect.map(read, ({ rows, next }) => [
+              rows,
+              Option.fromNullishOr(next),
+            ]),
+          ),
       );
 
     const page = (
@@ -315,55 +313,21 @@ export const makeExecution = (options: DatabricksClientConfig) =>
         InlineStatementResponse,
         (current, fetchChunk) =>
           Stream.fromEffect(
-            Effect.gen(function* () {
-              const { manifest, rows } = yield* validateFirstPage(
-                current,
-                rowLimit,
-              );
-              const statementId = current.statement_id;
-              const columns = manifest.schema?.columns ?? [];
-              const project = yield* namedRows(
-                columns.map((column) => column.name),
-              );
-              const truncated = manifest.truncated ?? false;
-              type Page = ResultPage<Record<string, string | null>, SqlError>;
-              function nextPage(index: number, offset: number): Page["next"] {
-                if (index >= manifest.total_chunk_count) return null;
-                if (statementId === "." || statementId === "..")
-                  return Effect.fail(
-                    failure("Invalid statement ID", "metadata"),
-                  );
-                return fetchChunk(index).pipe(
-                  Effect.flatMap((value) =>
-                    validateChunk(value, {
-                      index,
-                      offset,
-                      info: manifest.chunks?.find(
-                        (chunk) => chunk.chunk_index === index,
+            readInline(current, fetchChunk, namedRows, rowLimit).pipe(
+              Effect.map((first) => {
+                if (first.next === null) return first;
+                const id = current.statement_id;
+                const next = withRead(first.next, (read) =>
+                  id === "." || id === ".."
+                    ? Effect.fail(failure("Invalid statement ID", "metadata"))
+                    : read.pipe(
+                        withQueryTimeout,
+                        Effect.mapError((error) => afterSubmission(error, id)),
                       ),
-                      width: columns.length,
-                      total: manifest.total_row_count,
-                      rowLimit,
-                      last: index + 1 === manifest.total_chunk_count,
-                    }),
-                  ),
-                  Effect.map((rows): Page => ({
-                    rows: project(rows),
-                    truncated,
-                    next: nextPage(index + 1, offset + rows.length),
-                  })),
-                  withQueryTimeout,
-                  Effect.mapError((error) =>
-                    afterSubmission(error, statementId),
-                  ),
                 );
-              }
-              return {
-                rows: project(rows),
-                truncated,
-                next: nextPage(1, rows.length),
-              };
-            }),
+                return { ...first, next };
+              }),
+            ),
           ),
         { rowLimit },
       );

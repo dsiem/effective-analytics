@@ -150,25 +150,40 @@ test(
   },
 );
 
-test("an empty page returns no rows or chunks", async () => {
-  const raw = JSON.stringify(
-    complete({
-      format: "JSON_ARRAY",
-      total_chunk_count: 0,
-      total_row_count: 0,
-    }),
-    null,
-    2,
+test("pages check supplied results even when no chunks are declared", async () => {
+  const empty = {
+    format: "JSON_ARRAY",
+    total_chunk_count: 0,
+    total_row_count: 0,
+  };
+  const read = (result: unknown) =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const sql = yield* DatabricksClient.DatabricksClient;
+        return yield* sql.jsonPage(sql`SELECT 1 WHERE false`, { rowLimit: 1 });
+      }).pipe(
+        Effect.provide(
+          makeLayer(async (input) => {
+            assert.equal(
+              new URL(input instanceof Request ? input.url : input).pathname,
+              path,
+            );
+            return Response.json(complete(empty, result));
+          }),
+        ),
+      ),
+    );
+  for (const result of [undefined, { data_array: [] }]) {
+    assert.deepEqual(await read(result), {
+      rows: [],
+      next: null,
+      truncated: false,
+    });
+  }
+  await assert.rejects(
+    read({ data_array: [["row"]] }),
+    /row count does not match manifest/,
   );
-  const page = await Effect.runPromise(
-    Effect.gen(function* () {
-      const sql = yield* DatabricksClient.DatabricksClient;
-      return yield* sql.jsonPage(sql`SELECT 1 WHERE false`, { rowLimit: 1 });
-    }).pipe(Effect.provide(makeLayer(async () => new Response(raw)))),
-  );
-  assert.equal(page.next, null);
-  assert.deepEqual(page.rows, []);
-  assert.equal(page.truncated, false);
 });
 
 test("pages reject failures, external links and byte-limit truncation", async () => {
@@ -179,6 +194,7 @@ test("pages reject failures, external links and byte-limit truncation", async ()
     external_links: [{ external_link: secret }],
   };
   for (const [method, payload] of [
+    ["first", complete(manifest)],
     ["first", complete(manifest, external)],
     ["chunk", external],
     [
