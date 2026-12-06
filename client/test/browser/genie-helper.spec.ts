@@ -34,7 +34,10 @@ const reply = {
     {
       sql: "SELECT pickup_zip, COUNT(*) AS trips FROM samples.nyctaxi.trips GROUP BY pickup_zip",
       description: "Trips by pickup ZIP",
-      columns: ["pickup_zip", "trips"],
+      columns: [
+        { name: "pickup_zip", kind: "text" },
+        { name: "trips", kind: "number" },
+      ],
       rows: [["10001", "2184"]],
       truncated: true,
     },
@@ -313,7 +316,7 @@ test("a Records follow-up sends the applied filters after viewing a chart", asyn
   await expect
     .poll(() =>
       page.evaluate(() =>
-        sessionStorage.getItem("databricks-effect-app.genie.v1"),
+        sessionStorage.getItem("databricks-effect-app.genie.v2"),
       ),
     )
     .toContain('"state":"complete"');

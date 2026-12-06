@@ -526,7 +526,7 @@ test("generated CSV endpoint decodes attachment headers and streams bytes", asyn
     Effect.gen(function* () {
       const result = yield* client.genie.downloadCsv({
         params,
-        payload: undefined,
+        payload: {},
       });
       assert.equal(
         result.headers["content-disposition"],
@@ -1029,4 +1029,77 @@ test("trip comment contract round-trips snapshots and attributes the request vie
     assert.equal(invalid.status, 400);
   }
   assert.equal(calls.length, count);
+});
+
+test("API writes reject foreign browser requests before dispatch", async (t) => {
+  const { app, calls } = fixture();
+  t.after(app.dispose);
+  const id = savedView.id;
+  for (const [method, path, payload] of [
+    ["POST", "/genie", { content: "Count trips" }],
+    ["POST", "/analysis-runs", {}],
+    ["POST", "/trip-comments", { id, trip, body: "Note" }],
+    ["PUT", "/saved-views", savedView],
+    ["PATCH", "/saved-views/" + id + "/pin", { pinned: true, version: 1 }],
+    ["DELETE", "/saved-views/" + id + "?version=1", undefined],
+    ["POST", "/genie/c/responses/m/cancel", undefined],
+    ["POST", "/genie/c/messages/m/attachments/a/csv", undefined],
+  ] as const) {
+    for (const headers of [
+      new Headers({ "sec-fetch-site": "cross-site" }),
+      new Headers({ "sec-fetch-site": "same-site" }),
+      new Headers({ origin: "https://other.test" }),
+      new Headers({ origin: "null" }),
+      new Headers({ origin: "null", "sec-fetch-site": "same-origin" }),
+      new Headers({ referer: "https://other.test/page" }),
+    ]) {
+      if (payload) headers.set("content-type", "application/json");
+      const response = await app.handler(
+        new Request("https://local.test/api" + path, {
+          method,
+          headers,
+          ...(payload ? { body: JSON.stringify(payload) } : {}),
+        }),
+      );
+      assert.equal(response.status, 400, path);
+      assert.match(await response.text(), /same origin/i);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+    }
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("JSON submissions require an explicit media type and accept same-origin and API clients", async (t) => {
+  const { app, calls } = fixture();
+  t.after(app.dispose);
+  const submit = (headers: Record<string, string>, path = "/genie") =>
+    app.handler(
+      new Request("https://local.test/api" + path, {
+        method: "POST",
+        headers,
+        body: bytes({ content: "Count trips" }),
+      }),
+    );
+  for (const path of ["/genie", "/analysis-runs", "/trip-comments"]) {
+    const response = await submit({}, path);
+    assert.equal(response.status, 400);
+    assert.match(await response.text(), /Content-Type/);
+  }
+  assert.equal((await submit({ "content-type": "text/plain" })).status, 415);
+  assert.deepEqual(calls, []);
+  const json = { "content-type": "application/json; charset=utf-8" };
+  assert.equal((await submit(json)).status, 200);
+  assert.equal(
+    (await submit({ ...json, origin: "https://local.test" })).status,
+    200,
+  );
+  assert.equal(
+    (await submit({ ...json, origin: "http://local.test" })).status,
+    400,
+  );
+  assert.equal(
+    (await submit({ ...json, origin: "https://local.test:444" })).status,
+    400,
+  );
+  assert.equal(calls.length, 2);
 });

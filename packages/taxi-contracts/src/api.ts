@@ -181,16 +181,22 @@ const errors = [
 ] as const;
 export const ApiError = Schema.Union(errors);
 
-export const invalidRequestBody =
-  (): typeof collaborationErrors.InvalidRequest.Type => ({
-    error: {
-      code: apiErrorCodes.InvalidRequest,
-      message: "Check the request fields, dates, and ZIP code.",
-    },
-  });
+export const invalidRequestBody = (
+  message = "Check the request fields, dates, and ZIP code.",
+): typeof collaborationErrors.InvalidRequest.Type => ({
+  error: {
+    code: apiErrorCodes.InvalidRequest,
+    message,
+  },
+});
 
 export class ApiNoStore extends HttpApiMiddleware.Service<ApiNoStore>()(
   "app/ApiNoStore",
+  {},
+) {}
+
+export class ApiWritePolicy extends HttpApiMiddleware.Service<ApiWritePolicy>()(
+  "app/ApiWritePolicy",
   {},
 ) {}
 
@@ -367,7 +373,7 @@ export const AppApi = HttpApi.make("taxi")
           "/api/genie/:conversationId/messages/:messageId/attachments/:attachmentId/csv",
           {
             params: GenieQueryPath,
-            payload: [GenieCsvForm, Schema.Undefined],
+            payload: GenieCsvForm,
             success: GenieCsv,
             error: [
               ...genieAccessErrors,
@@ -391,4 +397,5 @@ export const AppApi = HttpApi.make("taxi")
       counts: TripCommentCountSearch,
     }).middleware(RequestValidationErrors),
   )
+  .middleware(ApiWritePolicy)
   .middleware(ApiNoStore);

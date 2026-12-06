@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { Effect, Schema } from "effect";
 import { analysisQuestion } from "./analysis-context.js";
+import { previewTable } from "./answer.js";
 import * as GenieChat from "./chat.js";
 
 export const Receipt = Schema.Struct({
@@ -135,19 +136,7 @@ export function make(
           a.kind === "text" ? [a.content] : [],
         ),
         tables: result.attachments.flatMap((a) =>
-          a.kind === "query"
-            ? [
-                {
-                  columns: a.columns.map((c) => c.name),
-                  rows: a.rows.slice(0, 100),
-                  truncated:
-                    a.truncated === true ||
-                    a.rows.length > 100 ||
-                    a.nextChunkIndex != null ||
-                    (a.totalRowCount ?? 0) > a.rows.length,
-                },
-              ]
-            : [],
+          a.kind === "query" ? [previewTable(a)] : [],
         ),
       };
     });

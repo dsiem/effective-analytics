@@ -9,7 +9,7 @@ import { clientRequests } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import { Message as M } from "./messages";
 import { History, ResultId, StoppingTurn, Turn, turnBase } from "./model";
-const genieStorageKey = "databricks-effect-app.genie.v1";
+const genieStorageKey = "databricks-effect-app.genie.v2";
 
 export const RestoreConversation = Command.make("RestoreConversation", {}, () =>
   Effect.sync(() => {

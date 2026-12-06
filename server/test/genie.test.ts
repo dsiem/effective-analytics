@@ -50,7 +50,9 @@ test("Genie accepts ID-less text and visualization attachments and retains follo
           ? {
               statement_response: {
                 manifest: {
-                  schema: { columns: [{ name: "total_trips" }] },
+                  schema: {
+                    columns: [{ name: "total_trips", type_name: "BIGINT" }],
+                  },
                   total_row_count: 1,
                   truncated: false,
                 },
@@ -101,6 +103,9 @@ test("Genie accepts ID-less text and visualization attachments and retains follo
     ),
   );
   assert.equal(result.first.text, "There are **21,932 trips**.");
+  assert.deepEqual(result.first.queries[0]?.columns, [
+    { name: "total_trips", kind: "number" },
+  ]);
   assert.deepEqual(result.first.queries[0]?.rows, [["21932"]]);
   assert.deepEqual(result.first.warning, {
     kind: "unsupported-attachments",
@@ -735,7 +740,7 @@ test(
       {
         sql: "SELECT 2",
         description: "Query result",
-        columns: ["trips"],
+        columns: [{ name: "trips", kind: "number" }],
         rows: [["2"]],
         truncated: true,
       },

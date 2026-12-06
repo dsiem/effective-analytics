@@ -5,7 +5,10 @@ async function openResults(page: Page, repeatReply = false) {
   await page.addInitScript((repeatReply) => {
     const queries = ["Sample A", "Sample B"].map((description) => ({
       description,
-      columns: ["ZIP", "Fare"],
+      columns: [
+        { name: "ZIP", kind: "text" },
+        { name: "Fare", kind: "number" },
+      ],
       rows: [
         ["00123", "2"],
         ["10001", null],
@@ -26,7 +29,7 @@ async function openResults(page: Page, repeatReply = false) {
       },
     };
     sessionStorage.setItem(
-      "databricks-effect-app.genie.v1",
+      "databricks-effect-app.genie.v2",
       JSON.stringify(
         repeatReply ? [turn, { ...turn, id: "another-turn" }] : [turn],
       ),

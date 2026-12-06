@@ -1,9 +1,10 @@
-import { Effect, Layer, Schema } from "effect";
-import { HttpEffect, HttpServerResponse } from "effect/http";
+import { Effect, Layer, Option, Schema } from "effect";
+import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
 import {
   apiErrorCodes,
   ApiNoStore,
+  ApiWritePolicy,
   invalidRequestBody,
   RequestValidationErrors,
   serviceErrorSuffixes,
@@ -85,4 +86,42 @@ export const ApiNoStoreLive = Layer.succeed(ApiNoStore, (effect) =>
       HttpServerResponse.setHeader(response, "Cache-Control", "no-store"),
     ),
   ),
+);
+
+function allowsWrite(request: HttpServerRequest.HttpServerRequest) {
+  const { origin, referer, "sec-fetch-site": site } = request.headers;
+  // Browsers compute this before a hosting proxy can rewrite the public URL.
+  if (origin === "null") return false;
+  if (site !== undefined) return site === "same-origin";
+  if (origin === undefined && referer === undefined) return true;
+  const target =
+    URL.parse(request.originalUrl) ??
+    Option.getOrUndefined(HttpServerRequest.toURL(request));
+  const source = origin ?? URL.parse(referer ?? "")?.origin;
+  return target !== undefined && source === target.origin;
+}
+
+export const ApiWritePolicyLive = Layer.succeed(
+  ApiWritePolicy,
+  (effect, { endpoint }) => {
+    if (
+      endpoint.method === "GET" ||
+      endpoint.method === "HEAD" ||
+      endpoint.method === "OPTIONS"
+    )
+      return effect;
+    // Effect otherwise interprets a missing Content-Type as JSON.
+    const reject = (message: string) =>
+      HttpServerResponse.jsonUnsafe(invalidRequestBody(message), {
+        status: 400,
+      });
+    return Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      if (!allowsWrite(request))
+        return reject("Send browser requests from the same origin as the app.");
+      if (endpoint.payload.size > 0 && !request.headers["content-type"])
+        return reject("Specify the request Content-Type.");
+      return yield* effect;
+    });
+  },
 );

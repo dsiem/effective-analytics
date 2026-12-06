@@ -1,5 +1,6 @@
 export { analysisQuestion, recentRowsSnapshot } from "./analysis-context.js";
 export {
+  previewTable,
   type GenieAnswer,
   type GenieAttachment,
   GenieAttachmentWarning,

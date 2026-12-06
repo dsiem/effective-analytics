@@ -9,6 +9,7 @@ import { AppApi } from "@dsiem/taxi-contracts/api";
 import { AnalysisRuns } from "./analysis-runs.js";
 import {
   ApiNoStoreLive,
+  ApiWritePolicyLive,
   RequestValidationErrorsLive,
   withApiErrors,
 } from "./api-boundary.js";
@@ -113,6 +114,7 @@ const ApiRoutes = Layer.mergeAll(
 ).pipe(
   Layer.provide([
     ApiNoStoreLive,
+    ApiWritePolicyLive,
     RequestValidationErrorsLive,
     CurrentViewer.layer,
   ]),

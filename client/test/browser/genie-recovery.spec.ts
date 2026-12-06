@@ -10,7 +10,7 @@ const reply = {
     {
       sql: "SELECT 21932",
       description: "Trip count",
-      columns: ["total_trips"],
+      columns: [{ name: "total_trips", kind: "number" }],
       rows: [["21932"]],
       truncated: false,
     },
@@ -128,7 +128,7 @@ test("pending answers resume after reload without resubmission", async ({
   await expect
     .poll(() =>
       page.evaluate(() =>
-        sessionStorage.getItem("databricks-effect-app.genie.v1"),
+        sessionStorage.getItem("databricks-effect-app.genie.v2"),
       ),
     )
     .toContain('"state":"waiting"');
@@ -246,7 +246,7 @@ test("submission responses are saved when navigating away before acceptance", as
   await expect
     .poll(() =>
       page.evaluate(() =>
-        sessionStorage.getItem("databricks-effect-app.genie.v1"),
+        sessionStorage.getItem("databricks-effect-app.genie.v2"),
       ),
     )
     .toContain('"messageId":"message"');
@@ -543,4 +543,61 @@ test("Agent mode shows live progress and resumes with the accepted response afte
     page.getByText("Completed Agent report", { exact: true }),
   ).toBeVisible();
   expect(submissions).toBe(1);
+});
+
+test("Genie preserves SQL text and decimal filters after reload @webkit", async ({
+  page,
+}) => {
+  await page.route("**/api/genie", (route) =>
+    route.fulfill({ json: operation }),
+  );
+  await page.route("**" + messagePath, (route) =>
+    route.fulfill({
+      json: { ...operation, state: "completed", status: "COMPLETED" },
+    }),
+  );
+  await page.route("**" + messagePath + "/result", (route) =>
+    route.fulfill({
+      json: {
+        ...reply,
+        queries: [
+          {
+            ...reply.queries[0],
+            description: "Versions",
+            columns: [
+              { name: "Version", kind: "text" },
+              { name: "Amount", kind: "number" },
+            ],
+            rows: [
+              ["2", "2"],
+              ["2.0", "2.0"],
+              ["10", "10"],
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/");
+  await openGenie(page);
+  await send(page);
+  const panel = geniePanel(page);
+  const table = panel.getByRole("table", { name: "Versions" });
+  await expect(table).toBeVisible();
+  await page.reload();
+  await openGenie(page);
+  await table.getByRole("button", { name: /Sort by Version/i }).click();
+  const cells = table.getByRole("cell");
+  await expect(cells).toHaveText(["10", "10", "2", "2", "2.0", "2.0"]);
+  await cells.nth(2).click({ button: "right" });
+  await panel
+    .getByRole("menuitem", { name: "Include Version · 2", exact: true })
+    .click();
+  await expect(cells).toHaveText(["2", "2"]);
+  await panel.getByRole("button", { name: "Clear answer filters" }).click();
+  await cells.nth(3).click({ button: "right" });
+  await panel
+    .getByRole("menuitem", { name: "Include Amount · 2", exact: true })
+    .click();
+  await expect(cells).toHaveText(["2", "2", "2.0", "2.0"]);
 });

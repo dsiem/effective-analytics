@@ -28,17 +28,13 @@ function answerView<P>(
   return h.article.class("wb-assistant-answer").children(
     h.h2.children(question),
     ...answer.text.map((text) => h.p.children(text)),
-    ...answer.tables.flatMap((result, i) => [
+    ...answer.tables.map((result, i) =>
       localTable(h, {
         key: `${turnIndex}-${i}`,
         caption: `Genie result ${i + 1}`,
-        columns: result.columns,
-        rows: result.rows,
+        ...result,
       }),
-      ...(result.truncated
-        ? [h.p.children("Showing a partial query result.")]
-        : []),
-    ]),
+    ),
     ...(!answer.text.length && !answer.tables.length
       ? [h.p.children("Genie returned no text or table for this turn.")]
       : []),

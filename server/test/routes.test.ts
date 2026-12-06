@@ -277,7 +277,7 @@ for (const { request, services, status, error } of [
   {
     request: new Request(
       "http://localhost/api/genie/conv/messages/msg/attachments/query/csv",
-      { method: "POST" },
+      { method: "POST", body: new URLSearchParams() },
     ),
     services: { genie: { downloadCsv: () => Effect.fail(csvTimeout) } },
     status: 504,
@@ -514,10 +514,15 @@ test("Genie CSV exports use a same-origin POST and stream a downloadable attachm
     },
   });
   try {
+    const missingForm = await handler(
+      new Request(`http://localhost${path}`, { method: "POST" }),
+    );
+    assert.equal(missingForm.status, 400);
     const forbidden = await handler(
       new Request(`http://localhost${path}`, {
         method: "POST",
         headers: { "sec-fetch-site": "cross-site" },
+        body: new URLSearchParams(),
       }),
     );
     assert.equal(forbidden.status, 400);
@@ -526,6 +531,7 @@ test("Genie CSV exports use a same-origin POST and stream a downloadable attachm
       new Request(`http://localhost${path}`, {
         method: "POST",
         headers: { "sec-fetch-site": "same-origin" },
+        body: new URLSearchParams(),
       }),
     );
     assert.equal(file.status, 200);
