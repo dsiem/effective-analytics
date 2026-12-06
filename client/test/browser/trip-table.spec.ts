@@ -89,6 +89,60 @@ test("preview rules compose, show their scope, and rerun only on request", async
   await button("Reset").click();
   await expect(table.getByRole("row")).toHaveCount(4);
 });
+for (const length of [8000, 8001]) {
+  test(`Fare header sort at ${length} preview characters`, async ({ page }) => {
+    await page.route("**/api/trips**", (route) =>
+      route.fulfill(tripPreviewResponse(rows)),
+    );
+    const filters = Array.from({ length: 5 }, (_, i) => ({
+      field: "pickup_zip",
+      op: "notIn",
+      values: Array.from({ length: 44 }, (_, j) =>
+        String(i * 44 + j).padStart(32, "0"),
+      ),
+    }));
+    const sorted = {
+      match: "all",
+      filters,
+      sorts: [{ field: "fare", direction: "desc" }],
+    };
+    // Shorten one value to hit the exact serialized limit or one past it.
+    const values = filters[0]!.values;
+    values[0] = values[0]!.slice(JSON.stringify(sorted).length - length);
+    expect(JSON.stringify(sorted)).toHaveLength(length);
+    const preview = JSON.stringify({ ...sorted, sorts: [] });
+    await page.goto("/trips?" + new URLSearchParams({ preview }));
+    const table = page.getByRole("table", { name: "Matching trips" });
+    const first = table.getByRole("row").nth(1);
+    await expect(first).toContainText("$12.00");
+    const before = page.url();
+    const sort = table.getByRole("button", { name: "Sort by Fare" });
+    await sort.click();
+    if (length === 8000) {
+      await expect(first).toContainText("$24.00");
+      expect(new URL(page.url()).searchParams.get("preview")).toEqual(
+        JSON.stringify(sorted),
+      );
+    } else {
+      const editor = page.getByRole("form", { name: "Edit sort order" });
+      const feedback = editor.getByRole("status");
+      await expect(feedback).toBeVisible();
+      await expect(feedback).toContainText("8,000");
+      await expect(
+        editor.getByRole("button", { name: "Apply sort" }),
+      ).toBeDisabled();
+      expect(page.url()).toBe(before);
+      await expect(first).toContainText("$12.00");
+      const remove = page.getByRole("button", { name: /^Remove Pickup ZIP/ });
+      await expect(remove).toHaveCount(5);
+      await editor.getByRole("button", { name: "Cancel" }).click();
+      await remove.first().click();
+      await sort.click();
+      await expect(first).toContainText("$24.00");
+    }
+  });
+}
+
 test("phone users can combine dates and values with OR, cancel, and navigate back @webkit", async ({
   page,
 }) => {
