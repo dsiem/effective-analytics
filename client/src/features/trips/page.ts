@@ -8,7 +8,7 @@ import { Message } from "./messages";
 import { records, tripComments, tripDetail, TripQuery } from "./records";
 import { LoadCommentCounts } from "./commands";
 import { TripCommentEditor } from "./comment-editor";
-import { reloadTrips, updateTrips } from "./update";
+import { applyTripRoute, reloadTrips, updateTrips } from "./update";
 import { tripsView } from "./view";
 import { inspectorView } from "./inspector";
 
@@ -61,8 +61,10 @@ export const TripsPage = Html.component({
         case "Post":
         case "CommentReadChanged":
           return $.send(TripCommentEditor, message);
+        case "RouteChanged":
+          return applyTripRoute($.model, query, $.props.preview);
         case "ReloadRecords":
-          return reloadTrips($.model, query);
+          return reloadTrips($.model, $.model.query);
         case "MoreComments":
           return $.loadMore("comments");
         case "RetryDetail":
@@ -93,18 +95,16 @@ export const TripsPage = Html.component({
     },
     subscriptions: ({ model, props: { query, preview } }) => [
       Subscription.make(
-        "trip-query",
+        "trip-route",
         [
           query.filters.from ?? null,
           query.filters.to ?? null,
           query.filters.zip ?? null,
           query.sort,
           query.refine ?? null,
+          preview,
         ],
-        () => Stream.succeed(Message.ReloadRecords()),
-      ),
-      Subscription.make("trip-preview", preview, () =>
-        Stream.succeed(Message.PreviewChanged({ preview })),
+        () => Stream.succeed(Message.RouteChanged()),
       ),
       ...records.subscriptions(model.list),
     ],
@@ -112,7 +112,7 @@ export const TripsPage = Html.component({
       h.div
         .class("contents")
         .children(
-          tripsView(h, model, h.props.query),
+          tripsView(h, model),
           inspectorView(h, model, h.reads.comments.editor, h.queries),
         ),
   })

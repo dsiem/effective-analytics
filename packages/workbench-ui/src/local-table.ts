@@ -1,3 +1,4 @@
+import { ResultTable } from "@dsiem/workbench-core/contracts";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -16,9 +17,7 @@ import {
 const Props = Schema.Struct({
   caption: Schema.String,
   compact: Schema.optionalKey(Schema.Boolean),
-  truncated: Schema.optionalKey(Schema.Boolean),
-  columns: Schema.Array(Schema.String),
-  rows: Schema.Array(Schema.Array(Schema.NullOr(Schema.String))),
+  ...ResultTable.fields,
 });
 const Draft = Schema.Union([
   TableDraft,
@@ -38,14 +37,12 @@ const projections = new WeakMap<
     visible: number[];
   }
 >();
-function project(
-  { columns, rows }: typeof Props.Type,
-  query: typeof TableQuery.Type,
-) {
+function project(table: typeof Props.Type, query: typeof TableQuery.Type) {
+  const { columns, rows } = table;
   const previous = projections.get(rows);
   const cached = previous?.columns === columns ? previous : undefined;
   if (cached?.query === query) return cached;
-  const fields = cached?.fields ?? resultFields(columns, rows);
+  const fields = cached?.fields ?? resultFields(table);
   const result = {
     columns,
     fields,

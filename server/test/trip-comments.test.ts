@@ -119,6 +119,44 @@ test("comments persist per trip ID, preserve snapshots and authors, and safely r
   );
 });
 
+test("damaged historical measures remain unknown without losing the thread", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const { tripComments: comments, sql } = yield* lakebaseFixture;
+      const original = yield* comments.add(
+        { id: randomUUID(), trip, body: "Historical note" },
+        author,
+      );
+      const damaged = { ...trip, distance: null };
+      yield* sql`UPDATE app.trip_comments SET trip=${JSON.stringify(damaged)}::jsonb WHERE id=${original.id}::uuid`;
+      const invalid = yield* Effect.result(
+        comments.add(
+          {
+            id: randomUUID(),
+            trip: { ...trip, fare: Infinity },
+            body: "Invalid",
+          },
+          author,
+        ),
+      );
+      assert.ok(
+        invalid._tag === "Failure" && invalid.failure._tag === "InvalidRequest",
+      );
+      const next = yield* comments.add(
+        { id: randomUUID(), trip, body: "Still readable" },
+        author,
+      );
+      assert.deepEqual((yield* comments.list({ tripId: trip.trip_id })).rows, [
+        next,
+        { ...original, trip: damaged },
+      ]);
+      assert.deepEqual(yield* comments.counts({ tripIds: [trip.trip_id] }), {
+        [trip.trip_id]: 2,
+      });
+    }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
+  );
+});
+
 test("older comments remain reachable with microsecond timestamp ties", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {

@@ -1,3 +1,4 @@
+import type { ResultColumn } from "@dsiem/workbench-core/contracts";
 import { Schema, Struct } from "effect";
 import { isCalendarDay } from "./calendar-day.js";
 import { compareNumbers } from "./table-distribution.js";
@@ -5,7 +6,7 @@ import { compareNumbers } from "./table-distribution.js";
 export type TableField = {
   readonly id: string;
   readonly label: string;
-  readonly kind: "number" | "date" | "text";
+  readonly kind: ResultColumn["kind"];
   readonly unit?: string;
   readonly nullable?: boolean;
   readonly values: readonly (string | null)[];

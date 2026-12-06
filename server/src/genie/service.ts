@@ -4,6 +4,7 @@ import {
   GeniePermissionDenied,
   GenieMessageUnavailable,
   type GenieAnswer,
+  previewTable,
   GenieResponseError,
   GenieChat,
   GenieDownload,
@@ -71,31 +72,14 @@ const genieReply = (
       .join("\n\n"),
     queries: attachments
       .filter((attachment) => attachment.kind === "query")
-      .map(
-        ({
-          attachmentId,
-          sql,
-          description,
-          columns,
-          rows,
-          truncated,
-          totalRowCount,
-          nextChunkIndex,
-        }) => ({
-          ...(operation.mode !== "agent" && isGenieId(attachmentId)
-            ? { attachmentId }
-            : {}),
-          sql,
-          description: description ?? "Query result",
-          columns: columns.map((column) => column.name),
-          rows: rows.slice(0, 100),
-          truncated:
-            truncated ||
-            nextChunkIndex !== undefined ||
-            (totalRowCount ?? rows.length) > 100 ||
-            (totalRowCount ?? rows.length) > rows.length,
-        }),
-      ),
+      .map((query) => ({
+        ...(operation.mode !== "agent" && isGenieId(query.attachmentId)
+          ? { attachmentId: query.attachmentId }
+          : {}),
+        sql: query.sql,
+        description: query.description ?? "Query result",
+        ...previewTable(query),
+      })),
   };
 };
 

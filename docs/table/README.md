@@ -63,7 +63,7 @@ Open **Explore → Columns** to show, hide, move or pin columns. Pins stay on th
 
 Trip rules travel in the page URL and browser history. Saved workspace views keep their existing date and ZIP scope. Share a trip link only if its filter values are suitable to share. Table rules do not change charts, maps or Genie prompts.
 
-Trip dates filter by calendar day and sort by timestamp. Numeric comparisons use raw values even when the cell rounds them. ZIP codes remain text. Genie infers types conservatively, keeps identifiers and ambiguous columns as text, and offers empty-value rules where applicable. Its empty values sort last.
+Trip dates filter by calendar day and sort by timestamp. Numeric comparisons use raw values even when the cell rounds them. ZIP codes remain text. Genie uses the SQL column type for filtering, sorting and selection statistics. It treats columns with missing or unsupported types as text. Empty values sort last.
 
 ## Three layouts considered
 

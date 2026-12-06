@@ -92,7 +92,10 @@ test("Genie ignores nulls in selection averages and can isolate empty cells", as
   await page.addInitScript(() => {
     const query = {
       description: "Fares",
-      columns: ["ZIP", "Fare"],
+      columns: [
+        { name: "ZIP", kind: "text" },
+        { name: "Fare", kind: "number" },
+      ],
       rows: [
         ["00123", "2.1"],
         ["10001", null],
@@ -102,7 +105,7 @@ test("Genie ignores nulls in selection averages and can isolate empty cells", as
       sql: "SELECT zip, fare FROM trips",
     };
     sessionStorage.setItem(
-      "databricks-effect-app.genie.v1",
+      "databricks-effect-app.genie.v2",
       JSON.stringify([
         {
           id: "sample",

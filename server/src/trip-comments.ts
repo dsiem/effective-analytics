@@ -1,10 +1,11 @@
 import { Context, Effect, Layer } from "effect";
 import type { UserIdentity } from "@dsiem/workbench-core/contracts";
-import type {
-  TripComment,
-  TripCommentInput,
-  TripCommentSearch,
-  TripCommentCountSearch,
+import {
+  StoredTripSnapshot,
+  type TripComment,
+  type TripCommentInput,
+  type TripCommentSearch,
+  type TripCommentCountSearch,
 } from "@dsiem/taxi-contracts/trip-comments";
 import { TripSnapshot } from "@dsiem/taxi-contracts/trips";
 import { taxiCommentTable } from "./lakebase-schema.js";
@@ -16,12 +17,15 @@ const makeTripComments = (sql: SqlClient) =>
   RecordComments.make(sql, {
     table: taxiCommentTable,
     snapshot: TripSnapshot,
+    historicalSnapshot: StoredTripSnapshot,
     recordId: (trip) => trip.trip_id,
     readDeniedMessage: "The trip is in view. The comments are under lock.",
   });
 
-type Stored = Omit<TripComment, "trip"> & { readonly record: TripSnapshot };
-const asTripComment = ({ record: trip, ...fields }: Stored): TripComment => ({
+const asTripComment = <T extends TripComment["trip"]>({
+  record: trip,
+  ...fields
+}: Omit<TripComment, "trip"> & { readonly record: T }) => ({
   ...fields,
   trip,
 });

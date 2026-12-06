@@ -8,7 +8,7 @@ import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";
 import { TripSnapshot, TripSort } from "@dsiem/taxi-contracts/trips";
-import { records } from "./records";
+import { records, TripQuery } from "./records";
 import { Notice } from "../../lib/request-state";
 
 export const Sort = TripSort;
@@ -26,6 +26,7 @@ export const emptyCommentCounts = (
 export const Model = Schema.Struct({
   draft: TableDraft,
   tools: TableTools,
+  query: TripQuery,
   localQuery: Schema.String,
   inspectorFocus: Schema.Literals(["details", "comments"]),
   list: records.Model,
@@ -42,6 +43,7 @@ export const previewRows = (preview: Model["list"]["preview"]) =>
 export const init = (): Model => ({
   draft: null,
   tools: defaultTableTools,
+  query: { filters: {}, sort: "newest" },
   localQuery: "",
   inspectorFocus: "details",
   list: records.init(),

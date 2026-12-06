@@ -20,6 +20,7 @@ import type {
   SavedView,
   SavedViewInput,
 } from "@dsiem/taxi-contracts/saved-views";
+import type { TripComments as TripCommentPage } from "@dsiem/taxi-contracts/trip-comments";
 import { type Trip } from "@dsiem/taxi-contracts/trips";
 import { AnalysisRuns } from "../src/analysis-runs.js";
 import { Analytics } from "../src/taxi/analytics.js";
@@ -99,7 +100,12 @@ const nextTripPage = {
 const bytes = (value: unknown) =>
   new TextEncoder().encode(JSON.stringify(value));
 
-const fixture = () => {
+const fixture = (
+  history: TripCommentPage = {
+    rows: [],
+    nextCursor: null,
+  },
+) => {
   const calls: Array<readonly [string, unknown]> = [];
   let savedViews: SavedView[] = [];
   const record = <A>(name: string, input: unknown, output: A) =>
@@ -185,7 +191,10 @@ const fixture = () => {
           Layer.succeed(TripComments, {
             counts: (search) => record("tripCommentCounts", search, {}),
             list: (search) =>
-              record("tripComments", search, { rows: [], nextCursor: null }),
+              record("tripComments", search, {
+                ...history,
+                rows: [...history.rows],
+              }),
             add: (input, author) =>
               record(
                 "addTripComment",
@@ -319,6 +328,56 @@ test("trip refinements reject invalid fields, operators, values and sizes before
       ),
     );
     assert.equal(response.status, 400, refine);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("historical comments with lost measures round-trip through the HTTP reader", async (t) => {
+  const history = {
+    rows: [
+      {
+        id: "00000000-0000-4000-8000-000000000001",
+        trip: { ...trip, distance: null },
+        body: "Earlier note",
+        author: null,
+        created_at: "2026-11-14T10:00:00Z",
+      },
+    ],
+    nextCursor: null,
+  };
+  const { app, client } = fixture(history);
+  t.after(app.dispose);
+  assert.deepEqual(
+    await Effect.runPromise(
+      client.tripComments
+        .list({ query: { tripId: trip.trip_id } })
+        .pipe(Effect.scoped),
+    ),
+    history,
+  );
+});
+
+test("non-finite comment measures are rejected before storage", async (t) => {
+  const { app, calls } = fixture();
+  t.after(app.dispose);
+  for (const [field, value] of [
+    ["distance", "Infinity"],
+    ["duration", "-Infinity"],
+    ["fare", "NaN"],
+    ["distance", null],
+  ] as const) {
+    const response = await app.handler(
+      new Request("http://local.test/api/trip-comments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id: "00000000-0000-4000-8000-000000000001",
+          body: "Check fare",
+          trip: { ...trip, [field]: value },
+        }),
+      }),
+    );
+    assert.equal(response.status, 400, field);
   }
   assert.deepEqual(calls, []);
 });
@@ -467,7 +526,7 @@ test("generated CSV endpoint decodes attachment headers and streams bytes", asyn
     Effect.gen(function* () {
       const result = yield* client.genie.downloadCsv({
         params,
-        payload: undefined,
+        payload: {},
       });
       assert.equal(
         result.headers["content-disposition"],
@@ -970,4 +1029,77 @@ test("trip comment contract round-trips snapshots and attributes the request vie
     assert.equal(invalid.status, 400);
   }
   assert.equal(calls.length, count);
+});
+
+test("API writes reject foreign browser requests before dispatch", async (t) => {
+  const { app, calls } = fixture();
+  t.after(app.dispose);
+  const id = savedView.id;
+  for (const [method, path, payload] of [
+    ["POST", "/genie", { content: "Count trips" }],
+    ["POST", "/analysis-runs", {}],
+    ["POST", "/trip-comments", { id, trip, body: "Note" }],
+    ["PUT", "/saved-views", savedView],
+    ["PATCH", "/saved-views/" + id + "/pin", { pinned: true, version: 1 }],
+    ["DELETE", "/saved-views/" + id + "?version=1", undefined],
+    ["POST", "/genie/c/responses/m/cancel", undefined],
+    ["POST", "/genie/c/messages/m/attachments/a/csv", undefined],
+  ] as const) {
+    for (const headers of [
+      new Headers({ "sec-fetch-site": "cross-site" }),
+      new Headers({ "sec-fetch-site": "same-site" }),
+      new Headers({ origin: "https://other.test" }),
+      new Headers({ origin: "null" }),
+      new Headers({ origin: "null", "sec-fetch-site": "same-origin" }),
+      new Headers({ referer: "https://other.test/page" }),
+    ]) {
+      if (payload) headers.set("content-type", "application/json");
+      const response = await app.handler(
+        new Request("https://local.test/api" + path, {
+          method,
+          headers,
+          ...(payload ? { body: JSON.stringify(payload) } : {}),
+        }),
+      );
+      assert.equal(response.status, 400, path);
+      assert.match(await response.text(), /same origin/i);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+    }
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("JSON submissions require an explicit media type and accept same-origin and API clients", async (t) => {
+  const { app, calls } = fixture();
+  t.after(app.dispose);
+  const submit = (headers: Record<string, string>, path = "/genie") =>
+    app.handler(
+      new Request("https://local.test/api" + path, {
+        method: "POST",
+        headers,
+        body: bytes({ content: "Count trips" }),
+      }),
+    );
+  for (const path of ["/genie", "/analysis-runs", "/trip-comments"]) {
+    const response = await submit({}, path);
+    assert.equal(response.status, 400);
+    assert.match(await response.text(), /Content-Type/);
+  }
+  assert.equal((await submit({ "content-type": "text/plain" })).status, 415);
+  assert.deepEqual(calls, []);
+  const json = { "content-type": "application/json; charset=utf-8" };
+  assert.equal((await submit(json)).status, 200);
+  assert.equal(
+    (await submit({ ...json, origin: "https://local.test" })).status,
+    200,
+  );
+  assert.equal(
+    (await submit({ ...json, origin: "http://local.test" })).status,
+    400,
+  );
+  assert.equal(
+    (await submit({ ...json, origin: "https://local.test:444" })).status,
+    400,
+  );
+  assert.equal(calls.length, 2);
 });

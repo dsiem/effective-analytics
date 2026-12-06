@@ -363,14 +363,7 @@ function trips(
   ];
 }
 
-export const tripsView = (
-  h: H,
-  model: Model,
-  {
-    sort,
-    refine,
-  }: {
-    sort: typeof Sort.Type;
-    refine?: string | undefined;
-  },
-) => h.div.class("contents").children(trips(h, model, sort, refine));
+export const tripsView = (h: H, model: Model) =>
+  h.div
+    .class("contents")
+    .children(trips(h, model, model.query.sort, model.query.refine));

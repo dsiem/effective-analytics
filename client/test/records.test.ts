@@ -11,7 +11,11 @@ import { TripCommentInput } from "@dsiem/taxi-contracts/trip-comments";
 import { Message as TripMessage } from "../src/features/trips/messages";
 import * as Trips from "../src/features/trips/model";
 import { records, tripComments } from "../src/features/trips/records";
-import { reloadTrips, updateTrips } from "../src/features/trips/update";
+import {
+  applyTripRoute,
+  reloadTrips,
+  updateTrips,
+} from "../src/features/trips/update";
 import { ApiClient } from "../src/lib/api-client";
 
 import { commandArgs, apiLayer } from "./app-fixture";
@@ -297,16 +301,15 @@ test("comment requests follow the filtered and sorted viewport", () => {
       ],
     }),
   ).model;
-  const filtered = updateTrips(
+  const filtered = applyTripRoute(
     loaded,
-    TripMessage.PreviewChanged({
-      preview: JSON.stringify({
-        match: "all",
-        filters: [{ field: "fare", op: "gte", values: ["20"] }],
-        sorts: [{ field: "distance", direction: "desc" }],
-      }),
+    loaded.query,
+    JSON.stringify({
+      match: "all",
+      filters: [{ field: "fare", op: "gte", values: ["20"] }],
+      sorts: [{ field: "distance", direction: "desc" }],
     }),
-  ).model;
+  );
   const visible = updateTrips(
     filtered,
     TripMessage.TripsScrolled({ generation, visible: { first: 0, last: 0 } }),

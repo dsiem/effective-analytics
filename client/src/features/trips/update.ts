@@ -1,5 +1,5 @@
 import { resetTableResult } from "@dsiem/workbench-ui";
-import { Option, Result } from "effect";
+import { Equal, Option, Result } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { UiStruct } from "effect/ui";
 import { tripCommentCountLimit } from "@dsiem/taxi-contracts/trip-comments";
@@ -55,16 +55,6 @@ export function updateTrips(model: Model, message: GridAction): Change {
       return { model: { ...model, tools: message.tools } };
     case "EditTable":
       return { model: { ...model, draft: message.draft } };
-    case "PreviewChanged":
-      return {
-        model: {
-          ...model,
-          draft: null,
-          localQuery: message.preview,
-          tools: resetTableResult(model.tools),
-          visible: Option.none(),
-        },
-      };
     case "InspectTrip":
     case "InspectComments":
       return {
@@ -144,9 +134,27 @@ export function reloadTrips(model: Model, query: typeof TripQuery.Type): Model {
     ...model,
     draft: null,
     tools: resetTableResult(model.tools),
+    query,
     list: records.load(model.list, query),
     visible: Option.none(),
     selectedRow: Option.none(),
     commentCounts: emptyCommentCounts(model.commentCounts.version),
+  };
+}
+
+export function applyTripRoute(
+  model: Model,
+  query: typeof TripQuery.Type,
+  preview: string,
+): Model {
+  if (model.list.preview._tag === "Idle" || !Equal.equals(model.query, query))
+    return reloadTrips({ ...model, localQuery: preview }, query);
+  if (model.localQuery === preview) return model;
+  return {
+    ...model,
+    localQuery: preview,
+    draft: null,
+    tools: resetTableResult(model.tools),
+    visible: Option.none(),
   };
 }

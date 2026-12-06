@@ -6,6 +6,8 @@ resources:
       source_code_path: ..
       config:
         env:
+          - name: APP_BIND_HOST
+            value: "0.0.0.0"
           - name: DATABRICKS_WAREHOUSE_ID
             value_from: lakehouse
           - name: TRIP_SNAPSHOT_TABLE

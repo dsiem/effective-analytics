@@ -5,6 +5,7 @@ import {
   GenieId,
 } from "@dsiem/genie-client";
 import { Schema } from "effect";
+import { ResultTable } from "@dsiem/workbench-core/contracts";
 import { boundedText } from "./schema.js";
 import { Filters } from "./filters.js";
 
@@ -74,9 +75,7 @@ export const GenieReply = Schema.Struct({
       attachmentId: Schema.optionalKey(GenieId),
       sql: Schema.String,
       description: Schema.String,
-      columns: Schema.Array(Schema.String),
-      rows: Schema.Array(Schema.Array(Schema.NullOr(Schema.String))),
-      truncated: Schema.Boolean,
+      ...ResultTable.fields,
     }),
   ),
 });

@@ -643,7 +643,7 @@ test("recovered Genie answers render Markdown safely and copy the generated SQL 
       {
         sql: "SELECT COUNT(*) FROM samples.nyctaxi.trips",
         description: "Trip count",
-        columns: ["trips"],
+        columns: [{ name: "trips", kind: "number" }],
         rows: [["50"]],
         truncated: false,
       },
@@ -652,7 +652,7 @@ test("recovered Genie answers render Markdown safely and copy the generated SQL 
   await page.addInitScript(
     (reply) =>
       sessionStorage.setItem(
-        "databricks-effect-app.genie.v1",
+        "databricks-effect-app.genie.v2",
         JSON.stringify([
           {
             id: "saved-turn",

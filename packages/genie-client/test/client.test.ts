@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Fiber } from "effect";
 import * as TestClock from "effect/testing/TestClock";
-import { GenieChat } from "../src/index.js";
+import { GenieChat, previewTable } from "../src/index.js";
 
 test("Genie results keep attachment order, contents, and all returned inline rows", async () => {
   const rows = Array.from({ length: 125 }, () => ["1", null]);
@@ -340,4 +340,30 @@ test("Chat rejects query rows that disagree with column or row counts", async ()
     );
     assert.equal(error._tag, "GenieResponseError");
   }
+});
+
+test("preview columns use declared SQL types and keep untyped or unorderable values as text", () => {
+  const preview = previewTable({
+    kind: "query",
+    attachmentId: "query",
+    sql: "SELECT ...",
+    truncated: false,
+    columns: [
+      { name: "version", typeName: "STRING" },
+      { name: "id", typeText: "decimal(20, 2)" },
+      { name: "day", typeName: "TIMESTAMP_NTZ" },
+      { name: "untyped" },
+      { name: "ratio", typeName: "DOUBLE" },
+      { name: "empty", typeName: "BIGINT" },
+    ],
+    rows: [["2", "2", "2024-01-01 10:00:00", "2", "NaN", null]],
+  });
+  assert.deepEqual(preview.columns, [
+    { name: "version", kind: "text" },
+    { name: "id", kind: "number" },
+    { name: "day", kind: "date" },
+    { name: "untyped", kind: "text" },
+    { name: "ratio", kind: "text" },
+    { name: "empty", kind: "number" },
+  ]);
 });

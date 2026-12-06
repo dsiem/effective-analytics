@@ -194,13 +194,20 @@ to start with a fresh set of rules.
 localTable(h, {
   key: resultId,
   caption: "Fares",
-  columns: ["Pickup ZIP", "Fare"],
+  columns: [
+    { name: "Pickup ZIP", kind: "text" },
+    { name: "Fare", kind: "number" },
+  ],
+  truncated: false,
   rows: [
     ["00123", "12.50"],
     ["10001", null],
   ],
 });
 ```
+
+Give each column a `kind` of `text`, `number`, or `date` to control filtering,
+sorting and selection statistics.
 
 The table includes pausable filters, multi-column sorting, an optional Explore
 panel, column layout controls, range copying and per-column selection statistics.
