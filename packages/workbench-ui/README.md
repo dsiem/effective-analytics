@@ -8,7 +8,7 @@ For a larger app, jump to [filters](#compose-filters-with-a-report),
 [records and comments](#browse-and-annotate-individual-records),
 [saved views](#save-and-reopen-views), [analysis runs](#submit-a-run-and-open-its-history),
 [Genie](#embed-genie-chat-in-a-report), or the [workspace frame](#compose-a-workspace).
-The [inventory app](../../test/built/browser/app.mts) shows how the pieces fit together.
+The [NYC taxi app](../../README.md) shows how the pieces fit together.
 
 ## Install local packages
 
@@ -605,7 +605,8 @@ fetch the report.
 
 In this example, `inventoryOptions` supplies the draft and report schemas,
 initial draft, heading, form, and result view. The form submits a category.
-See the [complete routed example](../../test/built/browser/app.mts).
+The [routing test fixture](../../test/built/browser/app.mts) shows how to open a run by URL
+and retry a submission.
 
 ```ts
 import * as RunPage from "@dsiem/workbench-ui/run-page";

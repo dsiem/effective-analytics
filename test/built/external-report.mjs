@@ -13,7 +13,9 @@ import * as SavedViewStore from "@dsiem/workbench-core/saved-views";
 import * as RecordComments from "@dsiem/workbench-core/record-comments";
 import * as RecordPreview from "@dsiem/workbench-core/record-preview";
 import { h3Cells } from "@dsiem/workbench-core/spark";
-import { metricGrid, recordTable } from "@dsiem/workbench-ui";
+import * as Layout from "@dsiem/workbench-ui/frame-layout";
+import * as Theme from "@dsiem/workbench-ui/frame-theme";
+import { workspaceFrame } from "@dsiem/workbench-ui/workspace-frame";
 import { field, filterPanel } from "@dsiem/workbench-ui/filters";
 import * as RecordExplorer from "@dsiem/workbench-ui/record-explorer";
 import * as SavedViews from "@dsiem/workbench-ui/saved-views";
@@ -49,43 +51,58 @@ try {
   const columns = [{ header: "Category", cell: (row) => row.category }];
   const key = (row) => row.category;
   const Message = UiSchema.TaggedEnum({
+    Layout: { message: Layout.Message },
+    Theme: { message: Theme.Message },
     Changed: { category: Schema.String },
     Applied: {},
   });
-  const Summary = Html.component({
-    name: "InventorySummary",
-    model: Stock,
+  const Filters = Html.component({
+    name: "WorkspaceFilters",
+    model: Schema.Struct({
+      layout: Layout.Model,
+      theme: Theme.Model,
+      category: Schema.String,
+    }),
     message: Message,
   }).make({
-    init: () => row,
+    init: () => ({
+      layout: Layout.init(),
+      theme: Theme.init(),
+      category: row.category,
+    }),
     update: {
+      Layout: ($, { message }) =>
+        $.evolve({ layout: Layout.update($.model.layout, message).model }),
+      Theme: ($, { message }) =>
+        $.evolve({ theme: Theme.update($.model.theme, message).model }),
       Changed: ($, { category }) => $.evolve({ category }),
       Applied: ($) => $.model,
     },
     view: (h, model) =>
-      h.main.children(
-        metricGrid(h, model, [
-          {
-            label: "Remaining",
-            value: ({ remaining }) => String(remaining),
-            detail: "Units",
-          },
-        ]),
-        recordTable(h, [model], { caption: "Stock", key, columns }),
-        filterPanel(h, {
-          label: "Stock filters",
-          fields: [
-            field(h, {
-              id: "category",
-              label: "Category",
-              value: model.category,
-              onInput: (category) => Message.Changed({ category }),
-            }),
-          ],
-          hasChanges: true,
-          onApply: Message.Applied(),
-        }),
-      ),
+      workspaceFrame(h, {
+        layout: model.layout,
+        theme: model.theme,
+        onLayout: (message) => Message.Layout({ message }),
+        onTheme: (message) => Message.Theme({ message }),
+        brand: { name: "Reports", description: "", href: "/", icon: "route" },
+        current: "Stock",
+        links: [],
+        content: [
+          filterPanel(h, {
+            label: "Stock filters",
+            fields: [
+              field(h, {
+                id: "category",
+                label: "Category",
+                value: model.category,
+                onInput: (category) => Message.Changed({ category }),
+              }),
+            ],
+            hasChanges: true,
+            onApply: Message.Applied(),
+          }),
+        ],
+      }),
   });
   const explorer = RecordExplorer.make({
     name: "InventoryRecords",
@@ -112,14 +129,14 @@ try {
   });
   await Effect.runPromise(
     Effect.gen(function* () {
-      const summary = yield* HtmlPlay.make(Summary, {});
-      yield* summary
-        .expect(HtmlLocator.role("heading", { name: "Remaining" }))
+      const filters = yield* HtmlPlay.make(Filters, {});
+      yield* filters.click(
+        HtmlLocator.role("button", { name: "Collapse sidebar" }),
+      );
+      yield* filters
+        .expect(HtmlLocator.role("button", { name: "Expand sidebar" }))
         .toExist();
-      yield* summary
-        .expect(HtmlLocator.role("table", { name: "Stock" }))
-        .toHaveText("StockCategorybulk");
-      yield* summary
+      yield* filters
         .expect(HtmlLocator.role("status"))
         .toHaveText("Unapplied changes");
       const records = yield* HtmlPlay.make(explorer, {});
