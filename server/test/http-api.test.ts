@@ -34,6 +34,7 @@ import { Workspace } from "../src/workspace.js";
 
 const operation = { conversationId: "conversation-1", messageId: "message-1" };
 const savedView: SavedViewInput = {
+  visibility: "shared",
   id: "472a6613-2337-4af1-a416-e9b6b61064dd",
   title: "Finding",
   body: "Fare analysis",
@@ -220,6 +221,8 @@ const fixture = (
                   ...input,
                   version: (input.version ?? 0) + 1,
                   pinned: false,
+                  author: null,
+                  is_owner: false,
                   created_at: "2026-11-13",
                   updated_at: "2026-11-13",
                 };
@@ -234,6 +237,8 @@ const fixture = (
                   ...savedView,
                   version: input.version + 1,
                   pinned: input.pinned,
+                  author: null,
+                  is_owner: false,
                   created_at: "2026-11-13",
                   updated_at: "2026-11-13",
                 },
@@ -467,6 +472,8 @@ test("generated client round-trips typed JSON endpoints through the real HTTP co
         ...savedView,
         version: 1,
         pinned: false,
+        author: null,
+        is_owner: false,
         created_at: "2026-11-13",
         updated_at: "2026-11-13",
       });

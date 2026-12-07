@@ -10,7 +10,10 @@ import {
   Stream,
 } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
+import * as Reactivity from "effect/reactivity/Reactivity";
+import { lakebaseFixture } from "./lakebase-fixture.js";
 import { OpenApi } from "effect/http-api";
+import { SavedView, SavedViewsPage } from "@dsiem/taxi-contracts/saved-views";
 import { ApiError, AppApi } from "@dsiem/taxi-contracts/api";
 import { GenieOperation } from "@dsiem/taxi-contracts/genie";
 import { AnalysisRuns } from "../src/analysis-runs.js";
@@ -159,6 +162,108 @@ test("trip page responses negotiate gzip and return typed rows with a cursor", a
     (await Schema.decodeUnknownPromise(ApiError)(await invalid.json())).error
       .code,
     "invalid_request",
+  );
+});
+
+test("saved view HTTP requests use the proxy identity for every read and write", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const { savedViews } = yield* lakebaseFixture;
+      const app = appFor({ savedViews });
+      const url = "http://localhost/api/saved-views";
+      const draft = {
+        id: "00000000-0000-4000-8000-000000000001",
+        version: null,
+        title: "Draft",
+        body: "",
+        filters: {},
+        visibility: "private",
+      };
+      const request = (
+        user: string,
+        method = "GET",
+        path = "",
+        body?: unknown,
+      ) =>
+        app.handler(
+          new Request(url + path, {
+            method,
+            headers: {
+              "Content-Type": "application/json",
+              "x-forwarded-user": user,
+              "x-forwarded-preferred-username": "Same name",
+              "x-forwarded-email": user + "@example.com",
+            },
+            ...(body ? { body: JSON.stringify(body) } : {}),
+          }),
+        );
+      try {
+        yield* Effect.promise(async () => {
+          const created = await request("alice", "PUT", "", draft);
+          assert.equal(created.status, 200);
+          const json = await created.json();
+          const row = Schema.decodeUnknownSync(SavedView)(json);
+          assert.deepEqual(json, row);
+          assert.deepEqual(row.author, {
+            name: "Same name",
+            email: "alice@example.com",
+          });
+          assert.equal(row.is_owner, true);
+          assert.deepEqual(await (await request("bob")).json(), {
+            rows: [],
+            nextCursor: null,
+          });
+          const pin = "/" + draft.id + "/pin";
+          const remove = "/" + draft.id + "?version=1";
+          assert.equal(
+            (await request("bob", "PATCH", pin, { version: 1, pinned: true }))
+              .status,
+            404,
+          );
+          assert.equal((await request("bob", "DELETE", remove)).status, 404);
+          assert.equal(
+            (
+              await request("alice", "PUT", "", {
+                ...draft,
+                version: 1,
+                visibility: "shared",
+              })
+            ).status,
+            200,
+          );
+          const found = Schema.decodeUnknownSync(SavedViewsPage)(
+            await (
+              await request("bob", "GET", "?q=alice%40example.com")
+            ).json(),
+          );
+          assert.deepEqual(
+            found.rows.map((view) => [view.title, view.is_owner]),
+            [["Draft", false]],
+          );
+          assert.equal(
+            (await request("bob", "PUT", "", { ...draft, version: 2 })).status,
+            403,
+          );
+          assert.equal(
+            (await request("alice", "PUT", "", { ...draft, version: 2 }))
+              .status,
+            200,
+          );
+          assert.equal(
+            (await request("alice", "PATCH", pin, { version: 3, pinned: true }))
+              .status,
+            200,
+          );
+          assert.equal(
+            (await request("alice", "DELETE", "/" + draft.id + "?version=4"))
+              .status,
+            200,
+          );
+        });
+      } finally {
+        yield* Effect.promise(app.dispose);
+      }
+    }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
   );
 });
 

@@ -1,9 +1,10 @@
 import { Context, Effect, Exit, Layer, Schema } from "effect";
-import type { UserIdentity } from "@dsiem/workbench-core/contracts";
+import type { SavedViewViewer } from "@dsiem/workbench-core/saved-views";
 import { Settings } from "./settings.js";
 import { Workspace } from "./workspace.js";
 
 const WorkspaceUser = Schema.Struct({
+  id: Schema.optionalKey(Schema.NonEmptyString),
   displayName: Schema.optionalKey(Schema.String),
   userName: Schema.NonEmptyString,
 });
@@ -15,25 +16,42 @@ const makeCurrentUser = Effect.gen(function* () {
     workspace.request("/api/2.0/preview/scim/v2/Me"),
   ).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(WorkspaceUser)),
-    Effect.map((user): UserIdentity => ({
-      name: user.displayName?.trim() || user.userName,
-      email: user.userName,
+    Effect.map((user) => ({
+      id: user.id ? "local:" + user.id : null,
+      author: {
+        name: user.displayName?.trim() || user.userName,
+        email: user.userName,
+      },
     })),
     Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? "5 minutes" : 0)),
   );
 
-  return (
-    headers: Readonly<Record<string, string | undefined>>,
-  ): Effect.Effect<UserIdentity | null> => {
+  type Headers = Readonly<Record<string, string | undefined>>;
+  const resolve = (headers: Headers) => {
     const email = headers["x-forwarded-email"]?.trim() || null;
     const name = headers["x-forwarded-preferred-username"]?.trim() || email;
-    if (name) return Effect.succeed({ name, email });
+    const id = headers["x-forwarded-user"]?.trim();
+    if (id || name)
+      return Effect.succeed({
+        id: id ? "proxy:" + id : null,
+        author: name ? { name, email } : null,
+      });
 
-    // A workspace API call with app credentials would identify the service
-    // principal, not the viewer. Only use /Me for a local developer identity.
-    if (settings.clientId || !settings.host || headers["x-forwarded-user"])
+    // Only a local developer can use /Me. In an app it identifies the service principal.
+    if (settings.clientId || settings.appName || !settings.host)
       return Effect.succeed(null);
     return localUser.pipe(Effect.orElseSucceed(() => null));
+  };
+
+  return {
+    profile: (headers: Headers) =>
+      Effect.map(resolve(headers), (viewer) => viewer?.author ?? null),
+    savedViewViewer: (
+      headers: Headers,
+    ): Effect.Effect<SavedViewViewer | null> =>
+      Effect.map(resolve(headers), (viewer) =>
+        viewer?.id ? { id: viewer.id, author: viewer.author } : null,
+      ),
   };
 });
 

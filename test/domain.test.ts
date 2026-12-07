@@ -45,6 +45,7 @@ test("rejects unsafe filters and sort values before SQL execution", () => {
 });
 test("bounds saved-view writes and conversational input", () => {
   const savedView = {
+    visibility: "private",
     id: "f9ca0a62-e2bc-4bc6-b27a-8c37cdd7d784",
     title: "A finding",
     body: "Finding",
@@ -63,6 +64,8 @@ test("bounds saved-view writes and conversational input", () => {
       ...savedView,
       title,
       version: 1,
+      author: null,
+      is_owner: false,
       pinned: false,
       created_at: "2026-01-01",
       updated_at: "2026-01-01",
@@ -107,6 +110,7 @@ test("accepts bounded page context and rejects oversized or unknown Genie views"
 });
 test("date order is shared by analytics, trips, saved views, and Genie requests", () => {
   const savedView = {
+    visibility: "private",
     id: "f9ca0a62-e2bc-4bc6-b27a-8c37cdd7d784",
     title: "Finding",
     body: "",
@@ -145,6 +149,8 @@ test("date order is shared by analytics, trips, saved views, and Genie requests"
     Schema.decodeUnknownSync(SavedView)({
       ...savedView,
       version: 1,
+      author: null,
+      is_owner: false,
       pinned: false,
       filters: reversed,
       created_at: "2026-11-13",

@@ -34,6 +34,13 @@ const shapes = {
   "arrow-down-up": <Message>(h: H<Message>) => [
     h.path.attr("d", "m3 16 4 4 4-4M7 20V4m6 4 4-4 4 4m-4-4v16"),
   ],
+  users: <Message>(h: H<Message>) => [
+    h.circle.attr("cx", "9").attr("cy", "7").attr("r", "3.5"),
+    h.path.attr(
+      "d",
+      "M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4a3.5 3.5 0 0 1 0 6.5M18 14a5 5 0 0 1 4 5v1",
+    ),
+  ],
   lock: <Message>(h: H<Message>) => [
     h.rect
       .attr("x", "4")

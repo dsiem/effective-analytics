@@ -51,6 +51,7 @@ export function makeWrites<
     Copy: {},
     DraftPrepared: { generation, draft: editor.Draft },
     Edit: { row: Row },
+    SetVisibility: { visibility: Row.fields.visibility },
     Change: { field: Schema.Literals(["body", "title"]), value: Schema.String },
     Cancel: {},
     Save: {},
@@ -83,13 +84,7 @@ export function makeWrites<
           onSuccess: (filters) =>
             Message.DraftPrepared({
               generation,
-              draft: {
-                id: crypto.randomUUID(),
-                title: "",
-                body: "",
-                filters,
-                version: null,
-              },
+              draft: editor.create(crypto.randomUUID(), filters).draft,
             }),
           onFailure: (error) => Message.WriteFailed({ generation, error }),
         }),
@@ -103,7 +98,12 @@ export function makeWrites<
       Effect.sync(() =>
         Message.DraftPrepared({
           generation,
-          draft: { ...draft, id: crypto.randomUUID(), version: null },
+          draft: {
+            ...draft,
+            id: crypto.randomUUID(),
+            visibility: "private",
+            version: null,
+          },
         }),
       ),
   );
@@ -222,6 +222,21 @@ export function makeWrites<
               },
             }
           : { model };
+      case "SetVisibility": {
+        if (
+          panel._tag !== "Editor" ||
+          panel.editor.saving ||
+          !panel.editor.canChangeVisibility
+        )
+          return { model };
+        const draft = { ...panel.editor.draft, visibility: message.visibility };
+        return {
+          model: {
+            ...model,
+            panel: { ...panel, editor: { ...panel.editor, draft } },
+          },
+        };
+      }
       case "Change":
         return panel._tag === "Editor" && !panel.editor.saving
           ? {

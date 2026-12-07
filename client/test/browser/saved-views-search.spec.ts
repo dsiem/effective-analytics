@@ -7,7 +7,7 @@ import type {
   SavedViewCursor,
 } from "@dsiem/taxi-contracts/saved-views";
 
-const storageKey = "taxi.recent-saved-views";
+const storageKey = "taxi.recent-user-views";
 const makeViews = (): SavedView[] =>
   Array.from({ length: 1000 }, (_, index) => ({
     id: randomUUID(),
@@ -16,6 +16,9 @@ const makeViews = (): SavedView[] =>
     filters: { zip: "10001", from: "2016-01-01", to: "2016-01-31" },
     pinned: index < 3,
     version: 1,
+    visibility: "shared",
+    author: null,
+    is_owner: false,
     created_at: new Date(
       Date.UTC(2026, 0, 1, 0, 0, 1000 - index),
     ).toISOString(),
@@ -54,7 +57,7 @@ async function fixture(page: Page, getRows: () => SavedView[]) {
       (row) =>
         (!Array.isArray(ids) || ids.includes(row.id)) &&
         tokens.every((token) =>
-          `${row.title} ${row.body} ${row.filters.from} ${row.filters.to} ${row.filters.zip}`
+          `${row.title} ${row.author?.name ?? ""} ${row.author?.email ?? ""} ${row.body} ${row.filters.from} ${row.filters.to} ${row.filters.zip}`
             .toLowerCase()
             .includes(token),
         ),
@@ -77,6 +80,30 @@ async function fixture(page: Page, getRows: () => SavedView[]) {
     });
   });
 }
+
+test("creator attribution appears in shortcuts and search by email", async ({
+  page,
+}) => {
+  const first = viewAt(makeViews(), 0);
+  const rows = [
+    { ...first, author: { name: "Jordan Lee", email: "jlee@example.com" } },
+    { ...first, id: randomUUID(), title: "Other view" },
+  ];
+  await fixture(page, () => rows);
+  await page.goto("/trips");
+  await openPicker(page);
+  const views = picker(page);
+  const byline = views.getByText("by Jordan Lee");
+  await expect(byline).toBeVisible();
+  await expect(byline).toHaveAttribute("title", "jlee@example.com");
+  await expect(views.getByText("Shared", { exact: true })).toHaveCount(2);
+  await views.getByRole("searchbox").fill("jlee@example.com");
+  await expect(views.getByText("Other view")).toHaveCount(0);
+  await expect(byline).toBeVisible();
+  await expect(
+    views.getByRole("button", { name: `Open saved view for ${first.title}` }),
+  ).toHaveAccessibleDescription(/Shared · Created by Jordan Lee/);
+});
 
 test("the saved views popover allows outside interaction and uses nested menu focus @webkit", async ({
   page,

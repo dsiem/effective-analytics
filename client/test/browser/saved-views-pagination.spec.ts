@@ -15,6 +15,9 @@ const makeSavedViews = (count: number): SavedView[] =>
     filters: { zip: "10001" },
     pinned: false,
     version: 1,
+    visibility: "shared",
+    author: null,
+    is_owner: false,
     created_at: new Date(
       Date.UTC(2026, 0, 1, 0, 0, count - index),
     ).toISOString(),

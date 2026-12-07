@@ -129,6 +129,7 @@ test("reopens a saved view after a full reload", async ({ page }) => {
     name: "What would you call this view?",
     exact: true,
   });
+  await expect(editor.getByRole("radio", { name: "Private" })).toBeChecked();
   const title = `Browser E2E ${randomUUID()}`;
   await editor.getByLabel("View name", { exact: true }).fill(title);
 
@@ -149,12 +150,12 @@ test("reopens a saved view after a full reload", async ({ page }) => {
     await picker
       .getByRole("searchbox", { name: "Search all saved views" })
       .fill(title);
-    await picker
-      .getByRole("button", {
-        name: `Open saved view for ${title}`,
-        exact: true,
-      })
-      .click();
+    const saved = picker.getByRole("button", {
+      name: `Open saved view for ${title}`,
+      exact: true,
+    });
+    await expect(saved).toContainText("Private");
+    await saved.click();
     await expect(page).toHaveURL(`/trips?${filters}`);
     await expect(page.getByLabel("Pickup ZIP code")).toHaveValue(pickupZip);
   } finally {

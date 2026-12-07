@@ -148,7 +148,12 @@ and `yield* RecordComments.initializeTable(sql, noteTable)` in your setup Effect
 
 - Give a new view a UUIDv4 and pass `null` as its expected version. To edit,
   pin, or delete it, pass the version the reader saw. This catches concurrent
-  edits. Search uses encoded filter field names. See the [saved view example](../../server/test/custom-saved-views.test.ts).
+  edits. Set `visibility` to `"private"` or `"shared"`. Pass the authenticated
+  viewer as the final argument to every store operation, or supply a viewer
+  resolver to `savedViewHandlers`. Creating any view requires a stable viewer
+  ID. Only that ID grants access to the viewer's private rows. The optional author profile supplies searchable
+  name and email labels. Without an ID, only shared rows are accessible.
+  Search also uses encoded filter field names. See the [saved view example](../../server/test/custom-saved-views.test.ts).
 - Give each comment a stable posting ID. A retry preserves the original
   snapshot and author. See the [order annotations example](../../server/test/custom-record-comments.test.ts).
 

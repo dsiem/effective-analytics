@@ -3,7 +3,7 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import * as SavedViews from "@dsiem/workbench-core/saved-views";
 import * as RecordComments from "@dsiem/workbench-core/record-comments";
 
-export const taxiSavedViewTable = { schema: "app", name: "saved_views" };
+export const taxiSavedViewTable = { schema: "app", name: "user_saved_views" };
 export const taxiCommentTable = {
   schema: "app",
   name: "trip_comments",
@@ -23,7 +23,7 @@ export const initializeAppSchema = (
       yield* RecordComments.initializeTable(sql, taxiCommentTable);
       if (appPrincipal) {
         yield* sql`GRANT USAGE ON SCHEMA app TO ${sql(appPrincipal)}`;
-        yield* sql`GRANT SELECT, INSERT, UPDATE, DELETE ON app.saved_views TO ${sql(appPrincipal)}`;
+        yield* sql`GRANT SELECT, INSERT, UPDATE, DELETE ON ${sql(taxiSavedViewTable.schema)}.${sql(taxiSavedViewTable.name)} TO ${sql(appPrincipal)}`;
         yield* sql`GRANT SELECT, INSERT, UPDATE ON app.trip_comments TO ${sql(appPrincipal)}`;
       }
     }),

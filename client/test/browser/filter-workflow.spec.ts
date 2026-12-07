@@ -165,6 +165,8 @@ test("saved view management returns to the chooser after editing and deletion", 
     name: "Edit saved view",
     exact: true,
   });
+  await expect(editor.getByText("Shared", { exact: true })).toBeVisible();
+  await expect(editor.getByRole("radio")).toHaveCount(0);
   await editor
     .getByLabel("View name", { exact: true })
     .fill("Airport fare review");

@@ -1,5 +1,6 @@
 import type * as SavedViews from "./saved-views.js";
 import { Effect, Schema } from "effect";
+import type { HttpServerRequest } from "effect/http";
 import {
   HttpApi,
   HttpApiEndpoint,
@@ -91,29 +92,46 @@ export const collaborationResponse = <A, E extends StorageFailure, R>(
 export function savedViewHandlers<
   Filters,
   Encoded extends Readonly<Record<string, Schema.Json>>,
->(store: ReturnType<typeof SavedViews.make<Filters, Encoded>>) {
+>(
+  store: ReturnType<typeof SavedViews.make<Filters, Encoded>>,
+  resolveViewer: (
+    headers: HttpServerRequest.HttpServerRequest["headers"],
+  ) => Effect.Effect<SavedViews.SavedViewViewer | null>,
+) {
+  type Request = { request: HttpServerRequest.HttpServerRequest };
+  const withViewer = <A, E extends StorageFailure>(
+    request: HttpServerRequest.HttpServerRequest,
+    run: (viewer: SavedViews.SavedViewViewer | null) => Effect.Effect<A, E>,
+  ) =>
+    collaborationResponse(Effect.flatMap(resolveViewer(request.headers), run));
   return {
-    list: ({ query }: { query: SavedViewSearch }) =>
-      collaborationResponse(store.list(query)),
-    save: ({ payload }: { payload: Parameters<typeof store.save>[0] }) =>
-      collaborationResponse(store.save(payload)),
+    list: ({ request, query }: Request & { query: SavedViewSearch }) =>
+      withViewer(request, (viewer) => store.list(query, viewer)),
+    save: ({
+      request,
+      payload,
+    }: Request & { payload: Parameters<typeof store.save>[0] }) =>
+      withViewer(request, (viewer) => store.save(payload, viewer)),
     pin: ({
+      request,
       params,
       payload,
-    }: {
+    }: Request & {
       params: { id: string };
       payload: SavedViewPin;
-    }) => collaborationResponse(store.pin(params.id, payload)),
+    }) =>
+      withViewer(request, (viewer) => store.pin(params.id, payload, viewer)),
     remove: ({
+      request,
       params,
       query,
-    }: {
+    }: Request & {
       params: { id: string };
       query: { version: number };
     }) =>
-      collaborationResponse(store.remove(params.id, query.version)).pipe(
-        Effect.as({ deleted: true as const }),
-      ),
+      withViewer(request, (viewer) =>
+        store.remove(params.id, query.version, viewer),
+      ).pipe(Effect.as({ deleted: true as const })),
   };
 }
 

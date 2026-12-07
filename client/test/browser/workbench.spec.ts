@@ -534,6 +534,8 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
         ...input,
         version: (input.version ?? 0) + 1,
         pinned: false,
+        author: { name: "Alex Kim", email: "alex@example.com" },
+        is_owner: true,
         created_at: "2026-11-14T10:00:00Z",
         updated_at: "2026-11-14T10:00:00Z",
       };
@@ -558,6 +560,12 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
     page,
     "What would you call this view?",
   );
+  await expect(creator.getByRole("radio", { name: "Private" })).toBeChecked();
+  await expect(
+    creator.getByRole("radio", { name: "Shared" }),
+  ).toHaveAccessibleDescription(
+    /All app users.*edit, pin, or delete shared views/,
+  );
   await creator
     .getByRole("textbox", { name: "View name", exact: true })
     .fill("Fare review");
@@ -571,10 +579,17 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
       exact: true,
     }),
   ).toBeVisible();
+  await expect(page.getByText("Private", { exact: true })).toBeVisible();
+  await expect(page.getByText("by Alex Kim (you)")).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Saved views", exact: true }).click();
   await savedViewAction(page, "Fare review", "Edit");
   const editor = await settledFormDialog(page, "Edit saved view");
+  await editor.getByRole("radio", { name: "Private" }).press("ArrowRight");
+  await expect(editor.getByRole("radio", { name: "Shared" })).toBeChecked();
+  await expect(editor).toContainText(
+    "All app users can edit, pin, or delete shared views.",
+  );
   await editor
     .getByRole("textbox", { name: "Finding (optional)", exact: true })
     .fill("Updated finding");
@@ -582,6 +597,8 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
   await expect(
     page.getByText("Updated finding", { exact: true }),
   ).toBeVisible();
+  await expect(page.getByText("Shared", { exact: true })).toBeVisible();
+  await expect(page.getByText("by Alex Kim (you)")).toBeVisible();
   await savedViewAction(page, "Fare review", "Delete");
   await page.getByRole("button", { name: "Delete view", exact: true }).click();
   await expect(

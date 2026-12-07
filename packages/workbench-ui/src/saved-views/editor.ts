@@ -13,6 +13,7 @@ export function makeEditor<F, N>(
   });
   const Model = Schema.Struct({
     draft: Draft,
+    canChangeVisibility: Schema.Boolean,
     saving: Schema.Boolean,
     error: notice,
   });
@@ -24,8 +25,11 @@ export function makeEditor<F, N>(
     body,
     filters,
     version,
-  }: typeof Draft.Type): State => ({
-    draft: { id, title, body, filters, version },
+    visibility,
+    is_owner,
+  }: typeof Draft.Type & { readonly is_owner?: boolean }): State => ({
+    draft: { id, title, body, filters, version, visibility },
+    canChangeVisibility: version === null || is_owner === true,
     saving: false,
     error: clearNotice,
   });
@@ -33,7 +37,14 @@ export function makeEditor<F, N>(
     Model,
     Draft,
     create: (id: string, filters: F) =>
-      edit({ id, filters, title: "", body: "", version: null }),
+      edit({
+        id,
+        filters,
+        title: "",
+        body: "",
+        visibility: "private",
+        version: null,
+      }),
     edit,
     change: (state: State, field: "title" | "body", value: string): State =>
       state.saving

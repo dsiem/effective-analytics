@@ -13,6 +13,9 @@ const savedView: SavedView = {
   filters: { to: "2016-02-20", zip: "11430" },
   pinned: false,
   version: 1,
+  visibility: "shared",
+  author: null,
+  is_owner: false,
   created_at: "2026-11-13T10:00:00Z",
   updated_at: "2026-11-13T10:00:00Z",
 };
@@ -50,6 +53,10 @@ test("Explore applies changes before saving, and saved views reopen on the curre
   );
   await expect(dialog).toContainText("Jan 10, 2016 – Jan 20, 2016");
   await expect(dialog).toContainText("Pickup ZIP 10002");
+  await expect(dialog.getByRole("radio", { name: "Private" })).toBeChecked();
+  await expect(
+    dialog.getByRole("radio", { name: "Private" }),
+  ).toHaveAccessibleDescription("Only you");
   await dialog
     .getByRole("textbox", { name: "View name", exact: true })
     .fill("Weekday pickups");
@@ -61,13 +68,16 @@ test("Explore applies changes before saving, and saved views reopen on the curre
     if (route.request().method() !== "PUT") return route.fallback();
     const input = route.request().postDataJSON();
     submissions.push(input);
-    return route.fulfill({ json: { ...savedView, ...input, version: 1 } });
+    return route.fulfill({
+      json: { ...savedView, ...input, is_owner: true, version: 1 },
+    });
   });
   await dialog.getByRole("button", { name: "Save view", exact: true }).click();
   await expect(dialog).toBeHidden();
   expect(submissions).toMatchObject([
     {
       title: "Weekday pickups",
+      visibility: "private",
       body: "Review the unusually high fares.",
       filters: { ...filters, zip: "10002" },
     },

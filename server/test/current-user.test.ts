@@ -45,8 +45,35 @@ const resolver = (
       ),
     ),
   );
-  return { user, paths };
+  return {
+    user: user.then((viewer) => viewer.profile),
+    viewer: user.then((viewer) => viewer.savedViewViewer),
+    paths,
+  };
 };
+
+test("saved views use a stable local ID and keep proxy names separate from ownership", async () => {
+  const { viewer, paths } = resolver(
+    { DATABRICKS_HOST: "https://workspace.example" },
+    {
+      id: "42",
+      displayName: "Avery",
+      userName: "avery@example.com",
+    },
+  );
+  const resolve = await viewer;
+  assert.deepEqual(await Effect.runPromise(resolve({})), {
+    id: "local:42",
+    author: { name: "Avery", email: "avery@example.com" },
+  });
+  assert.deepEqual(
+    await Effect.runPromise(
+      resolve({ "x-forwarded-email": "avery@example.com" }),
+    ),
+    null,
+  );
+  assert.deepEqual(paths, ["/api/2.0/preview/scim/v2/Me"]);
+});
 
 test("proxy identity takes priority over workspace credentials and stays per request", async () => {
   const { user, paths } = resolver({
@@ -199,7 +226,7 @@ echo '{"access_token":"recovered"}'
 
   await Effect.runPromise(
     Effect.gen(function* () {
-      const resolve = yield* CurrentViewer;
+      const { profile: resolve } = yield* CurrentViewer;
       assert.equal(yield* resolve({}), null);
       assert.deepEqual(yield* resolve({}), {
         name: "local@example.com",

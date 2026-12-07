@@ -1,6 +1,10 @@
 import { Schema } from "effect";
 import { CursorPage, CursorTimestamp } from "./cursor-page.js";
 import { boundedText, UUIDv4, Version } from "./fields.js";
+import { UserIdentity } from "./user-identity.js";
+
+export const SavedViewVisibility = Schema.Literals(["private", "shared"]);
+export type SavedViewVisibility = typeof SavedViewVisibility.Type;
 
 export const SavedViewPin = Schema.Struct({
   version: Version,
@@ -29,12 +33,15 @@ export const savedViewSchemas = <F extends Schema.Top>(filters: F) => {
     title: boundedText(160).check(Schema.isPattern(/\S/)),
     body: Schema.String.check(Schema.isMaxLength(10000)),
     filters,
+    visibility: SavedViewVisibility,
     version: Schema.NullOr(Version),
   });
   const SavedView = Schema.Struct({
     ...SavedViewInput.fields,
     version: Version,
     pinned: Schema.Boolean,
+    author: Schema.NullOr(UserIdentity),
+    is_owner: Schema.Boolean,
     created_at: Schema.String,
     updated_at: Schema.String,
   });

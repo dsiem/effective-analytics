@@ -14,6 +14,9 @@ const row = (title: string) => ({
   filters: { station: "Ridge" },
   version: 7,
   pinned: false,
+  visibility: "shared" as const,
+  author: null,
+  is_owner: false,
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
 });
@@ -60,6 +63,7 @@ test("saved view workflows sharing an owner keep preparation and writes on the s
         const prepared = yield* prepare.effect;
         assert.equal(prepared._tag, "DraftPrepared");
         assert.equal(prepared.draft.filters.station, name);
+        assert.equal(prepared.draft.visibility, "private");
         const pin = workflow.update(
           workflow.init(),
           workflow.Message.Pin({ row: row("Shared finding") }),
@@ -140,15 +144,20 @@ test("replacing a debounced search does not interrupt another mounted instance",
   );
 });
 test("a conflict preserves the draft and saving a copy starts a new version history", async () => {
-  const attempts: { id: string; title: string; version: number | null }[] = [];
+  const attempts: {
+    id: string;
+    title: string;
+    version: number | null;
+    visibility: string;
+  }[] = [];
   const Panel = SavedViews.makePanel({
     name: "Stations",
     ...fixture,
     list: () =>
       Effect.succeed({ rows: [row("Current finding")], nextCursor: null }),
-    save: ({ id, title, version }) =>
+    save: ({ id, title, version, visibility }) =>
       Effect.suspend(() => {
-        attempts.push({ id, title, version });
+        attempts.push({ id, title, version, visibility });
         return version === null
           ? Effect.succeed({ ...row(title), id, version: 1 })
           : Effect.fail("Finding changed");
@@ -171,9 +180,11 @@ test("a conflict preserves the draft and saving a copy starts a new version hist
       assert.deepEqual(attempts[0], {
         id: row("").id,
         title: "Revised finding",
+        visibility: "shared",
         version: 7,
       });
       assert.equal(attempts[1]?.version, null);
+      assert.equal(attempts[1]?.visibility, "private");
       assert.notEqual(attempts[1]?.id, attempts[0]?.id);
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );

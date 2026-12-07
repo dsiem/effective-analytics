@@ -45,7 +45,8 @@ You can then [develop locally](DEPLOYMENT.md#develop-locally) against the same r
   **Trip explorer** previews up to 10,000 matching trips.
   [Table filters and sorting](docs/table/README.md) work locally by default. You can rerun them across all matching trips.
 - Genie answers questions about your selection and shows the SQL behind query results.
-- Lakebase stores saved views, findings, and trip comments that viewers share.
+- Lakebase stores private and shared views, their findings, and shared trip comments.
+  New views start private. Search saved views by creator name or email.
 - Databricks Jobs runs analyses you can reopen by URL. In **Analysis runs**,
   select **New run**, choose two weeks and a minimum trip count, then select
   **Run analysis**. The report compares 90th-percentile journey times by

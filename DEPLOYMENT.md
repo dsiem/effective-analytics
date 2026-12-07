@@ -109,6 +109,13 @@ databricks bundle deploy -t dev
 databricks bundle run app -t dev
 ```
 
+For the first release with private views, run
+`databricks bundle run setup-lakebase -t dev` between the two commands
+above using the setup identity. Do this before the first GitHub deployment
+of this release as well. The new `app.user_saved_views` table starts empty.
+The app leaves the previous table and trip comments untouched. Repeating
+setup preserves views created in the new table.
+
 On each deployment or start, Databricks [checks the app](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/app-runtime#configure-a-deployment-health-check)
 by requesting `/`, as configured in [app.yaml](app.yaml). The app has five
 minutes to serve its built home page with a successful HTTP status. If the
@@ -163,7 +170,7 @@ file. Rejected counts include pickups outside the selected date range.
 
 ## Set up Lakebase separately
 
-Initial setup creates `app.saved_views` and `app.trip_comments` and grants
+Initial setup creates `app.user_saved_views` and `app.trip_comments` and grants
 the app access. App startup leaves the schema alone. To repeat setup, use a
 workspace identity with the [required PostgreSQL permissions](#set-up-a-target).
 

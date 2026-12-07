@@ -18,14 +18,24 @@ const makeSavedViews = (sql: SqlClient) =>
   });
 
 const makeSavedViewsService = (database: typeof Lakebase.Service) => ({
-  list: (search: SavedViewSearch) =>
-    database.use((sql) => makeSavedViews(sql).list(search)),
-  save: (input: SavedViewInput) =>
-    database.use((sql) => makeSavedViews(sql).save(input)),
-  pin: (id: string, input: SavedViewPin) =>
-    database.use((sql) => makeSavedViews(sql).pin(id, input)),
-  remove: (id: string, version: number) =>
-    database.use((sql) => makeSavedViews(sql).remove(id, version)),
+  list: (
+    search: SavedViewSearch,
+    viewer: SavedViewStore.SavedViewViewer | null = null,
+  ) => database.use((sql) => makeSavedViews(sql).list(search, viewer)),
+  save: (
+    input: SavedViewInput,
+    viewer: SavedViewStore.SavedViewViewer | null,
+  ) => database.use((sql) => makeSavedViews(sql).save(input, viewer)),
+  pin: (
+    id: string,
+    input: SavedViewPin,
+    viewer: SavedViewStore.SavedViewViewer | null = null,
+  ) => database.use((sql) => makeSavedViews(sql).pin(id, input, viewer)),
+  remove: (
+    id: string,
+    version: number,
+    viewer: SavedViewStore.SavedViewViewer | null = null,
+  ) => database.use((sql) => makeSavedViews(sql).remove(id, version, viewer)),
 });
 
 export class SavedViews extends Context.Service<
