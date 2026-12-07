@@ -3,6 +3,7 @@
    public import to the last packed build, even with workbench-source set. */
 @import "../../../../packages/workbench-ui/styles.css";
 @import "./ui/view-picker.css";
+@import "./features/filters/styles.css";
 @import "./features/overview/styles.css";
 @import "./features/trips/styles.css";
 @import "./features/gps/styles.css";

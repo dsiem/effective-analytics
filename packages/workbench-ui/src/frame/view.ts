@@ -41,6 +41,7 @@ export type FrameOptions<M, R = never> = FrameNavigation & {
   readonly headerActions?: View.Children<M, R>;
   readonly toolbar?: View.Children<M, R>;
   readonly content: View.Children<M, R>;
+  readonly companion?: View.Children<M, R>;
   readonly overlays?: View.Children<M, R>;
   readonly contentLandmark?: "main" | "div";
 };
@@ -209,6 +210,7 @@ export function workspaceFrame<M, R = never>(
       content
         .class("wb-workspace-content")
         .children(options.toolbar ?? [], options.content),
+      options.companion ?? [],
     ),
     layout.mobile &&
       layout.mobileNavigation &&
