@@ -276,13 +276,21 @@ test("sidebar collapses to icons, keeps filters, persists, and supports the keyb
     exact: true,
   });
   await collapse.press("Enter");
-  await expect(
-    navigation.getByRole("button", { name: "Expand sidebar", exact: true }),
-  ).toBeFocused();
+  const expand = navigation.getByRole("button", {
+    name: "Expand sidebar",
+    exact: true,
+  });
+  await expect(expand).toBeFocused();
   await expect.poll(width).toBeLessThan(expanded / 2);
   const trips = page.getByRole("link", {
     name: "Trip explorer",
     exact: true,
+  });
+  const toggleBounds = await expand.boundingBox();
+  expect(await trips.boundingBox()).toMatchObject({
+    x: toggleBounds?.x,
+    width: toggleBounds?.width,
+    height: toggleBounds?.height,
   });
   const tooltip = page
     .locator(".wb-tooltip-panel")
