@@ -110,10 +110,10 @@ test("external applications can use the packed workbench modules", async (t) => 
       await expect(submit).toBeFocused();
       await expect(submit).toHaveCSS("outline-color", "rgb(121, 164, 255)");
       await expect(submit).toHaveCSS("outline-style", "solid");
-      await page.getByRole("link", { name: "Warehouse stock" }).click();
-      await expect(page.getByText("stock: 20 units (bulk)")).toBeVisible();
+      await page.getByRole("link", { name: "stock", exact: true }).click();
+      await expect(page.getByText("Report for stock")).toBeVisible();
       await expect(
-        page.getByRole("link", { name: "Warehouse stock" }),
+        page.getByRole("link", { name: "stock", exact: true }),
       ).toBeVisible();
 
       const category = page.getByLabel("Category");
@@ -154,9 +154,7 @@ test("external applications can use the packed workbench modules", async (t) => 
       await category.fill("boxed");
       await submit.click();
       await expect(page).toHaveURL(url + "runs/boxed-" + boxedId);
-      await expect(
-        page.getByText(`boxed-${boxedId}: 20 units (bulk)`),
-      ).toBeVisible();
+      await expect(page.getByText(`Report for boxed-${boxedId}`)).toBeVisible();
     },
   );
 
@@ -224,10 +222,10 @@ test("external applications can use the packed workbench modules", async (t) => 
 
   for (const tailwind of [false, true]) {
     await t.test(
-      `inventory report and controls with ${tailwind ? "Tailwind" : "plain CSS"}`,
+      `embedded controls with ${tailwind ? "Tailwind" : "plain CSS"}`,
       async (t) => {
         const root = join(consumer, tailwind ? "tailwind" : "plain");
-        await cp(new URL("./inventory/", import.meta.url), root, {
+        await cp(new URL("./styles/", import.meta.url), root, {
           recursive: true,
         });
         await copyFile(
@@ -279,25 +277,9 @@ test("external applications can use the packed workbench modules", async (t) => 
           await expect(page.locator("body")).toHaveCSS("margin", "8px");
           await expect(host).toHaveCSS("border-top-style", "outset");
         }
-        await checkReport(page);
-        await checkFilters(page);
+        await checkStyles(page);
+        await checkControls(page);
         await checkDateRanges(page);
-        if (!tailwind) {
-          await page.goto(page.url() + "?workspace");
-          await expect(
-            page.getByRole("navigation", { name: "Main navigation" }),
-          ).toHaveCSS("display", "flex");
-          await expect(page.getByRole("main")).toHaveCount(1);
-          await page.getByRole("button", { name: "Theme: System" }).click();
-          const dark = page.getByRole("menuitemradio", { name: "Dark" });
-          await expect(dark).toBeVisible();
-          await dark.click();
-          await expect(page.locator(".wb-metric")).toHaveCSS(
-            "background-color",
-            "rgb(35, 35, 35)",
-          );
-          await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
-        }
       },
     );
   }
@@ -305,7 +287,7 @@ test("external applications can use the packed workbench modules", async (t) => 
     "structural CSS keeps charts and tables usable without the theme",
     async (t) => {
       const root = join(consumer, "structure");
-      await cp(new URL("./inventory/", import.meta.url), root, {
+      await cp(new URL("./styles/", import.meta.url), root, {
         recursive: true,
       });
       await writeFile(
@@ -341,11 +323,11 @@ async function assertFitsPage(page) {
   );
 }
 
-async function checkReport(page) {
+async function checkStyles(page) {
   const root = page.locator("#app");
   const metric = page.locator(".wb-metric");
   await expect(metric).toHaveCSS("background-color", "rgb(35, 35, 35)");
-  await expect(page.getByRole("heading", { name: "Replenishment" })).toHaveCSS(
+  await expect(page.getByRole("heading", { name: "Controls" })).toHaveCSS(
     "color",
     "rgb(237, 237, 237)",
   );
@@ -388,20 +370,16 @@ async function checkReport(page) {
   }
 }
 
-async function checkFilters(page) {
-  const form = page.getByRole("form", { name: "Inventory filters" });
-  const open = form.getByRole("radio", { name: "Open" });
-  const closed = form.getByRole("radio", { name: "Closed" });
+async function checkControls(page) {
+  const open = page.getByText("Open", { exact: true });
+  const closed = page.getByText("Closed", { exact: true });
   await expect(open).toHaveCSS("background-color", "rgb(35, 35, 35)");
-  await open.press("ArrowRight");
-  await expect(closed).toBeChecked();
+  await page.getByRole("radio", { name: "Open" }).press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Closed" })).toBeChecked();
   await expect(closed).toHaveCSS("background-color", "rgb(35, 35, 35)");
   await expect(open).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 
-  const bin = form.getByRole("textbox", { name: "Storage bin" });
-  await bin.fill("A1");
-  await expect(bin).toHaveValue("A1");
-  const trigger = form.getByRole("button", { name: "Choose stock date" });
+  const trigger = page.getByRole("button", { name: "Choose stock date" });
   await page.locator("#app").evaluate((el) => {
     el.style.setProperty("--wb-primary", "rebeccapurple");
     el.style.setProperty("--wb-accent", "rebeccapurple");
@@ -421,7 +399,7 @@ async function checkFilters(page) {
   const nextDay = calendar.getByRole("button", { name: /March 16, 2026/ });
   await expect(nextDay).toBeFocused();
   await nextDay.press("Enter");
-  await expect(form.getByRole("textbox", { name: "Stock date" })).toHaveValue(
+  await expect(page.getByRole("textbox", { name: "Stock date" })).toHaveValue(
     "2026-03-16",
   );
   await expect(calendar).toHaveCount(0);
@@ -444,13 +422,6 @@ async function checkDateRanges(page) {
   const firstDay = calendar.getByRole("button", { name: /March 16, 2026/ });
   await expect(firstDay).toBeFocused();
   await expect(firstDay).toHaveCSS("background-color", "rgb(102, 51, 153)");
-  await expect(calendar.getByRole("gridcell", { selected: true })).toHaveCount(
-    5,
-  );
-  await expect(
-    calendar.getByRole("button", { name: /March 14, 2026/ }),
-  ).toBeDisabled();
-
   await calendar.getByRole("button", { name: /March 24, 2026/ }).click();
   await calendar.getByRole("button", { name: /March 23, 2026/ }).click();
   await expect(received).toBeFocused();

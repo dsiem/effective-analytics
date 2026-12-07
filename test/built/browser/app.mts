@@ -1,34 +1,25 @@
-import { CursorPage } from "@dsiem/workbench-core/contracts";
 import * as RunPage from "@dsiem/workbench-ui/run-page";
 import { Command, Route, Router, UiSchema } from "effect/ui";
 import { BrowserRouter, BrowserHost, Html } from "effect/ui/html";
 import { Effect, Layer, Schema } from "effect";
 
-const Stock = Schema.Struct({ category: Schema.String, units: Schema.Number });
 const Routes = Route.union({
   Home: Route.make("/"),
   Run: Route.make("/runs/:id", { params: { id: Schema.String } }),
 });
 const attempted = new Set<string>();
-const inventory = RunPage.make({
-  name: "InventoryAnalysis",
+const runs = RunPage.make({
+  name: "Analysis",
   draft: Schema.String,
   initial: "",
   id: Schema.String,
-  summary: Schema.Struct({ id: Schema.String, label: Schema.String }),
-  status: Schema.Struct({ warehouse: Schema.String, ready: Schema.Boolean }),
-  report: CursorPage(Stock, Schema.String),
-  list: Effect.succeed([{ id: "stock", label: "Warehouse stock" }]),
-  loadStatus: (id) => Effect.succeed({ warehouse: id, ready: true }),
-  phase: ({ ready }) =>
-    ready
-      ? { _tag: "Ready" }
-      : { _tag: "Pending", pollAfter: "3 seconds", text: "Preparing stock" },
-  loadReport: () =>
-    Effect.succeed({
-      rows: [{ category: "bulk", units: 20 }],
-      nextCursor: null,
-    }),
+  summary: Schema.String,
+  status: Schema.String,
+  report: Schema.String,
+  list: Effect.succeed(["stock"]),
+  loadStatus: (id) => Effect.succeed(id),
+  phase: () => ({ _tag: "Ready" }),
+  loadReport: (id) => Effect.succeed("Report for " + id),
   submit: (draft, id) => {
     if (!attempted.has(draft)) {
       attempted.add(draft);
@@ -41,7 +32,7 @@ const inventory = RunPage.make({
     retainIdOnFailure: (error) => error.kind === "uncertain",
   },
   submitError: (error) => `Request ${error.id} failed`,
-  heading: (h) => [h.h1("Inventory analysis")],
+  heading: (h) => [h.h1("Analysis")],
   form: (h, draft, changed, busy) => [
     h.label.children(
       "Category",
@@ -51,15 +42,12 @@ const inventory = RunPage.make({
         .disabled(busy),
     ),
   ],
-  historyEntry: ({ id, label }) => ({
+  historyEntry: (id) => ({
     href: Routes.print(Routes.Run({ params: { id } })),
-    label,
-    detail: "Inventory",
+    label: id,
+    detail: "Previous run",
   }),
-  result: (h, { warehouse }, report) =>
-    report.rows.map((row) =>
-      h.p(`${warehouse}: ${row.units} units (${row.category})`),
-    ),
+  result: (h, _, report) => [h.p(report)],
 });
 
 const Message = UiSchema.TaggedEnum({
@@ -67,7 +55,7 @@ const Message = UiSchema.TaggedEnum({
   Open: { id: Schema.String },
 });
 const Workspace = Html.component({
-  name: "InventoryWorkspace",
+  name: "RunHistory",
   props: Schema.Struct({ route: Routes }),
   model: Schema.Struct({ route: Routes, visit: Schema.Int }),
   message: Message,
@@ -86,16 +74,16 @@ const Workspace = Html.component({
     ),
   ],
   view: (h, { route, visit }) =>
-    inventory.Page(h, {
+    runs.Page(h, {
       props: { selected: route._tag === "Run" ? route.params.id : null, visit },
       onEmit: { Accepted: ({ id }) => Message.Open({ id }) },
     }),
 });
 const root = document.getElementById("app");
-if (!root) throw new Error("Missing inventory root");
+if (!root) throw new Error("Missing root");
 BrowserHost.mount(Workspace, Router.props(Routes), root).pipe(
   Layer.provide([
-    inventory.submissionLayer,
+    runs.submissionLayer,
     BrowserRouter.layer({ routes: Routes }),
   ]),
   Layer.launch,

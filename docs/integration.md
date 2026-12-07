@@ -1,6 +1,6 @@
 # Adapt the workbench to your data
 
-If you only need a report, start with the [standalone inventory example](../packages/workbench-ui/README.md).
+If you only need a report, start with the [inventory quickstart](../packages/workbench-ui/README.md).
 It runs on local rows. If you want the taxi app's filters, navigation, and
 shared workspace, start by changing one measure.
 
