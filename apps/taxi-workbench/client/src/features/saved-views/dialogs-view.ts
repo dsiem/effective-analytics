@@ -15,9 +15,11 @@ function editor(h: H, model: Model) {
   const { editor } = panel;
   const { draft, saving } = editor;
   const name =
-    draft.version === null
-      ? "What would you call this view?"
-      : "Edit saved view";
+    draft.version !== null
+      ? "Edit saved view"
+      : editor.sourceId
+        ? "Save a copy"
+        : "What would you call this view?";
   return dialog(h, {
     id: "saved-view-dialog",
     onClose: M.CloseSavedViewDialog(),
@@ -37,7 +39,6 @@ function editor(h: H, model: Model) {
             body: draft.body,
             readOnly: saving,
             visibility: draft.visibility,
-            canChangeVisibility: editor.canChangeVisibility,
             onVisibility: (visibility) =>
               savedViewWrite(writes.Message.SetVisibility({ visibility })),
             titleLabel: "View name",

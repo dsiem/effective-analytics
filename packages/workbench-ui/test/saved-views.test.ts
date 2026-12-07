@@ -66,7 +66,9 @@ test("saved view workflows sharing an owner keep preparation and writes on the s
         assert.equal(prepared.draft.visibility, "private");
         const pin = workflow.update(
           workflow.init(),
-          workflow.Message.Pin({ row: row("Shared finding") }),
+          workflow.Message.Pin({
+            row: { ...row("Shared finding"), is_owner: true },
+          }),
         ).commands?.[0];
         assert.ok(pin?._tag === "Effect");
         yield* pin.effect;
@@ -143,6 +145,72 @@ test("replacing a debounced search does not interrupt another mounted instance",
     ),
   );
 });
+test("non-owners cannot start writes against the original finding", () => {
+  const writes = SavedViews.makeWrites({
+    ...fixture,
+    name: "Stations",
+    error: Schema.String,
+    newDraft: { input: Schema.Null, filters: () => fixture.newFilters },
+  });
+  const shared = { row: row("Shared finding") };
+  const model = writes.init();
+  for (const message of [
+    writes.Message.Edit(shared),
+    writes.Message.Pin(shared),
+    writes.Message.Delete(shared),
+  ]) {
+    assert.deepEqual(writes.update(model, message), { model });
+  }
+});
+
+test("readers can open a shared finding and save an independent private copy", () => {
+  const original = { ...row("Shared finding"), pinned: true };
+  type Save = SavedViews.Operations<typeof filters.Type>["save"];
+  const saved: Parameters<Save>[0][] = [];
+  const Panel = SavedViews.makePanel({
+    ...fixture,
+    name: "Stations",
+    newFilters: Effect.succeed({ station: "Elsewhere" }),
+    list: () => Effect.succeed({ rows: [original], nextCursor: null }),
+    save: (draft) =>
+      Effect.sync(() => {
+        saved.push(draft);
+        return { ...row(draft.title), ...draft, version: 1, is_owner: true };
+      }),
+  });
+  return Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(Panel, {});
+    yield* play
+      .expect(HtmlLocator.role("link", { name: original.title }))
+      .toExist();
+    for (const name of ["Edit", "Unpin", "Delete"]) {
+      yield* play
+        .expect(
+          HtmlLocator.role("button", { name: name + " " + original.title }),
+        )
+        .toBeAbsent();
+    }
+    yield* play.click("Save a copy");
+    const title = HtmlLocator.label("Title");
+    yield* play.expect(title).toHaveValue("Copy of Shared finding");
+    assert.equal(saved.length, 0);
+    yield* play.type(title, "My finding");
+    yield* play.click("Save finding");
+    yield* play.expect(Locator.text("Finding saved.")).toExist();
+    assert.equal(saved.length, 1);
+    assert.ok(saved[0]);
+    assert.notEqual(saved[0].id, original.id);
+    assert.deepEqual(saved[0], {
+      id: saved[0].id,
+      title: "My finding",
+      body: original.body,
+      filters: original.filters,
+      version: null,
+      visibility: "private",
+    });
+  }).pipe(Effect.scoped, Effect.provide(TestHost.layer()), Effect.runPromise);
+});
+
 test("a conflict preserves the draft and saving a copy starts a new version history", async () => {
   const attempts: {
     id: string;
@@ -154,7 +222,10 @@ test("a conflict preserves the draft and saving a copy starts a new version hist
     name: "Stations",
     ...fixture,
     list: () =>
-      Effect.succeed({ rows: [row("Current finding")], nextCursor: null }),
+      Effect.succeed({
+        rows: [{ ...row("Current finding"), is_owner: true }],
+        nextCursor: null,
+      }),
     save: ({ id, title, version, visibility }) =>
       Effect.suspend(() => {
         attempts.push({ id, title, version, visibility });

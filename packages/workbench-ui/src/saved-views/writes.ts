@@ -3,7 +3,7 @@ import { Layer, Effect, Schema } from "effect";
 import type { Transition as Change } from "../transition.js";
 import { UiSchema } from "effect/ui";
 import { savedViewSchemas } from "@dsiem/workbench-core/contracts";
-import { makeEditor } from "./editor.js";
+import { makeEditor, maxTitleLength } from "./editor.js";
 
 import type { Operations } from "./client.js";
 
@@ -31,7 +31,9 @@ export function makeWrites<
   const generation = Schema.Natural;
   const Panel = Schema.Union([
     Schema.TaggedStruct("Browse", { error: Error }),
-    Schema.TaggedStruct("Preparing", {}),
+    Schema.TaggedStruct("Preparing", {
+      sourceId: editor.Model.fields.sourceId,
+    }),
     Schema.TaggedStruct("Editor", { editor: editor.Model }),
     Schema.TaggedStruct("Pinning", {}),
     Schema.TaggedStruct("Delete", {
@@ -49,6 +51,7 @@ export function makeWrites<
   const messageFields = {
     New: { input: options.newDraft.input },
     Copy: {},
+    CopyView: { row: Row },
     DraftPrepared: { generation, draft: editor.Draft },
     Edit: { row: Row },
     SetVisibility: { visibility: Row.fields.visibility },
@@ -92,14 +95,21 @@ export function makeWrites<
   );
   const copy = workflowCommand(
     `@dsiem/workbench-ui/SavedViews/${options.name}/CopyDraft`,
-    { draft: editor.Draft, generation },
+    {
+      title: Schema.String,
+      body: Schema.String,
+      filters: options.filters,
+      generation,
+    },
     Message.cases.DraftPrepared,
-    ({ draft, generation }) =>
+    ({ title, body, filters, generation }) =>
       Effect.sync(() =>
         Message.DraftPrepared({
           generation,
           draft: {
-            ...draft,
+            title,
+            body,
+            filters,
             id: crypto.randomUUID(),
             visibility: "private",
             version: null,
@@ -159,6 +169,18 @@ export function makeWrites<
   function update(model: Model, message: Message): Transition {
     const { panel } = model;
     const nextGeneration = model.generation + 1;
+    const copyDraft = (
+      { id, body, filters }: typeof editor.Draft.Type,
+      title: string,
+    ): Transition => ({
+      model: {
+        generation: nextGeneration,
+        panel: { _tag: "Preparing", sourceId: id },
+      },
+      commands: [
+        copy.make({ title, body, filters, generation: nextGeneration }),
+      ],
+    });
     const run = (action: Action, next: Panel): Transition => ({
       model: { generation: nextGeneration, panel: next },
       commands: [write.make({ action, generation: nextGeneration })],
@@ -175,7 +197,7 @@ export function makeWrites<
           ? {
               model: {
                 generation: nextGeneration,
-                panel: { _tag: "Preparing" },
+                panel: { _tag: "Preparing", sourceId: null },
               },
               commands: [
                 prepare.make({
@@ -185,36 +207,36 @@ export function makeWrites<
               ],
             }
           : { model };
+      case "CopyView":
+        return panel._tag === "Browse"
+          ? copyDraft(
+              message.row,
+              ("Copy of " + message.row.title)
+                .slice(0, maxTitleLength)
+                .replace(/[\uD800-\uDBFF]$/, ""),
+            )
+          : { model };
       case "Copy":
         return panel._tag === "Editor" &&
           !panel.editor.saving &&
           panel.editor.error !== null &&
           panel.editor.draft.version !== null
-          ? {
-              model: {
-                generation: nextGeneration,
-                panel: { ...panel, editor: { ...panel.editor, saving: true } },
-              },
-              commands: [
-                copy.make({
-                  draft: panel.editor.draft,
-                  generation: nextGeneration,
-                }),
-              ],
-            }
+          ? copyDraft(panel.editor.draft, panel.editor.draft.title)
           : { model };
       case "DraftPrepared":
-        return panel._tag === "Preparing" ||
-          (panel._tag === "Editor" && panel.editor.saving)
+        return panel._tag === "Preparing"
           ? {
               model: {
                 ...model,
-                panel: { _tag: "Editor", editor: editor.edit(message.draft) },
+                panel: {
+                  _tag: "Editor",
+                  editor: editor.edit(message.draft, panel.sourceId),
+                },
               },
             }
           : { model };
       case "Edit":
-        return panel._tag === "Browse"
+        return panel._tag === "Browse" && message.row.is_owner
           ? {
               model: {
                 ...model,
@@ -223,12 +245,7 @@ export function makeWrites<
             }
           : { model };
       case "SetVisibility": {
-        if (
-          panel._tag !== "Editor" ||
-          panel.editor.saving ||
-          !panel.editor.canChangeVisibility
-        )
-          return { model };
+        if (panel._tag !== "Editor" || panel.editor.saving) return { model };
         const draft = { ...panel.editor.draft, visibility: message.visibility };
         return {
           model: {
@@ -268,11 +285,11 @@ export function makeWrites<
           : { model };
       }
       case "Pin":
-        return panel._tag === "Browse"
+        return panel._tag === "Browse" && message.row.is_owner
           ? run({ _tag: "Pin", row: message.row }, { _tag: "Pinning" })
           : { model };
       case "Delete":
-        return panel._tag === "Browse"
+        return panel._tag === "Browse" && message.row.is_owner
           ? {
               model: {
                 ...model,

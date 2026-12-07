@@ -8,7 +8,6 @@ import {
   SavedViewCursor,
   type SavedViewPin,
   type SavedViewSearch,
-  type SavedViewVisibility,
 } from "./contracts/saved-view-store.js";
 import type { UserIdentity } from "./contracts/user-identity.js";
 import {
@@ -40,13 +39,13 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
   const access = (viewer: SavedViewViewer | null) => {
     const ownerId = viewer?.id.trim() || null;
     const owner = sql`(owner_id = ${ownerId}) IS TRUE`;
-    const audience = sql`(visibility = 'shared' OR ${owner})`;
-    const visible = sql`last_write <> 'delete' AND ${audience}`;
+    const visible = sql`last_write <> 'delete' AND (visibility = 'shared' OR ${owner})`;
+    const writable = sql`last_write <> 'delete' AND ${owner}`;
     const columns = sql`id::text AS id, title, body, filters, pinned, version,
       visibility, author, ${owner} AS is_owner,
       to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
       to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS updated_at`;
-    return { ownerId, owner, audience, visible, columns };
+    return { ownerId, owner, visible, writable, columns };
   };
   const searchColumns = [
     sql`title`,
@@ -130,12 +129,13 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
         ),
       ),
     );
+  const readOnly = () =>
+    permissionDenied("Only the creator can change or delete this saved view.");
   const write = (
     id: string,
     { columns, visible }: ReturnType<typeof access>,
     statement: Statement<unknown>,
     replay: Statement<unknown>,
-    visibility?: SavedViewVisibility,
   ) =>
     Effect.gen(function* () {
       const [written] = yield* readWrite(SavedView, statement);
@@ -149,17 +149,10 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
         sql`SELECT ${columns},
           (${replay}) IS TRUE AS replayed FROM ${table} WHERE id=${id}::uuid AND ${visible}`,
       );
-      if (
-        current &&
-        visibility &&
-        current.visibility !== visibility &&
-        !current.is_owner
-      )
-        return yield* permissionDenied(
-          "Only the creator can change the visibility of a saved view.",
-        );
-      if (current?.replayed) return Struct.omit(current, ["replayed"]);
-      return yield* current ? conflict(id) : notFound(id);
+      if (!current) return yield* notFound(id);
+      if (!current.is_owner) return yield* readOnly();
+      if (current.replayed) return Struct.omit(current, ["replayed"]);
+      return yield* conflict(id);
     });
   const save = (
     {
@@ -174,7 +167,7 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
   ) =>
     Effect.gen(function* () {
       const scope = access(viewer);
-      const { ownerId, owner, visible, columns } = scope;
+      const { ownerId, writable, columns } = scope;
       if (version === null && !ownerId)
         return yield* permissionDenied(
           "Your identity could not be verified. Sign in to create a saved view.",
@@ -197,17 +190,15 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
             sql`INSERT INTO ${table} (id,title,body,filters,visibility,owner_id,author)
               VALUES (${id}::uuid,${title},${body},${json},${visibility},${ownerId},${JSON.stringify(viewer?.author ?? null)}::jsonb)
               ON CONFLICT (id) DO NOTHING RETURNING ${columns}`,
-            sql`version=1 AND last_write='create' AND owner_id=${ownerId} AND ${sameDraft}`,
+            sql`version=1 AND last_write='create' AND ${sameDraft}`,
           )
         : write(
             id,
             scope,
             sql`UPDATE ${table} SET title=${title}, body=${body}, visibility=${visibility},
               filters=${json}, version=version+1, updated_at=now(), last_write='edit'
-              WHERE id=${id}::uuid AND version=${version}::bigint AND ${visible}
-              AND (visibility=${visibility} OR ${owner}) RETURNING ${columns}`,
+              WHERE id=${id}::uuid AND version=${version}::bigint AND ${writable} RETURNING ${columns}`,
             sql`version=${version + 1}::bigint AND last_write='edit' AND ${sameDraft}`,
-            visibility,
           );
     }).pipe(Effect.withSpan("savedViews.save"));
   const pin = (
@@ -216,13 +207,13 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
     viewer: SavedViewViewer | null = null,
   ) => {
     const scope = access(viewer);
-    const { columns, visible } = scope;
+    const { columns, writable } = scope;
     return write(
       id,
       scope,
       sql`UPDATE ${table} SET pinned=${pinned}, last_write='pin',
         version=version+1, updated_at=now()
-        WHERE id=${id}::uuid AND version=${version}::bigint AND ${visible} RETURNING ${columns}`,
+        WHERE id=${id}::uuid AND version=${version}::bigint AND ${writable} RETURNING ${columns}`,
       sql`version=${version + 1}::bigint AND last_write='pin' AND pinned=${pinned}`,
     ).pipe(Effect.withSpan("savedViews.pin"));
   };
@@ -232,21 +223,28 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
     viewer: SavedViewViewer | null = null,
   ) =>
     Effect.gen(function* () {
-      const { visible, audience } = access(viewer);
+      const { visible, writable, owner } = access(viewer);
       // Reserve the ID and version while erasing the user's filters and text.
       const [removed] = yield* readWrite(
         Schema.Struct({ id: Schema.String }),
         sql`UPDATE ${table} SET last_write='delete', title='Deleted', body='',
           author=NULL, filters='{}'::jsonb, pinned=false, updated_at=now()
-          WHERE id=${id}::uuid AND version=${version}::bigint AND ${visible} RETURNING id::text AS id`,
+          WHERE id=${id}::uuid AND version=${version}::bigint AND ${writable} RETURNING id::text AS id`,
       );
       if (removed) return;
       const [current] = yield* readWrite(
-        Schema.Struct({ version: Schema.Int, deleted: Schema.Boolean }),
-        sql`SELECT version, last_write='delete' AS deleted FROM ${table} WHERE id=${id}::uuid AND ${audience}`,
+        Schema.Struct({
+          version: Schema.Int,
+          deleted: Schema.Boolean,
+          is_owner: Schema.Boolean,
+        }),
+        sql`SELECT version, last_write='delete' AS deleted, ${owner} AS is_owner
+          FROM ${table} WHERE id=${id}::uuid AND (${visible} OR ${owner})`,
       );
-      if (current?.deleted && current.version === version) return;
-      return yield* current && !current.deleted ? conflict(id) : notFound(id);
+      if (!current) return yield* notFound(id);
+      if (!current.is_owner) return yield* readOnly();
+      if (!current.deleted) return yield* conflict(id);
+      if (current.version !== version) return yield* notFound(id);
     }).pipe(Effect.asVoid, Effect.withSpan("savedViews.remove"));
   return { list, save, pin, remove };
 };

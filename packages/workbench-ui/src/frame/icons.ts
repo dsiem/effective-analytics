@@ -208,6 +208,15 @@ const shapes = {
     h.path.attr("d", "M5 12h14"),
     h.path.attr("d", "M12 5v14"),
   ],
+  copy: <Message>(h: H<Message>) => [
+    h.rect
+      .attr("x", "8")
+      .attr("y", "8")
+      .attr("width", "13")
+      .attr("height", "13")
+      .attr("rx", "2"),
+    h.path.attr("d", "M16 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"),
+  ],
   pencil: <Message>(h: H<Message>) => [
     h.path.attr(
       "d",

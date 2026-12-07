@@ -139,11 +139,12 @@ test("view chooser supports keyboard dismissal and returns focus to its trigger"
 test("saved view management returns to the chooser after editing and deletion", async ({
   page,
 }) => {
-  let views = [airportView];
+  const ownedView = { ...airportView, is_owner: true };
+  let views = [ownedView];
   await page.route("**/api/saved-views**", (route) => {
     const request = route.request();
     if (request.method() === "PUT") {
-      const saved = { ...airportView, ...request.postDataJSON(), version: 2 };
+      const saved = { ...ownedView, ...request.postDataJSON(), version: 2 };
       views = [saved];
       return route.fulfill({ json: saved });
     }
@@ -165,8 +166,7 @@ test("saved view management returns to the chooser after editing and deletion", 
     name: "Edit saved view",
     exact: true,
   });
-  await expect(editor.getByText("Shared", { exact: true })).toBeVisible();
-  await expect(editor.getByRole("radio")).toHaveCount(0);
+  await expect(editor.getByRole("radio", { name: "Shared" })).toBeChecked();
   await editor
     .getByLabel("View name", { exact: true })
     .fill("Airport fare review");

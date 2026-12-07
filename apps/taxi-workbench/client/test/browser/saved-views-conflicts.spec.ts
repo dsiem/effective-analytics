@@ -15,7 +15,7 @@ const original: SavedView = {
   version: 1,
   visibility: "shared",
   author: null,
-  is_owner: false,
+  is_owner: true,
   created_at: "2026-11-13T10:00:00Z",
   updated_at: "2026-11-13T10:00:00Z",
 };
@@ -58,10 +58,7 @@ for (const removed of [false, true]) {
     await expect(
       dialog.getByRole("textbox", { name: "View name" }),
     ).toBeFocused();
-    await expect(dialog.getByRole("radio")).toHaveCount(0);
-    await expect(dialog).toContainText(
-      "All app users can edit, pin, or delete",
-    );
+    await expect(dialog.getByRole("radio", { name: "Shared" })).toBeChecked();
     await dialog
       .getByRole("textbox", { name: "Finding (optional)" })
       .fill("My unsaved draft");
@@ -210,3 +207,63 @@ for (const outcome of ["accepted", "unconfirmed"] as const) {
     if (outcome === "unconfirmed") expect(attempts[1]).toEqual(attempts[0]);
   });
 }
+
+test("a reader can save an independent private copy of a shared view", async ({
+  page,
+}) => {
+  const source = { ...original, is_owner: false, pinned: true };
+  const rows: SavedView[] = [source];
+  const saves: SavedViewInput[] = [];
+  await page.route("**/api/saved-views", (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: { rows, nextCursor: null } });
+    const draft: SavedViewInput = route.request().postDataJSON();
+    saves.push(draft);
+    const copy = { ...original, ...draft, version: 1 };
+    rows.push(copy);
+    return route.fulfill({ json: copy });
+  });
+  await page.goto("/trips?zip=11430");
+  await page.getByRole("button", { name: "Saved views", exact: true }).click();
+  const more = page.getByRole("button", {
+    name: "More actions for Shared finding",
+  });
+  await expect(page.getByRole("img", { name: "Pinned" })).toBeVisible();
+  await more.click();
+  await expect(
+    page.getByRole("button", { name: /^(Unpin|Pin) Shared finding$/ }),
+  ).toHaveCount(0);
+  await expect(page.getByRole("menuitem")).toHaveText(["Save a copy"]);
+  const copy = page.getByRole("menuitem", { name: "Save a copy" });
+  await copy.click();
+  const editor = await settledFormDialog(page, "Save a copy");
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  expect(saves).toHaveLength(0);
+  await more.click();
+  await copy.click();
+  const title = editor.getByRole("textbox", { name: "View name" });
+  await expect(title).toHaveValue("Copy of Shared finding");
+  await expect(editor.getByRole("radio", { name: "Private" })).toBeChecked();
+  await expect(editor.getByLabel("Finding (optional)")).toHaveValue(
+    original.body,
+  );
+  await title.fill("My finding");
+  await editor.getByRole("button", { name: "Save view" }).click();
+  await expect(editor).toBeHidden();
+  expect(saves).toEqual([
+    {
+      id: expect.any(String),
+      title: "My finding",
+      body: original.body,
+      filters: original.filters,
+      visibility: "private",
+      version: null,
+    },
+  ]);
+  expect(saves[0]?.id).not.toBe(source.id);
+  await expect(more).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Pin My finding" }),
+  ).toBeVisible();
+});

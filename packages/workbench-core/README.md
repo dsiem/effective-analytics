@@ -151,8 +151,10 @@ and `yield* RecordComments.initializeTable(sql, noteTable)` in your setup Effect
   edits. Set `visibility` to `"private"` or `"shared"`. Pass the authenticated
   viewer as the final argument to every store operation, or supply a viewer
   resolver to `savedViewHandlers`. Creating any view requires a stable viewer
-  ID. Only that ID grants access to the viewer's private rows. The optional author profile supplies searchable
-  name and email labels. Without an ID, only shared rows are accessible.
+  ID. Only the creator can edit, pin, or delete a view. Other viewers can read
+  shared rows and save copies under their own IDs. The optional author profile
+  supplies searchable name and email labels. Without an ID, viewers can only
+  read shared rows.
   Search also uses encoded filter field names. See the [saved view example](../../apps/taxi-workbench/server/test/custom-saved-views.test.ts).
 - Give each comment a stable posting ID. A retry preserves the original
   snapshot and author. See the [order annotations example](../../apps/taxi-workbench/server/test/custom-record-comments.test.ts).

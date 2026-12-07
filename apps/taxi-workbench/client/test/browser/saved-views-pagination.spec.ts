@@ -17,7 +17,7 @@ const makeSavedViews = (count: number): SavedView[] =>
     version: 1,
     visibility: "shared",
     author: null,
-    is_owner: false,
+    is_owner: true,
     created_at: new Date(
       Date.UTC(2026, 0, 1, 0, 0, count - index),
     ).toISOString(),

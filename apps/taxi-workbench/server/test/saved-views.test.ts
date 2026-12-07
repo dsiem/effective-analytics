@@ -786,7 +786,7 @@ test("private views require identity and stay isolated across reads, writes and 
   );
 });
 
-test("sharing exposes searchable creator attribution, and only the creator can change visibility", async () => {
+test("shared views are searchable and read-only for everyone except the creator", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
       const { savedViews: views } = yield* lakebaseFixture;
@@ -804,20 +804,25 @@ test("sharing exposes searchable creator attribution, and only the creator can c
           { ...shared, is_owner: false },
         ]);
       }
-      assert.equal(
-        (yield* Effect.flip(
-          views.save({ ...shared, visibility: "private" }, other),
-        ))._tag,
-        "PermissionDenied",
-      );
-      const edited = yield* views.save(
-        { ...shared, body: "A teammate's note" },
-        { ...other, author: { name: "Bob", email: null } },
-      );
-      assert.deepEqual(edited.author, alice.author);
-      assert.equal(edited.is_owner, false);
+      for (const viewer of [other, null]) {
+        for (const operation of [
+          views.save({ ...shared, body: "A teammate's note" }, viewer),
+          views.save({ ...shared, visibility: "private" }, viewer),
+          views.pin(
+            shared.id,
+            { version: shared.version, pinned: true },
+            viewer,
+          ),
+          views.remove(shared.id, shared.version, viewer),
+        ])
+          assert.equal(
+            (yield* Effect.flip(operation))._tag,
+            "PermissionDenied",
+          );
+      }
+      assert.deepEqual((yield* views.list({}, alice)).rows, [shared]);
       const hidden = yield* views.save(
-        { ...edited, visibility: "private" },
+        { ...shared, visibility: "private" },
         alice,
       );
       assert.equal(hidden.is_owner, true);
@@ -826,7 +831,38 @@ test("sharing exposes searchable creator attribution, and only the creator can c
         [],
       );
       assert.equal(
-        (yield* Effect.flip(views.save(edited, other)))._tag,
+        (yield* Effect.flip(views.save(shared, other)))._tag,
+        "SavedViewNotFound",
+      );
+    }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
+  );
+});
+
+test("only the creator can replay writes to a shared view", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const { savedViews: views } = yield* lakebaseFixture;
+      const saved = yield* views.save(input, alice);
+      assert.equal(
+        (yield* Effect.flip(views.save(input, other)))._tag,
+        "PermissionDenied",
+      );
+      const edit = { ...saved, title: "Updated title" };
+      const edited = yield* views.save(edit, alice);
+      assert.equal(
+        (yield* Effect.flip(views.save(edit, other)))._tag,
+        "PermissionDenied",
+      );
+      const pin = { version: edited.version, pinned: true };
+      const pinned = yield* views.pin(saved.id, pin, alice);
+      assert.equal(
+        (yield* Effect.flip(views.pin(saved.id, pin, other)))._tag,
+        "PermissionDenied",
+      );
+      yield* views.remove(saved.id, pinned.version, alice);
+      assert.equal(
+        (yield* Effect.flip(views.remove(saved.id, pinned.version, other)))
+          ._tag,
         "SavedViewNotFound",
       );
     }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
