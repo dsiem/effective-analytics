@@ -153,9 +153,9 @@ and `yield* RecordComments.initializeTable(sql, noteTable)` in your setup Effect
   resolver to `savedViewHandlers`. Creating any view requires a stable viewer
   ID. Only that ID grants access to the viewer's private rows. The optional author profile supplies searchable
   name and email labels. Without an ID, only shared rows are accessible.
-  Search also uses encoded filter field names. See the [saved view example](../../server/test/custom-saved-views.test.ts).
+  Search also uses encoded filter field names. See the [saved view example](../../apps/taxi-workbench/server/test/custom-saved-views.test.ts).
 - Give each comment a stable posting ID. A retry preserves the original
-  snapshot and author. See the [order annotations example](../../server/test/custom-record-comments.test.ts).
+  snapshot and author. See the [order annotations example](../../apps/taxi-workbench/server/test/custom-record-comments.test.ts).
 
 ## Submit a local SQL analysis
 
@@ -169,12 +169,12 @@ stored ID. A failed calculation rolls the transaction back.
 
 The store exposes `submit`, `list`, `get`, and `result`. The list returns the
 ten most recently completed runs. Each run link can reopen its stored result
-after it leaves the list. [Transaction and retry test](../../server/test/local-report-runs.test.ts)
+after it leaves the list. [Transaction and retry test](../../apps/taxi-workbench/server/test/local-report-runs.test.ts)
 
 ## Bind a Databricks job
 
 Use `bindJob` from `@dsiem/workbench-core/jobs` for work that runs in
-Databricks. The [taxi binding](../../server/src/analysis-runs.ts) supplies
+Databricks. The [taxi binding](../../apps/taxi-workbench/server/src/analysis-runs.ts) supplies
 two arguments.
 
 1. A transport with an authenticated `request` and `statusOf(error)`. Return
@@ -198,7 +198,7 @@ failures from `@dsiem/workbench-core/errors`.
 Use `savedViewsGroup`, `savedViewHandlers`, and `recordCommentsGroup` from
 `@dsiem/workbench-core/collaboration-http` to attach versioned findings and record
 comments to an Effect HTTP API. The group factories accept your public paths,
-filters and record schema. [Taxi API](../taxi-contracts/src/api.ts) · [Handlers](../../server/src/routes.ts)
+filters and record schema. [Taxi API](../../apps/taxi-workbench/contracts/src/api.ts) · [Handlers](../../apps/taxi-workbench/server/src/routes.ts)
 
 To serve a built Vite client from Node, import `* as StaticPages` from
 `@dsiem/workbench-core/static-pages` and use `StaticPages.layer` for assets

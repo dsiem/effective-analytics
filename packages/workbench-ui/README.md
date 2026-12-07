@@ -8,7 +8,7 @@ For a larger app, jump to [filters](#compose-filters-with-a-report),
 [records and comments](#browse-and-annotate-individual-records),
 [saved views](#save-and-reopen-views), [analysis runs](#submit-a-run-and-open-its-history),
 [Genie](#embed-genie-chat-in-a-report), or the [workspace frame](#compose-a-workspace).
-The [NYC taxi app](../../README.md) shows how the pieces fit together.
+The [NYC taxi app](../../apps/taxi-workbench/) shows how the pieces fit together.
 
 ## Install local packages
 
@@ -20,7 +20,7 @@ From the repository root, install dependencies and pack both libraries.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm -r run build
+pnpm --filter @dsiem/workbench-ui... run build
 pnpm --filter @dsiem/workbench-core pack --out "$PWD/workbench-core.tgz"
 pnpm --filter @dsiem/workbench-ui pack --out "$PWD/workbench-ui.tgz"
 ```
@@ -282,7 +282,7 @@ The defaults use CSS cascade layers so ordinary application rules can override
 them. The scope keeps Workbench rules off sibling content. Host rules such as
 `button { ... }` can still reach into a report. Keep global resets in the host
 under your control. In a Tailwind app, put `@import "@dsiem/workbench-ui/styles.css";`
-after `@import "tailwindcss";`. The [taxi app](../../client/src/styles.css)
+after `@import "tailwindcss";`. The [taxi app](../../apps/taxi-workbench/client/src/styles.css)
 uses the same order and watches the local stylesheet during development.
 
 ## Compose filters with a report
@@ -399,7 +399,7 @@ behavior even if you omit both stylesheets.
 
 When your report grows into several pages, declare their paths and search
 schemas with `Route.union`. Build links with the route constructors and
-`print`. Pass the union to `BrowserRouter.layer`. The [taxi routes](../../client/src/app/route.ts)
+`print`. Pass the union to `BrowserRouter.layer`. The [taxi routes](../../apps/taxi-workbench/client/src/app/route.ts)
 share path constants with the server.
 
 For a full-page workbench, add `data-workbench` to `<html>`. The appearance
@@ -449,15 +449,15 @@ Import `frameSubscriptions`, `frameCommands`, and `FrameBrowser` from
 parent component's `subscriptions` function. Pass the same message mappers
 as in the view. The subscriptions send parent messages for the sidebar
 shortcut, viewport breakpoint changes, and system theme changes.
-[Taxi component](../../client/src/app/component.ts)
+[Taxi component](../../apps/taxi-workbench/client/src/app/component.ts)
 
 Include `frameCommands` in the component's dependencies and provide
 `FrameBrowser.layer({ themeStorageKey: "inventory.theme.v1" })` when you mount
 the component in the browser. Choose a stable local storage key for your app.
 Use the same key in its pre-render script to apply the saved theme before the
 application loads.
-[Taxi browser entry point](../../client/src/main.ts)
-· [Taxi pre-render script](../../client/public/theme-init.js)
+[Taxi browser entry point](../../apps/taxi-workbench/client/src/main.ts)
+· [Taxi pre-render script](../../apps/taxi-workbench/client/public/theme-init.js)
 
 ## Embed Genie chat in a report
 
@@ -530,7 +530,7 @@ For a custom picker, use `SavedViews.makeSearch` for the infinite query and
 same instance name. Give independent workflows names such as `"Personal"`
 and `"Team"` so their layers can share a parent. The taxi picker composes
 these operations with its own recent views, shortcuts, focus and navigation.
-[Picker integration](../../client/src/features/saved-views/workflow.ts)
+[Picker integration](../../apps/taxi-workbench/client/src/features/saved-views/workflow.ts)
 
 `SavedViews.fromHttpClient` adapts a generated saved-views HTTP group to
 `SavedViews.Operations`. It closes each request scope and preserves server
@@ -582,7 +582,7 @@ all have the same height. Cells clip content to that height.
 ### Build a custom inspector
 
 If you need a different layout, compose the factories from
-`@dsiem/workbench-ui/record-explorer`. The [Trips page](../../client/src/features/trips/page.ts)
+`@dsiem/workbench-ui/record-explorer`. The [Trips page](../../apps/taxi-workbench/client/src/features/trips/page.ts)
 shows how to connect them. Give independent explorers distinct names.
 
 - `recordList` streams pages for the current sort. Keep its model in a
@@ -593,7 +593,7 @@ shows how to connect them. Give independent explorers distinct names.
   from `select` when nothing is selected. Retry with `$.run(detail.refresh(row))`.
 - `commentThread` follows the same query pattern. Use `thread.denial(read)`
   to check access before displaying `thread.rows(editorModel, row, read)`.
-  If drafts should survive navigation, keep the [editor](../../client/src/features/trips/comment-editor.ts)
+  If drafts should survive navigation, keep the [editor](../../apps/taxi-workbench/client/src/features/trips/comment-editor.ts)
   above the page. Retry a post with its original ID, body, and snapshot.
 
 ## Submit a run and open its history
@@ -669,7 +669,7 @@ Wire the page into the workspace in three places.
 For a custom form, use `RunSubmission.make` from
 `@dsiem/workbench-ui/run-submission` above the routes. Supply `submit`,
 `idempotency`, and an optional `onSettled` Effect.
-See the [taxi submission commands](../../client/src/features/analysis-runs/commands.ts).
+See the [taxi submission commands](../../apps/taxi-workbench/client/src/features/analysis-runs/commands.ts).
 
 ### Use run queries in a custom screen
 
@@ -704,5 +704,5 @@ and `h.queries.report`. To retry either read, pass the selected `{ id, visit }`
 to `lifecycle.retryStatus` or `lifecycle.retryReport` and run the command
 with `$.run`. The taxi page treats denied access as a status so a later
 timeout cannot reveal the previous result.
-[Taxi queries](../../client/src/features/analysis-runs/queries.ts) ·
-[Taxi page](../../client/src/features/analysis-runs/page.ts)
+[Taxi queries](../../apps/taxi-workbench/client/src/features/analysis-runs/queries.ts) ·
+[Taxi page](../../apps/taxi-workbench/client/src/features/analysis-runs/page.ts)

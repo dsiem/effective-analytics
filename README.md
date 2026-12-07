@@ -1,80 +1,122 @@
-# Effective Analytics Workbench
+# Effective Analytics
 
-Build a TypeScript analytics app on Databricks with Effect and Effect UI.
-The starter uses NYC taxi trips to show how a chart, a record browser, and
-a conversation with Genie can all answer questions about the same data.
+Build analytics applications in TypeScript with [Effect](https://effect.website/). Define a report, query a warehouse, and let readers explore the records behind each number.
 
-[Try the read-only demo](https://dsiem.github.io/effective-analytics-workbench/) ·
-[Deploy to Databricks](DEPLOYMENT.md) ·
-[Adapt the app](docs/integration.md) ·
-[Reuse a package](#reuse-a-package)
+[Try the examples](https://dsiem.github.io/effective-analytics/) · [Browse the libraries](#libraries) · [Adapt the workbench](docs/integration.md)
 
-Try following one number through the demo. In **Trip overview**, set both
-pickup dates to `2016-01-04`, enter ZIP code `10001`, and select **Apply**.
-The average fare is **$7.50**. Open **Trip explorer** and you'll find the two
-trips behind that number. Their fares were **$7** and **$8**.
+## NYC Taxi Workbench
 
-![The taxi demo shows daily fare revenue, trips sorted by distance, a trip detail, and a route reliability report.](.github/assets/nyc-taxi-demo.webp)
+[![Daily fare revenue, hourly pickup counts and the busiest pickup ZIP codes in NYC Taxi Workbench](.github/assets/taxi-overview.png)](https://dsiem.github.io/effective-analytics/taxi/)
 
-## Run the demo locally
+Where did the **$7.50** average fare come from? In the read-only demo, set both pickup dates to **January 4, 2016**, enter ZIP **10001**, and select **Apply**. Open **Trip explorer** to see the two fares, **$7** and **$8**.
 
-The public demo uses synthetic trips and a sample analysis report. You can
-run the same UI on your machine without a Databricks account.
+The demo runs on synthetic trips in your browser. Deploy the app to Databricks to query live data, ask Genie questions, share findings in Lakebase and run longer analyses with Jobs. [Review viewer access](docs/integration.md#decide-who-can-see-the-data) before sharing private data.
 
-From the repository root, use nvm and Corepack to pick up the versions in
-[.nvmrc](.nvmrc) and [package.json](package.json).
+[Open the workbench](https://dsiem.github.io/effective-analytics/taxi/) · [Source](apps/taxi-workbench/) · [Deploy to Databricks](apps/taxi-workbench/DEPLOYMENT.md) · [Data and asset sources](apps/taxi-workbench/client/public/SOURCES.md)
 
-```sh
-nvm install
-nvm use
-corepack enable
-pnpm install --frozen-lockfile
-pnpm run build:pages
-pnpm exec vite preview --config vite.pages.config.mjs
+## Interactive tables
+
+Which rooftops generated at least 90 kWh in a day? Six readings qualify. Drag across the five highest values to see their total (**577 kWh**) and average (**115.4 kWh**).
+
+[![Solar readings sorted by energy, with a range filter, a histogram and statistics for five selected cells](.github/assets/solar-table.png)](https://dsiem.github.io/effective-analytics/table/)
+
+Use `localTable` for rows already in the browser. Use `interactiveTable` when your app manages filters, streams rows or sends queries to a server. Both live in Workbench UI.
+
+[Try the table](https://dsiem.github.io/effective-analytics/table/) · [See the component](apps/table-playground/main.ts) · [Explore the controls](docs/table/)
+
+## Effective Query
+
+Write a report against a typed relation. Decide where the rows come from when you run it. Here the report counts trips by pickup ZIP.
+
+```ts
+import { Provider, Q, Scalar } from "@dsiem/query";
+
+const Trips = Q.relation("Trips", { zip: Scalar.text });
+const pickups = Q.groupCount(
+  Q.from(Trips),
+  (trip) => ({ zip: trip.zip }),
+  "trips",
+);
+
+const sample = Q.values(Trips.fields, [{ zip: "10001" }, { zip: "10001" }]);
+const report = Q.provide(pickups, Provider.bind(Trips, sample));
+
+type Row = Q.Row<typeof report>; // { readonly zip: string; readonly trips: bigint }
 ```
 
-Open the local URL that Vite prints. To experiment with the sample data, edit
-[the fixtures](client/demo/fixtures.ts) and rebuild the preview.
+With the [quickstart compute instance](packages/query/test/quickstart.ts), `compute.run(report)` returns an Effect that yields `[{ zip: "10001", trips: 2n }]`. Replace the sample with a table or a filtered query and reuse the same aggregation. Effective Query supports PostgreSQL, DuckDB and Spark SQL.
 
-## Work with live data
+[Run queries in your browser](https://dsiem.github.io/effective-analytics/query/) · [Follow the walkthrough](packages/query/examples/walkthrough.md) · [Query guide](packages/query/)
 
-[Set up a Databricks target](DEPLOYMENT.md#set-up-a-target) to run the full app.
-You can then [develop locally](DEPLOYMENT.md#develop-locally) against the same resources.
+## Effective Lakehouse
 
-- Databricks SQL computes the charts and map over the filtered snapshot.
-  **Trip explorer** previews up to 10,000 matching trips.
-  [Table filters and sorting](docs/table/README.md) work locally by default. You can rerun them across all matching trips.
-- Genie answers questions about your selection and shows the SQL behind query results.
-- Lakebase stores private and shared views, their findings, and shared trip comments.
-  New views start private. Search saved views by creator name or email.
-- Databricks Jobs runs analyses you can reopen by URL. In **Analysis runs**,
-  select **New run**, choose two weeks and a minimum trip count, then select
-  **Run analysis**. The report compares 90th-percentile journey times by
-  pickup ZIP, drop-off ZIP, and time of day.
+The [SQL](packages/sql-warehouse/) and [Genie](packages/genie-client/) clients work independently on a Node server. The examples below use your workspace URL (`host`) and a server-side access token (`token`).
 
-The deployed app queries data as its service principal. Before sharing private
-data, [decide what each viewer may see](docs/integration.md#decide-who-can-see-the-data).
+### Query a SQL warehouse
 
-## Use your own data
+Supply a `warehouseId` to use Effect SQL with Databricks. The adapter binds the ZIP as a parameter. You can also stream result pages or read Apache Arrow batches.
 
-Start with one measure you can check by hand. The [integration guide](docs/integration.md)
-traces average fare from SQL to the screen. Once your first measure agrees
-with the warehouse, add the filters and record details people need to explain it.
+```ts
+import { Effect, Redacted } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
+import { DatabricksClient } from "@dsiem/sql-warehouse";
 
-If you're adapting the whole app, replace the [taxi snapshot](jobs/seed-trip-snapshot.sql),
-[Genie instructions](resources/genie.yml), and [route analysis](jobs/route-reliability.sql)
-with your own data and questions. The [bundle](databricks.yml) defines the
-workspace resources. [Run the checks](DEPLOYMENT.md#verify-the-app) as you go.
+const warehouse = DatabricksClient.layer({
+  host,
+  warehouseId,
+  accessToken: Effect.succeed(Redacted.make(token)),
+});
 
-## Reuse a package
+const fares = (zip: string) =>
+  SqlClient.use(
+    (sql) => sql`
+      SELECT COUNT(*) AS trips, AVG(fare_amount) AS average_fare
+      FROM samples.nyctaxi.trips
+      WHERE pickup_zip = ${zip}
+    `,
+  );
 
-| If you need to…                                            | Start with                                          |
-| ---------------------------------------------------------- | --------------------------------------------------- |
-| Query a SQL warehouse and decode JSON or Arrow results     | [SQL Warehouse](packages/sql-warehouse/README.md)   |
-| Share filters across queries, store comments, or run a job | [Workbench core](packages/workbench-core/README.md) |
-| Build a report, record browser, or workspace in Effect UI  | [Workbench UI](packages/workbench-ui/README.md)     |
-| Ask Genie questions from a Node server                     | [Genie client](packages/genie-client/README.md)     |
+const rows = await Effect.runPromise(
+  fares("10001").pipe(Effect.provide(warehouse)),
+);
+```
 
-[Taxi data and asset sources](client/public/SOURCES.md) · [License](LICENSE)
+### Ask Genie about the same selection
 
-This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.
+Use the `spaceId` of a Genie space configured for the trips table. Create the assistant once on the server and pass the current filters with each question.
+
+```ts
+import { Effect } from "effect";
+import * as ReportAssistant from "@dsiem/genie-client/report-assistant";
+
+const ask = ReportAssistant.make(
+  { host, token, spaceId },
+  {
+    table: "samples.nyctaxi.trips",
+    filterInstructions: "Match zip to pickup_zip.",
+  },
+);
+
+const answer = await Effect.runPromise(
+  ask({
+    question: "Which drop-off ZIP codes have the highest average fares?",
+    filters: { zip: "10001" },
+    context: { title: "Fares by pickup ZIP" },
+    continuation: null,
+  }),
+);
+```
+
+Display `answer.text` and `answer.tables`. Pass `answer.continuation` with a follow-up question.
+
+## Libraries
+
+| Package                                             | Use it to                                                          |
+| --------------------------------------------------- | ------------------------------------------------------------------ |
+| [`@dsiem/query`](packages/query/)                   | Compose typed queries and bind data sources.                       |
+| [`@dsiem/sql-warehouse`](packages/sql-warehouse/)   | Run Effect SQL against Databricks.                                 |
+| [`@dsiem/genie-client`](packages/genie-client/)     | Add Genie conversations to a report.                               |
+| [`@dsiem/workbench-core`](packages/workbench-core/) | Share filters, save views, attach comments and track jobs.         |
+| [`@dsiem/workbench-ui`](packages/workbench-ui/)     | Build charts, tables, record browsers and workspaces in Effect UI. |
+
+Effective Analytics is independently maintained and is not affiliated with or endorsed by Databricks, Inc.

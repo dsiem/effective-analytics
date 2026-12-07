@@ -1,0 +1,45 @@
+{
+  "name": "@dsiem/taxi-workbench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "start": "node --env-file-if-exists=.env dist/server/src/main.js",
+    "test:play": "node --conditions=development --conditions=workbench-source --import tsx --test client/test/*.play.test.ts",
+    "db:setup": "node --env-file-if-exists=.env --import tsx --conditions=workbench-source scripts/setup-lakebase.ts",
+    "test:browser": "playwright test",
+    "test:browser:deployed": "playwright test --config client/test/deployed/playwright.config.ts",
+    "build": "tsc -p tsconfig.build.json && vite build",
+    "build:pages": "vite build --config vite.pages.config.mjs",
+    "typecheck": "tsc --noEmit && tsc -p client",
+    "test": "node --conditions=development --conditions=workbench-source --import tsx --test server/test/*.test.ts test/*.test.ts client/test/*.test.ts",
+    "test:dist": "node --test server/test/built/*.test.mjs"
+  },
+  "dependencies": {
+    "@deck.gl/core": "9.4.2",
+    "@deck.gl/layers": "9.4.2",
+    "@deck.gl/maplibre": "9.4.2",
+    "@dsiem/genie-client": "workspace:*",
+    "@dsiem/sql-warehouse": "workspace:*",
+    "@dsiem/taxi-contracts": "workspace:*",
+    "@dsiem/workbench-core": "workspace:*",
+    "@dsiem/workbench-ui": "workspace:*",
+    "@effect/platform-browser": "4.2.0",
+    "@effect/platform-node": "4.2.0",
+    "@effect/sql-pg": "4.2.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "22.20.7",
+    "effect": "4.2.0",
+    "maplibre-gl": "6.19.0",
+    "marked": "17.0.6",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.17",
+    "@playwright/test": "1.65.1",
+    "tsx": "4.23.15",
+    "apache-arrow": "21.2.0"
+  }
+}

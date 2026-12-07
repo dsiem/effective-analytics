@@ -6,44 +6,44 @@ shared workspace, start by changing one measure.
 
 ## Trace a measure from SQL to the screen
 
-The [demo walkthrough](../README.md) gives you two fares you can average by
-hand. In the demo, [the fixtures](../client/demo/fixtures.ts) calculate that
+The [demo walkthrough](../apps/taxi-workbench/README.md) gives you two fares you can average by
+hand. In the demo, [the fixtures](../apps/taxi-workbench/client/demo/fixtures.ts) calculate that
 average in the browser. In a deployed app, the warehouse does the calculation
 over the full selection, even if the explorer shows only a preview.
 
 For a first change, try adding **Highest fare** beside **Average fare**.
 Follow `avg_fare` through the app.
 
-1. **Define the result.** The [overview schemas](../packages/taxi-contracts/src/overview.ts)
+1. **Define the result.** The [overview schemas](../apps/taxi-workbench/contracts/src/overview.ts)
    give `Summary.avg_fare` the type `Schema.Finite`. Add `max_fare` alongside it.
    If you're adding a separate request, declare its inputs, result, and errors
-   in [AppApi](../packages/taxi-contracts/src/api.ts). Both the server and the
+   in [AppApi](../apps/taxi-workbench/contracts/src/api.ts). Both the server and the
    browser use this contract.
-2. **Calculate it.** In the [overview query](../server/src/taxi/overview.ts),
+2. **Calculate it.** In the [overview query](../apps/taxi-workbench/server/src/taxi/overview.ts),
    add `MAX(fare_amount)` to the summary measures under `max_fare`. The
-   [snapshot](../server/src/taxi/snapshot.ts) applies shared filters. The
-   [warehouse reader](../server/src/warehouse.ts) decodes text values.
+   [snapshot](../apps/taxi-workbench/server/src/taxi/snapshot.ts) applies shared filters. The
+   [warehouse reader](../apps/taxi-workbench/server/src/warehouse.ts) decodes text values.
    Decide what an empty selection means. Average fare uses `COALESCE` to display zero. If zero would mislead your readers,
    allow `null` in the schema and display a label such as “No trips”.
-3. **Follow the request.** The [handler](../server/src/routes.ts) serves
-   `GET /api/overview`. The [client query](../client/src/features/overview/query.ts)
+3. **Follow the request.** The [handler](../apps/taxi-workbench/server/src/routes.ts) serves
+   `GET /api/overview`. The [client query](../apps/taxi-workbench/client/src/features/overview/query.ts)
    calls it with the applied filters. Adding a summary field needs no extra
    request. For a new endpoint, wire its handler to a service in the
-   [server layers](../server/src/main.ts).
-4. **Show the value.** Follow `avg_fare` in the [metric definitions](../client/src/features/overview/report.ts).
+   [server layers](../apps/taxi-workbench/server/src/main.ts).
+4. **Show the value.** Follow `avg_fare` in the [metric definitions](../apps/taxi-workbench/client/src/features/overview/report.ts).
    Give your measure a label and units. If Genie should explain it, include
-   the same value and units in the [relevant context](../client/src/features/overview/context.ts).
-5. **Check both data sources.** Calculate the maximum in the [demo fixtures](../client/demo/fixtures.ts)
+   the same value and units in the [relevant context](../apps/taxi-workbench/client/src/features/overview/context.ts).
+5. **Check both data sources.** Calculate the maximum in the [demo fixtures](../apps/taxi-workbench/client/demo/fixtures.ts)
    and update any test data that builds a summary. Rebuild the demo. The
    two-trip example should show **$8.00** as the highest fare. Try an empty
-   selection too. Run the [local checks](../DEPLOYMENT.md#verify-the-app),
+   selection too. Run the [local checks](../apps/taxi-workbench/DEPLOYMENT.md#verify-the-app),
    then compare the live value with the maximum for the same pickups in SQL.
 
-For a new dataset, start at the [snapshot definition](../server/src/taxi/snapshot.ts).
+For a new dataset, start at the [snapshot definition](../apps/taxi-workbench/server/src/taxi/snapshot.ts).
 Point it at your relation and bind filter values as SQL parameters. The
-[seed job](../jobs/seed-trip-snapshot.sql) prepares taxi-specific columns and
+[seed job](../apps/taxi-workbench/jobs/seed-trip-snapshot.sql) prepares taxi-specific columns and
 ZIP labels. If you already have a suitable table, grant the app access to it
-and update the [app configuration](../resources/app.yml) and any jobs that
+and update the [app configuration](../apps/taxi-workbench/resources/app.yml) and any jobs that
 refer to the snapshot.
 
 ## Decide who can see the data
@@ -75,9 +75,9 @@ to trusted principals because the app enforces visibility.
 | Analysis job identity | Read the SQL file and input table, use the warehouse, and write reports.                          |
 | Viewer                | Open the app. The proxy supplies the identity used for attribution and Genie conversation access. |
 
-Check the [app resource grants](../resources/app.yml), [table grants](../jobs/grant-trip-access.sql),
-and [Lakebase setup](../server/src/lakebase-schema.ts) together. For production,
-set `run_as.service_principal_name` on the [analysis job](../resources/jobs.yml)
+Check the [app resource grants](../apps/taxi-workbench/resources/app.yml), [table grants](../apps/taxi-workbench/jobs/grant-trip-access.sql),
+and [Lakebase setup](../apps/taxi-workbench/server/src/lakebase-schema.ts) together. For production,
+set `run_as.service_principal_name` on the [analysis job](../apps/taxi-workbench/resources/jobs.yml)
 to the execution principal's application ID. By default, the job runs as its creator.
 
 If viewers need different Unity Catalog permissions, configure
@@ -86,30 +86,30 @@ Require the viewer's token on each affected route and use it for the query.
 Disable shared caching there or include the authorization context in the
 cache key. Check record details, saved snapshots, reports, and exports too.
 Test the same filters with two viewers who have different grants.
-See [viewer lookup](../server/src/current-user.ts) and the [overview cache](../server/src/taxi/overview.ts).
+See [viewer lookup](../apps/taxi-workbench/server/src/current-user.ts) and the [overview cache](../apps/taxi-workbench/server/src/taxi/overview.ts).
 
 ## Add a filter that follows the reader
 
 Keep the text someone is typing in the form. Put the validated selection in
 the URL so a colleague can open the same view.
 
-- Define the field and cross-field checks in [Filters](../packages/taxi-contracts/src/filters.ts).
-  Update the [route](../client/src/app/route.ts) and form together. Try an
+- Define the field and cross-field checks in [Filters](../apps/taxi-workbench/contracts/src/filters.ts).
+  Update the [route](../apps/taxi-workbench/client/src/app/route.ts) and form together. Try an
   invalid link, such as a reversed date range. The reader should be able to
   correct it before the page requests filtered data.
-- Apply the predicate in the [dataset](../server/src/taxi/snapshot.ts) so
+- Apply the predicate in the [dataset](../apps/taxi-workbench/server/src/taxi/snapshot.ts) so
   totals and individual records agree. Include every input that changes the
-  result in the query key. The [overview page](../client/src/features/overview/page.ts)
+  result in the query key. The [overview page](../apps/taxi-workbench/client/src/features/overview/page.ts)
   reads the result for the applied filters and invalidates that entry on retry.
 - Save and reopen a view, then try the browser's Back button. Check the chart,
-  record list, and any context sent to Genie. The [filter tests](../client/test/browser/filter-validation.spec.ts)
+  record list, and any context sent to Genie. The [filter tests](../apps/taxi-workbench/client/test/browser/filter-validation.spec.ts)
   cover malformed links.
 
 ## Let people inspect a record
 
 Use a stable ID that still identifies the same record after a refresh.
 A table only needs a summary. Fetch the full record when someone opens it.
-The [trip list](../server/src/taxi/trips.ts) and [inspector](../client/src/features/trips/page.ts)
+The [trip list](../apps/taxi-workbench/server/src/taxi/trips.ts) and [inspector](../apps/taxi-workbench/client/src/features/trips/page.ts)
 show how to display the first rows while later pages arrive.
 
 For example, `GET /api/trips?limit=500` selects up to 500 sorted rows. The
@@ -135,35 +135,35 @@ least $20.
 }
 ```
 
-The [rule schema](../packages/taxi-contracts/src/trip-refinement.ts) limits
+The [rule schema](../apps/taxi-workbench/contracts/src/trip-refinement.ts) limits
 fields, operators, values and query size. The existing `sort` preset breaks ties.
 
 If a cursor expires or the app process restarts, begin again at `/api/trips`.
 Paging still counts toward the warehouse's 25 MiB inline result limit. For
 wide rows, select fewer columns or use [Arrow](../packages/sql-warehouse/README.md#choose-a-result-format),
-as the [map query](../server/src/taxi/trip-map.ts) does.
+as the [map query](../apps/taxi-workbench/server/src/taxi/trip-map.ts) does.
 
 For comments and saved views, decide what should survive navigation. The
-[workspace](../client/src/app/component.ts) keeps drafts and pending writes
+[workspace](../apps/taxi-workbench/client/src/app/component.ts) keeps drafts and pending writes
 while the page owns reads. That lets someone leave a trip while a comment
 posts. Reuse the posting ID on retry and check access before showing cached
-comments. See the [comment editor](../client/src/features/trips/comment-editor.ts)
-and [saved views](../client/src/features/saved-views/update.ts).
+comments. See the [comment editor](../apps/taxi-workbench/client/src/features/trips/comment-editor.ts)
+and [saved views](../apps/taxi-workbench/client/src/features/saved-views/update.ts).
 
 ## Run an analysis that takes longer than a request
 
 Give the reader a link as soon as the job starts. They can close the tab
 and come back for the report.
 
-1. **Submit once.** The [job binding](../server/src/analysis-runs.ts) uses
+1. **Submit once.** The [job binding](../apps/taxi-workbench/server/src/analysis-runs.ts) uses
    the job ID, request ID, and inputs to identify a submission. Keep the
    request ID if a timeout leaves the outcome uncertain. On acceptance,
    the API returns HTTP 202 and the app opens `/analysis?run=<id>`.
-2. **Poll status.** The [run queries](../client/src/features/analysis-runs/queries.ts)
+2. **Poll status.** The [run queries](../apps/taxi-workbench/client/src/features/analysis-runs/queries.ts)
    poll every three seconds while the job waits or runs. The workspace
    counts visits to a run so reopening the link checks access afresh.
    Changing only the filters leaves the current visit alone.
-3. **Read the report.** The [SQL job](../jobs/route-reliability.sql) stores
+3. **Read the report.** The [SQL job](../apps/taxi-workbench/jobs/route-reliability.sql) stores
    the report by run ID. Before reading the report, the API checks that
    the run succeeded and belongs to the configured job. If the read fails, retry that read without starting another job.
 
@@ -172,32 +172,32 @@ For a calculation that fits in one PostgreSQL transaction, consider
 
 ## Give Genie the context behind a question
 
-Configure the [space](../resources/genie.yml) for your tables and terminology.
+Configure the [space](../apps/taxi-workbench/resources/genie.yml) for your tables and terminology.
 The full app needs `DATABRICKS_HOST` and `GENIE_SPACE_ID` at startup. Both
 Chat and Agent use that space and keep separate conversations.
 
 Capture the filters and visible evidence when the reader sends the question.
 They may switch charts before the answer arrives. The
-[conversation provider](../client/src/features/genie/conversation.ts) keeps
-the turn alive across pages. The [turn handler](../client/src/features/genie/update.ts)
+[conversation provider](../apps/taxi-workbench/client/src/features/genie/conversation.ts) keeps
+the turn alive across pages. The [turn handler](../apps/taxi-workbench/client/src/features/genie/update.ts)
 keeps the operation IDs so the tab can resume polling after a reload. If the
 submission response is lost before those IDs arrive, check Genie before asking again.
 
-In the deployed app, the [Genie service](../server/src/genie/access.ts) checks a
+In the deployed app, the [Genie service](../apps/taxi-workbench/server/src/genie/access.ts) checks a
 signed grant for the current viewer before follow-ups, result reads, cancellation,
 and CSV export. Queries still use the app's data permissions. For a single-user
 report, the [Genie client](../packages/genie-client/README.md) has a smaller example.
 
 ## Keep requests within a deadline
 
-One overview request can run several SQL queries. The [warehouse service](../server/src/warehouse.ts)
+One overview request can run several SQL queries. The [warehouse service](../apps/taxi-workbench/server/src/warehouse.ts)
 shares a concurrency limit across queries in each app process. Genie has a
 separate limit for submissions. Include time spent waiting for a slot in the
-[request deadline](../server/src/admission.ts), so an expired request cannot
-start fresh work. Keep the [Lakebase pool](../server/src/lakebase.ts) open
+[request deadline](../apps/taxi-workbench/server/src/admission.ts), so an expired request cannot
+start fresh work. Keep the [Lakebase pool](../apps/taxi-workbench/server/src/lakebase.ts) open
 for the server's lifetime so requests can reuse connections.
 
-Before sharing the app, [run the hosted browser tests](../DEPLOYMENT.md#run-hosted-browser-tests).
+Before sharing the app, [run the hosted browser tests](../apps/taxi-workbench/DEPLOYMENT.md#run-hosted-browser-tests).
 The deployment health check confirms that the app serves its home page.
 The browser tests exercise the workspace grants and connections for SQL,
 Lakebase, and Genie.

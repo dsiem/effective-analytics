@@ -1,0 +1,31 @@
+main > header {
+  margin-block: 1rem 1.5rem;
+  max-width: 65ch;
+  line-height: 1.6;
+}
+
+main > header p:first-child {
+  color: var(--wb-accent);
+  font-weight: 600;
+}
+
+main > header h1 {
+  margin-block: 0.35rem 0.5rem;
+  font-size: clamp(1.65rem, 4vw, 2.25rem);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+main > footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  font-size: 0.8125rem;
+  color: var(--wb-muted);
+}
+
+main > footer a {
+  color: var(--wb-accent);
+}

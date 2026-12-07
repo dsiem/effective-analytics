@@ -52,13 +52,13 @@ If submission itself is unconfirmed, check Genie before asking again.
 
 Treat the receipt as a bearer credential. Anyone who holds it can resume
 that turn on this assistant instance. Restarting the server invalidates the
-receipt and continuation. For a shared app, see how the [taxi service](../../server/src/genie/access.ts)
+receipt and continuation. For a shared app, see how the [taxi service](../../apps/taxi-workbench/server/src/genie/access.ts)
 checks the viewer on each request.
 
 ## Chat mode
 
 Pass `GenieChat.make` a space ID and a function that sends authenticated
-requests and returns parsed JSON in an Effect. See the [app transport](../../server/src/genie/service.ts)
+requests and returns parsed JSON in an Effect. See the [app transport](../../apps/taxi-workbench/server/src/genie/service.ts)
 and the [Genie API](https://docs.databricks.com/api/genie/v1/conversation).
 
 ```ts
@@ -93,7 +93,7 @@ Genie space ID as `agentId` to
 `requestEvents` sends the submission body with `Accept: text/event-stream`
 and runs the supplied reader on the response byte stream within the HTTP
 response scope. The reader returns the operation IDs from `response.created`.
-[App transport](../../server/src/genie/service.ts)
+[App transport](../../apps/taxi-workbench/server/src/genie/service.ts)
 
 Use `submit`, `poll`, and `result` as in Chat mode. Agent operations carry a
 response ID, and `result` returns the final report. Use each conversation ID
