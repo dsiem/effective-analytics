@@ -12,6 +12,10 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Keep this version aligned with @playwright/test in package.json.
+    container: &playwright
+      image: mcr.microsoft.com/playwright:v1.65.1-resolute
+      options: --user 1001 --ipc=host
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
@@ -33,10 +37,7 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
-    container:
-      # Keep this version aligned with @playwright/test in package.json.
-      image: mcr.microsoft.com/playwright:v1.65.1-resolute
-      options: --user 1001 --ipc=host
+    container: *playwright
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
