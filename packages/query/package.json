@@ -1,0 +1,52 @@
+{
+  "name": "@dsiem/query",
+  "version": "0.1.0",
+  "description": "Typed relational queries, logical source providers and scoped Effect compute",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "examples"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./duckdb": {
+      "types": "./dist/duckdb.d.ts",
+      "import": "./dist/duckdb.js"
+    }
+  },
+  "engines": {
+    "node": ">=22.23.5"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "quickstart": "pnpm run build && node --import tsx test/quickstart.ts",
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "test": "pnpm run build && tsc -p test/tsconfig.package.json && node --import tsx --test test/*.test.ts",
+    "prepack": "pnpm run build"
+  },
+  "peerDependencies": {
+    "@duckdb/node-api": "^2.0.1-r.1",
+    "effect": "~4.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@duckdb/node-api": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@duckdb/node-api": "2.0.1-r.1",
+    "@effect/sql-pg": "4.2.0",
+    "@effect/tsgo": "0.74.1",
+    "@electric-sql/pglite": "0.5.17",
+    "@types/node": "22.20.7",
+    "effect": "4.2.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

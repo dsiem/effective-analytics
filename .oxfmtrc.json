@@ -13,9 +13,9 @@
   "bracketSpacing": true,
   "ignorePatterns": [
     "pnpm-lock.yaml",
-    "client/public/*.geojson",
+    "apps/taxi-workbench/client/public/*.geojson",
     ".audit/**",
-    "jobs/nyc-zcta.jsonl"
+    "apps/taxi-workbench/jobs/nyc-zcta.jsonl"
   ],
   "sortPackageJson": false
 }

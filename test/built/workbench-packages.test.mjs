@@ -235,7 +235,10 @@ test("external applications can use the packed workbench modules", async (t) => 
         if (tailwind) {
           const { dependencies } = JSON.parse(
             await readFile(
-              new URL("../../package.json", import.meta.url),
+              new URL(
+                "../../apps/taxi-workbench/package.json",
+                import.meta.url,
+              ),
               "utf8",
             ),
           );

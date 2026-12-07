@@ -1,0 +1,21 @@
+{
+  "name": "@dsiem/table-playground",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "@dsiem/workbench-ui": "workspace:*",
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  }
+}

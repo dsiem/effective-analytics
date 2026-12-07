@@ -40,5 +40,5 @@ jobs:
         if: failure() && steps.browser.outcome == 'failure'
         with:
           name: browser-failures-${{ github.run_attempt }}
-          path: test-results/
+          path: apps/*/test-results/
           retention-days: 7

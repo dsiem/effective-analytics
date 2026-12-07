@@ -15,12 +15,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": [
-    "server/src/**/*.ts",
-    "server/test/**/*.ts",
-    "test/**/*.ts",
-    "scripts/**/*.ts",
-    "vite.config.ts",
-    "playwright.config.ts"
-  ]
+  "files": []
 }

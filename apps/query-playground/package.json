@@ -1,0 +1,23 @@
+{
+  "name": "@dsiem/query-playground",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "test:browser": "pnpm run build && playwright test"
+  },
+  "dependencies": {
+    "@dsiem/query": "workspace:*",
+    "@electric-sql/pglite": "0.5.17",
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.74.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  }
+}
