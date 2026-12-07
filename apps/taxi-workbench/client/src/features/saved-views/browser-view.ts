@@ -50,6 +50,23 @@ function viewRow(
   },
 ) {
   const { savedView } = options;
+  const pin = savedView.is_owner
+    ? button(h, {
+        label: icon(h, savedView.pinned ? "pin" : "pin-off"),
+        onClick: savedViewWrite(writes.Message.Pin({ row: savedView })),
+        busy: model.mutationBusy,
+        size: "icon",
+        variant: "ghost",
+      }).attr(
+        "aria-label",
+        `${savedView.pinned ? "Unpin" : "Pin"} ${savedView.title}`,
+      )
+    : savedView.pinned
+      ? h.span
+          .class("inline-flex items-center px-2 wb-muted")
+          .attrs({ role: "img", "aria-label": "Pinned", title: "Pinned" })
+          .children(icon(h, "pin"))
+      : null;
   return h.div.key(savedView.id).children(
     viewOption(h, {
       title: savedView.title,
@@ -71,19 +88,11 @@ function viewRow(
         return undefined;
       },
       actions: [
-        button(h, {
-          label: icon(h, savedView.pinned ? "pin" : "pin-off"),
-          onClick: savedViewWrite(writes.Message.Pin({ row: savedView })),
-          busy: model.mutationBusy,
-          size: "icon",
-          variant: "ghost",
-        }).attr(
-          "aria-label",
-          `${savedView.pinned ? "Unpin" : "Pin"} ${savedView.title}`,
-        ),
+        ...(pin ? [pin] : []),
         SavedViewRowMenu(h, {
           props: {
             id: menuId(savedView.id),
+            isOwner: savedView.is_owner,
             title: savedView.title,
             disabled: model.mutationBusy,
           },

@@ -520,8 +520,9 @@ list and preserves the draft. The user can save a stale edit as a new view or
 cancel and open the current version.
 
 New views and copies start private. The editor lets creators share a view
-with everyone using the app or make it private again. Shared views support
-collaborative edits. The server must enforce visibility on reads and writes.
+with everyone using the app or make it private again. **Save a copy** creates
+an independent draft with the same filters and finding. The server must check
+visibility on reads and restrict edits, pins, and deletes to the creator.
 Use `SavedViews.byline(h, row)` for the visible badge and creator name in a
 custom list. Use `SavedViews.attribution(row)` for its accessible description.
 

@@ -54,10 +54,10 @@ identity for attribution on saved views, comments, and runs. Trip comments
 are shared across viewers.
 
 New saved views default to **Private**. Only the creator can open or change
-a private view. **Shared** lets everyone using the app read, edit, pin, and
-delete the view. Only the creator can change visibility. Switching back to
-private prevents future access through the app. Other people may already
-have read or copied the previous version.
+a private view. Everyone can open a **Shared** view and use **Save a copy**
+to start a private copy with the same filters and finding. Only the creator
+can edit, pin, delete, or change access to the original. Making a view private
+again leaves existing copies intact.
 
 The server checks the [Databricks proxy user ID](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/http-headers)
 on each request. Serve the app behind a trusted proxy that sets these headers.

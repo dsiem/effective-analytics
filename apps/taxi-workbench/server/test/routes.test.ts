@@ -245,6 +245,37 @@ test("saved view HTTP requests use the proxy identity for every read and write",
             403,
           );
           assert.equal(
+            (
+              await request("bob", "PUT", "", {
+                ...draft,
+                version: 2,
+                visibility: "shared",
+                title: "Changed by Bob",
+              })
+            ).status,
+            403,
+          );
+          assert.equal(
+            (await request("bob", "PATCH", pin, { version: 2, pinned: true }))
+              .status,
+            403,
+          );
+          assert.equal(
+            (await request("bob", "DELETE", "/" + draft.id + "?version=2"))
+              .status,
+            403,
+          );
+          const copy = await request("bob", "PUT", "", {
+            ...draft,
+            id: "00000000-0000-4000-8000-000000000002",
+            title: "Bob's copy",
+          });
+          assert.equal(copy.status, 200);
+          const copied = Schema.decodeUnknownSync(SavedView)(await copy.json());
+          assert.equal(copied.is_owner, true);
+          assert.equal(copied.author?.email, "bob@example.com");
+          assert.equal(copied.visibility, "private");
+          assert.equal(
             (await request("alice", "PUT", "", { ...draft, version: 2 }))
               .status,
             200,

@@ -118,8 +118,8 @@ export function updateSavedViews(
       const rowId =
         panel._tag === "Delete"
           ? panel.row.id
-          : panel._tag === "Editor" && panel.editor.draft.version !== null
-            ? panel.editor.draft.id
+          : panel._tag === "Editor"
+            ? panel.editor.sourceId
             : null;
       if (rowId === null) return closed;
       return {

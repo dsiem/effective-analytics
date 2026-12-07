@@ -234,7 +234,7 @@ test("saved views keep deletion open during a write and close it after success",
     pinned: false,
     visibility: "shared",
     author: null,
-    is_owner: false,
+    is_owner: true,
     created_at: "",
     updated_at: "",
   };

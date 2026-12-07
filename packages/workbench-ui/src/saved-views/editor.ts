@@ -1,6 +1,8 @@
 import { Schema } from "effect";
 import { savedViewSchemas } from "@dsiem/workbench-core/contracts";
 
+export const maxTitleLength = 160;
+
 export function makeEditor<F, N>(
   filters: Schema.Codec<F>,
   notice: Schema.Codec<N>,
@@ -13,23 +15,18 @@ export function makeEditor<F, N>(
   });
   const Model = Schema.Struct({
     draft: Draft,
-    canChangeVisibility: Schema.Boolean,
+    sourceId: Schema.NullOr(Draft.fields.id),
     saving: Schema.Boolean,
     error: notice,
   });
   type State = typeof Model.Type;
 
-  const edit = ({
-    id,
-    title,
-    body,
-    filters,
-    version,
-    visibility,
-    is_owner,
-  }: typeof Draft.Type & { readonly is_owner?: boolean }): State => ({
+  const edit = (
+    { id, title, body, filters, version, visibility }: typeof Draft.Type,
+    sourceId: string | null = version === null ? null : id,
+  ): State => ({
     draft: { id, title, body, filters, version, visibility },
-    canChangeVisibility: version === null || is_owner === true,
+    sourceId,
     saving: false,
     error: clearNotice,
   });

@@ -18,7 +18,7 @@ const makeViews = (): SavedView[] =>
     version: 1,
     visibility: "shared",
     author: null,
-    is_owner: false,
+    is_owner: true,
     created_at: new Date(
       Date.UTC(2026, 0, 1, 0, 0, 1000 - index),
     ).toISOString(),
@@ -133,6 +133,9 @@ test("the saved views popover allows outside interaction and uses nested menu fo
   await more.press("ArrowDown");
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: "Edit" })).toBeVisible();
+  await expect(
+    menu.getByRole("menuitem", { name: "Save a copy" }),
+  ).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Delete" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();

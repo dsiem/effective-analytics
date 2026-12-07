@@ -143,7 +143,6 @@ export function makePanel<F, R, const Name extends string>(
                     body: editing.draft.body,
                     readOnly: editing.saving,
                     visibility: editing.draft.visibility,
-                    canChangeVisibility: editing.canChangeVisibility,
                     onVisibility: (visibility) =>
                       M.SetVisibility({ visibility }),
                     onChange: (field, value) => M.Change({ field, value }),
@@ -218,13 +217,26 @@ export function makePanel<F, R, const Name extends string>(
                 h.div
                   .class("wb-findings-actions")
                   .children(
-                    action(`Edit ${row.title}`, M.Edit({ row }), disabled),
-                    action(
-                      `${row.pinned ? "Unpin" : "Pin"} ${row.title}`,
-                      M.Pin({ row }),
-                      disabled,
-                    ),
-                    action(`Delete ${row.title}`, M.Delete({ row }), disabled),
+                    action("Save a copy", M.CopyView({ row }), disabled),
+                    ...(row.is_owner
+                      ? [
+                          action(
+                            `Edit ${row.title}`,
+                            M.Edit({ row }),
+                            disabled,
+                          ),
+                          action(
+                            `${row.pinned ? "Unpin" : "Pin"} ${row.title}`,
+                            M.Pin({ row }),
+                            disabled,
+                          ),
+                          action(
+                            `Delete ${row.title}`,
+                            M.Delete({ row }),
+                            disabled,
+                          ),
+                        ]
+                      : []),
                   ),
               ),
           ),

@@ -4,10 +4,14 @@ import { Html } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
 import { icon } from "../../ui/icons";
 
-const icons = { Edit: "pencil", Delete: "trash-2" } as const;
+const icons = { Edit: "pencil", CopyView: "copy", Delete: "trash-2" } as const;
 const Action = Schema.Literals(Struct.keys(icons));
 const isAction = Schema.is(Action);
-const items = Action.literals.map((value) => ({ value, label: value }));
+const ownerItems = Action.literals.map((value) => ({
+  value,
+  label: value === "CopyView" ? "Save a copy" : value,
+}));
+const readerItems = ownerItems.filter(({ value }) => value === "CopyView");
 const Message = UiSchema.TaggedEnum({
   Opened: {},
   Closed: {},
@@ -21,6 +25,7 @@ export const SavedViewRowMenu = Html.component({
     id: Schema.String,
     title: Schema.String,
     disabled: Schema.Boolean,
+    isOwner: Schema.Boolean,
   }),
   model: Schema.Boolean,
   message: Message,
@@ -32,8 +37,9 @@ export const SavedViewRowMenu = Html.component({
     Closed: () => false,
     Picked: ($, event) => $.set(false).emit(event),
   },
-  view: (h, open) =>
-    Menu(h, {
+  view: (h, open) => {
+    const items = h.props.isOwner ? ownerItems : readerItems;
+    return Menu(h, {
       props: {
         open,
         items,
@@ -81,5 +87,6 @@ export const SavedViewRowMenu = Html.component({
             ),
           ),
         ),
-    }),
+    });
+  },
 });

@@ -15,7 +15,7 @@ const savedView: SavedView = {
   version: 1,
   visibility: "shared",
   author: null,
-  is_owner: false,
+  is_owner: true,
   created_at: "2026-11-13T10:00:00Z",
   updated_at: "2026-11-13T10:00:00Z",
 };

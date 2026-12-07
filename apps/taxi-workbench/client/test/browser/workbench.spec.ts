@@ -563,9 +563,7 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
   await expect(creator.getByRole("radio", { name: "Private" })).toBeChecked();
   await expect(
     creator.getByRole("radio", { name: "Shared" }),
-  ).toHaveAccessibleDescription(
-    /All app users.*edit, pin, or delete shared views/,
-  );
+  ).toHaveAccessibleDescription(/Only you can edit, pin, or delete/);
   await creator
     .getByRole("textbox", { name: "View name", exact: true })
     .fill("Fare review");
@@ -587,9 +585,10 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
   const editor = await settledFormDialog(page, "Edit saved view");
   await editor.getByRole("radio", { name: "Private" }).press("ArrowRight");
   await expect(editor.getByRole("radio", { name: "Shared" })).toBeChecked();
-  await expect(editor).toContainText(
-    "All app users can edit, pin, or delete shared views.",
-  );
+  await expect(
+    editor.getByTitle(/Only you can edit, pin, or delete/),
+  ).toBeVisible();
+  await expect(editor).not.toContainText("Only you can edit, pin, or delete");
   await editor
     .getByRole("textbox", { name: "Finding (optional)", exact: true })
     .fill("Updated finding");
