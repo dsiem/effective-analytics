@@ -93,8 +93,13 @@ test("opening an answer in the workspace preserves table edits in both direction
     .getByRole("button", { name: "Open result in workspace" })
     .first();
   const back = genie.getByRole("button", { name: "Back to conversation" });
+  const frame = (await page.locator(".wb-workspace-main").boundingBox())!;
   await open.click();
   await expect(back).toBeVisible();
+  const answer = (await genie.boundingBox())!;
+  expect(answer.x).toBe(frame.x + 1);
+  expect(answer.width).toBe(frame.width - 2);
+  await expect(genie).not.toHaveCSS("border-top-right-radius", "0px");
   await expect(second).toBeHidden();
   await expect(first.getByRole("cell")).toHaveText(sorted);
   await genie.getByRole("button", { name: "Explore", exact: true }).click();

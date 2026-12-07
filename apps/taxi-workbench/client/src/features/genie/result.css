@@ -134,34 +134,4 @@
     border-radius: 0.625rem;
     background: var(--wb-surface);
   }
-  @media (min-width: 768px) {
-    /* Keep the source page mounted at its original width and scroll position. */
-    .wb-workspace:has(.genie-result-open) {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) var(--result-rail, 0px);
-    }
-    .wb-workspace:has(.genie-result-open) .wb-workspace-main {
-      grid-area: 1 / 2;
-      visibility: hidden;
-    }
-    .wb-workspace .genie-panel:has(.genie-result-open) {
-      grid-area: 1 / 2 / 2 / 4;
-      align-self: start;
-      position: sticky;
-      inset: var(--wb-workspace-gutter) auto auto;
-      width: 100%;
-      max-width: none;
-      height: var(--wb-workspace-height);
-      max-height: none;
-      border: 0;
-      border-inline-start: 1px solid var(--wb-workspace-edge);
-      border-radius: 0;
-      box-shadow: none;
-    }
-  }
-  @media (min-width: 70rem) {
-    .wb-workspace:has(.genie-panel:not(.expanded) .genie-result-open) {
-      --result-rail: var(--genie-width);
-    }
-  }
 }

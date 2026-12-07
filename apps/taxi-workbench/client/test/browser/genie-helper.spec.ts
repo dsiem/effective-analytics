@@ -415,6 +415,66 @@ test("the page helper and map action send the same filtered geographic coverage"
   expect(JSON.parse(chart.context.data)).toEqual(pageData);
 });
 
+test("docking keeps the frame, navigation and filter height stable @webkit", async ({
+  page,
+}) => {
+  await page.goto(`/trips?${query}`);
+  await expect(
+    page.getByRole("table", { name: "Matching trips" }),
+  ).toBeVisible();
+  const frame = page.locator(".wb-workspace-main");
+  const header = page.locator(".wb-workspace-header");
+  const geometry = () =>
+    frame.evaluate((element) => {
+      const { x, y, width } = element.getBoundingClientRect();
+      const { borderRadius, borderWidth, boxShadow } =
+        getComputedStyle(element);
+      const navigation = document
+        .querySelector(".wb-sidebar-brand")!
+        .getBoundingClientRect();
+      const filters = document
+        .querySelector(".wb-filter-bar")!
+        .getBoundingClientRect();
+      return {
+        x,
+        y,
+        width,
+        borderRadius,
+        borderWidth,
+        boxShadow,
+        navigation: [navigation.x, navigation.y],
+        filters: [filters.x, filters.y, filters.height],
+      };
+    });
+  for (const [width, collapsed] of [
+    [1120, false],
+    [1280, false],
+    [1440, false],
+    [1120, true],
+  ] as const) {
+    await page.setViewportSize({ width, height: 520 });
+    if (collapsed)
+      await page.getByRole("button", { name: "Collapse sidebar" }).click();
+    const before = await geometry();
+    const helper = await openHelper(page);
+    await expect(helper).toBeVisible();
+    await expect.poll(geometry).toEqual(before);
+    await fitsViewport(page);
+    await page.evaluate(() => window.scrollTo(0, 100));
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY))
+      .toBeGreaterThan(0);
+    const left = (await header.boundingBox())!;
+    const right = (await helper.locator(".genie-header").boundingBox())!;
+    expect(right.y).toBe(left.y);
+    expect(right.height).toBe(left.height);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await helper.getByRole("button", { name: "Close Genie" }).click();
+    await expect(helper).toBeHidden();
+    await expect.poll(geometry).toEqual(before);
+  }
+});
+
 test("Genie docks beside Trips and can expand without losing its draft @webkit", async ({
   page,
 }) => {

@@ -1,0 +1,78 @@
+@layer components {
+  @media (min-width: 70rem) {
+    @container wb-filters (26rem <= width < 60rem) {
+      .wb-filter-controls {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 0.75rem;
+      }
+      .wb-filter-fields {
+        display: grid;
+        grid-template-columns: minmax(0, 1.75fr) minmax(6.5rem, 1fr);
+        flex: 1;
+      }
+      .wb-filter-actions {
+        flex-wrap: nowrap;
+        gap: 0.125rem;
+      }
+      .wb-filter-actions .wb-btn {
+        padding-inline: 0.625rem;
+      }
+    }
+
+    /* Use one row when it will still fit with Genie open. Keep size containment
+       on the filters because containing the frame breaks virtual scrolling in WebKit. */
+    .wb-workspace:has(.wb-sidebar.wb-collapsed) .wb-filter-bar {
+      container-name: wb-filters taxi-inline;
+    }
+    @media (min-width: 79rem) {
+      .wb-filter-bar {
+        container-name: wb-filters taxi-inline;
+      }
+    }
+    @container taxi-inline (34rem <= width < 60rem) {
+      .wb-filter-controls {
+        grid-area: 1 / 1;
+      }
+      .wb-filter-toolbar {
+        grid-area: 1 / 2;
+        align-self: end;
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+        padding: 0 0 0 0.625rem;
+        border-top: 0;
+        border-left: 1px solid var(--wb-border);
+      }
+      .filter-view-label {
+        display: none;
+      }
+      .filter-view .view-picker-trigger {
+        max-width: 10rem;
+        padding-inline: 0.625rem;
+      }
+      .wb-filter-pending,
+      .wb-filter-error,
+      .wb-filter-notice {
+        grid-column: 1 / -1;
+      }
+    }
+    @container taxi-inline (34rem <= width < 47rem) {
+      .wb-filter-actions .wb-btn,
+      .filter-view .view-picker-trigger,
+      .save-view {
+        padding-inline: 0.5rem;
+      }
+      .wb-filter-controls {
+        gap: 0.5rem;
+      }
+      .save-view .wb-icon {
+        display: none;
+      }
+    }
+    @container taxi-inline (34rem <= width < 42rem) {
+      .filter-view .view-picker-trigger .truncate {
+        display: none;
+      }
+    }
+  }
+}

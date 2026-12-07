@@ -161,6 +161,7 @@ export const FilterToolbar = Html.component({
             ),
             DialogTrigger(h, {
               element: button(h, {
+                className: "save-view",
                 onClick: Saved.NewSavedView(),
                 label: h.span
                   .class("inline-flex items-center gap-2")
