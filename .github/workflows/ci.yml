@@ -34,7 +34,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       - run: pnpm run check
-      - run: pnpm run test:browser
+      - run: pnpm --workspace-concurrency=1 -r run test:browser
         id: browser
       - uses: actions/upload-artifact@v7.0.2
         if: failure() && steps.browser.outcome == 'failure'
