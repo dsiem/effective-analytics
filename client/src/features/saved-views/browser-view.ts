@@ -1,3 +1,4 @@
+import { attribution, byline } from "@dsiem/workbench-ui/saved-views";
 import type { Notice } from "../../lib/request-state";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
@@ -53,13 +54,13 @@ function viewRow(
     viewOption(h, {
       title: savedView.title,
       accessibleLabel: `Open saved view for ${savedView.title}`,
+      byline: byline(h, savedView),
       summary: filterSummary(h, savedView.filters),
       description: savedView.body,
       selected: options.selected,
-      pinned: savedView.pinned,
       onSelect: M.RestoreView({ savedView }),
       id: resultId(savedView.id),
-      detail: `${dateLabel(savedView.filters)}. Pickup ZIP ${savedView.filters.zip ?? "all areas"}. ${savedView.body}`,
+      detail: `${attribution(savedView)}. ${dateLabel(savedView.filters)}. Pickup ZIP ${savedView.filters.zip ?? "all areas"}. ${savedView.body}`,
       onArrow: (key) => {
         if (key === "ArrowUp")
           return M.MovedSavedViewPickerFocus({
@@ -162,7 +163,7 @@ function matchingViews(
             h.p
               .class("wb-muted text-sm mt-2")
               .children(
-                "Try a shorter name, a finding, a date, or a pickup ZIP.",
+                "Try a creator’s name or email, a finding, a date, or a pickup ZIP.",
               ),
             button(h, {
               label: "Clear search",
@@ -241,7 +242,7 @@ export function savedViewBrowser(h: H, model: PickerModel) {
             .class("wb-input")
             .attrs({
               type: "search",
-              placeholder: "Search name, finding, date, or ZIP…",
+              placeholder: "Search views, creators, dates, or ZIP…",
               "aria-label": "Search all saved views",
               "aria-busy": searching ? "true" : "false",
               maxlength: "200",

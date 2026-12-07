@@ -91,6 +91,7 @@
     background: var(--wb-canvas);
   }
   .view-option {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.25rem;
@@ -119,7 +120,8 @@
   }
   .view-option-content {
     display: grid;
-    gap: 0.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.375rem;
     min-width: 0;
     width: 100%;
   }
@@ -133,10 +135,8 @@
     line-height: 1.5;
     overflow-wrap: anywhere;
   }
-  .view-option-title > .wb-icon {
-    width: 0.75rem;
-    height: 0.75rem;
-    color: var(--wb-muted);
+  .view-option:has(.view-option-actions) .view-option-title {
+    padding-right: calc(2 * var(--wb-control-height-compact));
   }
   .view-option-applied {
     color: var(--wb-primary-hover);
@@ -159,9 +159,10 @@
     overflow-wrap: anywhere;
   }
   .view-option-actions {
+    position: absolute;
+    top: 0.375rem;
+    right: 0.375rem;
     display: flex;
-    flex-shrink: 0;
-    padding-right: 0.375rem;
   }
   .view-option-actions .wb-action-menu {
     text-align: left;

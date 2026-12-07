@@ -73,10 +73,10 @@ export function viewOption<M>(
   options: {
     readonly title: string;
     readonly accessibleLabel: string;
+    readonly byline?: Child<M>;
     readonly summary: Child<M>;
     readonly description?: string;
     readonly selected: boolean;
-    readonly pinned?: boolean;
     readonly onSelect: M;
     readonly actions?: Child<M>[];
     readonly id?: string;
@@ -92,10 +92,10 @@ export function viewOption<M>(
           .class("view-option-title")
           .children(
             h.span.children(options.title),
-            options.pinned && icon(h, "pin"),
             options.selected &&
               h.span.class("view-option-applied").children("Applied"),
           ),
+        options.byline,
         options.summary,
         options.description &&
           h.span.class("view-option-description").children(options.description),

@@ -25,10 +25,6 @@ function editor(h: H, model: Model) {
     children: (title) => [
       dialogHeader(h, {
         title: title.children(name),
-        description:
-          draft.version === null
-            ? undefined
-            : "Update the name or finding for your team.",
         onClose: M.CloseSavedViewDialog(),
         disabled: saving,
       }),
@@ -40,6 +36,10 @@ function editor(h: H, model: Model) {
             title: draft.title,
             body: draft.body,
             readOnly: saving,
+            visibility: draft.visibility,
+            canChangeVisibility: editor.canChangeVisibility,
+            onVisibility: (visibility) =>
+              savedViewWrite(writes.Message.SetVisibility({ visibility })),
             titleLabel: "View name",
             bodyLabel: "Finding (optional)",
             titlePlaceholder: "e.g. Midtown fare review",

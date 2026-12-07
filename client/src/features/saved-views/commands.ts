@@ -7,7 +7,7 @@ import { Message as M } from "./messages";
 import { RecentIds } from "./browser-model";
 import { rememberRecent } from "./picker";
 
-export const recentStorageKey = "taxi.recent-saved-views";
+export const recentStorageKey = "taxi.recent-user-views";
 function readRecentIds(fallback: readonly string[]) {
   try {
     return [

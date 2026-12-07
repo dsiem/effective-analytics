@@ -16,6 +16,9 @@ export const initializeTable = (
       yield* sql`CREATE SCHEMA IF NOT EXISTS ${sql(schema)}`;
       yield* sql`CREATE TABLE IF NOT EXISTS ${target} (
       id uuid PRIMARY KEY,
+      owner_id text NOT NULL CHECK (length(trim(owner_id)) > 0),
+      author jsonb,
+      visibility text NOT NULL CHECK (visibility IN ('private', 'shared')),
       title text NOT NULL CHECK (length(title) BETWEEN 1 AND 160),
       body text NOT NULL DEFAULT '' CHECK (length(body) <= 10000),
       filters jsonb NOT NULL DEFAULT '{}',

@@ -13,6 +13,9 @@ const original: SavedView = {
   filters: { zip: "10001" },
   pinned: false,
   version: 1,
+  visibility: "shared",
+  author: null,
+  is_owner: false,
   created_at: "2026-11-13T10:00:00Z",
   updated_at: "2026-11-13T10:00:00Z",
 };
@@ -55,6 +58,10 @@ for (const removed of [false, true]) {
     await expect(
       dialog.getByRole("textbox", { name: "View name" }),
     ).toBeFocused();
+    await expect(dialog.getByRole("radio")).toHaveCount(0);
+    await expect(dialog).toContainText(
+      "All app users can edit, pin, or delete",
+    );
     await dialog
       .getByRole("textbox", { name: "Finding (optional)" })
       .fill("My unsaved draft");
@@ -83,6 +90,7 @@ for (const removed of [false, true]) {
       title: original.title,
       body: "My unsaved draft",
       filters: original.filters,
+      visibility: "shared",
       version: 1,
     });
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();

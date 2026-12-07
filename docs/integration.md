@@ -50,8 +50,22 @@ refer to the snapshot.
 
 The deployed app queries Databricks as its service principal. Two viewers
 with the same filters can receive the same cached result. The app uses the viewer's
-identity for attribution on comments and runs. It shares saved views and
-comments across viewers.
+identity for attribution on saved views, comments, and runs. Trip comments
+are shared across viewers.
+
+New saved views default to **Private**. Only the creator can open or change
+a private view. **Shared** lets everyone using the app read, edit, pin, and
+delete the view. Only the creator can change visibility. Switching back to
+private prevents future access through the app. Other people may already
+have read or copied the previous version.
+
+The server checks the [Databricks proxy user ID](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/http-headers)
+on each request. Serve the app behind a trusted proxy that sets these headers.
+The creator label uses the username or, if unavailable, email. Search matches
+both. Creating a view requires a stable user ID, even when sharing it. Direct local development
+uses a separate identity from the workspace profile. Use the local proxy to
+access views saved under your hosted identity. Restrict direct Lakebase access
+to trusted principals because the app enforces visibility.
 
 | Identity              | What it needs                                                                                     |
 | --------------------- | ------------------------------------------------------------------------------------------------- |

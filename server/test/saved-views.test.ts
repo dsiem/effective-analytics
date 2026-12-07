@@ -37,12 +37,20 @@ import { Settings } from "../src/settings.js";
 import { Workspace } from "../src/workspace.js";
 import { lakebaseFixture } from "./lakebase-fixture.js";
 
+const alice = {
+  id: "123",
+  author: { name: "Alice Jones", email: "aj@example.org" },
+};
+// Even matching attribution must not grant access to another identity.
+const other = { id: "456", author: alice.author };
+
 const input = {
   id: "1b7f2115-e891-46a7-a3ad-c26405b2f5a2",
   title: "A saved view",
   body: "",
   filters: {},
   version: null,
+  visibility: "shared" as const,
 };
 const operations: Record<
   string,
@@ -50,11 +58,13 @@ const operations: Record<
     savedViews: typeof SavedViews.Service,
   ) => Effect.Effect<unknown, ServiceError>
 > = {
-  list: (savedViews: typeof SavedViews.Service) => savedViews.list({}),
-  save: (savedViews: typeof SavedViews.Service) => savedViews.save(input),
-  pin: (savedViews) => savedViews.pin(input.id, { version: 1, pinned: true }),
+  list: (savedViews: typeof SavedViews.Service) => savedViews.list({}, alice),
+  save: (savedViews: typeof SavedViews.Service) =>
+    savedViews.save(input, alice),
+  pin: (savedViews) =>
+    savedViews.pin(input.id, { version: 1, pinned: true }, alice),
   remove: (savedViews: typeof SavedViews.Service) =>
-    savedViews.remove(input.id, 1),
+    savedViews.remove(input.id, 1, alice),
 };
 const runSavedViews = <A, E>(
   credentials: Effect.Effect<unknown, WorkspaceRequestError>,
@@ -130,7 +140,7 @@ for (const [name, operation] of Object.entries(operations)) {
 test("invalid Lakebase credential payload is a typed error with its schema diagnostic", async () => {
   const exit = await runSavedViews(
     Effect.succeed({ token: 42 }),
-    (savedViews) => savedViews.list({}),
+    (savedViews) => savedViews.list({}, alice),
   );
   assert.ok(Exit.isFailure(exit));
   const error = Cause.findErrorOption(exit.cause);
@@ -212,7 +222,7 @@ test("saved views maps SQL failures without losing the original cause", async ()
     }),
   });
   const exit = await withRows(Effect.fail(sqlError), (savedViews) =>
-    savedViews.list({}),
+    savedViews.list({}, alice),
   );
   assert.ok(Exit.isFailure(exit));
   const error = Cause.findErrorOption(exit.cause);
@@ -223,7 +233,7 @@ test("saved views maps SQL failures without losing the original cause", async ()
 test("saved views preserves row decoding diagnostics", async () => {
   const exit = await withRows(
     Effect.succeed([{ id: "invalid" }]),
-    (savedViews) => savedViews.list({}),
+    (savedViews) => savedViews.list({}, alice),
   );
   assert.ok(Exit.isFailure(exit));
   const error = Cause.findErrorOption(exit.cause);
@@ -233,7 +243,7 @@ test("saved views preserves row decoding diagnostics", async () => {
 
 test("removing a missing saved view keeps its distinct not-found error", async () => {
   const exit = await withRows(Effect.succeed([]), (savedViews) =>
-    savedViews.remove(input.id, 1),
+    savedViews.remove(input.id, 1, alice),
   );
   assert.ok(Exit.isFailure(exit));
   const error = Cause.findErrorOption(exit.cause);
@@ -275,16 +285,22 @@ test("versioned saved-view writes replay matching operations and reject competin
   await Effect.runPromise(
     Effect.gen(function* () {
       const { savedViews, sql } = yield* lakebaseFixture;
-      // Schema setup is repeatable and preserves existing rows.
-      const created = yield* savedViews.save(input);
-      assert.deepEqual(yield* savedViews.save(input), created);
+      // The first setup starts a fresh list. Later setup runs keep the new views.
+      yield* sql`CREATE TABLE app.saved_views (title text)`;
+      yield* sql`INSERT INTO app.saved_views VALUES ('Previous finding')`;
       yield* initializeAppSchema(sql);
+      assert.deepEqual((yield* savedViews.list({}, alice)).rows, []);
+      assert.deepEqual(yield* sql`SELECT title FROM app.saved_views`, [
+        { title: "Previous finding" },
+      ]);
+      const created = yield* savedViews.save(input, alice);
+      assert.deepEqual(yield* savedViews.save(input, alice), created);
       yield* initializeAppSchema(sql);
-      assert.deepEqual((yield* savedViews.list({})).rows, [created]);
+      assert.deepEqual((yield* savedViews.list({}, alice)).rows, [created]);
       assert.equal(created.version, 1);
       assert.equal(created.pinned, false);
       const duplicate = yield* Effect.result(
-        savedViews.save({ ...input, title: "Duplicate" }),
+        savedViews.save({ ...input, title: "Duplicate" }, alice),
       );
       assert.ok(
         duplicate._tag === "Failure" &&
@@ -294,10 +310,10 @@ test("versioned saved-view writes replay matching operations and reject competin
       const edits = yield* Effect.all(
         [
           savedViews
-            .save({ ...created, title: "First editor" })
+            .save({ ...created, title: "First editor" }, alice)
             .pipe(Effect.result),
           savedViews
-            .save({ ...created, title: "Second editor" })
+            .save({ ...created, title: "Second editor" }, alice)
             .pipe(Effect.result),
         ],
         { concurrency: 2 },
@@ -309,72 +325,89 @@ test("versioned saved-view writes replay matching operations and reject competin
         failure?._tag === "Failure" &&
           failure.failure._tag === "SavedViewConflict",
       );
-      const current = (yield* savedViews.list({})).rows[0];
+      const current = (yield* savedViews.list({}, alice)).rows[0];
       assert.ok(current);
       assert.equal(current.version, 2);
       assert.equal(current.title, successes[0]?.success.title);
       assert.deepEqual(
-        yield* savedViews.save({ ...created, title: current.title }),
+        yield* savedViews.save({ ...created, title: current.title }, alice),
         current,
       );
 
       const stalePin = yield* Effect.result(
-        savedViews.pin(created.id, { version: 1, pinned: true }),
+        savedViews.pin(created.id, { version: 1, pinned: true }, alice),
       );
       assert.ok(
         stalePin._tag === "Failure" &&
           stalePin.failure._tag === "SavedViewConflict",
       );
-      const pinned = yield* savedViews.pin(current.id, {
-        version: current.version,
-        pinned: true,
-      });
+      const pinned = yield* savedViews.pin(
+        current.id,
+        {
+          version: current.version,
+          pinned: true,
+        },
+        alice,
+      );
       assert.equal(pinned.title, current.title);
       assert.equal(pinned.body, current.body);
       assert.deepEqual(pinned.filters, current.filters);
       assert.equal(pinned.pinned, true);
       assert.equal(pinned.version, 3);
       assert.deepEqual(
-        yield* savedViews.pin(current.id, {
-          version: current.version,
-          pinned: true,
-        }),
+        yield* savedViews.pin(
+          current.id,
+          {
+            version: current.version,
+            pinned: true,
+          },
+          alice,
+        ),
         pinned,
       );
 
       // Matching content cannot turn a pin into a replayed edit.
-      const unchangedEdit = yield* Effect.result(savedViews.save(current));
+      const unchangedEdit = yield* Effect.result(
+        savedViews.save(current, alice),
+      );
       assert.ok(
         unchangedEdit._tag === "Failure" &&
           unchangedEdit.failure._tag === "SavedViewConflict",
       );
 
       const staleEdit = yield* Effect.result(
-        savedViews.save({ ...current, body: "Stale draft" }),
+        savedViews.save({ ...current, body: "Stale draft" }, alice),
       );
       assert.ok(
         staleEdit._tag === "Failure" &&
           staleEdit.failure._tag === "SavedViewConflict",
       );
       const staleDelete = yield* Effect.result(
-        savedViews.remove(current.id, current.version),
+        savedViews.remove(current.id, current.version, alice),
       );
       assert.ok(
         staleDelete._tag === "Failure" &&
           staleDelete.failure._tag === "SavedViewConflict",
       );
-      const updated = yield* savedViews.save({
-        ...pinned,
-        body: "Latest draft",
-      });
+      const updated = yield* savedViews.save(
+        {
+          ...pinned,
+          body: "Latest draft",
+        },
+        alice,
+      );
       assert.equal(updated.pinned, true);
-      yield* savedViews.remove(updated.id, updated.version);
-      yield* savedViews.remove(updated.id, updated.version);
+      yield* savedViews.remove(updated.id, updated.version, alice);
+      yield* savedViews.remove(updated.id, updated.version, alice);
       for (const operation of [
-        savedViews.save(input),
-        savedViews.save({ ...updated, body: "Deleted draft" }),
-        savedViews.pin(updated.id, { version: updated.version, pinned: false }),
-        savedViews.remove(updated.id, current.version),
+        savedViews.save(input, alice),
+        savedViews.save({ ...updated, body: "Deleted draft" }, alice),
+        savedViews.pin(
+          updated.id,
+          { version: updated.version, pinned: false },
+          alice,
+        ),
+        savedViews.remove(updated.id, current.version, alice),
       ]) {
         const result = yield* Effect.result(operation);
         assert.ok(
@@ -382,7 +415,7 @@ test("versioned saved-view writes replay matching operations and reject competin
             result.failure._tag === "SavedViewNotFound",
         );
       }
-      assert.deepEqual(yield* savedViews.list({}), {
+      assert.deepEqual(yield* savedViews.list({}, alice), {
         rows: [],
         nextCursor: null,
       });
@@ -394,7 +427,7 @@ test("saved views pages reach every saved view beyond 200, preserving pins, time
   await Effect.runPromise(
     Effect.gen(function* () {
       const { savedViews, sql } = yield* lakebaseFixture;
-      assert.deepEqual(yield* savedViews.list({}), {
+      assert.deepEqual(yield* savedViews.list({}, alice), {
         rows: [],
         nextCursor: null,
       });
@@ -403,8 +436,10 @@ test("saved views pages reach every saved view beyond 200, preserving pins, time
         id: randomUUID(),
         title: String(index),
       }));
-      yield* Effect.forEach(inputs, (savedView) => savedViews.save(savedView));
-      yield* sql`UPDATE app.saved_views SET pinned = title::int < 26,
+      yield* Effect.forEach(inputs, (savedView) =>
+        savedViews.save(savedView, alice),
+      );
+      yield* sql`UPDATE app.user_saved_views SET pinned = title::int < 26,
         updated_at = '2026-11-13T10:00:00Z'::timestamptz +
           (title::int % 3) * INTERVAL '1 microsecond'`;
       const expected = [...inputs].sort(
@@ -417,7 +452,7 @@ test("saved views pages reach every saved view beyond 200, preserving pins, time
       let search: SavedViewSearch = {};
       let pages = 0;
       while (true) {
-        const page = yield* savedViews.list(search);
+        const page = yield* savedViews.list(search, alice);
         pages++;
         assert.ok(pages <= 10, "continuation must advance");
         assert.ok(page.rows.length > 0 && page.rows.length <= 24);
@@ -443,33 +478,42 @@ test("continuation survives deletion of the boundary saved view and ignores newe
     Effect.gen(function* () {
       const { savedViews, sql } = yield* lakebaseFixture;
       for (let index = 0; index < 25; index++) {
-        yield* savedViews.save({
-          ...input,
-          id: randomUUID(),
-          title: String(index),
-        });
+        yield* savedViews.save(
+          {
+            ...input,
+            id: randomUUID(),
+            title: String(index),
+          },
+          alice,
+        );
       }
-      yield* sql`UPDATE app.saved_views SET updated_at = '2026-11-13T10:00:00Z'::timestamptz
+      yield* sql`UPDATE app.user_saved_views SET updated_at = '2026-11-13T10:00:00Z'::timestamptz
         + title::int * INTERVAL '1 second'`;
-      const first = yield* savedViews.list({});
+      const first = yield* savedViews.list({}, alice);
       assert.ok(first.nextCursor);
       const boundary = first.rows.at(-1);
       assert.ok(boundary);
-      yield* savedViews.remove(boundary.id, boundary.version);
-      assert.equal((yield* savedViews.list({})).nextCursor, null);
-      const arrival = yield* savedViews.save({
-        ...input,
-        id: randomUUID(),
-        title: "New arrival",
-      });
-      yield* sql`UPDATE app.saved_views SET updated_at = '2026-11-14T00:00:00Z'::timestamptz WHERE id = ${arrival.id}::uuid`;
-      const last = yield* savedViews.list({ cursor: first.nextCursor });
+      yield* savedViews.remove(boundary.id, boundary.version, alice);
+      assert.equal((yield* savedViews.list({}, alice)).nextCursor, null);
+      const arrival = yield* savedViews.save(
+        {
+          ...input,
+          id: randomUUID(),
+          title: "New arrival",
+        },
+        alice,
+      );
+      yield* sql`UPDATE app.user_saved_views SET updated_at = '2026-11-14T00:00:00Z'::timestamptz WHERE id = ${arrival.id}::uuid`;
+      const last = yield* savedViews.list({ cursor: first.nextCursor }, alice);
       assert.deepEqual(
         last.rows.map((savedView) => savedView.title),
         ["0"],
       );
       assert.equal(last.nextCursor, null);
-      assert.equal((yield* savedViews.list({})).rows[0]?.title, "New arrival");
+      assert.equal(
+        (yield* savedViews.list({}, alice)).rows[0]?.title,
+        "New arrival",
+      );
     }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
   );
 });
@@ -478,22 +522,30 @@ test("saved-view search finds older views across title, notes, dates and ZIP usi
   await Effect.runPromise(
     Effect.gen(function* () {
       const { savedViews, sql } = yield* lakebaseFixture;
-      const target = yield* savedViews.save({
-        ...input,
-        title: "Airport Focus",
-        body: "Amber findings",
-        filters: { from: "2016-01-03", to: "2016-02-27", zip: "10001" },
-      });
-      yield* sql`UPDATE app.saved_views SET updated_at = '2026-01-01T00:00:00Z'::timestamptz`;
-      for (let index = 0; index < 30; index++) {
-        yield* savedViews.save({
+      const target = yield* savedViews.save(
+        {
           ...input,
-          id: randomUUID(),
-          title: `Other ${index}`,
-        });
+          title: "Airport Focus",
+          body: "Amber findings",
+          filters: { from: "2016-01-03", to: "2016-02-27", zip: "10001" },
+        },
+        alice,
+      );
+      yield* sql`UPDATE app.user_saved_views SET updated_at = '2026-01-01T00:00:00Z'::timestamptz`;
+      for (let index = 0; index < 30; index++) {
+        yield* savedViews.save(
+          {
+            ...input,
+            id: randomUUID(),
+            title: `Other ${index}`,
+          },
+          alice,
+        );
       }
       assert.equal(
-        (yield* savedViews.list({})).rows.some((row) => row.id === target.id),
+        (yield* savedViews.list({}, alice)).rows.some(
+          (row) => row.id === target.id,
+        ),
         false,
       );
       for (const q of [
@@ -504,7 +556,7 @@ test("saved-view search finds older views across title, notes, dates and ZIP usi
         "10001",
         "  fOcUs\tAMBER\n2016-01 2016-02 10001  ",
       ]) {
-        const page = yield* savedViews.list({ q });
+        const page = yield* savedViews.list({ q }, alice);
         assert.deepEqual(
           page.rows.map((row) => row.id),
           [target.id],
@@ -513,12 +565,12 @@ test("saved-view search finds older views across title, notes, dates and ZIP usi
         assert.equal(page.nextCursor, null);
       }
       assert.deepEqual(
-        (yield* savedViews.list({ q: "focus missing" })).rows,
+        (yield* savedViews.list({ q: "focus missing" }, alice)).rows,
         [],
       );
       assert.deepEqual(
-        yield* savedViews.list({ q: " \t\n " }),
-        yield* savedViews.list({}),
+        yield* savedViews.list({ q: " \t\n " }, alice),
+        yield* savedViews.list({}, alice),
       );
     }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
   );
@@ -528,23 +580,32 @@ test("saved-view search treats wildcard characters and SQL text as literal subst
   await Effect.runPromise(
     Effect.gen(function* () {
       const { savedViews } = yield* lakebaseFixture;
-      const target = yield* savedViews.save({
-        ...input,
-        title: "100% target_rate \\vendor's",
-      });
-      yield* savedViews.save({
-        ...input,
-        id: randomUUID(),
-        title: "100X targetXrate vendors",
-      });
+      const target = yield* savedViews.save(
+        {
+          ...input,
+          title: "100% target_rate \\vendor's",
+        },
+        alice,
+      );
+      yield* savedViews.save(
+        {
+          ...input,
+          id: randomUUID(),
+          title: "100X targetXrate vendors",
+        },
+        alice,
+      );
       for (const q of ["%", "_", "\\vendor", "vendor's", "100% target_rate"]) {
         assert.deepEqual(
-          (yield* savedViews.list({ q })).rows.map((row) => row.id),
+          (yield* savedViews.list({ q }, alice)).rows.map((row) => row.id),
           [target.id],
           q,
         );
       }
-      assert.deepEqual((yield* savedViews.list({ q: "' OR 1=1 --" })).rows, []);
+      assert.deepEqual(
+        (yield* savedViews.list({ q: "' OR 1=1 --" }, alice)).rows,
+        [],
+      );
     }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
   );
 });
@@ -559,8 +620,8 @@ test("saved-view search paginates only matching rows while preserving pins and m
         title: String(index),
         body: index % 2 === 0 ? "Matching notes" : "Other notes",
       }));
-      yield* Effect.forEach(inputs, (view) => savedViews.save(view));
-      yield* sql`UPDATE app.saved_views SET pinned = title::int < 30,
+      yield* Effect.forEach(inputs, (view) => savedViews.save(view, alice));
+      yield* sql`UPDATE app.user_saved_views SET pinned = title::int < 30,
         updated_at = '2026-11-13T10:00:00Z'::timestamptz +
           (title::int % 3) * INTERVAL '1 microsecond'`;
       const expected = inputs
@@ -571,14 +632,17 @@ test("saved-view search paginates only matching rows while preserving pins and m
             (Number(b.title) % 3) - (Number(a.title) % 3) ||
             b.id.localeCompare(a.id),
         );
-      const first = yield* savedViews.list({ q: "MATCHING notes" });
+      const first = yield* savedViews.list({ q: "MATCHING notes" }, alice);
       assert.equal(first.rows.length, 24);
       assert.ok(first.nextCursor);
       assert.match(first.nextCursor.updatedAt, /\.\d{6}Z$/);
-      const second = yield* savedViews.list({
-        q: "MATCHING notes",
-        cursor: first.nextCursor,
-      });
+      const second = yield* savedViews.list(
+        {
+          q: "MATCHING notes",
+          cursor: first.nextCursor,
+        },
+        alice,
+      );
       assert.equal(second.rows.length, 5);
       assert.equal(second.nextCursor, null);
       assert.deepEqual(
@@ -593,23 +657,32 @@ test("saved-view IDs hydrate current versions beyond the first page and compose 
   await Effect.runPromise(
     Effect.gen(function* () {
       const { savedViews, sql } = yield* lakebaseFixture;
-      const recent = yield* savedViews.save(input);
-      const changed = yield* savedViews.save({
-        ...recent,
-        title: "Fresh title",
-        body: "Updated notes",
-      });
-      const removed = yield* savedViews.save({ ...input, id: randomUUID() });
-      yield* savedViews.remove(removed.id, removed.version);
-      yield* sql`UPDATE app.saved_views SET updated_at = '2026-01-01T00:00:00Z'::timestamptz`;
+      const recent = yield* savedViews.save(input, alice);
+      const changed = yield* savedViews.save(
+        {
+          ...recent,
+          title: "Fresh title",
+          body: "Updated notes",
+        },
+        alice,
+      );
+      const removed = yield* savedViews.save(
+        { ...input, id: randomUUID() },
+        alice,
+      );
+      yield* savedViews.remove(removed.id, removed.version, alice);
+      yield* sql`UPDATE app.user_saved_views SET updated_at = '2026-01-01T00:00:00Z'::timestamptz`;
       for (let index = 0; index < 30; index++) {
-        yield* savedViews.save({
-          ...input,
-          id: randomUUID(),
-          title: `Other ${index}`,
-        });
+        yield* savedViews.save(
+          {
+            ...input,
+            id: randomUUID(),
+            title: `Other ${index}`,
+          },
+          alice,
+        );
       }
-      const first = yield* savedViews.list({});
+      const first = yield* savedViews.list({}, alice);
       assert.ok(first.nextCursor);
       assert.equal(
         first.rows.some((row) => row.id === recent.id),
@@ -618,7 +691,7 @@ test("saved-view IDs hydrate current versions beyond the first page and compose 
       const [newest, next] = first.rows;
       assert.ok(newest && next);
       const ids = [recent.id, removed.id, randomUUID(), newest.id, next.id];
-      const hydrated = yield* savedViews.list({ ids });
+      const hydrated = yield* savedViews.list({ ids }, alice);
       assert.equal(hydrated.rows.length, 3);
       assert.equal(hydrated.nextCursor, null);
       assert.equal(
@@ -630,20 +703,132 @@ test("saved-view IDs hydrate current versions beyond the first page and compose 
         2,
       );
       assert.deepEqual(
-        (yield* savedViews.list({
-          ids,
-          q: "fresh notes",
-          cursor: first.nextCursor,
-        })).rows.map((row) => row.id),
+        (yield* savedViews.list(
+          {
+            ids,
+            q: "fresh notes",
+            cursor: first.nextCursor,
+          },
+          alice,
+        )).rows.map((row) => row.id),
         [recent.id],
       );
-      assert.deepEqual((yield* savedViews.list({ ids, q: "absent" })).rows, []);
+      assert.deepEqual(
+        (yield* savedViews.list({ ids, q: "absent" }, alice)).rows,
+        [],
+      );
       for (const ids of [[], [removed.id, randomUUID()]]) {
-        assert.deepEqual(yield* savedViews.list({ ids }), {
+        assert.deepEqual(yield* savedViews.list({ ids }, alice), {
           rows: [],
           nextCursor: null,
         });
       }
+    }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
+  );
+});
+
+test("private views require identity and stay isolated across reads, writes and retries", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const { savedViews: views } = yield* lakebaseFixture;
+      const draft = { ...input, visibility: "private" as const };
+      assert.equal(
+        (yield* Effect.flip(views.save(draft, null)))._tag,
+        "PermissionDenied",
+      );
+      const missingId = { id: " ", author: alice.author };
+      assert.equal(
+        (yield* Effect.flip(views.save(draft, missingId)))._tag,
+        "PermissionDenied",
+      );
+      assert.equal(
+        (yield* Effect.flip(views.save(input, null)))._tag,
+        "PermissionDenied",
+      );
+      const saved = yield* views.save(draft, alice);
+      assert.equal(saved.is_owner, true);
+      assert.deepEqual(saved.author, alice.author);
+      assert.deepEqual(yield* views.save(draft, alice), saved);
+      assert.deepEqual(
+        (yield* views.list({}, { ...alice, author: null })).rows,
+        [saved],
+      );
+      assert.equal(
+        (yield* Effect.flip(views.save(input, other)))._tag,
+        "SavedViewNotFound",
+      );
+      for (const viewer of [null, other, missingId]) {
+        for (const search of [{}, { ids: [saved.id] }, { q: "alice" }])
+          assert.deepEqual((yield* views.list(search, viewer)).rows, []);
+        for (const operation of [
+          views.save({ ...saved, visibility: "shared" }, viewer),
+          views.pin(saved.id, { version: saved.version, pinned: true }, viewer),
+          views.remove(saved.id, saved.version, viewer),
+        ])
+          assert.equal(
+            (yield* Effect.flip(operation))._tag,
+            "SavedViewNotFound",
+          );
+      }
+      const pinned = yield* views.pin(
+        saved.id,
+        { version: saved.version, pinned: true },
+        alice,
+      );
+      yield* views.remove(saved.id, pinned.version, alice);
+      yield* views.remove(saved.id, pinned.version, alice);
+      assert.equal(
+        (yield* Effect.flip(views.remove(saved.id, pinned.version, other)))
+          ._tag,
+        "SavedViewNotFound",
+      );
+    }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
+  );
+});
+
+test("sharing exposes searchable creator attribution, and only the creator can change visibility", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const { savedViews: views } = yield* lakebaseFixture;
+      const saved = yield* views.save(
+        { ...input, visibility: "private" },
+        alice,
+      );
+      const shared = yield* views.save(
+        { ...saved, visibility: "shared" },
+        alice,
+      );
+      assert.equal(shared.is_owner, true);
+      for (const q of ["ALICE Jones", "aJ@Example.org saved"]) {
+        assert.deepEqual((yield* views.list({ q }, other)).rows, [
+          { ...shared, is_owner: false },
+        ]);
+      }
+      assert.equal(
+        (yield* Effect.flip(
+          views.save({ ...shared, visibility: "private" }, other),
+        ))._tag,
+        "PermissionDenied",
+      );
+      const edited = yield* views.save(
+        { ...shared, body: "A teammate's note" },
+        { ...other, author: { name: "Bob", email: null } },
+      );
+      assert.deepEqual(edited.author, alice.author);
+      assert.equal(edited.is_owner, false);
+      const hidden = yield* views.save(
+        { ...edited, visibility: "private" },
+        alice,
+      );
+      assert.equal(hidden.is_owner, true);
+      assert.deepEqual(
+        (yield* views.list({ ids: [saved.id] }, other)).rows,
+        [],
+      );
+      assert.equal(
+        (yield* Effect.flip(views.save(edited, other)))._tag,
+        "SavedViewNotFound",
+      );
     }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
   );
 });

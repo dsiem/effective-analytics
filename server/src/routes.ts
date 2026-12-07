@@ -24,7 +24,7 @@ const ViewerRoutes = HttpApiBuilder.group(AppApi, "viewer", (handlers) =>
   Effect.gen(function* () {
     const currentUser = yield* CurrentViewer;
     return handlers.handle("current", ({ request }) =>
-      currentUser(request.headers),
+      currentUser.profile(request.headers),
     );
   }),
 );
@@ -64,11 +64,13 @@ const AnalysisRunRoutes = HttpApiBuilder.group(
       return handlers.handleAll({
         submit: ({ payload, request }) =>
           withApiErrors(
-            currentUser(request.headers).pipe(
-              Effect.flatMap((user) =>
-                runs.submit(payload, user?.name ?? null),
+            currentUser
+              .profile(request.headers)
+              .pipe(
+                Effect.flatMap((user) =>
+                  runs.submit(payload, user?.name ?? null),
+                ),
               ),
-            ),
           ),
         list: () => withApiErrors(runs.list),
         get: ({ params }) => withApiErrors(runs.get(params.id)),
@@ -80,7 +82,10 @@ const AnalysisRunRoutes = HttpApiBuilder.group(
 const SavedViewRoutes = HttpApiBuilder.group(AppApi, "savedViews", (handlers) =>
   Effect.gen(function* () {
     const views = yield* SavedViews;
-    return handlers.handleAll(savedViewHandlers(views));
+    const currentUser = yield* CurrentViewer;
+    return handlers.handleAll(
+      savedViewHandlers(views, currentUser.savedViewViewer),
+    );
   }),
 );
 
@@ -96,9 +101,9 @@ const TripCommentRoutes = HttpApiBuilder.group(
         counts: ({ query }) => collaborationResponse(comments.counts(query)),
         add: ({ payload, request }) =>
           collaborationResponse(
-            currentUser(request.headers).pipe(
-              Effect.flatMap((author) => comments.add(payload, author)),
-            ),
+            currentUser
+              .profile(request.headers)
+              .pipe(Effect.flatMap((author) => comments.add(payload, author))),
           ),
       });
     }),

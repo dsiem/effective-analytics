@@ -519,6 +519,12 @@ pins and deletes use the version the user saw. A failed write refreshes the
 list and preserves the draft. The user can save a stale edit as a new view or
 cancel and open the current version.
 
+New views and copies start private. The editor lets creators share a view
+with everyone using the app or make it private again. Shared views support
+collaborative edits. The server must enforce visibility on reads and writes.
+Use `SavedViews.byline(h, row)` for the visible badge and creator name in a
+custom list. Use `SavedViews.attribution(row)` for its accessible description.
+
 For a custom picker, use `SavedViews.makeSearch` for the infinite query and
 `SavedViews.makeWrites` for the draft and versioned writes. Pass both the
 same instance name. Give independent workflows names such as `"Personal"`

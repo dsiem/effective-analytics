@@ -31,6 +31,9 @@ const row = (index: number): SavedView => ({
   filters: { zip: "10001" },
   version: 1,
   pinned: false,
+  visibility: "shared",
+  author: null,
+  is_owner: false,
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
 });
@@ -162,6 +165,7 @@ test("a saved-view draft accepts an empty title and freezes while saving", () =>
           filters: {},
           title: "",
           body: "",
+          visibility: "private",
           version: null,
         },
       }),
@@ -186,6 +190,7 @@ test("a saved-view draft accepts an empty title and freezes while saving", () =>
     savedViewWrite(
       writes.Message.Change({ field: "body", value: "Later finding" }),
     ),
+    savedViewWrite(writes.Message.SetVisibility({ visibility: "shared" })),
     savedViewWrite(writes.Message.Cancel()),
     M.CloseSavedViewDialog(),
   ]) {
@@ -220,13 +225,16 @@ test("a saved-view draft accepts an empty title and freezes while saving", () =>
 });
 
 test("saved views keep deletion open during a write and close it after success", () => {
-  const savedView = {
+  const savedView: SavedView = {
     id: "8aa0cc1a-6033-4fd0-9a61-908958570382",
     title: "View",
     body: "",
     filters: {},
     version: 1,
     pinned: false,
+    visibility: "shared",
+    author: null,
+    is_owner: false,
     created_at: "",
     updated_at: "",
   };

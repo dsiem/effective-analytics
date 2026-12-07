@@ -3,7 +3,7 @@ import { AsyncResult } from "effect/reactivity";
 import { Component, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import type { H as HtmlBuilder } from "../primitives.js";
-import { fields } from "./fields.js";
+import { byline, fields } from "./fields.js";
 import { makeSearch } from "./search.js";
 import { makeWrites } from "./writes.js";
 
@@ -112,6 +112,7 @@ export function makePanel<F, R, const Name extends string>(
             "Search findings",
             h.input
               .attr("type", "search")
+              .attr("placeholder", "Search findings or creators")
               .attr("maxlength", "200")
               .value(model.query)
               .on("input", ({ value }) => M.Search({ value })),
@@ -141,6 +142,10 @@ export function makePanel<F, R, const Name extends string>(
                     title: editing.draft.title,
                     body: editing.draft.body,
                     readOnly: editing.saving,
+                    visibility: editing.draft.visibility,
+                    canChangeVisibility: editing.canChangeVisibility,
+                    onVisibility: (visibility) =>
+                      M.SetVisibility({ visibility }),
                     onChange: (field, value) => M.Change({ field, value }),
                   }),
                   ...(editing.error
@@ -207,6 +212,7 @@ export function makePanel<F, R, const Name extends string>(
               .children(
                 h.a.attr("href", options.href(row.filters)).children(row.title),
                 ...(row.pinned ? [h.span.children("Pinned")] : []),
+                byline(h, row),
                 h.p.children(options.describe(row.filters)),
                 ...(row.body ? [h.p.children(row.body)] : []),
                 h.div
