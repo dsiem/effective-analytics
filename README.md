@@ -74,6 +74,7 @@ workspace resources. [Run the checks](DEPLOYMENT.md#verify-the-app) as you go.
 | Build a report, record browser, or workspace in Effect UI  | [Workbench UI](packages/workbench-ui/README.md)     |
 | Ask Genie questions from a Node server                     | [Genie client](packages/genie-client/README.md)     |
 
+[Architecture](docs/architecture.md) · [Working in this repository](AGENTS.md) ·
 [Taxi data and asset sources](client/public/SOURCES.md) · [License](LICENSE)
 
 This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.
