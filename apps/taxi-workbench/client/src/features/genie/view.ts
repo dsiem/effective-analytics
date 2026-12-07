@@ -39,12 +39,14 @@ function header(
         onClick: M.NewConversation(),
         disabled: working || !model.turns.length,
         variant: "ghost",
+        size: "icon",
       }).attr("aria-label", "New conversation"),
       button(h, {
         label: icon(h, model.panel?.expanded ? "minimize-2" : "maximize-2"),
         onClick: M.ExpandGenie(),
         className: " hidden md:inline-flex",
         variant: "ghost",
+        size: "icon",
       }).attr(
         "aria-label",
         model.panel?.expanded ? "Minimize Genie" : "Expand Genie",
@@ -53,6 +55,7 @@ function header(
         label: icon(h, "x"),
         onClick: M.CloseGenie(),
         variant: "ghost",
+        size: "icon",
       }).attr("aria-label", "Close Genie"),
     ),
   );
