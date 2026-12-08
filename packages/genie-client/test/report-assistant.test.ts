@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Deferred, Effect, Fiber, Layer, Redacted } from "effect";
+import {
+  Cause,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Redacted,
+  Tracer,
+} from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import * as ReportAssistant from "../src/report-assistant.js";
 
@@ -151,4 +160,46 @@ test("interrupting a submission releases the request while reading its body", as
       assert.equal(signal.aborted, true);
     }).pipe(Effect.timeout("5 seconds")),
   );
+});
+
+test("Genie spans keep transport errors and malformed response bodies private", async () => {
+  const spans: Tracer.NativeSpan[] = [];
+  const tracer = Tracer.make({
+    span(options) {
+      const span = new Tracer.NativeSpan(options);
+      spans.push(span);
+      return span;
+    },
+  });
+  const rejected = ReportAssistant.make(config, dataset, async (_, init) => {
+    throw new Error(new Headers(init?.headers).get("authorization") ?? "");
+  });
+  const malformed = ReportAssistant.make(config, dataset, async (_, init) =>
+    init?.method === "POST"
+      ? Response.json({ conversation_id: "c", message: { message_id: "m" } })
+      : new Response("PRIVATE_BODY"),
+  );
+
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      yield* Effect.flip(rejected.submit(question));
+      const receipt = yield* malformed.submit(question);
+      yield* Effect.flip(malformed.resume(receipt));
+    }).pipe(Effect.withTracer(tracer)),
+  );
+
+  const failedSpans: string[] = [];
+  for (const { name, status } of spans) {
+    if (status._tag !== "Ended" || !Exit.isFailure(status.exit)) continue;
+    failedSpans.push(name);
+    const errors = Cause.prettyErrors(status.exit.cause, {
+      includeCauseInStack: true,
+    });
+    for (const error of errors)
+      assert.doesNotMatch(
+        error.stack ?? error.message,
+        /Bearer fixture|PRIVATE_BODY/,
+      );
+  }
+  assert.deepEqual(failedSpans, ["genie.submit", "genie.poll"]);
 });

@@ -57,6 +57,8 @@ const requestJson = (
     return yield* response.json;
   }).pipe(
     Effect.scoped,
+    // Genie records failures on its spans before the assistant maps public errors.
+    Effect.mapError(() => ({ message: "Genie request failed." })),
     Effect.provideService(FetchHttpClient.RequestInit, {
       redirect: "error",
       credentials: "omit",
