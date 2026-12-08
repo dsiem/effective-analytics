@@ -17,9 +17,6 @@
 .ir-report .wb-panel-actions a:not(.wb-btn) {
   color: var(--wb-accent);
 }
-.ir-back {
-  margin-bottom: 1rem;
-}
 .ir-report a.wb-btn-primary {
   color: var(--wb-on-primary);
 }

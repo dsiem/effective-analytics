@@ -46,7 +46,7 @@ export function view(h: Html.H<Msg>, m: Model) {
       : "inbox";
   const days = reportingDays(m.filters.days);
   const incident =
-    page === "telemetry" && m.filters.incident
+    page === "telemetry" && m.filters.start !== "1" && m.filters.incident
       ? w.incidents.find((i) => i.id === m.filters.incident)
       : undefined;
   const active = incident
@@ -64,36 +64,67 @@ export function view(h: Html.H<Msg>, m: Model) {
       ? w.incidents.find((i) => i.id === m.details?.id)
       : undefined;
   const location = ruleLocation(m);
+  const existingRule = w.rules.find((r) => r.id === location.id);
+
+  function breadcrumb(current: string) {
+    if (incident) {
+      const inboxQuery = m.filters.inbox;
+      return {
+        current: incident.id,
+        breadcrumbParents: [
+          {
+            label: "Inbox",
+            href:
+              inboxQuery === undefined
+                ? "#inbox"
+                : "#inbox?" + new URLSearchParams(inboxQuery),
+          },
+        ],
+      };
+    }
+    if (page !== "rule" && !location.editing) return { current };
+
+    const parents = [{ label: "Detection rules", href: ruleLink(m.filters) }];
+    if (!location.editing || (location.id && !existingRule))
+      return {
+        current: existingRule?.name ?? "Rule unavailable",
+        breadcrumbParents: parents,
+      };
+
+    const rule = existingRule ?? w.rules.find((r) => r.id === location.parent);
+    if (rule)
+      parents.push({
+        label: rule.name,
+        href: ruleLink(m.filters, { id: rule.id }),
+      });
+    return {
+      current: existingRule ? "Edit" : rule ? "New subrule" : "New rule",
+      breadcrumbParents: parents,
+    };
+  }
+
   function author() {
     const run = currentRun(m);
     const { id, parent, key } = location;
-    const existing = w.rules.find((r) => r.id === id);
-    if (id && !existing) return h.p.children("Rule unavailable.");
+    if (id && !existingRule) return h.p.children("Rule unavailable.");
     const saved = m.ruleEdits[key];
-    const draft = saved?.draft ?? newRule(existing, parent);
+    const draft = saved?.draft ?? newRule(existingRule, parent);
     const family = id || draft.parentId || "";
-    const back = id || parent;
-    return h.div.children(
-      h.a
-        .class("ir-back ir-inline")
-        .attr("href", ruleLink(m.filters, back ? { id: back } : undefined))
-        .children(icon(h, "chevron-left"), back ? "Back to rule" : "All rules"),
-      ruleEditor(h, draft, w, {
-        saving: m.saving,
-        stale: !!saved && saved.version !== familyNumber(w, family),
-        change: (draft) => M.EditDefinition({ draft }),
-        close: M.CancelDefinition(),
-        save: (change) => M.Save({ change }),
-        preview: (rule) => M.PreviewDefinition({ rule }),
-        checking: run?.outcome === null,
-        results: referenceResults(
-          h,
-          withCandidate(w, run?.candidate),
-          run,
-          m.filters,
-        ),
-      }),
-    );
+    return ruleEditor(h, draft, w, {
+      saving: m.saving,
+      stale: !!saved && saved.version !== familyNumber(w, family),
+      change: (draft) => M.EditDefinition({ draft }),
+      close: M.CancelDefinition(),
+      save: (change) => M.Save({ change }),
+      preview: (rule) => M.PreviewDefinition({ rule }),
+      checking: run?.outcome === null,
+      results: referenceResults(
+        h,
+        withCandidate(w, run?.candidate),
+        run,
+        m.filters,
+      ),
+    });
   }
 
   function content() {
@@ -125,7 +156,7 @@ export function view(h: Html.H<Msg>, m: Model) {
       icon: "activity",
     },
     links: nav.links,
-    current: nav.current,
+    ...breadcrumb(nav.current),
     layout: m.layout,
     onLayout: layout,
     theme: m.theme,

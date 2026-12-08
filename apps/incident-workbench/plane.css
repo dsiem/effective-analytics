@@ -249,19 +249,12 @@
   gap: 0.35rem;
 }
 .ip .ip-path a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.22rem;
   color: var(--wb-secondary);
   text-decoration: none;
 }
 .ip .ip-path a:hover {
   color: var(--wb-foreground);
   text-decoration: underline;
-}
-.ip-path .wb-icon {
-  width: 0.75rem;
-  height: 0.75rem;
 }
 .ip-sources {
   position: relative;

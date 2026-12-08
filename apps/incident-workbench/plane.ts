@@ -365,27 +365,14 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
   }
   return h.div.class("ip").children(
     h.header.class("ib-header").children(
-      h.nav
-        .class("ip-row", "ip-path")
-        .attr("aria-label", "Investigation context")
-        .children(
-          s.ticket &&
-            h.a
-              .attr(
-                "href",
-                f.inbox !== undefined
-                  ? "#inbox?" + new URLSearchParams(f.inbox)
-                  : "#inbox",
-              )
-              .attr("aria-label", "Back to inbox")
-              .children(icon(h, "chevron-left"), "Inbox"),
-          s.ticket && icon(h, "chevron-right"),
-          s.ticket && h.span.attr("aria-current", "page").children(s.ticket.id),
-          !s.ticket &&
+      !s.ticket &&
+        h.nav
+          .class("ip-row", "ip-path")
+          .attr("aria-label", "Investigation context")
+          .children(
             h.a.attr("href", "#telemetry").children("Back to fleet explorer"),
-          !s.ticket &&
             h.span.children("Fleet exploration · No linked incident"),
-        ),
+          ),
       h.div.class("ip-head", "ip-row").children(
         h.div.children(
           h.h1.children(

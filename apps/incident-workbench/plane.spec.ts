@@ -242,9 +242,9 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
     .filter({ hasText: "INC-1113" })
     .getByRole("link", { name: /Investigate/ })
     .click();
-  await expect(page.getByLabel("Investigation context")).toContainText(
-    "INC-1113",
-  );
+  await expect(
+    page.getByRole("navigation", { name: "Breadcrumb" }),
+  ).toContainText("INC-1113");
   await expect(
     page.getByRole("button", { name: "Remove Affected canaries" }),
   ).toBeVisible();
@@ -328,7 +328,10 @@ test("returning from an incident restores the filtered inbox", async ({
   await expect(page).toHaveURL(/#inbox/);
   await incident.getByRole("link", { name: /Investigate/ }).click();
   await page.getByRole("button", { name: "Remove Affected canaries" }).click();
-  await page.getByRole("link", { name: "Back to inbox" }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Inbox", exact: true })
+    .click();
   await expect(page.getByLabel("Search incidents")).toHaveValue("INC-1113");
 });
 
@@ -410,7 +413,10 @@ test("queue counts preserve search and a comparison survives a round trip", asyn
   await expect(pin).toContainText("Other devices in focus");
   await pin.getByRole("button", { name: "Revisit" }).click();
   await expect(table).toBeVisible();
-  await page.getByRole("link", { name: "Back to inbox" }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Inbox", exact: true })
+    .click();
   await expect(page.getByLabel("Search incidents")).toHaveValue("INC-1113");
   await expect(page.getByLabel("Sort by")).toHaveText("Oldest first");
   await expect(page.getByRole("button", { name: /^All\s*1$/ })).toHaveAttribute(
@@ -445,9 +451,9 @@ test("an empty device selection explains the gap and can be widened in place", a
     .getByRole("button", { name: "Show all devices and versions" })
     .click();
   await expect(page.getByLabel("Shared timeline")).toBeVisible();
-  await expect(page.getByLabel("Investigation context")).toContainText(
-    "INC-1113",
-  );
+  await expect(
+    page.getByRole("navigation", { name: "Breadcrumb" }),
+  ).toContainText("INC-1113");
 });
 
 test("a log lead locates its first sample without changing focus", async ({

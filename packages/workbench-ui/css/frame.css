@@ -88,19 +88,25 @@
       color: var(--wb-muted);
     }
     .wb-workspace-path-parent {
+      min-width: 0;
+    }
+    .wb-workspace-path-parent:first-child {
       flex-shrink: 0;
     }
     .wb-workspace-path-parent a:hover {
       color: var(--wb-foreground);
     }
     .wb-workspace-path .wb-icon {
+      flex: none;
       width: 0.75rem;
       height: 0.75rem;
     }
-    .wb-workspace-path [aria-current] {
+    .wb-workspace-path :is(.wb-workspace-path-parent a, [aria-current]) {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .wb-workspace-path [aria-current] {
       font-weight: 600;
     }
     .wb-appearance-selector {
@@ -363,7 +369,7 @@
     }
     @media (max-width: 639px) {
       .wb-workspace-page-icon,
-      .wb-workspace-path-parent {
+      .wb-workspace-path-parent:first-child {
         display: none;
       }
     }

@@ -25,12 +25,13 @@ test("follow a version match outside the filtered queue and return to it", async
     .getByRole("link")
     .click();
   const context = page.getByRole("navigation", {
-    name: "Investigation context",
+    name: "Breadcrumb",
   });
-  await expect(context.getByRole("link", { name: "Back to inbox" })).toHaveText(
+  await expect(context.getByRole("listitem")).toHaveText([
+    "Incidents",
     "Inbox",
-  );
-  await expect(context.getByText("INC-1113", { exact: true })).toBeVisible();
+    "INC-1113",
+  ]);
   const related = page.locator("details").filter({
     has: page.getByText("Related incidents", { exact: true }),
   });
@@ -39,6 +40,7 @@ test("follow a version match outside the filtered queue and return to it", async
   await expect(
     page.getByRole("heading", { name: "High CPU utilization" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Back to inbox" }).click();
+  await expect(context.getByRole("listitem").last()).toHaveText("INC-1112");
+  await context.getByRole("link", { name: "Inbox", exact: true }).click();
   await expect.poll(() => new URL(page.url()).hash).toBe(queue);
 });

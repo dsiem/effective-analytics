@@ -77,7 +77,11 @@ test("the active queue follows an incident and stays usable when collapsed", asy
     .filter({ hasText: "INC-1113" })
     .getByRole("link")
     .click();
-  await expect(page.getByRole("link", { name: "Back to inbox" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Breadcrumb" })
+      .getByRole("link", { name: "Inbox", exact: true }),
+  ).toHaveAttribute("href", /queue=critical/);
   await expect(critical).toHaveAttribute("aria-current", "page");
   await nav.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect(critical).toBeVisible();

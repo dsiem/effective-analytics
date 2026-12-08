@@ -217,9 +217,6 @@ export function navigation(h: H<Msg>, m: Model, active: string, days: number) {
       ],
     });
   const context = selectedView?.name ?? selectedQueue?.label;
-  const current =
-    m.path === "telemetry" && active === "inbox"
-      ? (context ? context + " / " : "") + "Incident workspace"
-      : (context ?? links.find((l) => l.current)?.label ?? "Inbox");
+  const current = context ?? links.find((l) => l.current)?.label ?? "Inbox";
   return { links, current, action, editor };
 }

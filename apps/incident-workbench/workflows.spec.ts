@@ -500,7 +500,10 @@ test("a staged update follows its incident across rows, investigation and reload
   await expect(
     page.getByRole("button", { name: "Log changes", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "Back to inbox" }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Inbox", exact: true })
+    .click();
   await expect(
     details.getByRole("heading", { name: "TLS handshake failure" }),
   ).toBeVisible();

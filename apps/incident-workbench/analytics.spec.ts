@@ -203,17 +203,31 @@ test("returning from a rule restores the filtered list across tabs, editing and 
   const search = page.getByRole("searchbox", { name: "Search rules" });
   await search.fill("CPU above");
   await page.getByRole("link", { name: /High CPU utilization/ }).click();
+  const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(breadcrumb.getByRole("listitem")).toHaveText([
+    "Incidents",
+    "Detection rules",
+    "High CPU utilization",
+  ]);
   await page
     .getByRole("navigation", { name: "Rule views" })
     .getByRole("link", { name: "Discussion" })
     .click();
   await page.reload();
   await page.getByRole("link", { name: "Edit rule", exact: true }).click();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page
-    .getByRole("navigation", { name: "Main navigation" })
-    .getByRole("link", { name: "Detection rules", exact: true })
+  await expect(breadcrumb.getByRole("listitem")).toHaveText([
+    "Incidents",
+    "Detection rules",
+    "High CPU utilization",
+    "Edit",
+  ]);
+  await breadcrumb
+    .getByRole("link", { name: "High CPU utilization", exact: true })
     .click();
+  await expect(breadcrumb.getByRole("listitem").last()).toHaveText(
+    "High CPU utilization",
+  );
+  await breadcrumb.getByRole("link", { name: "Detection rules" }).click();
   await expect(search).toHaveValue("CPU above");
   await expect(pending).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute(
@@ -223,4 +237,12 @@ test("returning from a rule restores the filtered list across tabs, editing and 
   await expect(
     page.getByRole("link", { name: /High CPU utilization/ }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "New rule", exact: true }).click();
+  await expect(breadcrumb.getByRole("listitem")).toHaveText([
+    "Incidents",
+    "Detection rules",
+    "New rule",
+  ]);
+  await breadcrumb.getByRole("link", { name: "Detection rules" }).click();
+  await expect(search).toHaveValue("CPU above");
 });
