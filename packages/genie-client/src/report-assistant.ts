@@ -38,6 +38,9 @@ const workspaceOrigin = (host: string) => {
     : undefined;
 };
 
+// Genie records request failures on spans before the assistant maps public errors.
+const requestFailure = "Genie request failed." as const;
+
 const requestJson = (
   origin: URL,
   token: Config["token"],
@@ -57,8 +60,7 @@ const requestJson = (
     return yield* response.json;
   }).pipe(
     Effect.scoped,
-    // Genie records failures on its spans before the assistant maps public errors.
-    Effect.mapError(() => ({ message: "Genie request failed." })),
+    Effect.mapError(() => requestFailure),
     Effect.provideService(FetchHttpClient.RequestInit, {
       redirect: "error",
       credentials: "omit",
@@ -101,10 +103,12 @@ export const layer = ({ spaceId, token, host }: Config, dataset: Dataset) =>
     }),
   );
 
-function makeAssistant<E>(
+function makeAssistant(
   dataset: Dataset,
   spaceId: string,
-  request: (request: GenieChat.Request) => Effect.Effect<unknown, E>,
+  request: (
+    request: GenieChat.Request,
+  ) => Effect.Effect<unknown, typeof requestFailure>,
 ) {
   const client = GenieChat.make({ spaceId, request });
   const key = randomBytes(32);
