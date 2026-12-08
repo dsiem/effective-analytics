@@ -54,6 +54,7 @@ try {
         await expect(
           page.getByRole("button", { name: "Revisit" }),
         ).toBeVisible();
+        await page.getByText("Data sources", { exact: true }).click();
         await page
           .getByRole("link", { name: "Submitted observations" })
           .click();
