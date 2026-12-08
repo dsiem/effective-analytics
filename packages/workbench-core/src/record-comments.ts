@@ -2,14 +2,13 @@ import { Effect, Schema } from "effect";
 import * as SqlSchema from "effect/sql/SqlSchema";
 import type { SqlClient } from "effect/sql/SqlClient";
 import { pageWindow } from "./contracts/cursor-page.js";
-import type { UserIdentity } from "./contracts/user-identity.js";
+import { UserIdentity } from "./contracts/user-identity.js";
 import {
   CommentCursor,
   CommentCounts,
   commentSchemas,
 } from "./contracts/record-comments.js";
-import { InvalidRequest } from "./errors.js";
-import { postgresFailure } from "./errors.js";
+import { InvalidRequest, postgresFailure } from "./errors.js";
 import type { RecordCommentTable } from "./record-comment-table.js";
 
 const page = pageWindow(25);
@@ -95,45 +94,60 @@ export const make = <
       ),
       Effect.withSpan("recordComments.list"),
     );
-  const add = (input: typeof Input.Type, author: UserIdentity | null) =>
-    Effect.gen(function* () {
-      const encoded = yield* Schema.encodeEffect(snapshot)(input.record).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Json)),
-        Effect.mapError(
-          (cause) =>
-            new InvalidRequest({
-              message: "The record snapshot is invalid.",
-              cause,
-            }),
-        ),
-      );
-      return yield* SqlSchema.findAll({
-        Request: Schema.Void,
-        Result: Comment,
-        execute:
-          () => sql`INSERT INTO ${target} AS existing (id,${key},${snapshotColumn},body,author)
-          VALUES (${input.id}::uuid, ${recordId(input.record)}, ${JSON.stringify(encoded)}::jsonb,
-            ${input.body}, ${JSON.stringify(author)}::jsonb)
+  const encodeAuthor = Schema.encodeEffect(
+    Schema.fromJsonString(Schema.NullOr(UserIdentity)),
+  );
+  const encodeSnapshot = Schema.encodeEffect(snapshot);
+  const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
+  const add = Effect.fn("recordComments.add")(function* (
+    input: typeof Input.Type,
+    author: UserIdentity | null,
+  ) {
+    const authorJson = yield* encodeAuthor(author).pipe(
+      Effect.mapError(
+        (cause) =>
+          new InvalidRequest({
+            message: "The comment author is invalid.",
+            cause,
+          }),
+      ),
+    );
+    const encoded = yield* encodeSnapshot(input.record).pipe(
+      Effect.flatMap(encodeJson),
+      Effect.mapError(
+        (cause) =>
+          new InvalidRequest({
+            message: "The record snapshot is invalid.",
+            cause,
+          }),
+      ),
+    );
+    return yield* SqlSchema.findOneOption({
+      Request: Schema.Void,
+      Result: Comment,
+      execute:
+        () => sql`INSERT INTO ${target} AS existing (id,${key},${snapshotColumn},body,author)
+          VALUES (${input.id}::uuid, ${recordId(input.record)}, ${encoded}::jsonb,
+            ${input.body}, ${authorJson}::jsonb)
           ON CONFLICT (id) DO UPDATE SET id=existing.id
           WHERE existing.${key}=EXCLUDED.${key} AND existing.body=EXCLUDED.body
             AND existing.author=EXCLUDED.author
           RETURNING ${columns}`,
-      })(undefined).pipe(
-        Effect.mapError(
-          postgresFailure("You need permission to post this comment."),
+    })(undefined).pipe(
+      Effect.mapError(
+        postgresFailure("You need permission to post this comment."),
+      ),
+      Effect.flatMap(
+        Effect.fromOption(
+          () =>
+            new InvalidRequest({
+              message:
+                "This comment was already submitted with different content. Edit the draft to post a new comment.",
+            }),
         ),
-        Effect.flatMap(([row]) =>
-          row
-            ? Effect.succeed(row)
-            : Effect.fail(
-                new InvalidRequest({
-                  message:
-                    "This comment was already submitted with different content. Edit the draft to post a new comment.",
-                }),
-              ),
-        ),
-      );
-    }).pipe(Effect.withSpan("recordComments.add"));
+      ),
+    );
+  });
   return { list, add, counts };
 };
 

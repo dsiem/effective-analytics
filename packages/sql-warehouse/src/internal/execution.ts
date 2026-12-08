@@ -18,7 +18,6 @@ import {
   ResultChunk,
   StatementHandle,
   StatementResponse,
-  UnsupportedSqlFragment,
   statementFailure,
   timeout,
 } from "./protocol.js";
@@ -63,36 +62,23 @@ export const makeExecution = (options: DatabricksClientConfig) =>
               maxBytes !== undefined &&
               (!Number.isSafeInteger(maxBytes) || maxBytes <= 0)
             )
-              return yield* Effect.fail(
-                failure(
-                  "maxBytes must be a positive safe integer",
-                  "configure",
-                ),
+              return yield* failure(
+                "maxBytes must be a positive safe integer",
+                "configure",
               );
             if (
               rowLimit !== undefined &&
               (!Number.isSafeInteger(rowLimit) || rowLimit <= 0)
             ) {
-              return yield* Effect.fail(
-                failure(
-                  "rowLimit must be a positive safe integer",
-                  "configure",
-                ),
+              return yield* failure(
+                "rowLimit must be a positive safe integer",
+                "configure",
               );
             }
-            const parameters = yield* Effect.try({
-              try: () => params.map(parameter),
-              catch: (cause) =>
-                cause instanceof UnsupportedSqlFragment
-                  ? failure(cause.message, "compile")
-                  : failure(
-                      "Unsupported SQL parameter; use sql.param for an explicit type",
-                      "bind",
-                    ),
-            });
+            const parameters = yield* Effect.forEach(params, parameter);
             const query = yield* Effect.acquireRelease(
               requestJson("/api/2.0/sql/statements", "submit", {
-                warehouse_id: options.warehouseId,
+                warehouse_id: config.warehouseId,
                 statement: sql,
                 parameters,
                 format,
@@ -106,11 +92,11 @@ export const makeExecution = (options: DatabricksClientConfig) =>
                 ...(options.schema === undefined
                   ? {}
                   : { schema: options.schema }),
-                ...(options.byteLimit === undefined && maxBytes === undefined
+                ...(config.byteLimit === undefined && maxBytes === undefined
                   ? {}
                   : {
                       byte_limit: Math.min(
-                        options.byteLimit ?? Infinity,
+                        config.byteLimit ?? Infinity,
                         maxBytes ?? Infinity,
                       ),
                     }),
@@ -145,18 +131,16 @@ export const makeExecution = (options: DatabricksClientConfig) =>
               response = yield* requestJson(path, "poll");
               const next = yield* decode(StatementHandle, response);
               if (next.statement_id !== id) {
-                return yield* Effect.fail(
-                  failure(
-                    "Databricks returned a different statement ID",
-                    "poll",
-                  ),
+                return yield* failure(
+                  "Databricks returned a different statement ID",
+                  "poll",
                 );
               }
               query.current = next;
               current = yield* decode(schema, response);
             }
             if (current.status.state !== "SUCCEEDED") {
-              return yield* Effect.fail(statementFailure(current.status));
+              return yield* statementFailure(current.status);
             }
             return read(current, (index) =>
               requestJson(`${path}/result/chunks/${index}`, "metadata"),
@@ -215,9 +199,7 @@ export const makeExecution = (options: DatabricksClientConfig) =>
                 (link) => link.chunk_index === index,
               );
               if (!link) {
-                return yield* Effect.fail(
-                  failure("Missing Arrow result chunk", "metadata"),
-                );
+                return yield* failure("Missing Arrow result chunk", "metadata");
               }
               return {
                 link,
@@ -264,9 +246,7 @@ export const makeExecution = (options: DatabricksClientConfig) =>
                   };
                 }
                 if (result.status < 200 || result.status >= 300) {
-                  return yield* Effect.fail(
-                    httpFailure(result.status, "download"),
-                  );
+                  return yield* httpFailure(result.status, "download");
                 }
                 receivedBytes += result.bytes.byteLength;
                 return {
@@ -362,29 +342,23 @@ export const makeExecution = (options: DatabricksClientConfig) =>
                 expectedRowCount !== undefined &&
                 table.numRows !== expectedRowCount
               )
-                return yield* Effect.fail(
-                  failure(
-                    "Arrow chunk row count does not match result metadata",
-                    "decodeArrow",
-                  ),
+                return yield* failure(
+                  "Arrow chunk row count does not match result metadata",
+                  "decodeArrow",
                 );
               if (
                 state.schema &&
                 !util.compareSchemas(state.schema, table.schema)
               )
-                return yield* Effect.fail(
-                  failure(
-                    "Incompatible Arrow schemas across result chunks",
-                    "decodeArrow",
-                  ),
+                return yield* failure(
+                  "Incompatible Arrow schemas across result chunks",
+                  "decodeArrow",
                 );
               const rows = state.rows + table.numRows;
               if (expectedTotal !== undefined && rows !== expectedTotal) {
-                return yield* Effect.fail(
-                  failure(
-                    "Arrow result row count does not match the manifest",
-                    "decodeArrow",
-                  ),
+                return yield* failure(
+                  "Arrow result row count does not match the manifest",
+                  "decodeArrow",
                 );
               }
               return [

@@ -1,11 +1,12 @@
-import { Clock, Effect, Redacted, Schema, Semaphore } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import { Clock, Effect, Redacted, Schema, SynchronizedRef } from "effect";
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { ConnectionError, SqlError } from "effect/sql/SqlError";
 import { withTransport } from "./internal/http.js";
 import {
   failure,
   httpFailure,
-  parseUrl,
+  WorkspaceOrigin,
+  Identifier,
   timeout,
 } from "./internal/protocol.js";
 
@@ -24,6 +25,66 @@ const TokenResponse = Schema.Struct({
   expires_in: Schema.Number.check(Schema.isGreaterThan(0), Schema.isFinite()),
 });
 
+interface CachedToken {
+  readonly token: Redacted.Redacted<string>;
+  readonly refreshAt: number;
+}
+
+const OAuthIdentity = Schema.Struct({
+  host: WorkspaceOrigin,
+  clientId: Identifier,
+});
+
+const requestToken = (options: ClientCredentialsConfig) =>
+  Effect.gen(function* () {
+    const { host, clientId } = yield* Schema.decodeEffect(OAuthIdentity)(
+      options,
+    ).pipe(
+      Effect.mapError(() =>
+        failure("Invalid Databricks OAuth configuration", "authenticate"),
+      ),
+    );
+    const request = HttpClientRequest.post(
+      new URL("/oidc/v1/token", host),
+    ).pipe(
+      HttpClientRequest.basicAuth(clientId, options.clientSecret),
+      HttpClientRequest.bodyUrlParams({
+        grant_type: "client_credentials",
+        scope: options.scope ?? "sql",
+      }),
+    );
+    return yield* withTransport(
+      Effect.gen(function* () {
+        const client = HttpClient.filterStatusOk(
+          HttpClient.withScope(yield* HttpClient.HttpClient),
+        );
+        const response = yield* client.execute(request);
+        return yield* HttpClientResponse.schemaBodyJson(TokenResponse)(
+          response,
+        );
+      }),
+      options.fetch,
+    ).pipe(
+      Effect.mapError((error) => {
+        if (error._tag === "SchemaError" || error.reason._tag === "DecodeError")
+          return failure("Invalid Databricks OAuth response", "authenticate");
+        if (error.reason._tag === "StatusCodeError")
+          return httpFailure(error.reason.response.status, "authenticate");
+        return new SqlError({
+          reason: new ConnectionError({
+            cause: undefined,
+            message: "Databricks OAuth connection failed",
+            operation: "authenticate",
+          }),
+        });
+      }),
+      Effect.timeoutOrElse({
+        duration: "30 seconds",
+        orElse: () => Effect.fail(timeout("authenticate")),
+      }),
+    );
+  });
+
 /**
  * Workspace OAuth M2M provider. Tokens refresh before expiry; concurrent requests
  * share the refresh. Call once per identity and pass the effect as accessToken.
@@ -31,81 +92,18 @@ const TokenResponse = Schema.Struct({
 export const clientCredentials = (
   options: ClientCredentialsConfig,
 ): Effect.Effect<Redacted.Redacted<string>, SqlError> => {
-  const semaphore = Semaphore.makeUnsafe(1);
-  let cached:
-    | { token: Redacted.Redacted<string>; refreshAt: number }
-    | undefined;
-  return semaphore.withPermits(1)(
+  const cache = SynchronizedRef.makeUnsafe<CachedToken | undefined>(undefined);
+  return SynchronizedRef.modifyEffect(cache, (cached) =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
-      if (cached && cached.refreshAt > now) return cached.token;
-      const url = yield* Effect.try({
-        try: () => {
-          const url = parseUrl(options.host);
-          if (url.pathname !== "/" || url.search || !options.clientId.trim())
-            throw new Error("Invalid OAuth configuration");
-          return new URL("/oidc/v1/token", url);
-        },
-        catch: () =>
-          failure("Invalid Databricks OAuth configuration", "authenticate"),
-      });
-      const result = yield* withTransport(
-        Effect.gen(function* () {
-          const client = HttpClient.withScope(yield* HttpClient.HttpClient);
-          const response = yield* client.execute(
-            HttpClientRequest.post(url).pipe(
-              HttpClientRequest.basicAuth(
-                options.clientId,
-                options.clientSecret,
-              ),
-              HttpClientRequest.bodyUrlParams({
-                grant_type: "client_credentials",
-                scope: options.scope ?? "sql",
-              }),
-            ),
-          );
-          return {
-            status: response.status,
-            data:
-              response.status >= 200 && response.status < 300
-                ? yield* response.json
-                : undefined,
-          };
-        }),
-        options.fetch,
-      ).pipe(
-        Effect.mapError((error) =>
-          error.reason._tag === "DecodeError"
-            ? failure("Invalid Databricks OAuth response", "authenticate")
-            : new SqlError({
-                reason: new ConnectionError({
-                  cause: undefined,
-                  message: "Databricks OAuth connection failed",
-                  operation: "authenticate",
-                }),
-              }),
-        ),
-        Effect.timeoutOrElse({
-          duration: "30 seconds",
-          orElse: () => Effect.fail(timeout("authenticate")),
-        }),
-      );
-      if (result.status < 200 || result.status >= 300)
-        return yield* Effect.fail(httpFailure(result.status, "authenticate"));
-      const token = yield* Schema.decodeUnknownEffect(TokenResponse)(
-        result.data,
-      ).pipe(
-        Effect.mapError(() =>
-          failure("Invalid Databricks OAuth response", "authenticate"),
-        ),
-      );
-      const lifetime = token.expires_in * 1000;
-      cached = {
-        token: Redacted.make(token.access_token),
-        // Use the time before requesting, so request latency cannot extend expiry.
-        refreshAt: now + lifetime - Math.min(60_000, lifetime / 10),
-      };
-      return cached.token;
+      if (cached && cached.refreshAt > now)
+        return [cached.token, cached] as const;
+      const response = yield* requestToken(options);
+      const lifetime = response.expires_in * 1000;
+      const token = Redacted.make(response.access_token);
+      // Request latency must not extend the token's lifetime.
+      const refreshAt = now + lifetime - Math.min(60_000, lifetime / 10);
+      return [token, { token, refreshAt }] as const;
     }),
   );
 };

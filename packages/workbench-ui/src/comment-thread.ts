@@ -71,25 +71,18 @@ export function commentThread<
     staleTime: 0,
     idleTimeToLive: isReadDenied ? 0 : undefined,
   });
-  const commentLayer = Comments.toLayer(
-    Effect.map(
-      Effect.context<ReadR>(),
-      (context) =>
-        ({ row }, cursor) =>
-          Effect.suspend(() => {
-            const read = { rowId: key(row), sequence: ++commentSequence };
-            return options.list(row, Option.getOrNull(cursor)).pipe(
-              Effect.map((page) => ({ ...page, read })),
-              Effect.provideContext(context),
-              // A load-more failure is temporary in the cache. A terminal page
-              // keeps the denial visible through every failed refresh.
-              Effect.catchIf(
-                (error) => isReadDenied?.(error) ?? false,
-                (error) => Effect.succeed(DeniedPage.make({ error })),
-              ),
-            );
-          }),
-    ),
+  const commentLayer = Comments.toLayer(({ row }, cursor) =>
+    Effect.suspend(() => {
+      const read = { rowId: key(row), sequence: ++commentSequence };
+      return Effect.scoped(options.list(row, Option.getOrNull(cursor))).pipe(
+        Effect.map((page) => ({ ...page, read })),
+        // A terminal page keeps the denial visible through failed refreshes.
+        Effect.catchIf(
+          (error) => isReadDenied?.(error) ?? false,
+          (error) => Effect.succeed(DeniedPage.make({ error })),
+        ),
+      );
+    }),
   );
   const refreshComments = Command.make(
     `${prefix}/RefreshComments`,

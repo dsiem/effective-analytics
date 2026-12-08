@@ -162,7 +162,7 @@ export function savedViewsGroup<
     HttpApiEndpoint.delete("remove", `${path}/:id`, {
       params: { id: UUIDv4 },
       query: {
-        version: Schema.NumberFromString.pipe(Schema.decodeTo(Version)),
+        version: Schema.FiniteFromString.pipe(Schema.decodeTo(Version)),
       },
       success: Schema.Struct({ deleted: Schema.Literal(true) }),
       error: saveErrors,

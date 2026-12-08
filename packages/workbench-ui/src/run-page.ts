@@ -293,13 +293,7 @@ export function make<
     })
     .pipe(
       Component.provide([
-        History.toLayer(
-          Effect.map(
-            Effect.context<Exclude<ReadR, Scope.Scope>>(),
-            (context) => () =>
-              options.list.pipe(Effect.scoped, Effect.provideContext(context)),
-          ),
-        ),
+        History.toLayer(() => Effect.scoped(options.list)),
         lifecycle.layer,
       ]),
     );

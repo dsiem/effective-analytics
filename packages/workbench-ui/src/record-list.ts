@@ -63,6 +63,7 @@ export function recordList<Row, Query, E, R = never>(
                   Stream.map((rows) => ({ rows, hasMoreMatches: false })),
                 );
             return batches.pipe(
+              Stream.scoped,
               Stream.map((page) => {
                 hasMoreMatches = page.hasMoreMatches;
                 return Message.RecordBatch({ generation, rows: page.rows });

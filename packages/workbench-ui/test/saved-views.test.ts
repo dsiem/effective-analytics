@@ -140,8 +140,9 @@ test("replacing a debounced search does not interrupt another mounted instance",
       assert.deepEqual(queries, ["initial", "initial", "other", "latest"]);
     }).pipe(
       Effect.scoped,
-      Effect.provide(TestHost.layer()),
-      Effect.provide(TestClock.layer()),
+      Effect.provide(
+        TestHost.layer().pipe(Layer.provideMerge(TestClock.layer())),
+      ),
     ),
   );
 });

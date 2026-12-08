@@ -1,7 +1,11 @@
 import { Effect, Option, Schema } from "effect";
 import type { SqlClient } from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
-import { JobRunId, localRunSchema } from "./contracts/job-runs.js";
+import {
+  JobRunId,
+  JobRunReference,
+  localRunSchema,
+} from "./contracts/job-runs.js";
 import { JobRunNotFound, InvalidRequest } from "./errors.js";
 import { sqlJsonReport } from "./jobs.js";
 
@@ -43,47 +47,45 @@ export function make<
   const run = localRunSchema(options.input);
   const columns = sql`run_id AS id, input_json AS input,
     to_char(completed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "completedAt"`;
-  const submit = ({
+  const encodeInput = Schema.encodeEffect(Schema.fromJsonString(options.input));
+  const encodeReport = Schema.encodeEffect(
+    Schema.fromJsonString(options.report),
+  );
+  const findRequest = SqlSchema.findOneOption({
+    Request: Schema.Struct({
+      requestId: Schema.String,
+      encoded: Schema.String,
+    }),
+    Result: Schema.Struct({ id: JobRunId, matches: Schema.Boolean }),
+    execute: ({ requestId, encoded }) => sql`SELECT run_id AS id,
+        input_json = ${encoded}::jsonb AS matches FROM ${target} WHERE request_id=${requestId}::uuid`,
+  });
+  const submit = Effect.fn("localRuns.submit")(function* ({
     input,
     requestId,
   }: {
     readonly input: Input;
     readonly requestId: string;
-  }) =>
-    sql.withTransaction(
-      Effect.gen(function* () {
-        const encoded = JSON.stringify(
-          yield* Schema.encodeEffect(options.input)(input),
-        );
-        // Serialize retries across transactions before doing any work for the request.
-        yield* sql`SELECT pg_advisory_xact_lock(hashtextextended(${requestId}::uuid::text, 0))`;
-        const [existing] = yield* sql<{
-          id: number;
-          matches: boolean;
-        }>`SELECT run_id AS id,
-        input_json = ${encoded}::jsonb AS matches FROM ${target} WHERE request_id=${requestId}::uuid`;
-        if (existing) {
-          if (!existing.matches)
-            return yield* new InvalidRequest({
-              message:
-                "This request ID already belongs to a run with different inputs.",
-            });
-          return {
-            id: yield* Schema.decodeUnknownEffect(JobRunId)(existing.id),
-          };
-        }
-        const report = yield* options.calculate(input);
-        const json = JSON.stringify(
-          yield* Schema.encodeEffect(options.report)(report),
-        );
-        const [row] =
-          yield* sql`INSERT INTO ${target} (request_id, input_json, report_json)
+  }) {
+    const encoded = yield* encodeInput(input);
+    // Serialize retries across transactions before doing any work for the request.
+    yield* sql`SELECT pg_advisory_xact_lock(hashtextextended(${requestId}::uuid::text, 0))`;
+    const existing = yield* findRequest({ requestId, encoded });
+    if (Option.isSome(existing)) {
+      if (!existing.value.matches)
+        return yield* new InvalidRequest({
+          message:
+            "This request ID already belongs to a run with different inputs.",
+        });
+      return { id: existing.value.id };
+    }
+    const report = yield* options.calculate(input);
+    const json = yield* encodeReport(report);
+    const [row] =
+      yield* sql`INSERT INTO ${target} (request_id, input_json, report_json)
         VALUES (${requestId}::uuid, ${encoded}::jsonb, ${json}) RETURNING run_id AS id`;
-        return yield* Schema.decodeUnknownEffect(
-          Schema.Struct({ id: JobRunId }),
-        )(row);
-      }),
-    );
+    return yield* Schema.decodeUnknownEffect(JobRunReference)(row);
+  }, sql.withTransaction);
   const list = SqlSchema.findAll({
     Request: Schema.Void,
     Result: run,
@@ -94,25 +96,15 @@ export function make<
     new JobRunNotFound({
       message: "This job run could not be found.",
     });
+  const findRun = SqlSchema.findOneOption({
+    Request: JobRunId,
+    Result: run,
+    execute: (id) => sql`SELECT ${columns} FROM ${target} WHERE run_id=${id}`,
+  });
   const get = (id: JobRunId) =>
-    SqlSchema.findAll({
-      Request: Schema.Void,
-      Result: run,
-      execute: () => sql`SELECT ${columns} FROM ${target} WHERE run_id=${id}`,
-    })(undefined).pipe(
-      Effect.flatMap((rows) =>
-        rows[0] ? Effect.succeed(rows[0]) : Effect.fail(notFound()),
-      ),
-    );
+    findRun(id).pipe(Effect.flatMap(Effect.fromOption(notFound)));
   const readReport = sqlJsonReport(sql, target, options.report);
   const result = (id: JobRunId) =>
-    readReport(id).pipe(
-      Effect.flatMap(
-        Option.match({
-          onSome: Effect.succeed,
-          onNone: () => Effect.fail(notFound()),
-        }),
-      ),
-    );
+    readReport(id).pipe(Effect.flatMap(Effect.fromOption(notFound)));
   return { submit, list, get, result };
 }

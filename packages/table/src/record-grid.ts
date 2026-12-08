@@ -22,8 +22,8 @@ const VirtualTable = Html.component({
   props: VirtualListProps,
   events: VirtualListEvents,
   model: Schema.Struct({
-    offset: Schema.Number,
-    height: Schema.Number,
+    offset: Schema.Finite,
+    height: Schema.Finite,
     focused: Schema.NullOr(Schema.Natural),
     scrollTo: Schema.NullOr(Virtualizer.ScrollTo),
   }),

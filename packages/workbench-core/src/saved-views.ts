@@ -1,4 +1,4 @@
-import { Effect, Schema, Struct } from "effect";
+import { Effect, Option, Schema, Struct } from "effect";
 import type { SqlClient } from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 import type { Statement } from "effect/sql/Statement";
@@ -9,7 +9,7 @@ import {
   type SavedViewPin,
   type SavedViewSearch,
 } from "./contracts/saved-view-store.js";
-import type { UserIdentity } from "./contracts/user-identity.js";
+import { UserIdentity } from "./contracts/user-identity.js";
 import {
   SavedViewConflict,
   SavedViewNotFound,
@@ -35,6 +35,12 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
   },
 ) => {
   const { SavedView, SavedViewInput } = savedViewSchemas(config.filters);
+  const encodeFilters = Schema.encodeEffect(
+    Schema.fromJsonString(config.filters),
+  );
+  const encodeAuthor = Schema.encodeEffect(
+    Schema.fromJsonString(Schema.NullOr(UserIdentity)),
+  );
   const table = sql`${sql(config.table.schema)}.${sql(config.table.name)}`;
   const access = (viewer: SavedViewViewer | null) => {
     const ownerId = viewer?.id.trim() || null;
@@ -118,7 +124,7 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
     schema: Schema.Decoder<A>,
     statement: Statement<unknown>,
   ) =>
-    SqlSchema.findAll({
+    SqlSchema.findOneOption({
       Request: Schema.Void,
       Result: schema,
       execute: () => statement,
@@ -138,23 +144,22 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
     replay: Statement<unknown>,
   ) =>
     Effect.gen(function* () {
-      const [written] = yield* readWrite(SavedView, statement);
-      if (written) return written;
+      const written = yield* readWrite(SavedView, statement);
+      if (Option.isSome(written)) return written.value;
       // A fresh statement sees a concurrent commit that won the version check.
-      const [current] = yield* readWrite(
+      const current = yield* readWrite(
         Schema.Struct({
           ...SavedView.fields,
           replayed: Schema.Boolean,
         }),
         sql`SELECT ${columns},
           (${replay}) IS TRUE AS replayed FROM ${table} WHERE id=${id}::uuid AND ${visible}`,
-      );
-      if (!current) return yield* notFound(id);
+      ).pipe(Effect.flatMap(Effect.fromOption(() => notFound(id))));
       if (!current.is_owner) return yield* readOnly();
       if (current.replayed) return Struct.omit(current, ["replayed"]);
       return yield* conflict(id);
     });
-  const save = (
+  const save = Effect.fn("savedViews.save")(function* (
     {
       id,
       title,
@@ -164,43 +169,52 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
       visibility,
     }: typeof SavedViewInput.Type,
     viewer: SavedViewViewer | null,
-  ) =>
-    Effect.gen(function* () {
-      const scope = access(viewer);
-      const { ownerId, writable, columns } = scope;
-      if (version === null && !ownerId)
-        return yield* permissionDenied(
-          "Your identity could not be verified. Sign in to create a saved view.",
-        );
-      const encoded = yield* Schema.encodeEffect(config.filters)(filters).pipe(
+  ) {
+    const scope = access(viewer);
+    const { ownerId, writable, columns } = scope;
+    if (version === null && !ownerId)
+      return yield* permissionDenied(
+        "Your identity could not be verified. Sign in to create a saved view.",
+      );
+    const encoded = yield* encodeFilters(filters).pipe(
+      Effect.mapError((cause) =>
+        unavailable(
+          "lakebase",
+          "The saved view filters could not be encoded.",
+          cause,
+        ),
+      ),
+    );
+    const json = sql`${encoded}::jsonb`;
+    const sameDraft = sql`title=${title} AND body=${body} AND filters=${json} AND visibility=${visibility}`;
+    if (version === null) {
+      const author = yield* encodeAuthor(viewer?.author ?? null).pipe(
         Effect.mapError((cause) =>
           unavailable(
             "lakebase",
-            "The saved view filters could not be encoded.",
+            "The saved view author could not be encoded.",
             cause,
           ),
         ),
       );
-      const json = sql`${JSON.stringify(encoded)}::jsonb`;
-      const sameDraft = sql`title=${title} AND body=${body} AND filters=${json} AND visibility=${visibility}`;
-      return yield* version === null
-        ? write(
-            id,
-            scope,
-            sql`INSERT INTO ${table} (id,title,body,filters,visibility,owner_id,author)
-              VALUES (${id}::uuid,${title},${body},${json},${visibility},${ownerId},${JSON.stringify(viewer?.author ?? null)}::jsonb)
+      return yield* write(
+        id,
+        scope,
+        sql`INSERT INTO ${table} (id,title,body,filters,visibility,owner_id,author)
+              VALUES (${id}::uuid,${title},${body},${json},${visibility},${ownerId},${author}::jsonb)
               ON CONFLICT (id) DO NOTHING RETURNING ${columns}`,
-            sql`version=1 AND last_write='create' AND ${sameDraft}`,
-          )
-        : write(
-            id,
-            scope,
-            sql`UPDATE ${table} SET title=${title}, body=${body}, visibility=${visibility},
+        sql`version=1 AND last_write='create' AND ${sameDraft}`,
+      );
+    }
+    return yield* write(
+      id,
+      scope,
+      sql`UPDATE ${table} SET title=${title}, body=${body}, visibility=${visibility},
               filters=${json}, version=version+1, updated_at=now(), last_write='edit'
               WHERE id=${id}::uuid AND version=${version}::bigint AND ${writable} RETURNING ${columns}`,
-            sql`version=${version + 1}::bigint AND last_write='edit' AND ${sameDraft}`,
-          );
-    }).pipe(Effect.withSpan("savedViews.save"));
+      sql`version=${version + 1}::bigint AND last_write='edit' AND ${sameDraft}`,
+    );
+  });
   const pin = (
     id: string,
     { version, pinned }: SavedViewPin,
@@ -217,35 +231,33 @@ export const make = <F, Encoded extends Readonly<Record<string, Schema.Json>>>(
       sql`version=${version + 1}::bigint AND last_write='pin' AND pinned=${pinned}`,
     ).pipe(Effect.withSpan("savedViews.pin"));
   };
-  const remove = (
+  const remove = Effect.fn("savedViews.remove")(function* (
     id: string,
     version: number,
     viewer: SavedViewViewer | null = null,
-  ) =>
-    Effect.gen(function* () {
-      const { visible, writable, owner } = access(viewer);
-      // Reserve the ID and version while erasing the user's filters and text.
-      const [removed] = yield* readWrite(
-        Schema.Struct({ id: Schema.String }),
-        sql`UPDATE ${table} SET last_write='delete', title='Deleted', body='',
+  ) {
+    const { visible, writable, owner } = access(viewer);
+    // Reserve the ID and version while erasing the user's filters and text.
+    const removed = yield* readWrite(
+      Schema.Struct({ id: Schema.String }),
+      sql`UPDATE ${table} SET last_write='delete', title='Deleted', body='',
           author=NULL, filters='{}'::jsonb, pinned=false, updated_at=now()
           WHERE id=${id}::uuid AND version=${version}::bigint AND ${writable} RETURNING id::text AS id`,
-      );
-      if (removed) return;
-      const [current] = yield* readWrite(
-        Schema.Struct({
-          version: Schema.Int,
-          deleted: Schema.Boolean,
-          is_owner: Schema.Boolean,
-        }),
-        sql`SELECT version, last_write='delete' AS deleted, ${owner} AS is_owner
+    );
+    if (Option.isSome(removed)) return;
+    const current = yield* readWrite(
+      Schema.Struct({
+        version: Schema.Int,
+        deleted: Schema.Boolean,
+        is_owner: Schema.Boolean,
+      }),
+      sql`SELECT version, last_write='delete' AS deleted, ${owner} AS is_owner
           FROM ${table} WHERE id=${id}::uuid AND (${visible} OR ${owner})`,
-      );
-      if (!current) return yield* notFound(id);
-      if (!current.is_owner) return yield* readOnly();
-      if (!current.deleted) return yield* conflict(id);
-      if (current.version !== version) return yield* notFound(id);
-    }).pipe(Effect.asVoid, Effect.withSpan("savedViews.remove"));
+    ).pipe(Effect.flatMap(Effect.fromOption(() => notFound(id))));
+    if (!current.is_owner) return yield* readOnly();
+    if (!current.deleted) return yield* conflict(id);
+    if (current.version !== version) return yield* notFound(id);
+  }, Effect.asVoid);
   return { list, save, pin, remove };
 };
 

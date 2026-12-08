@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Fiber, Latch, Redacted } from "effect";
+import { Effect, Fiber, Latch, Layer, Redacted } from "effect";
 import * as TestClock from "effect/testing/TestClock";
 import { DatabricksClient, ResultPage } from "../src/index.js";
 
@@ -145,7 +145,9 @@ test(
           reason: "StatementTimeoutError",
         });
         assert.deepEqual((yield* first.next).rows, [{ id: "second" }]);
-      }).pipe(Effect.provide(layer), Effect.provide(TestClock.layer())),
+      }).pipe(
+        Effect.provide(layer.pipe(Layer.provideMerge(TestClock.layer()))),
+      ),
     );
   },
 );

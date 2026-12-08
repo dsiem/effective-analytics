@@ -193,31 +193,30 @@ export const make = <E, R, StreamError, StreamRequirements>(options: {
   const { requestJson, requestEvents } = options;
   const agent = `/api/2.0/genie/agents/${encodeURIComponent(options.agentId)}`;
 
-  const submit = (input: {
+  const submit = Effect.fn("genie.agent.submit")(function* (input: {
     readonly content: string;
     readonly conversationId?: string;
-  }) =>
-    Effect.gen(function* () {
-      return yield* requestEvents(
-        {
-          method: "POST",
-          path: `${agent}/responses`,
-          body: {
-            input: [
-              {
-                type: "message",
-                role: "user",
-                content: [{ type: "input_text", text: input.content }],
-              },
-            ],
-            ...(input.conversationId === undefined
-              ? {}
-              : { conversation_id: input.conversationId }),
-          },
+  }) {
+    return yield* requestEvents(
+      {
+        method: "POST",
+        path: `${agent}/responses`,
+        body: {
+          input: [
+            {
+              type: "message",
+              role: "user",
+              content: [{ type: "input_text", text: input.content }],
+            },
+          ],
+          ...(input.conversationId === undefined
+            ? {}
+            : { conversation_id: input.conversationId }),
         },
-        readGenieAgentAcceptance,
-      );
-    }).pipe(Effect.withSpan("genie.agent.submit"));
+      },
+      readGenieAgentAcceptance,
+    );
+  });
 
   const readTurn = ({ conversationId, responseId }: Operation) =>
     Effect.gen(function* () {
@@ -293,66 +292,68 @@ export const make = <E, R, StreamError, StreamRequirements>(options: {
       Effect.withSpan("genie.agent.poll"),
     );
 
-  const cancel = (operation: Operation) =>
-    Effect.gen(function* () {
-      const { conversationId, responseId } = operation;
-      const data = yield* requestJson({
-        kind: "agent-cancel",
-        method: "POST",
-        path: `${agent}/conversations/${encodeURIComponent(conversationId)}/responses/${encodeURIComponent(responseId)}/cancel`,
-      });
-      const { status } = yield* decode(Cancellation, data);
-      return { ...operation, status, state: stateOf(status) };
-    }).pipe(Effect.withSpan("genie.agent.cancel"));
+  const cancel = Effect.fn("genie.agent.cancel")(function* (
+    operation: Operation,
+  ) {
+    const { conversationId, responseId } = operation;
+    const data = yield* requestJson({
+      kind: "agent-cancel",
+      method: "POST",
+      path: `${agent}/conversations/${encodeURIComponent(conversationId)}/responses/${encodeURIComponent(responseId)}/cancel`,
+    });
+    const { status } = yield* decode(Cancellation, data);
+    return { ...operation, status, state: stateOf(status) };
+  });
 
-  const result = (operation: Operation) =>
-    Effect.gen(function* () {
-      const turn = yield* readTurn(operation);
-      if (turn.kind === "unresolved")
-        return yield* new GenieMessageUnavailable({
-          state: "unresolved",
-          status: responseNotVisible,
-        });
-      const { items, status } = turn;
-      const state = stateOf(status);
-      if (state !== "completed")
-        return yield* new GenieMessageUnavailable({
-          state: state === "cancelled" ? "failed" : state,
-          status,
-        });
-      const attachments: GenieAttachment[] = [];
-      for (const item of items) {
-        if (item.type !== "message" || item.role !== "assistant") continue;
-        const content = yield* decode(Report, item.content);
-        for (const [index, part] of content.entries()) {
-          if (part.type !== "output_text" || part.text === undefined) continue;
-          const table = decodeTable(part.metadata);
-          if (Option.isNone(table)) {
-            attachments.push({ kind: "text", content: part.text });
-            continue;
-          }
-          const {
-            sql,
-            columns,
-            preview_rows: rows,
-            total_row_count: totalRowCount,
-          } = table.value;
-          attachments.push({
-            kind: "query",
-            attachmentId: `${item.id}:${index}`,
-            sql,
-            columns: columns.map(({ name, type }) => ({
-              name,
-              ...(type === undefined ? {} : { typeName: type }),
-            })),
-            rows,
-            truncated: totalRowCount != null && totalRowCount > rows.length,
-            ...(totalRowCount == null ? {} : { totalRowCount }),
-          });
+  const result = Effect.fn("genie.agent.result")(function* (
+    operation: Operation,
+  ) {
+    const turn = yield* readTurn(operation);
+    if (turn.kind === "unresolved")
+      return yield* new GenieMessageUnavailable({
+        state: "unresolved",
+        status: responseNotVisible,
+      });
+    const { items, status } = turn;
+    const state = stateOf(status);
+    if (state !== "completed")
+      return yield* new GenieMessageUnavailable({
+        state: state === "cancelled" ? "failed" : state,
+        status,
+      });
+    const attachments: GenieAttachment[] = [];
+    for (const item of items) {
+      if (item.type !== "message" || item.role !== "assistant") continue;
+      const content = yield* decode(Report, item.content);
+      for (const [index, part] of content.entries()) {
+        if (part.type !== "output_text" || part.text === undefined) continue;
+        const table = decodeTable(part.metadata);
+        if (Option.isNone(table)) {
+          attachments.push({ kind: "text", content: part.text });
+          continue;
         }
+        const {
+          sql,
+          columns,
+          preview_rows: rows,
+          total_row_count: totalRowCount,
+        } = table.value;
+        attachments.push({
+          kind: "query",
+          attachmentId: `${item.id}:${index}`,
+          sql,
+          columns: columns.map(({ name, type }) => ({
+            name,
+            ...(type === undefined ? {} : { typeName: type }),
+          })),
+          rows,
+          truncated: totalRowCount != null && totalRowCount > rows.length,
+          ...(totalRowCount == null ? {} : { totalRowCount }),
+        });
       }
-      return { ...operation, attachments } satisfies Operation & GenieAnswer;
-    }).pipe(Effect.withSpan("genie.agent.result"));
+    }
+    return { ...operation, attachments } satisfies Operation & GenieAnswer;
+  });
 
   return { submit, poll, cancel, result };
 };

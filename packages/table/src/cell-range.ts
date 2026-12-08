@@ -14,8 +14,8 @@ export const CellSelection = Schema.NullOr(
         Schema.Struct({
           ...Point.fields,
           source: Schema.Literal("cell"),
-          x: Schema.Number,
-          y: Schema.Number,
+          x: Schema.Finite,
+          y: Schema.Finite,
         }),
         Schema.Struct({
           ...Point.fields,

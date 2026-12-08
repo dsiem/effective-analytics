@@ -99,7 +99,7 @@
   },
   "scripts": {
     "build": "node ../ui-controls/build-styles.mjs && tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "effect-tsgo tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
     "prepack": "pnpm run build"
   },

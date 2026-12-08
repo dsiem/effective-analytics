@@ -27,4 +27,6 @@ The checks build the workspace, lint and type-check the code, run tests, and exe
 
 To verify the Pages site locally, run `pnpm run build:pages` followed by `pnpm run test:pages`. Chromium opens each example under the repository URL and checks that it renders.
 
+Run `pnpm run typecheck` to check the workspace without running tests. Each library uses `effect-tsgo` to report Effect diagnostics alongside TypeScript errors. The query library has its own compiler settings for its public type tests.
+
 To refresh the README screenshots, build the Pages site and run `node scripts/readme-images.mjs`. Review both images in `.github/assets/` before committing them.

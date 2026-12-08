@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import * as Statement from "effect/sql/Statement";
 import {
   AuthenticationError,
@@ -190,32 +190,39 @@ export const statementFailure = (status: StatementResponse["status"]) => {
   });
 };
 
-/** Permit HTTP only for local development; never embed credentials in URLs. */
-export const parseUrl = (
-  value: string,
-  allowDatabricksStorageProxy = false,
-): URL => {
-  const url = new URL(value);
-  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  const managedProxy =
-    allowDatabricksStorageProxy &&
-    url.hostname === "storage-proxy.databricks.com" &&
-    !url.port;
-  if (
-    (url.protocol !== "https:" &&
-      !(url.protocol === "http:" && (loopback || managedProxy))) ||
-    url.username ||
-    url.password ||
-    url.hash
-  ) {
-    throw new Error(
-      "Expected HTTPS URL without embedded credentials or fragment",
-    );
-  }
-  return url;
-};
+/** Permit HTTP only for local development and the opt-in managed storage proxy. */
+const endpoint = (allowStorageProxy: boolean) =>
+  Schema.URLFromString.check(
+    Schema.makeFilter((url) => {
+      if (url.username || url.password || url.hash) return false;
+      if (url.protocol === "https:") return true;
+      if (url.protocol !== "http:") return false;
+      return (
+        ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+        (allowStorageProxy &&
+          url.hostname === "storage-proxy.databricks.com" &&
+          !url.port)
+      );
+    }),
+  );
 
-export class UnsupportedSqlFragment extends Error {}
+const secureEndpoint = endpoint(false);
+const proxyEndpoint = endpoint(true);
+
+export const Identifier = Schema.String.check(Schema.isPattern(/\S/));
+
+export const WorkspaceOrigin = secureEndpoint.check(
+  Schema.makeFilter((url) => url.pathname === "/" && !url.search),
+);
+
+export const decodeStorageUrl = (value: string, allowStorageProxy = false) =>
+  Schema.decodeEffect(allowStorageProxy ? proxyEndpoint : secureEndpoint)(
+    value,
+  );
+
+export class UnsupportedSqlFragment {
+  constructor(readonly message: string) {}
+}
 
 export class TypedParameter {
   constructor(
@@ -224,6 +231,12 @@ export class TypedParameter {
   ) {}
 }
 
+const unsupportedParameter = () =>
+  failure(
+    "Unsupported SQL parameter; use sql.param for an explicit type",
+    "bind",
+  );
+
 export const parameter = (input: unknown, index: number) => {
   // IN lists retain the fragment, while templates and record helpers pass its value.
   const segment =
@@ -231,41 +244,32 @@ export const parameter = (input: unknown, index: number) => {
       ? input.segments[0]
       : undefined;
   const value = segment?._tag === "Parameter" ? segment.value : input;
-  if (value instanceof UnsupportedSqlFragment) throw value;
-  const name = `p${index + 1}`;
-  if (value instanceof TypedParameter) {
-    return { name, type: value.type, value: value.value };
-  }
-  if (value === null || value === undefined) {
-    return { name, type: "STRING", value: null };
-  }
+  if (value instanceof UnsupportedSqlFragment)
+    return Effect.fail(failure(value.message, "compile"));
+  const bind = (type: string, value: string | null) =>
+    Effect.succeed({ name: `p${index + 1}`, type, value });
+  if (value instanceof TypedParameter) return bind(value.type, value.value);
+  if (value === null || value === undefined) return bind("STRING", null);
   switch (typeof value) {
     case "string":
-      return { name, type: "STRING", value };
+      return bind("STRING", value);
     case "boolean":
-      return { name, type: "BOOLEAN", value: String(value) };
+      return bind("BOOLEAN", String(value));
     case "bigint":
-      return { name, type: "BIGINT", value: String(value) };
+      return bind("BIGINT", String(value));
     case "number":
       if (
         !Number.isFinite(value) ||
         (Number.isInteger(value) && !Number.isSafeInteger(value))
-      ) {
-        throw new Error(
-          "Use bigint or an explicit typed parameter for large integers",
-        );
-      }
-      return {
-        name,
-        type: Number.isInteger(value) ? "BIGINT" : "DOUBLE",
-        value: String(value),
-      };
+      )
+        return Effect.fail(unsupportedParameter());
+      return bind(Number.isInteger(value) ? "BIGINT" : "DOUBLE", String(value));
     default:
-      if (value instanceof Date && Number.isFinite(value.getTime())) {
-        return { name, type: "TIMESTAMP", value: value.toISOString() };
-      }
-      throw new Error(
-        "Unsupported Databricks parameter; use sql.param(type, stringValue)",
-      );
+      if (value instanceof Date)
+        return Effect.try({
+          try: () => value.toISOString(),
+          catch: unsupportedParameter,
+        }).pipe(Effect.flatMap((timestamp) => bind("TIMESTAMP", timestamp)));
+      return Effect.fail(unsupportedParameter());
   }
 };

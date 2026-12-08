@@ -1,4 +1,4 @@
-import { Effect, Queue, Schema, Stream } from "effect";
+import { Effect, FiberHandle, Queue, Schema, Stream } from "effect";
 import { Mount } from "effect/ui";
 import {
   CellSelection,
@@ -42,12 +42,12 @@ function reveal(cell: HTMLElement) {
 function attach(
   root: HTMLElement,
   initial: Inputs,
+  signal: AbortSignal,
+  runCopy: (effect: Effect.Effect<void>) => void,
   emit: (value: Inputs["selection"]) => void,
 ) {
   const doc = root.ownerDocument;
   const win = doc.defaultView!;
-  const abort = new AbortController();
-  const { signal } = abort;
   let input = initial;
   let selection = input.selection;
   let pending: Point | null = null;
@@ -131,15 +131,18 @@ function attach(
     const status = root.querySelector<HTMLElement>(".wb-cell-feedback");
     if (status) status.textContent = message;
   }
-  async function copy(text: string) {
-    try {
-      await win.navigator.clipboard.writeText(text);
-      announce("Copied");
-    } catch {
-      announce(
-        "Copy unavailable. Select a cell and use your keyboard’s Copy shortcut.",
-      );
-    }
+  function copy(text: string) {
+    runCopy(
+      Effect.tryPromise(() => win.navigator.clipboard.writeText(text)).pipe(
+        Effect.match({
+          onSuccess: () => announce("Copied"),
+          onFailure: () =>
+            announce(
+              "Copy unavailable. Select a cell and use your keyboard’s Copy shortcut.",
+            ),
+        }),
+      ),
+    );
   }
   function start(cell: HTMLElement, shift: boolean) {
     const point = at(cell);
@@ -282,7 +285,7 @@ function attach(
         }
         case "copy":
         case "value":
-          void copy(
+          copy(
             action.dataset.cellAction === "value" ? input.cellText : input.text,
           );
           closeMenu(true);
@@ -480,7 +483,6 @@ function attach(
   return {
     sync,
     dispose: () => {
-      abort.abort();
       observer.disconnect();
       finish();
     },
@@ -493,10 +495,16 @@ export const TrackCells = Mount.makeStream(
   (root: HTMLDivElement, initial, changes) =>
     Stream.callback<Inputs["selection"]>((queue) =>
       Effect.gen(function* () {
-        const events = attach(root, initial, (value) => {
-          Queue.offerUnsafe(queue, value);
-        });
-        yield* Effect.addFinalizer(() => Effect.sync(events.dispose));
+        const signal = yield* Effect.abortSignal;
+        const runCopy = yield* FiberHandle.makeRuntime<never>();
+        const events = yield* Effect.acquireRelease(
+          Effect.sync(() =>
+            attach(root, initial, signal, runCopy, (value) => {
+              Queue.offerUnsafe(queue, value);
+            }),
+          ),
+          (events) => Effect.sync(events.dispose),
+        );
         events.sync(initial);
         yield* Stream.runForEach(changes, (next) =>
           Effect.sync(() => events.sync(next)),

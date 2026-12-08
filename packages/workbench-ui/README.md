@@ -178,6 +178,9 @@ The total drops to 27, and the chart and table update together.
 
 Replace `load` with an Effect that returns rows matching `Bins`. Map request
 errors to a message the reader can act on. **Try again** reruns the query.
+Each attempt has its own Effect scope. You can use `Effect.acquireRelease`
+inside `load` to release resources on success, failure, or interruption.
+Return data the page can still render after the scope closes.
 Give each report a distinct `name`. A parent component can supply services
 and embed the report with `InventoryReport(h, { props: {} })`.
 See the [embedded report test](test/query-page.test.ts).
