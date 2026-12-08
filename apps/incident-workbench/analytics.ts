@@ -26,6 +26,7 @@ import {
   type Incident,
   type Workspace,
 } from "./domain";
+import { handoff } from "./rule-pipeline";
 import { stage } from "./rule-review";
 import { referenceResults } from "./rule-check-view";
 import type { Model } from "./model";
@@ -42,6 +43,7 @@ type Actions<M> = {
   filterScope: (key: string) => M;
   observe: M;
   toggle: (id: string) => M;
+  pipelinePanel: (id: string) => View.Content<M>;
   reviewPanel: (id: string) => View.Content<M>;
   dismissResults: M;
   run: (id: string | null) => M;
@@ -111,17 +113,6 @@ function families(rules: readonly Rule[], rows: readonly Incident[]) {
   const ordered = (id: string | null): Rule[] =>
     branch(id).flatMap((rule) => [rule, ...ordered(rule.id)]);
   return { branch, path, hits, ordered };
-}
-
-function state<M>(h: H<M>, path: readonly Rule[], version: number | undefined) {
-  const paused = path.find((r) => !r.enabled);
-  const own = path.at(-1);
-  return h.span
-    .class("ir-state", !paused && "ir-enabled")
-    .attr("title", paused ? "Paused by " + paused.name : undefined)
-    .children(
-      !paused ? "Live v" + version : own?.enabled ? "Parent paused" : "Paused",
-    );
 }
 
 function context<M>(h: H<M>, path: readonly Rule[], days: Days) {
@@ -200,10 +191,10 @@ function rules<M>(
       rule,
       path,
       latest,
-      liveVersion: history.findLast((v) => v.published)?.number,
+      delivery: handoff(w, rule.id, history),
       running,
       paused,
-      active: running.length > 0 && !paused,
+
       review: latest.reviews.at(-1)?.action === "submit",
     };
   });
@@ -215,7 +206,16 @@ function rules<M>(
       items: rows.filter((r) => !r.latest.published && !r.review),
     },
     { key: "review", label: "In review", items: rows.filter((r) => r.review) },
-    { key: "paused", label: "Paused", items: rows.filter((r) => r.paused) },
+    {
+      key: "engineering",
+      label: "Awaiting implementation",
+      items: rows.filter((r) => r.delivery.pending),
+    },
+    {
+      key: "paused",
+      label: "Demo paused",
+      items: rows.filter((r) => r.paused),
+    },
   ];
   const selected = scopes.find((s) => s.key === actions.scope) ?? scopes[0]!;
   const query = actions.query.trim().toLowerCase();
@@ -239,10 +239,7 @@ function rules<M>(
     title(
       h,
       "Rules",
-      rows.filter((r) => r.active).length +
-        " active rules across " +
-        histories.size +
-        " families",
+      rows.length + " rules across " + histories.size + " families",
       [
         button(h, { label: "Submit telemetry", onClick: actions.observe }),
         button(h, {
@@ -290,7 +287,7 @@ function rules<M>(
             "Rule",
             "Severity",
             "Latest version",
-            "Detection",
+            "Pipeline report",
             "Daily trend",
             "Incidents",
             "",
@@ -304,7 +301,7 @@ function rules<M>(
               ? "No rules match these filters."
               : "Create a rule to describe an event.",
           ),
-      ...visible.map(({ rule, path, latest, liveVersion, running, review }) => {
+      ...visible.map(({ rule, path, latest, delivery, running, review }) => {
         const matches = tree.hits(rule.id);
         const parent = path.at(-2);
         const deployed = running.at(-1);
@@ -312,7 +309,12 @@ function rules<M>(
           .key(rule.id)
           .attr(
             "href",
-            ruleLink(rule.id, days) + (review ? "&view=review" : ""),
+            ruleLink(rule.id, days) +
+              (selected.key === "engineering"
+                ? "&view=pipeline"
+                : review
+                  ? "&view=review"
+                  : ""),
           )
           .class("ir-rule")
           .children(
@@ -330,11 +332,11 @@ function rules<M>(
                   deployed?.condition &&
                   h.p
                     .class("ir-parent")
-                    .children("Published · " + describe(deployed.condition)),
+                    .children(
+                      "Published demo · " + describe(deployed.condition),
+                    ),
               ),
-            rule.condition
-              ? severityBadge(h, rule.severity)
-              : h.span.children("—"),
+            severityBadge(h, rule.severity),
             h.span
               .class("ir-version", !latest.published && "is-draft")
               .children(
@@ -343,9 +345,21 @@ function rules<M>(
                   " · " +
                   (review ? "In review" : stage(latest)),
               ),
-            running.length
-              ? state(h, running, liveVersion)
-              : h.span.class("ir-state").children("Not live"),
+            h.div.children(
+              h.span
+                .class(
+                  "ir-state",
+                  !!delivery.current && !delivery.pending && "ir-enabled",
+                )
+                .children(delivery.label),
+              delivery.pending &&
+                delivery.current &&
+                h.div
+                  .class("wb-caption")
+                  .children("v" + delivery.target + " pending"),
+              running.some((r) => !r.enabled) &&
+                h.div.class("wb-caption").children("Demo paused"),
+            ),
             sparkline(h, daily(matches, start, days)),
             h.span
               .class("ir-count")
@@ -370,7 +384,9 @@ function definition<M>(
 ) {
   const path = lineage(w.rules, rule.id);
 
-  const family = versions(w, rule.id).at(-1)!;
+  const history = versions(w, rule.id);
+  const family = history.at(-1)!;
+  const delivery = handoff(w, rule.id, history);
   const section = (n: string, label: string, content: Child<M>) =>
     h.section
       .class("ir-step")
@@ -397,26 +413,54 @@ function definition<M>(
         ),
         section(
           "3",
-          "Detection pipeline",
-          rule.condition
-            ? h.div.children(
-                h.strong.children(describe(rule.condition)),
-                h.div
-                  .class("ir-policy")
-                  .children(
-                    severityBadge(h, rule.severity),
-                    rule.autoResolve
-                      ? "Auto-resolves as " + rule.autoResolve
-                      : "Manual triage",
-                  ),
-                path.length > 1 && context(h, path, days),
-              )
-            : h.p.children("No pipeline configured."),
+          "Pipeline implementation",
+          h.div.children(
+            h.p.children(
+              delivery.current?.release
+                ? `Engineering reported v${delivery.current.version} in ${delivery.current.release.pipeline} · ${delivery.current.release.revision}.`
+                : "No external implementation has been reported.",
+              delivery.pending
+                ? ` Published v${delivery.target} is ready for engineering.`
+                : !delivery.target
+                  ? " Publish a version with SQL to hand it to engineering."
+                  : "",
+            ),
+            actionLink(
+              h,
+              "View pipeline",
+              ruleLink(rule.id, days) + "&view=pipeline",
+            ),
+          ),
         ),
       ]),
       referenceResults(h, w, actions.referenceRun),
     ),
     h.aside.class("ir-family").children(
+      card(h, [
+        panelHeader(h, { title: "Incident policy" }),
+        h.div
+          .class("ir-foot ir-policy")
+          .children(
+            severityBadge(h, rule.severity),
+            rule.autoResolve
+              ? h.span.children("Auto-resolves as " + rule.autoResolve)
+              : "Manual triage",
+          ),
+      ]),
+      rule.condition &&
+        card(h, [
+          panelHeader(h, {
+            title: "Local demo",
+            description:
+              "The built-in demo uses a fixed matcher for submitted telemetry.",
+          }),
+          h.div
+            .class("ir-foot")
+            .children(
+              describe(rule.condition),
+              path.length > 1 && context(h, path, days),
+            ),
+        ]),
       card(h, [
         panelHeader(h, {
           title: "Rule family",
@@ -583,18 +627,19 @@ export function analytics<M>(
     "Current status",
     counts(rows, "status", inbox, statuses),
   );
-  const section = ["review", "incidents"].includes(actions.section)
+  const section = ["review", "pipeline", "incidents"].includes(actions.section)
     ? actions.section
     : "definition";
   function header(rule: Rule) {
     const history = versions(w, rule.id);
     const latest = history.at(-1)!;
     const published = history.findLast((v) => v.published);
+    const delivery = handoff(w, rule.id, history);
     const status = running.length
-      ? (running.every((r) => r.enabled) ? "Live" : "Paused") +
-        " · v" +
-        published?.number
-      : "Not live";
+      ? "   /   Demo v" +
+        published?.number +
+        (running.every((r) => r.enabled) ? "" : " paused")
+      : "";
     return h.div.children(
       h.a
         .class("ir-back ir-inline")
@@ -603,14 +648,18 @@ export function analytics<M>(
       title(
         h,
         rule.name,
-        latest.published && running.length
-          ? status
-          : "v" + latest.number + " · " + stage(latest) + "   /   " + status,
+        "v" +
+          latest.number +
+          " · " +
+          stage(latest) +
+          "   /   " +
+          delivery.label +
+          status,
         [
           ...(running.length
             ? [
                 button(h, {
-                  label: rule.enabled ? "Pause rule" : "Enable rule",
+                  label: rule.enabled ? "Pause demo" : "Enable demo",
                   onClick: actions.toggle(rule.id),
                 }),
               ]
@@ -630,6 +679,7 @@ export function analytics<M>(
           [
             ["definition", "Definition"],
             ["review", "Review"],
+            ["pipeline", "Pipeline"],
             ["incidents", "Incidents"],
           ].map(([key, label]) =>
             h.a
@@ -647,7 +697,9 @@ export function analytics<M>(
         header(rule),
         section === "review"
           ? actions.reviewPanel(rule.id)
-          : definition(h, w, rule, days, actions),
+          : section === "pipeline"
+            ? actions.pipelinePanel(rule.id)
+            : definition(h, w, rule, days, actions),
       );
   return h.div.class("ir-report").children(
     rule

@@ -1,27 +1,35 @@
 # How rule versions work
 
-A rule starts as a description of an event or sequence. Its reference query defines which observations count as instances. A pipeline can find those instances by any equivalent computation. The workbench compares the observations each implementation selects, before triage chooses a winning classification.
+The author describes an event. The reference SQL identifies its instances. A data engineer decides how to produce those instances in the actual pipeline. A single job can implement many rules, share scans, cache signals or materialize intermediate results.
 
-## Review a change
+## Author and review
 
-1. Open **Rules**, create or edit a rule, and save. Leave the name blank to use the first line. You can stop after the description or the reference query. Each save creates a draft version. Existing detection keeps using the published version.
-2. In the full-page editor, use **Test draft** to check changes without saving a version. Edits survive navigation within the open app. **Cancel** discards them. Save before reloading or closing the tab. Use **Find instances** to run the saved SQL. Use **Check all rules** to check every latest definition, including paused rules. Expand a result to inspect the opening observations.
-3. Open **Review**. In the version history, compare an earlier version with the latest. Check both the SQL and the pipeline. If only the pipeline changes, the reference matches should stay the same. If the intended behavior changes, inspect which instances each version adds or removes.
-4. Submit the family for review. A reviewer can request changes with a note or approve and publish. Editing creates a fresh draft and leaves the decision attached to the reviewed version. Pausing detection is independent of publication. Late evidence uses the version that opened the incident and respects current pauses.
+1. Open **Rules → New rule**. Describe the event or sequence. Leave the name blank to use the first line. Save a description on its own or add SQL. Each save creates a family draft.
+2. Use **Test draft** to run the SQL before saving. Edits survive navigation within the open app. **Cancel** discards them. Save before reloading or closing the tab.
+3. **Find instances** runs the saved query. **Check all rules** checks the latest definitions, including drafts. Expand a result to inspect the opening observations.
+4. In **Review**, compare any earlier family version with the latest on the same observations. Inspect added and removed instances. Submit the family for review. A reviewer can request changes with a note or approve and publish. Editing creates a fresh draft and preserves earlier decisions.
+5. Publication requires reference SQL on the root. Each published rule with SQL appears in **Awaiting implementation** until engineering reports that version. A description-only child can stay in the family and gain SQL later.
+
+## Implement and report a release
+
+Open **Pipeline** for the exact published definition, even while the next draft is under review. Implement and deploy in your usual repository and job system. The workbench sends no notification and issues no deployment commands.
+
+Use **Download test snapshot** and the [external checker](PIPELINE.md) to compare a job's output against one or more published queries. To compare two releases, replay both against the same export and retain both reports. Limit access to the exported telemetry as you would the original data.
+
+After deployment, enter your name, pipeline or job, deployed revision and optional test evidence. Mark the published version implemented. Several rules can reference the same job and release. A report records what the engineer says is deployed. The app cannot independently verify deployment or the linked evidence.
+
+A later publication leaves the previous report visible and marks the new version pending. Record a replacement release or withdraw an incorrect report through **Update report**. History preserves both actions. A rule has one current report. Recording, replacing or withdrawing it leaves definitions, review decisions and external jobs unchanged.
 
 ## Why versions cover a family
 
-A restart can match both a configuration change and a security alert. Changing the restart condition changes both subrules. Changing either subrule's severity can change the winning ticket. A version therefore includes the root and all descendants. Publishing switches them together. Unrelated roots have independent review histories.
+A restart can match both a configuration change and a security alert. Changing the restart definition affects both subrules. Changing either subrule's severity can change the winning ticket. A version therefore includes the root and all descendants. Publishing switches the approved definitions together. Each engineering report names one rule and one family version. Even an unchanged sibling needs a fresh report after publication because inherited behavior may have changed.
 
-Per-rule publication would require pinning and coordinating ancestor versions. A single release for the entire catalog would couple unrelated edits. Family snapshots cost extra storage when only one member changes. They keep the inherited conditions and competing classifications together for replay.
+## What runs locally
 
-## Implementation boundaries
-
-- The workspace keeps the latest definitions under stable rule IDs. Tickets and historical counts keep those IDs across edits. `versions(workspace, id)` reconstructs the family history. Existing workspaces start at a published baseline. The migration derives initial descriptions and SQL from old conditions once. Later edits keep the SQL independent.
-- `commit` is the write boundary for the local API and browser storage. Review decisions name a specific version. The workspace revision protects concurrent writes. `liveRules(workspace)` selects published tasks and applies operational pauses.
-- `ingest` handles incoming observations. The built-in pipeline supports metric thresholds, relative changes and literal log matches. Subrules use the same device within ten minutes either side of the opening event. More general ordered sequences can remain SQL-only until the pipeline supports them.
-- `pipelineMatches(workspace)` runs the detector over retained observations and records every matching task before sibling ranking. The built-in matcher reuses one device and time window across matching roots and their descendants. A pipeline can share signal scans, cache results or materialize intermediate data across rules. Its comparison contract is one set of opening observation IDs per rule. Keep the SQL independent when changing the pipeline.
-- `runReferences(workspace, id, baseline?)` runs in a disposable browser worker. A null ID checks the latest catalog. A family baseline compares both versions on one input. The worker runs saved SQL only on explicit request. Results expire when the workspace changes.
+- Existing workspaces start at a published baseline. Migration derives descriptions and SQL from old conditions once. Stable rule IDs preserve ticket counts. `versions(workspace, id)` reconstructs each family. `commit` checks changes for the local API and browser storage. Workspace revisions protect concurrent writes.
+- Seeded and migrated rules retain their fixed demo matchers. Editing SQL leaves these matchers unchanged. Removing SQL removes the matcher from that draft. New rules have no demo matcher. The workbench has no connector that ingests external job output as tickets.
+- Only the local demo processes **Submit telemetry**. It uses published matchers and incident policy. Pausing an ancestor pauses the branch. Late evidence uses the version that opened the incident and respects current pauses. Subrules use the same device within ten minutes either side of the opening event.
+- Browser checks run SQL on explicit request in a disposable worker. For rules with a complete demo branch they also replay that matcher, including paused rules, before sibling ranking. Results expire on workspace changes. External checks run separately against an exported snapshot.
 
 ## Write a reference query
 

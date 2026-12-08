@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { Change, Report, Patch, Snapshot } from "./changes";
-import { Finding, Rule } from "./domain";
+import { Finding, Rule, Release } from "./domain";
 import { Outcome } from "./rule-results";
 import { Draft } from "./rule-editor";
 
@@ -39,6 +39,12 @@ const answer = S.Struct({
   key: S.String,
   outcome: S.Union([result, S.String]),
 });
+const ReleaseForm = S.Struct({
+  reports: S.Int,
+  version: S.Int,
+  engineer: S.String,
+  ...Release.fields,
+});
 export const Model = S.Struct({
   layout: Layout.Model,
   theme: Theme.Model,
@@ -47,6 +53,7 @@ export const Model = S.Struct({
   path: S.String,
   investigation: S.NullOr(answer),
   ruleEdits: S.Record(S.String, S.Struct({ draft: Draft, version: S.Int })),
+  releaseForm: S.NullOr(ReleaseForm),
   reviewer: S.String,
   reviewNote: S.String,
   referenceRun: S.NullOr(
@@ -105,6 +112,8 @@ export const M = UiSchema.TaggedEnum({
   DraftNote: { id: S.String, note: S.String },
   Filter: { filters: Filters, keepSelection: S.optionalKey(S.Boolean) },
   Investigated: { answer },
+  ReleaseInput: { form: S.NullOr(ReleaseForm) },
+  ExportRules: {},
   ReviewInput: { reviewer: S.String, reviewNote: S.String },
   EditDefinition: { draft: Draft },
   CancelDefinition: {},

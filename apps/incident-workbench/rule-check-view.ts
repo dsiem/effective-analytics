@@ -16,7 +16,10 @@ function definitionChanges<M>(h: H<M>, before: Rule, after: Rule) {
       ["Name", r.name],
       ["Description", r.description],
       ["Reference SQL", r.referenceSql ?? "No SQL"],
-      ["Pipeline", r.condition ? describe(r.condition) : "No pipeline"],
+      [
+        "Local demo condition",
+        r.condition ? describe(r.condition) : "No local demo condition",
+      ],
       ["Severity", r.severity],
       ["Resolution", r.autoResolve ?? "Manual triage"],
     ] as const;
@@ -125,9 +128,10 @@ export function referenceResults<M>(
             common +
             " unchanged",
         ),
-        added.length > 0 && instances("Added", added, label === "Reference"),
+        added.length > 0 &&
+          instances("Added", added, label === "Reference SQL"),
         removed.length > 0 &&
-          instances("Removed", removed, label === "Reference"),
+          instances("Removed", removed, label === "Reference SQL"),
       );
   }
   function report(result: RuleRun) {
@@ -138,20 +142,24 @@ export function referenceResults<M>(
     return h.div
       .class("ir-run-report")
       .children(
-        h.p
-          .class(
-            !!mismatch && "iw-error",
-            !!missing && !mismatch && matches.length > 0 && "ir-agreement",
-          )
-          .children(
-            !missing || !extra
-              ? "No pipeline for this rule or an ancestor"
-              : mismatch
-                ? missing.length + " missing · " + extra.length + " extra"
+        missing &&
+          extra &&
+          h.p
+            .class(
+              !!mismatch && "iw-error",
+              !!missing && !mismatch && matches.length > 0 && "ir-agreement",
+            )
+            .children(
+              mismatch
+                ? "Local demo · " +
+                    missing.length +
+                    " missing · " +
+                    extra.length +
+                    " extra"
                 : matches.length
-                  ? "Pipeline agrees on these observations"
-                  : "Neither found a match. No positive examples to check.",
-          ),
+                  ? "Local demo agrees on these observations"
+                  : "Local demo and reference found no matches. No positive examples to check.",
+            ),
         instances(
           "Reference matches",
           matches,
@@ -159,19 +167,14 @@ export function referenceResults<M>(
         ),
         missing &&
           missing.length > 0 &&
-          instances("Missing from pipeline", missing, true),
+          instances("Missing from local demo", missing, true),
         extra &&
           extra.length > 0 &&
-          instances("Extra in pipeline", extra, true),
+          instances("Extra in local demo", extra, true),
       );
   }
   const issues = run.outcome.filter(
-    (r) =>
-      r.error ||
-      !r.missing ||
-      r.missing.length ||
-      r.extra?.length ||
-      !r.matches.length,
+    (r) => r.error || r.missing?.length || r.extra?.length || !r.matches.length,
   );
   const ordered = run.id
     ? run.outcome
@@ -189,12 +192,8 @@ export function referenceResults<M>(
             ? "Draft test"
             : run.id
               ? "Reference results"
-              : ordered.length -
-                issues.length +
-                " of " +
-                ordered.length +
-                " rules agree on observed matches",
-        description: `${samples.length} retained observations · Matches before ticket classification · Includes paused rules`,
+              : "Reference checks · " + ordered.length + " rules",
+        description: `${samples.length} retained observations · Matches before ticket classification · Includes paused rules. Use Pipeline to test an external job.`,
       }),
       ...ordered.map((result) => {
         const rule = w.rules.find((r) => r.id === result.id)!;
@@ -214,12 +213,13 @@ export function referenceResults<M>(
             before === null && h.p.children("New since v" + run.baseline),
             before &&
               changes(
-                "Reference",
+                "Reference SQL",
                 before.error ? null : before.matches,
                 result.error ? null : result.matches,
               ),
             before &&
-              changes("Pipeline", pipelineIds(before), pipelineIds(result)),
+              (pipelineIds(before) || pipelineIds(result)) &&
+              changes("Local demo", pipelineIds(before), pipelineIds(result)),
             before
               ? h.div
                   .class("ir-result-pair")

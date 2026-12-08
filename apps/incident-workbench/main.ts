@@ -13,6 +13,8 @@ import {
 } from "@dsiem/workbench-ui/workspace-frame";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
+import { pipelinePanel } from "./rule-pipeline";
+import { pipelineExport } from "./pipeline-export";
 import { reviewPanel } from "./rule-review";
 import { referenceSubscriptions } from "./rule-run";
 import { ruleLocation, familyNumber, withCandidate } from "./rule-workspace";
@@ -89,6 +91,23 @@ const revealRow = RevealRow.toLayer(
           block: id === "reference-results" ? "start" : "nearest",
         }),
       );
+    }),
+  ),
+);
+class ExportRules extends Command.Service<ExportRules>()("ExportRules", {
+  args: { snapshot: Snapshot },
+}) {}
+const download = ExportRules.toLayer(
+  Effect.succeed(({ snapshot }) =>
+    Effect.sync(() => {
+      const blob = new Blob([pipelineExport(snapshot.workspace)], {
+        type: "application/json",
+      });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "rules-" + snapshot.revision + ".json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     }),
   ),
 );
@@ -298,6 +317,7 @@ function view(h: Html.H<Msg>, m: Model) {
               : analytics(h, w, page, m.path.slice(5), days, m.now, {
                   dismissResults: M.CloseChecks(),
                   run: (id) => M.RunReferences({ id, baseline: null }),
+                  pipelinePanel: (id) => pipelinePanel(h, m, id),
                   reviewPanel: (id) => reviewPanel(h, m, id),
                   referenceRun: run,
                   section: m.filters.view ?? "definition",
@@ -349,6 +369,7 @@ const App = Html.component({
         investigation: null,
         ruleEdits: {},
         reviewer: "",
+        releaseForm: null,
         reviewNote: "",
         referenceRun: null,
         back: [],
@@ -437,6 +458,10 @@ const App = Html.component({
               outcome: null,
             },
           });
+        case "ReleaseInput":
+          return $.evolve({ releaseForm: msg.form });
+        case "ExportRules":
+          return $.evolve({}).run(ExportRules.make({ snapshot: m.snapshot }));
         case "ReviewInput":
           return $.evolve({
             reviewer: msg.reviewer,
@@ -463,6 +488,7 @@ const App = Html.component({
           return $.evolve({
             ...route(msg.hash),
             reviewer: "",
+            releaseForm: null,
             reviewNote: "",
             referenceRun: null,
             scopeOpen: false,
@@ -640,25 +666,30 @@ const App = Html.component({
                               changes: "Changes requested.",
                               publish: "Rule family published.",
                             }[change.action]
-                          : change.kind === "toggleRule"
-                            ? "Detection status updated."
-                            : change.kind === "triage"
-                              ? "Updated " +
-                                change.ids.length +
-                                " incident" +
-                                (change.ids.length === 1 ? "" : "s") +
-                                "."
-                              : ids.length
-                                ? change.kind === "report"
-                                  ? "Incident created."
-                                  : "Matching incidents updated."
-                                : "Observation recorded. No incidents changed.";
+                          : change.kind === "implementation"
+                            ? change.release
+                              ? "Implementation recorded."
+                              : "Implementation withdrawn."
+                            : change.kind === "toggleRule"
+                              ? "Demo detection updated."
+                              : change.kind === "triage"
+                                ? "Updated " +
+                                  change.ids.length +
+                                  " incident" +
+                                  (change.ids.length === 1 ? "" : "s") +
+                                  "."
+                                : ids.length
+                                  ? change.kind === "report"
+                                    ? "Incident created."
+                                    : "Matching incidents updated."
+                                  : "Observation recorded. No incidents changed.";
           const showAll = change.kind === "report" && m.path === "inbox";
           const drafts = { ...m.drafts };
           if (change.kind === "annotate" || change.kind === "unpin")
             delete drafts[change.id];
           const step = $.evolve({
             drafts,
+            releaseForm: null,
             reviewNote: "",
             reviewer: "",
             viewName: change.kind === "saveView" ? "" : m.viewName,
@@ -735,7 +766,7 @@ const App = Html.component({
   })
   .pipe(
     Component.provide(
-      Layer.mergeAll(frameCommands, saves, remember, revealRow),
+      Layer.mergeAll(frameCommands, saves, remember, revealRow, download),
     ),
   );
 

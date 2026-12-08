@@ -19,7 +19,6 @@ import {
   Severity,
   units,
   versions,
-  type Condition,
   type Observation,
   type Rule,
   type Workspace,
@@ -27,37 +26,22 @@ import {
 import { field, select as dropdown } from "./ui";
 
 const signals = [...metrics, "Log"] as const;
-const comparisons = ["above", "below", "increase", "decrease"] as const;
-const labels = {
-  above: "Is above",
-  below: "Is below",
-  increase: "Increases by at least",
-  decrease: "Decreases by at least",
-};
-
-const fields = {
-  signal: Schema.Literals(signals),
-  value: Schema.String,
-  log: Schema.String,
-};
-
 export const Draft = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("rule"),
-    ...fields,
     id: Schema.String,
     name: Schema.String,
     description: Schema.String,
     referenceSql: Schema.String,
-    pipeline: Schema.Boolean,
     parentId: Schema.NullOr(Schema.String),
     autoResolve: Schema.NullOr(Resolution),
     severity: Severity,
-    comparison: Schema.Literals(comparisons),
   }),
   Schema.Struct({
     kind: Schema.Literal("observation"),
-    ...fields,
+    signal: Schema.Literals(signals),
+    value: Schema.String,
+    log: Schema.String,
     device: Schema.String,
     version: Schema.String,
     previous: Schema.String,
@@ -66,25 +50,15 @@ export const Draft = Schema.Union([
 export type Draft = typeof Draft.Type;
 
 export function newRule(rule?: Rule, parentId?: string): Draft {
-  const condition = rule?.condition ?? {
-    kind: "above",
-    metric: "CPU",
-    value: 90,
-  };
   return {
     kind: "rule",
     id: rule?.id ?? "",
     name: rule?.name ?? "",
     description: rule?.description ?? "",
     referenceSql: rule?.referenceSql ?? "",
-    pipeline: !!rule?.condition,
     parentId: rule ? rule.parentId : parentId || null,
     autoResolve: rule?.autoResolve ?? null,
     severity: rule?.severity ?? "Medium",
-    signal: condition.kind === "log" ? "Log" : condition.metric,
-    log: condition.kind === "log" ? condition.pattern : "",
-    comparison: condition.kind === "log" ? "above" : condition.kind,
-    value: condition.kind === "log" ? "" : String(condition.value),
   };
 }
 
@@ -116,30 +90,6 @@ function ruleId(name: string, rules: readonly Rule[]) {
 function reading(text: string, max: number) {
   const n = Number(text);
   return text.trim() && Number.isFinite(n) && n >= 0 && n <= max ? n : null;
-}
-
-function ruleCondition(
-  draft: Extract<Draft, { kind: "rule" }>,
-): Condition | string {
-  const { signal, comparison } = draft;
-  if (signal === "Log") {
-    return draft.log.trim()
-      ? { kind: "log", pattern: draft.log }
-      : "Enter text to match in a log line.";
-  }
-  const relative = comparison === "increase" || comparison === "decrease";
-  const bounded = relative ? comparison === "decrease" : signal !== "Latency";
-  const value = reading(draft.value, bounded ? 100 : Infinity);
-  if (value === null)
-    return bounded
-      ? "Enter a percentage from 0 to 100."
-      : "Enter a nonnegative number.";
-  if (relative && value === 0) return "Enter a change greater than zero.";
-  if (comparison === "below" && value === 0)
-    return "Readings cannot fall below zero.";
-  if (comparison === "above" && bounded && value === 100)
-    return "Choose a threshold below 100%.";
-  return { kind: comparison, metric: signal, value };
 }
 
 function observation(
@@ -219,9 +169,6 @@ export function editor<M>(
       ),
     );
   }
-  const signal = select("Signal", signals, draft.signal, (value) =>
-    actions.change({ ...draft, signal: value }),
-  );
 
   const frame = (
     title: string,
@@ -281,7 +228,6 @@ export function editor<M>(
         rule.id !== draft.id && rule.name.toLowerCase() === name.toLowerCase(),
     );
     const referenceSql = draft.referenceSql.trim() || null;
-    const condition = draft.pipeline ? ruleCondition(draft) : null;
     const parents = draft.parentId
       ? lineage(workspace.rules, draft.parentId)
       : [];
@@ -297,36 +243,32 @@ export function editor<M>(
       ],
       (id) => actions.change({ ...draft, parentId: id || null }),
     ).disabled(!!draft.id);
-    const relative =
-      draft.comparison === "increase" || draft.comparison === "decrease";
     const problem = duplicate
       ? "Another rule already uses this name."
       : !description
         ? "Describe the event or sequence of events."
         : parentMissing
           ? "Choose an existing parent rule."
-          : draft.pipeline && !referenceSql
-            ? "Add reference SQL or uncheck Configure pipeline."
-            : undefined;
+          : undefined;
     const stored = workspace.rules.find((rule) => rule.id === draft.id);
     const history = versions(workspace, draft.id || draft.parentId || "");
     const published = history.findLast((version) => version.published);
     const deployed = published?.rules.find((rule) => rule.id === draft.id);
     const draftVersion = (history.at(-1)?.number ?? 0) + 1;
-    const validRule: Rule | undefined =
-      !problem && typeof condition !== "string"
-        ? {
-            id: draft.id || ruleId(name, workspace.rules),
-            name,
-            description,
-            referenceSql,
-            parentId: draft.parentId,
-            autoResolve: draft.autoResolve,
-            severity: draft.severity,
-            enabled: stored?.enabled ?? true,
-            condition,
-          }
-        : undefined;
+    const condition = referenceSql ? (stored?.condition ?? null) : null;
+    const validRule: Rule | undefined = !problem
+      ? {
+          id: draft.id || ruleId(name, workspace.rules),
+          name,
+          description,
+          referenceSql,
+          parentId: draft.parentId,
+          autoResolve: draft.autoResolve,
+          severity: draft.severity,
+          enabled: stored?.enabled ?? true,
+          condition,
+        }
+      : undefined;
     const locked = actions.saving || actions.stale;
     const save = validRule && !locked ? actions.save(validRule) : undefined;
     const test =
@@ -334,7 +276,7 @@ export function editor<M>(
         ? actions.preview?.(validRule)
         : undefined;
     const section = (
-      number: number,
+      number: number | null,
       title: string,
       explanation: string | null,
       controls: View.Children<M, never>,
@@ -345,10 +287,11 @@ export function editor<M>(
           h.header
             .class("iw-rule-editor-card-heading")
             .children(
-              h.span
-                .class("iw-rule-editor-step")
-                .attr("aria-hidden", "true")
-                .children(String(number)),
+              number !== null &&
+                h.span
+                  .class("iw-rule-editor-step")
+                  .attr("aria-hidden", "true")
+                  .children(String(number)),
               h.div.children(
                 h.h2.children(title),
                 explanation && h.p.class("wb-caption").children(explanation),
@@ -387,15 +330,15 @@ export function editor<M>(
     ]);
     const reference = section(
       2,
-      "Find instances",
-      "Optional. Return one id per matching opening observation. Include any inherited conditions.",
+      "Define which observations count",
+      "Optional. Write one read-only PostgreSQL query that returns each opening observation id once. Include any inherited conditions.",
       [
         field(
           h,
           "Reference SQL",
           h.textarea
             .class("wb-input")
-            .attr("rows", "5")
+            .attr("rows", "10")
             .attr("spellcheck", "false")
             .attr(
               "placeholder",
@@ -422,138 +365,63 @@ export function editor<M>(
             .children(actions.results),
       ],
     );
-    const pipeline = section(
-      3,
-      "Implement detection",
-      "Optional. Configure a separate condition on incoming telemetry after adding reference SQL.",
+    const policy = section(
+      null,
+      "Incident policy",
+      "Set the severity and resolution for observations selected by this rule.",
       [
-        h.label.class("iw-rule-editor-toggle").children(
-          h.input
-            .attr("type", "checkbox")
-            .checked(draft.pipeline)
-            .disabled(!referenceSql && !draft.pipeline)
-            .on(
-              "change",
-              actions.change({ ...draft, pipeline: !draft.pipeline }),
-            ),
-          "Configure pipeline",
+        select("Severity", severities, draft.severity, (severity) =>
+          actions.change({ ...draft, severity }),
         ),
-        !draft.pipeline &&
-          workspace.rules.some(
-            (rule) => rule.id === draft.id && rule.condition,
-          ) &&
-          h.p
-            .class("wb-caption")
-            .children(
-              "This draft removes the pipeline condition. The published version continues to run until you publish a replacement.",
+        select(
+          "Automatic resolution",
+          ["", ...resolutions] as const,
+          draft.autoResolve ?? "",
+          (value) => actions.change({ ...draft, autoResolve: value || null }),
+          (value) => value || "Leave open for triage",
+        ),
+        h.details
+          .class("wb-caption")
+          .children(
+            h.summary.children("Which rule sets severity and resolution?"),
+            h.p.children(
+              "A matching child takes precedence over its parent. Among matching leaves, the highest severity wins. Ties go to the deepest rule, then the first rule ID in ascending order.",
             ),
-        ...(draft.pipeline
-          ? [
-              parents.length > 0 &&
-                h.section.class("iw-history").children(
-                  h.strong.children("All inherited conditions must match"),
-                  parents.map((rule) =>
-                    h.div.children(
-                      h.strong.children(
-                        rule.name,
-                        !rule.condition
-                          ? " (no pipeline)"
-                          : rule.enabled
-                            ? ""
-                            : " (paused)",
-                      ),
-                      h.p.children(
-                        rule.condition
-                          ? describe(rule.condition)
-                          : rule.description,
-                      ),
-                    ),
-                  ),
-                  h.div.children(
-                    h.strong.children("Additional condition"),
-                    h.p
-                      .class("wb-caption")
-                      .children(
-                        `Use a signal from the same device within ${contextMinutes} minutes before or after the root event. Every parent needs an enabled pipeline for this branch to run.`,
-                      ),
-                  ),
-                ),
-              signal,
-              ...(draft.signal === "Log"
-                ? [
-                    input("Log contains", draft.log, (log) =>
-                      actions.change({ ...draft, log }),
-                    ),
-                    h.p
-                      .class("wb-caption")
-                      .children(
-                        "Matches literal text anywhere in the line, ignoring case.",
-                      ),
-                  ]
-                : [
-                    h.div.class("iw-pair").children(
-                      select(
-                        "Condition",
-                        comparisons,
-                        draft.comparison,
-                        (comparison) =>
-                          actions.change({ ...draft, comparison }),
-                        (value) => labels[value],
-                      ),
-                      input(
-                        relative
-                          ? "Change (%)"
-                          : "Threshold (" + units[draft.signal].trim() + ")",
-                        draft.value,
-                        (value) => actions.change({ ...draft, value }),
-                        true,
-                      ),
-                    ),
-                    ...(relative
-                      ? [
-                          h.p
-                            .class("wb-caption")
-                            .children(
-                              "Change is relative to the previous reading. A zero baseline cannot trigger this rule.",
-                            ),
-                        ]
-                      : []),
-                  ]),
-              select("Severity", severities, draft.severity, (severity) =>
-                actions.change({ ...draft, severity }),
-              ),
-              select(
-                "Automatic resolution",
-                ["", ...resolutions] as const,
-                draft.autoResolve ?? "",
-                (value) =>
-                  actions.change({ ...draft, autoResolve: value || null }),
-                (value) => value || "Leave open for triage",
-              ),
-              h.details
-                .class("wb-caption")
-                .children(
-                  h.summary.children(
-                    "Which rule sets severity and resolution?",
-                  ),
-                  h.p.children(
-                    "A matching child takes precedence over its parent. Among matching leaves, the highest severity wins. Ties go to the deepest rule, then the first rule ID in ascending order.",
-                  ),
-                  h.p.children(
-                    "Later evidence preserves a manually chosen status. It can raise a manually chosen severity.",
-                  ),
-                ),
-            ]
-          : []),
+            h.p.children(
+              "Later evidence preserves a manually chosen status. It can raise a manually chosen severity.",
+            ),
+          ),
       ],
     );
+    const handoff = h.aside
+      .class("iw-rule-editor-handoff")
+      .children(
+        h.h2.children("Engineering handoff"),
+        h.p.children(
+          "After publication, an engineer implements the rule in an external job. Open Pipeline to test the job against the reference SQL and record the deployed release.",
+        ),
+        stored?.condition &&
+          h.div
+            .class("iw-rule-editor-demo-condition")
+            .children(
+              h.strong.children("Built-in demo condition"),
+              h.p.children(describe(stored.condition)),
+              h.p
+                .class("wb-caption")
+                .children(
+                  referenceSql
+                    ? "This condition stays fixed when you edit the SQL. Use Test draft to compare their matches."
+                    : "Saving without reference SQL removes this demo condition from the draft.",
+                ),
+            ),
+      );
     const liveContext = !published
       ? "No version has been published for this family."
-      : !deployed?.condition
-        ? `Family v${published.number} is published. This rule has no live pipeline.`
-        : `Published v${published.number} · ${stored?.enabled ? "Enabled" : "Paused"} · ${describe(deployed.condition)}`;
-    const validation =
-      problem ?? (typeof condition === "string" ? condition : undefined);
+      : !deployed
+        ? `Family v${published.number} is published. This rule is new to the family.`
+        : deployed.condition
+          ? `Published v${published.number} · Demo detection ${stored?.enabled ? "enabled" : "paused"}`
+          : `Published v${published.number}`;
     return h.section.class("iw-rule-editor").children(
       h.header
         .class("iw-rule-editor-heading")
@@ -573,7 +441,7 @@ export function editor<M>(
           .class("wb-caption")
           .attr("role", "status")
           .children(
-            validation ?? "Each save creates a draft for the whole family.",
+            problem ?? "Each save creates a draft for the whole family.",
           ),
         h.div.class("iw-rule-editor-actions").children(
           button(h, {
@@ -613,7 +481,7 @@ export function editor<M>(
         .class("iw-rule-editor-grid")
         .children(
           h.div.class("iw-rule-editor-column").children(definition, reference),
-          pipeline,
+          h.div.class("iw-rule-editor-column").children(policy, handoff),
         ),
     );
   }
@@ -627,7 +495,7 @@ export function editor<M>(
   const existing = new Set(workspace.incidents.map((item) => item.id));
   return frame(
     "Submit telemetry",
-    `A sample can create or reclassify an incident. Even unmatched samples provide context for the same device for ${contextMinutes} minutes.`,
+    `The local demo can create or reclassify an incident. Even unmatched samples provide context for the same device for ${contextMinutes} minutes.`,
     "Submit telemetry",
     typeof sample === "string" ? undefined : actions.submit(sample),
     [
@@ -639,7 +507,9 @@ export function editor<M>(
           actions.change({ ...draft, version }),
         ),
       ),
-      signal,
+      select("Signal", signals, draft.signal, (signal) =>
+        actions.change({ ...draft, signal }),
+      ),
       ...(draft.signal === "Log"
         ? [
             field(
@@ -671,7 +541,7 @@ export function editor<M>(
         typeof sample === "string"
           ? sample
           : hits.length === 0
-            ? "No enabled rules match in a way that changes the inbox."
+            ? "No enabled demo rules change the inbox."
             : h.strong.children(
                 count + (count === 1 ? " matching rule" : " matching rules"),
               ),

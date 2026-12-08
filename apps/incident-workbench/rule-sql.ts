@@ -1,5 +1,6 @@
 import { PGlite, types } from "@electric-sql/pglite";
 import { delta, type RuleResult, type RuleRun } from "./rule-results";
+import { observationRows, type PipelineSnapshot } from "./pipeline-export";
 import {
   lineage,
   pipelineMatches,
@@ -8,23 +9,7 @@ import {
   type Workspace,
 } from "./domain";
 
-async function load(db: PGlite, samples: ReturnType<typeof telemetry>) {
-  const rows = samples.map(({ at, observation }, id) => {
-    const { device, version, signal } = observation;
-    return {
-      id,
-      at_ms: at,
-      device,
-      version,
-      ...(signal.kind === "log"
-        ? { line: signal.line }
-        : {
-            metric: signal.metric,
-            value: signal.value,
-            previous: signal.previous,
-          }),
-    };
-  });
+async function load(db: PGlite, rows: PipelineSnapshot["observations"]) {
   await db.exec(`
     CREATE TABLE observations (
       id integer PRIMARY KEY, at_ms float8 NOT NULL, device text NOT NULL,
@@ -85,7 +70,7 @@ async function instances(db: PGlite, sql: string, count: number) {
 async function evaluate(
   db: PGlite,
   count: number,
-  rules: readonly Rule[],
+  rules: readonly Pick<Rule, "id" | "referenceSql">[],
   pipeline: Map<string, number[]>,
 ): Promise<RuleRun[]> {
   const results: RuleRun[] = [];
@@ -116,6 +101,23 @@ async function evaluate(
   return results;
 }
 
+export async function runSnapshotReferences(
+  snapshot: PipelineSnapshot,
+): Promise<RuleRun[]> {
+  const db = await PGlite.create();
+  try {
+    await load(db, snapshot.observations);
+    return await evaluate(
+      db,
+      snapshot.observations.length,
+      snapshot.rules,
+      new Map(),
+    );
+  } finally {
+    await db.close();
+  }
+}
+
 export async function runReferences(
   workspace: Workspace,
   id: string | null,
@@ -124,7 +126,7 @@ export async function runReferences(
   const samples = telemetry(workspace);
   const db = await PGlite.create();
   try {
-    await load(db, samples);
+    await load(db, observationRows(samples));
     if (!baseline) {
       const rules = workspace.rules.filter(
         (rule) => id === null || id === rule.id,

@@ -111,7 +111,7 @@ export const Rule = Schema.Struct({
   condition: Schema.NullOr(Condition),
 }).check(
   Schema.makeFilter((r) => !r.condition || r.referenceSql !== null, {
-    message: "A pipeline needs reference SQL.",
+    message: "A demo matcher needs reference SQL.",
   }),
 );
 export type Rule = typeof Rule.Type;
@@ -197,6 +197,22 @@ export const ViewSpec = Schema.Struct({
   name: Schema.String,
   filters: Schema.Record(Schema.String, Schema.String),
 });
+export const Release = Schema.Struct({
+  pipeline: Schema.String,
+  revision: Schema.String,
+  evidence: Schema.String,
+});
+export const Implementation = Schema.Struct({
+  id: Schema.String,
+  version: Schema.Int,
+  engineer: Schema.String,
+  release: Schema.NullOr(Release),
+});
+const ImplementationRecord = Schema.Struct({
+  ...Implementation.fields,
+  at: Schema.Finite,
+});
+
 export const Workspace = Schema.Struct({
   views: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ViewSpec.fields, id: Schema.Int })),
@@ -204,6 +220,7 @@ export const Workspace = Schema.Struct({
   pins: Schema.optionalKey(Schema.Array(Pin)),
   incidents: Schema.Array(Incident),
   rules: Schema.Array(Rule),
+  implementations: Schema.optionalKey(Schema.Array(ImplementationRecord)),
   ruleHistory: Schema.optionalKey(Schema.Array(FamilyHistory)),
   recent: Schema.Array(Event),
   samples: Schema.optionalKey(Schema.Array(Sample)),
@@ -355,15 +372,8 @@ function implemented(rule: Rule): rule is Task {
 }
 
 export function publicationProblem(rules: readonly Rule[]): string | undefined {
-  const tasks = rules.filter(implemented);
-  if (!tasks.some((rule) => rule.parentId === null))
-    return "Implement the root rule before publishing.";
-  const ids = new Set(tasks.map((rule) => rule.id));
-  const orphan = tasks.find(
-    (rule) => rule.parentId !== null && !ids.has(rule.parentId),
-  );
-  if (orphan)
-    return `Implement every ancestor of ${orphan.name} before publishing.`;
+  if (!rules.find((rule) => rule.parentId === null)?.referenceSql)
+    return "Add reference SQL to the root rule before publishing.";
   return undefined;
 }
 
@@ -382,10 +392,13 @@ function deployments(w: Workspace) {
   function tasks(rootId: string, number: number) {
     const version = history.get(rootId)?.[number - 1];
     if (!version?.published) return [];
-    return version.rules.filter(implemented).map((rule) => ({
-      ...rule,
-      enabled: enabled.has(rule.id),
-    }));
+    return version.rules
+      .filter(implemented)
+      .filter((rule) => lineage(version.rules, rule.id).every(implemented))
+      .map((rule) => ({
+        ...rule,
+        enabled: enabled.has(rule.id),
+      }));
   }
   return { active, tasks };
 }

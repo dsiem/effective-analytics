@@ -101,7 +101,7 @@ test("group and rank the backlog, then bulk assign and investigate", async ({
       await expect(rows.nth(i)).toContainText(text);
 });
 
-test("save a description, find instances, catch a pipeline mismatch and enable detection", async ({
+test("publish a reference, report an external implementation and keep detection separate", async ({
   page,
 }) => {
   await page.goto("/#rules");
@@ -113,7 +113,7 @@ test("save a description, find instances, catch a pipeline mismatch and enable d
   const description =
     "A device logs SESSION_EXPIRED anywhere in the line, ignoring case.";
   await form.getByLabel("Description").fill(description);
-  await expect(form.getByLabel("Configure pipeline")).toBeDisabled();
+  await expect(form.getByLabel("Configure pipeline")).toHaveCount(0);
   await form.getByRole("button", { name: "Save draft" }).click();
   await expect(d).toHaveCount(0);
   const sample = async () => {
@@ -123,7 +123,7 @@ test("save a description, find instances, catch a pipeline mismatch and enable d
   };
   await page.getByRole("link", { name: "All rules", exact: true }).click();
   await sample();
-  await expect(d).toContainText("No enabled rules match");
+  await expect(d).toContainText("No enabled demo rules");
   await d.getByRole("button", { name: "Submit telemetry" }).click();
   await expect(d).toHaveCount(0);
   await page.reload();
@@ -144,57 +144,80 @@ test("save a description, find instances, catch a pipeline mismatch and enable d
     timeout: 15000,
   });
   await expect(results).toContainText("session_expired on node 5");
-  await expect(results).toContainText("No pipeline");
-  await edit.click();
-  await expect(form.getByLabel("Reference SQL")).toHaveValue(sql);
-  await form.getByLabel("Configure pipeline").check();
-  await form.getByLabel("Signal").selectOption("Log");
-  await form.getByLabel("Log contains").fill("WRONG_PATTERN");
-  await save.click();
-  await expect(form).toHaveCount(0);
-  await page.goto("/#rules");
-  await page.getByRole("button", { name: "Check all rules" }).click();
-  await expect(results).toContainText("1 missing · 0 extra", {
-    timeout: 15000,
-  });
   await page.goto("/#rule/lost-session?view=review");
   await page.getByRole("button", { name: "Submit for review" }).click();
   await page.getByLabel("Reviewer name").fill("Alex");
-  await page
-    .getByLabel("Review note")
-    .fill("The pipeline missed the expired session.");
+  await page.getByLabel("Review note").fill("Clarify the opening observation.");
   await page.getByRole("button", { name: "Request changes" }).click();
   await expect(page.getByText(/Changes requested · Alex/)).toBeVisible();
   await edit.click();
-  await form.getByLabel("Log contains").fill("SESSION_EXPIRED");
+  await form
+    .getByLabel("Description")
+    .fill(description + " Count each line once.");
   await save.click();
-  await page.getByRole("button", { name: "Find instances" }).click();
-  await expect(results).toContainText("Pipeline agrees", { timeout: 15000 });
-  await page.reload();
   await page.getByRole("link", { name: "Review", exact: true }).click();
-  await page.getByRole("button", { name: "Compare v3 with v4" }).click();
+  await page.getByRole("button", { name: "Compare v2 with v3" }).click();
   await expect(results).toContainText(
-    "Pipeline · 1 added · 0 removed · 0 unchanged",
+    "Reference SQL · 0 added · 0 removed · 1 unchanged",
     { timeout: 15000 },
   );
-  await expect(results).toContainText(
-    "Reference · 0 added · 0 removed · 1 unchanged",
-  );
   await results.getByText("Definition changes (1)").click();
-  await expect(results.getByText(/Earlier.*WRONG_PATTERN/s)).toBeVisible();
+  await expect(
+    results.getByText(/Latest.*Count each line once/s).first(),
+  ).toBeVisible();
+  await publish(page);
+  await page.getByRole("link", { name: "Pipeline", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download test snapshot" }).click();
+  const stream = await (await download).createReadStream();
+  let json = "";
+  for await (const chunk of stream) json += String(chunk);
+  expect(JSON.parse(json).rules).toContainEqual(
+    expect.objectContaining({
+      id: "lost-session",
+      familyVersion: 3,
+      referenceSql: sql,
+    }),
+  );
+  const mark = page.getByRole("button", { name: "Mark v3 implemented" });
+  await expect(mark).toBeDisabled();
+  await page.getByLabel("Engineer name").fill("Morgan");
+  await page.getByLabel("Pipeline or job").fill("shared-session-job");
+  await page.getByLabel("Deployed revision").fill("build-41");
+  await page.getByLabel("Test evidence").fill("https://example.org/run/41");
+  await mark.click();
+  await expect(page.getByText("Implementation recorded.")).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("link", { name: "https://example.org/run/41" }),
+  ).toHaveAttribute("href", "https://example.org/run/41");
+  await edit.click();
+  await form.getByLabel("Description").fill("A newer definition.");
+  await save.click();
+  await page.getByRole("link", { name: "Pipeline", exact: true }).click();
+  await expect(page.getByText(/The latest draft is v4/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Update report" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Review", exact: true }).click();
   await publish(page);
   await page.goto("/#rules");
-  await sample();
-  await expect(d).toContainText("1 matching rule");
-  await d.getByRole("button", { name: "Submit telemetry" }).click();
-  await page.getByRole("button", { name: /Open INC-/ }).click();
-  await expect(d).toContainText("session_expired on node 5");
-  await d.getByRole("link", { name: "Lost session" }).click();
-  await page.getByRole("button", { name: "Pause rule" }).click();
-  await expect(page.getByRole("button", { name: "Enable rule" })).toBeVisible();
+  await page.getByRole("button", { name: /Awaiting implementation/ }).click();
+  const row = page.getByRole("link", { name: /Lost session/ });
+  await expect(row).toContainText("Reported v3");
+  await expect(row).toContainText("v4 pending");
+  await row.click();
+  await expect(
+    page.getByRole("button", { name: "Mark v4 implemented" }),
+  ).toBeVisible();
+  await page.getByLabel("Engineer name").fill("Morgan");
+  await page.getByText("Withdraw last report").click();
+  await page.getByRole("button", { name: "Withdraw v3 report" }).click();
+  await expect(page.getByText("v3 withdrawn")).toBeVisible();
+  await expect(page.getByText("v3 · build-41")).toBeVisible();
   await page.goto("/#rules");
   await sample();
-  await expect(d).toContainText("No enabled rules match");
+  await expect(d).toContainText("No enabled demo rules");
 });
 
 test("late context reclassifies one restart, reopens it and preserves the resolution history", async ({
@@ -258,7 +281,7 @@ test("author a nested rule and combine a restart, configuration change and CPU r
         AND abs(c.at_ms - r.at_ms) <= 600000 AND strpos(lower(c.line), 'configuration changed') > 0)
       AND EXISTS (SELECT 1 FROM observations m WHERE m.device = r.device
         AND abs(m.at_ms - r.at_ms) <= 600000 AND m.metric = 'CPU' AND m.value > 90)`);
-  await d.getByLabel("Configure pipeline").check();
+
   await d.getByLabel("Severity").selectOption("High");
   await d.getByLabel("Automatic resolution").selectOption("Other");
   await d.getByRole("button", { name: "Save draft" }).click();
@@ -277,19 +300,14 @@ test("author a nested rule and combine a restart, configuration change and CPU r
   await expect(dialog).toHaveCount(0);
   await page.getByRole("button", { name: "Submit telemetry" }).click();
   await dialog.getByLabel("Device").fill("edge-rollout");
-  await expect(dialog).toContainText("Busy during rollout");
+  await expect(dialog).not.toContainText("Busy during rollout");
   await dialog.getByRole("button", { name: "Submit telemetry" }).click();
   await expect(dialog).toHaveCount(0);
+  await page.goto("/#rule/busy-during-rollout");
+  await page.getByRole("button", { name: "Find instances" }).click();
   await expect(
-    page.getByRole("button", { name: /Open INC-.*High CPU utilization/ }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: /Open INC-.*Busy during rollout/ })
-    .click();
-  await expect(dialog.getByLabel("Resolution", { exact: true })).toHaveValue(
-    "Other",
-  );
-  await dialog.getByRole("link", { name: "Busy during rollout" }).click();
+    page.getByRole("region", { name: "Results for Busy during rollout" }),
+  ).toContainText("edge-rollout", { timeout: 15000 });
   await page.getByRole("link", { name: "Edit rule" }).click();
   await expect(
     d.getByText("Parent rule · Restart after configuration change"),
@@ -402,13 +420,13 @@ test("a description alone names a draft without starting detection", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Repeated reconnects" }),
   ).toBeVisible();
-  await expect(page.getByText(/Not live/)).toBeVisible();
+  await expect(page.getByText(/No handoff/)).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Find instances" }),
   ).toHaveCount(0);
 });
 
-test("test an unsaved threshold, keep it across navigation and discard without versioning", async ({
+test("test unsaved SQL, keep it across navigation and discard without versioning", async ({
   page,
   request,
 }) => {
@@ -428,7 +446,7 @@ test("test an unsaved threshold, keep it across navigation and discard without v
     timeout: 15000,
   });
   const extra = page.getByRole("list", {
-    name: "Extra in pipeline observations",
+    name: "Extra in local demo observations",
   });
   await extra.focus();
   await extra.press("End");
@@ -442,7 +460,7 @@ test("test an unsaved threshold, keep it across navigation and discard without v
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.getByLabel(/Threshold/).fill("95");
+  await page.getByLabel("Description", { exact: true }).fill("Changed draft");
   await expect(page.getByRole("region", { name: /Results for/ })).toHaveCount(
     0,
   );

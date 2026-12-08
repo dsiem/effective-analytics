@@ -32,16 +32,12 @@ function definition(h: H<Msg>, rule: Rule) {
       h.p.children(rule.description || "No description"),
       h.strong.children("Reference SQL"),
       h.pre.children(rule.referenceSql ?? "No reference SQL"),
-      h.strong.children("Pipeline and classification"),
+      h.strong.children("Classification"),
       h.p.children(
-        rule.condition
-          ? [
-              describe(rule.condition),
-              rule.severity,
-              rule.autoResolve ?? "Manual triage",
-            ].join(" · ")
-          : "No pipeline",
+        [rule.severity, rule.autoResolve ?? "Manual triage"].join(" · "),
       ),
+      rule.condition && h.strong.children("Local demo condition · read-only"),
+      rule.condition && h.p.children(describe(rule.condition)),
     );
 }
 
@@ -109,7 +105,7 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
         [
           panelHeader(h, {
             title: "Family definitions",
-            description: `${root.name} and its subrules publish together. Open each definition to inspect its reference and pipeline.`,
+            description: `${root.name} and its subrules publish together. Open each definition to inspect its reference and classification.`,
           }),
           h.div
             .class("ir-definitions")
@@ -175,8 +171,8 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
         h.div.class("ir-decision-body").children(
           h.p.children(
             live
-              ? `Detection uses v${live.number} for enabled rules.`
-              : "No version is live.",
+              ? `Family v${live.number} is published. Open Pipeline for the engineering handoff.`
+              : "No version is published.",
           ),
           !latest.published &&
             !action &&
@@ -220,7 +216,7 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
               h.p
                 .class("wb-caption")
                 .children(
-                  "Review the definitions and check the results before publishing. The workbench records your decision even if checks are missing or disagree.",
+                  "Publishing approves these definitions. It does not deploy an external pipeline. The workbench records your decision even if checks are missing or disagree.",
                 ),
               h.div.class("ir-decision-actions").children(
                 button(h, {

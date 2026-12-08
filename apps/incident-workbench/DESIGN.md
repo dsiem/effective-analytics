@@ -22,8 +22,8 @@ The incident browser suite exercises search, grouping, keyboard access, individu
 
 ## Rule workspace
 
-We compared three layouts for the same CPU threshold change. The guided document gave the clearest separation between the version under review and the version detecting incidents. The independent reviewer also chose it. We kept the compact catalog and side-by-side SQL and pipeline controls from the tabbed prototype, and the observation comparison and family navigation from the split view.
+We compared a guided document, a tabbed editor and a split view. The document gave authors space to test unsaved SQL while reading the definition. We kept the compact catalog, family navigation and side-by-side version comparisons. Submitting one telemetry sample still fits a dialog.
 
-The editor occupies the page so authors can test unsaved changes while reading the SQL. Submitting one telemetry sample still fits a dialog. Definition, Review and Incidents each have a linkable view. A permanent second sidebar took too much space on phones.
+The first design put a threshold or log matcher beside the SQL. That assumed one simple implementation per rule. A production job can share computation across many rules, use arbitrary code and ship on its own schedule. The full-page editor now owns the event, reference and incident policy. Definition, Review, Pipeline and Incidents each have a linkable view.
 
-The first integrated browser pass exposed misaligned catalog columns and put approval ahead of evidence on phones. The next pass aligned the columns, shortened the comparison controls, showed changed observations directly and placed the mobile decision after the evidence. Browser tests cover draft preview, navigation, review, publication and report drilldowns.
+Publishing puts the approved version in the engineering queue. Pipeline shows the published contract and accepts a release report. Storing reports separately lets an engineer replace a job without reopening review, or continue running an earlier release while a newer definition awaits implementation. A manual report, a comparison on retained inputs and actual job health answer different questions. Only the first two are available here.

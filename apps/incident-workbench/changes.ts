@@ -7,6 +7,7 @@ import {
   Finding,
   Rule,
   ReviewAction,
+  Implementation,
   LegacyRule,
   Observation,
   Status,
@@ -47,6 +48,7 @@ export const Change = S.Union([
   S.Struct({ kind: S.Literal("report"), fields: Report }),
   S.Struct({ kind: S.Literal("observe"), observation: Observation }),
   S.Struct({ kind: S.Literal("rule"), rule: Rule }),
+  S.Struct({ kind: S.Literal("implementation"), ...Implementation.fields }),
   S.Struct({ kind: S.Literal("toggleRule"), id: S.String }),
   S.Struct({
     kind: S.Literal("review"),
@@ -171,6 +173,39 @@ function apply(
         rules: w.rules.map((r) =>
           r.id === c.id ? { ...r, enabled: !r.enabled } : r,
         ),
+      };
+    }
+    case "implementation": {
+      const { id, version } = c;
+      const engineer = c.engineer.trim();
+      if (!engineer) throw Error("Enter the engineer’s name.");
+      const records = w.implementations ?? [];
+      const current = records.findLast((r) => r.id === id);
+      const release = c.release && {
+        pipeline: c.release.pipeline.trim(),
+        revision: c.release.revision.trim(),
+        evidence: c.release.evidence.trim(),
+      };
+      if (release) {
+        const published = versions(w, id).findLast((v) => v.published);
+        if (
+          published?.number !== version ||
+          !published.rules.find((r) => r.id === id)?.referenceSql
+        )
+          throw Error(
+            "Choose the current published version with reference SQL.",
+          );
+        if (!release.pipeline || !release.revision)
+          throw Error("Identify the pipeline and its deployed revision.");
+      } else if (!current?.release || current.version !== version) {
+        throw Error("Only the current implementation can be withdrawn.");
+      }
+      return {
+        ...w,
+        implementations: [
+          ...records,
+          { id, version, engineer, release, at: now },
+        ],
       };
     }
     case "review": {

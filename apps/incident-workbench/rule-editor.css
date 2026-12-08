@@ -6,6 +6,7 @@
 
 .iw-rule-editor-heading,
 .iw-rule-editor-card-heading h2,
+.iw-rule-editor-handoff :is(h2, p),
 .iw-rule-editor-heading p,
 .iw-rule-editor-bar p,
 .iw-rule-editor-card p {
@@ -15,8 +16,7 @@
 .iw-rule-editor-title,
 .iw-rule-editor-bar,
 .iw-rule-editor-actions,
-.iw-rule-editor-card-heading,
-.iw-rule-editor-toggle {
+.iw-rule-editor-card-heading {
   display: flex;
   gap: 0.6rem;
   align-items: center;
@@ -90,6 +90,7 @@
   border-bottom: 1px solid var(--wb-panel-border);
 }
 
+.iw-rule-editor-handoff h2,
 .iw-rule-editor-card-heading h2 {
   font-size: 0.95rem;
   line-height: 1.5rem;
@@ -138,12 +139,37 @@
   }
 }
 
-@media (min-width: 851px) and (min-height: 780px) {
-  .iw-rule-editor-grid > .iw-rule-editor-card {
-    position: sticky;
-    top: calc(var(--wb-workspace-header-height) + 5.5rem);
-  }
-}
 .iw-rule-editor :is(input, textarea, select, button) {
   scroll-margin-top: calc(var(--wb-workspace-header-height) + 9rem);
+}
+
+.iw-rule-editor-handoff,
+.iw-rule-editor-demo-condition {
+  display: grid;
+  gap: 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.iw-rule-editor-handoff {
+  padding: 1rem;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius);
+  background: var(--wb-surface-soft);
+  color: var(--wb-secondary);
+  font-size: 0.8125rem;
+}
+
+.iw-rule-editor-handoff h2 {
+  color: var(--wb-foreground);
+}
+
+.iw-rule-editor-demo-condition {
+  margin-top: 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--wb-border);
+}
+
+.iw-rule-editor .iw-rule-editor-sql {
+  line-height: 1.65;
+  background: var(--wb-surface-soft);
 }

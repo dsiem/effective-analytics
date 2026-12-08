@@ -111,7 +111,7 @@ test("new definitions stay out of detection until the exact submitted version is
   );
 });
 
-test("a child edit versions its family alone and publication requires an unbroken pipeline", () => {
+test("a child edit versions its family alone and only connected demo matchers run", () => {
   const other = { ...root, id: "other", name: "Other" };
   const base = initial(root, other);
   const partial = save(base, { ...child, condition: null });
@@ -139,7 +139,8 @@ test("a child edit versions its family alone and publication requires an unbroke
     name: "Nested",
     parentId: child.id,
   });
-  assert.throws(() => publish(nested, 3), /ancestor/);
+  const released = publish(nested, 3);
+  assert.ok(!liveRules(released.workspace).some((r) => r.id === "nested"));
   assert.equal(versions(nested.workspace, root.id)[1]?.published, true);
   assert.deepEqual(versions(nested.workspace, "unknown"), []);
 });
@@ -198,4 +199,63 @@ test("legacy openings keep their published family for late context while current
   const newContext = ingest(oldContext, log("rollout"), 9);
   assert.equal(newContext.incidents[0]?.ruleId, child.id);
   assert.match(newContext.incidents[0]!.history[0]!.text, /restart v2/);
+});
+
+test("engineering reports pin published SQL independently of review, replay and later releases", () => {
+  const draft = save(initial(), { ...root, condition: null });
+  const change = {
+    kind: "implementation",
+    id: root.id,
+    version: 1,
+    engineer: " Lee ",
+    release: { pipeline: "shared-job", revision: "abc", evidence: "" },
+  } as const;
+  assert.throws(() => commit(draft, change, 1), /published/);
+  const published = publish(draft, 1);
+  assert.throws(
+    () => commit(published, { ...change, engineer: " " }, 2),
+    /engineer/,
+  );
+  assert.throws(
+    () =>
+      commit(
+        published,
+        { ...change, release: { ...change.release, revision: " " } },
+        2,
+      ),
+    /revision/,
+  );
+  const next = save(published, {
+    ...root,
+    condition: null,
+    description: "Revised",
+  });
+  const recorded = readSnapshot(
+    JSON.parse(JSON.stringify(commit(next, change, 5))),
+  );
+  assert.deepEqual(recorded.workspace.implementations, [
+    {
+      id: root.id,
+      version: 1,
+      engineer: "Lee",
+      release: change.release,
+      at: 5,
+    },
+  ]);
+  assert.deepEqual(
+    versions(recorded.workspace, root.id),
+    versions(next.workspace, root.id),
+  );
+  assert.deepEqual(
+    ingest(recorded.workspace, log("restart"), 10).incidents,
+    [],
+  );
+  const updated = publish(recorded, 2);
+  assert.throws(() => commit(updated, change, 8), /published/);
+  const withdrawn = commit(updated, { ...change, release: null }, 9);
+  assert.equal(withdrawn.workspace.implementations?.length, 2);
+  assert.throws(
+    () => commit(withdrawn, { ...change, release: null }, 10),
+    /withdrawn/,
+  );
 });

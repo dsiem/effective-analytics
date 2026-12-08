@@ -59,7 +59,9 @@ The workspace retains up to 2,000 observations, including signals that match no 
 
 ## Develop a detection rule
 
-In **Rules → New rule**, describe an event or sequence. Add reference SQL to find examples, then configure a pipeline when ready. **Test draft** runs the current inputs without creating a version. **Save draft** keeps a version for review. **Check all rules** compares pipeline matches against their queries. See [How rule versions work](RULES.md) for a sequence query, review and publication, and the limits of replay.
+In **Rules → New rule**, describe an event or sequence. Add reference SQL and use **Test draft** to find examples. Save a version and review the family. Publication makes the definition available to engineering.
+
+In **Pipeline**, download the test snapshot, [check an external job](PIPELINE.md) and record which release implements the published version. The engineer owns the code and deployment. See [How rule versions work](RULES.md) for a sequence query, review history and replay limits.
 
 ## Follow one restart
 
@@ -73,7 +75,7 @@ Try the following in **Rules → Submit telemetry**. Select **Log**, use the sam
 | `configuration changed` | Reclassifies it as a planned restart and resolves it as **Expected behavior**.        |
 | `security alert`        | Reopens the same ticket as **Critical**. Its activity retains the earlier resolution. |
 
-Context can also arrive before the restart. Each matching root opens its own incident. A subrule requires every ancestor condition and can match the same observation or another observation on the same device within ten minutes either side of the root. Time is measured at submission. Pausing an ancestor disables the branch. Among matching leaves, higher severity wins, then greater depth, then rule ID. Use **Add subrule** to draft another condition. Review and publish the family to start using it. A rule keeps its parent so existing counts stay in the same family.
+Context can also arrive before the restart. Each matching root opens its own incident. A subrule requires every ancestor condition and can match the same observation or another observation on the same device within ten minutes either side of the root. Time is measured at submission. Pausing an ancestor disables the branch. Among matching leaves, higher severity wins, then greater depth, then rule ID. These matchers are fixed examples in the local demo. **Add subrule** creates a definition for external implementation. A rule keeps its parent so existing counts stay in the same family.
 
 Manual status or severity changes protect work in progress from automatic closure or a downgrade. A higher-severity match that needs action can still reopen a manually closed incident. Activity keeps the previous resolution.
 
