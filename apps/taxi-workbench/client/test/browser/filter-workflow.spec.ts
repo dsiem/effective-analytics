@@ -271,7 +271,7 @@ test("the desktop sidebar stays hidden on mobile before viewport detection @webk
     const desktop = matchMedia("(max-width: 0px)");
     const original = window.matchMedia.bind(window);
     window.matchMedia = (query) =>
-      query === "(max-width: 767px)" ? desktop : original(query);
+      query.includes("(max-width: 767px)") ? desktop : original(query);
   });
   await page.goto("/trips?from=2016-01-10&to=2016-02-20&zip=10001");
 
