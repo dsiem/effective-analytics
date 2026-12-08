@@ -593,7 +593,7 @@ input[type="checkbox"] {
   position: relative;
   z-index: 1;
 }
-.iw-row:focus-within {
+.iw-row:has(:focus-visible) {
   outline: 2px solid var(--wb-accent);
   outline-offset: -2px;
 }
