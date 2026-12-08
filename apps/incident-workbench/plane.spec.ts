@@ -107,10 +107,12 @@ test("drag updates the focus, undo restores it and signal search works in a narr
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.65, box.y + 30, { steps: 5 });
   await page.mouse.up();
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("button", { name: /^Filters(?: \(\d+\))?$/ }).click();
   await expect(page.getByLabel("Focus interval")).toHaveText("Custom interval");
   await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await expect(page.getByLabel("Focus interval")).toHaveText("Spike");
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 720, height: 844 });
   await page.getByRole("button", { name: /Choose signals/ }).click();
   await page.getByLabel("Search signals").fill("db.client.pool.max");
@@ -125,7 +127,7 @@ test("drag updates the focus, undo restores it and signal search works in a narr
   await page.getByRole("button", { name: "Browse device series" }).click();
   await page.getByLabel("Find device series").fill("edge-fra-02");
   await page.getByRole("button", { name: "Focus device", exact: true }).click();
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("button", { name: /^Filters(?: \(\d+\))?$/ }).click();
   await expect(page.getByRole("combobox", { name: "Device scope" })).toHaveText(
     "edge-fra-02",
   );
@@ -161,12 +163,28 @@ test("the desktop workspace supports jumping between the finder and timeline", a
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/#telemetry?incident=INC-1113");
+  await page.goto("/#telemetry?incident=INC-1113&logSearch=pool");
   await expect(page.locator(".ip")).toBeVisible();
   await expect(page.locator(".wb-workspace > .wb-sidebar")).toBeVisible();
-  const toggle = page.getByRole("button", { name: "Filters", exact: true });
-  await toggle.click();
-  const device = page.getByLabel("Device scope");
+  const toggle = page.getByRole("button", { name: /^Filters(?: \(\d+\))?$/ });
+  const timeline = page.getByLabel("Shared timeline");
+  await expect(timeline).toBeVisible();
+  const top = await timeline.evaluate(
+    (node) => node.getBoundingClientRect().top + scrollY,
+  );
+  await toggle.press("Enter");
+  const panel = page.getByRole("dialog", { name: "Investigation filters" });
+  await expect(panel).toBeVisible();
+  expect(
+    await timeline.evaluate(
+      (node) => node.getBoundingClientRect().top + scrollY,
+    ),
+  ).toBe(top);
+  const reset = panel.getByRole("button", { name: "Reset" });
+  await expect(reset).toBeDisabled();
+  const summary = panel.getByRole("status");
+  await expect(summary).toContainText("8 devices");
+  const device = panel.getByRole("combobox", { name: "Device scope" });
   await device.click();
   const search = page.getByRole("combobox", { name: "Search devices" });
   await expect(search).toBeFocused();
@@ -174,19 +192,36 @@ test("the desktop workspace supports jumping between the finder and timeline", a
   await expect(page.getByText("No matching devices")).toBeVisible();
   await search.press("Escape");
   await expect(device).toHaveText("Affected canaries");
+  await expect(panel).toBeVisible();
   await device.click();
   await expect(search).toHaveValue("");
   await search.fill("FRA-02");
   await search.press("Enter");
   await expect(device).toHaveText("edge-fra-02");
   await expect(page).toHaveURL(/device=edge-fra-02/);
-  await choose(page, "Device scope", "Affected canaries");
-  expect((await device.boundingBox())!.height).toBeCloseTo(
-    (await toggle.boundingBox())!.height,
-    1,
-  );
+  await expect(toggle).toHaveText(/^Filters \(1\)$/);
+  await expect(summary).toContainText("1 device ·");
+  await reset.click();
+  await expect(panel).toBeVisible();
+  await expect(summary).toContainText("8 devices");
+  await expect(device).toHaveText("Affected canaries");
+  await expect(page).toHaveURL(/logSearch=pool/);
+  await expect(page).not.toHaveURL(/device=edge-fra-02/);
+  await panel
+    .getByText("Edit focus and baseline · UTC", { exact: true })
+    .click();
+  await expect(panel.getByLabel("Baseline end")).toBeVisible();
+  await panel.getByLabel("Baseline end").scrollIntoViewIfNeeded();
+  await expect(panel.getByLabel("Baseline end")).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await panel.getByRole("button", { name: "Close filters" }).click();
+  await expect(panel).toBeHidden();
   await toggle.click();
   await page.getByRole("button", { name: /Choose signals/ }).click();
+  await expect(panel).toBeHidden();
   await expect(page.getByLabel("Search signals")).toBeFocused();
   await expect(page.getByLabel("Search signals")).toBeInViewport();
   await page.getByRole("button", { name: "Timeline", exact: true }).click();
@@ -331,9 +366,9 @@ test("fields and actions follow the same workbench control height across screens
   ).toBeVisible();
   await check(".il input,.il button.wb-input,.il .wb-btn");
   await page.goto("/#telemetry?incident=INC-1113");
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("button", { name: /^Filters(?: \(\d+\))?$/ }).click();
   await check(
-    ".ip-controls button.wb-input,.ip-controls .wb-btn,.tr-tools .wb-btn",
+    ".iw-filters button.wb-input,.ip-controls .wb-btn:not(.wb-btn-small),.tr-tools .wb-btn",
   );
 });
 
@@ -469,7 +504,7 @@ test("a log incident starts with the opening message and allows a metric referen
   await expect(page.getByLabel("Evidence inspector")).toContainText(
     "certificate expired",
   );
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByRole("button", { name: /^Filters(?: \(\d+\))?$/ }).click();
   const reference = page.getByLabel("Starting symptom");
   await expect(reference).toHaveText("Incident opening");
   await choose(page, "Starting symptom", "CPU");

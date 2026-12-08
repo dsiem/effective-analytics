@@ -525,8 +525,8 @@ const App = Html.component({
           const next = Theme.update(m.theme, msg.message);
           return $.evolve({ theme: next.model }).run(...(next.commands ?? []));
         }
-        case "ToggleScope":
-          return $.evolve({ scopeOpen: !m.scopeOpen });
+        case "ShowScope":
+          return $.evolve({ scopeOpen: msg.open });
         case "StartDefinition": {
           if (m.saving) return m;
           const { id } = msg;

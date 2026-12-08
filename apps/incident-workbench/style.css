@@ -414,6 +414,10 @@ input[type="checkbox"] {
 .iw-tools[hidden] {
   display: none;
 }
+.iw-filter-trigger[aria-expanded="true"] {
+  background: var(--wb-accent-soft);
+  color: var(--wb-accent);
+}
 .iw-filters.wb-action-menu {
   display: grid;
   gap: 0.65rem;
@@ -453,7 +457,7 @@ input[type="checkbox"] {
 .iw-group-actions > span {
   margin-right: auto;
 }
-.iw-chips button {
+.iw-filter-chip {
   white-space: normal;
   overflow-wrap: anywhere;
   max-width: 100%;

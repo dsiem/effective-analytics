@@ -1,5 +1,5 @@
-import { Popover } from "effect/ui/kit";
-import { title, type Child, type H } from "@dsiem/workbench-ui";
+import { title, type H } from "@dsiem/workbench-ui";
+import { filterChip, filterPopover } from "./filter-popover";
 import { searchSelect } from "./search-picker";
 import { assignee } from "./people";
 import { icon, selectField } from "@dsiem/ui-controls";
@@ -21,65 +21,6 @@ const inStatus = (i: Incident, status: string | undefined) =>
   !status ||
   (status === "Open" ? i.status !== "Resolved" : i.status === status);
 const source = (i: Incident) => i.ruleId ?? "manual";
-
-function filterPopover(
-  h: H<Msg>,
-  open: boolean,
-  count: number,
-  fields: () => Child<Msg>[],
-) {
-  return Popover(h, {
-    key: "inbox-filters",
-    props: {
-      open,
-      align: "start",
-      sideOffset: 6,
-      collisionPadding: 10,
-      positionMethod: "fixed",
-    },
-    onEmit: {
-      RequestedOpen: () => M.ShowFilters({ open: true }),
-      RequestedClose: () => M.ShowFilters({ open: false }),
-      Settled: () => undefined,
-    },
-    view: (popup) =>
-      h.div.children(
-        popup
-          .trigger({
-            element: h.button.class("wb-btn wb-btn-outline wb-btn-default"),
-          })
-          .children(
-            icon(h, "filter"),
-            count ? "Filters (" + count + ")" : "Filters",
-          ),
-        popup
-          .portal(h.div)
-          ?.children(
-            popup
-              .positioner(h.div)
-              .children(
-                popup
-                  .popup(h.div.class("wb-action-menu iw-filters"))
-                  .children(
-                    h.div
-                      .class("iw-filter-heading")
-                      .children(
-                        popup.title(h.h2).children("Inbox filters"),
-                        popup
-                          .close(
-                            h.button
-                              .class("wb-btn wb-btn-ghost wb-btn-icon")
-                              .attr("aria-label", "Close filters"),
-                          )
-                          .children(icon(h, "x")),
-                      ),
-                    ...fields(),
-                  ),
-              ),
-          ),
-      ),
-  });
-}
 
 export function inbox(h: H<Msg>, m: Model) {
   const { filters: f, selected, now } = m;
@@ -219,21 +160,6 @@ export function inbox(h: H<Msg>, m: Model) {
         ["", "Unresolved"],
         ...options(resolutions),
       ]),
-    ),
-    h.div.class("iw-filter-footer").children(
-      h.span
-        .attr("role", "status")
-        .children(
-          rows.length +
-            (rows.length === 1 ? " matching incident" : " matching incidents"),
-        ),
-      button(h, {
-        label: "Reset",
-        variant: "ghost",
-        size: "small",
-        disabled: panelKeys.every((key) => f[key] === undefined),
-        onClick: M.Filter({ filters: reset }),
-      }).attr("title", "Reset severity, assignee, source and resolution"),
     ),
   ];
   const check = (label: string, checked: boolean, ids: readonly string[]) =>
@@ -381,7 +307,7 @@ export function inbox(h: H<Msg>, m: Model) {
     },
   });
   const facets = [
-    ["severity", f.severity],
+    ["severity", f.severity ?? ""],
     ["owner", f.owner || "Unassigned"],
     ["rule", names.get(f.rule ?? "") ?? "Human report"],
     ["resolution", f.resolution || "Unresolved"],
@@ -439,7 +365,22 @@ export function inbox(h: H<Msg>, m: Model) {
         }),
       ),
     h.div.class("iw-tools iw-toolbar").children(
-      filterPopover(h, m.filtering, applied.length, filterFields),
+      filterPopover(h, {
+        id: "inbox-filters",
+        title: "Inbox filters",
+        open: m.filtering,
+        count: applied.length,
+        onOpenChange: (open) => M.ShowFilters({ open }),
+        fields: filterFields,
+        summary:
+          rows.length +
+          (rows.length === 1 ? " matching incident" : " matching incidents"),
+        reset: {
+          message: M.Filter({ filters: reset }),
+          disabled: panelKeys.every((key) => f[key] === undefined),
+          title: "Reset severity, assignee, source and resolution",
+        },
+      }),
       h.label.class("iw-search").children(
         icon(h, "search"),
         h.input
@@ -495,13 +436,7 @@ export function inbox(h: H<Msg>, m: Model) {
     ),
     (applied.length > 0 || f.q) &&
       h.div.class("iw-tools iw-chips").children(
-        applied.map(([key, label]) =>
-          button(h, {
-            size: "small",
-            label: h.span.class("iw-line").children(label, icon(h, "x")),
-            onClick: update(key),
-          }).attr("aria-label", "Remove " + label),
-        ),
+        applied.map(([key, label]) => filterChip(h, label, update(key))),
         button(h, {
           label: "Clear filters",
           variant: "ghost",

@@ -109,7 +109,7 @@ export const M = UiSchema.TaggedEnum({
     replace: S.Boolean,
     destination: S.optionalKey(Destination),
   },
-  ToggleScope: {},
+  ShowScope: { open: S.Boolean },
   EditConclusion: { id: S.String, draft: S.NullOr(ConclusionEdit) },
   Undo: {},
   RunCheck: { id: S.Literals(["pool", "cpu", "upstream"]) },

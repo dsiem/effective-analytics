@@ -1,3 +1,4 @@
+import { filterChip, filterPopover } from "./filter-popover";
 import { searchSelect } from "./search-picker";
 import type { H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
@@ -76,12 +77,9 @@ function intervals(h: H<Msg>, s: Investigation, a: Actions) {
   return h.details
     .class("ip-precise")
     .children(
-      h.summary.children(
-        h.span.class("ip-long").children("Edit focus and baseline · UTC"),
-        h.span.class("ip-short").children("Edit intervals"),
-      ),
+      h.summary.children("Edit focus and baseline · UTC"),
       h.div
-        .class("ip-row")
+        .class("ip-interval-fields")
         .children(
           edit("Focus start", "from", s.from, s.start, s.to - 1),
           edit("Focus end", "to", s.to, s.from + 1, s.end),
@@ -162,18 +160,27 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
         h.h1.children("Incident unavailable"),
         h.a.attr("href", "#telemetry").children("Choose another investigation"),
       );
-  const origin = s.ticket
-    ? {
-        incident: s.ticket.id,
-        ...(f.inbox !== undefined ? { inbox: f.inbox } : {}),
-      }
-    : {
-        incident: "",
-        source: s.synthetic ? "recording" : "records",
-        center: String(s.pivot),
-        windowStart: String(s.start),
-        windowEnd: String(s.end),
-      };
+  const scopeFields = [
+    { keys: ["anchor"], active: f.anchor !== undefined },
+    { keys: ["scope", "device"], active: Boolean(f.scope || f.device) },
+    { keys: ["version"], active: Boolean(f.version) },
+    {
+      keys: ["from", "to", "baselineFrom", "baselineTo"],
+      active: Boolean(f.from || f.to || f.baselineFrom || f.baselineTo),
+    },
+    { keys: ["lookback"], active: s.contextFrom < s.from },
+  ];
+  const scopeCount = scopeFields.filter((field) => field.active).length;
+  const reset = { ...f };
+  for (const { keys } of scopeFields) for (const key of keys) delete reset[key];
+  for (const key of ["cursor", "zoom", "pin", "patternPage", "samplePage"])
+    delete reset[key];
+  if (!s.ticket) {
+    reset.source = s.synthetic ? "recording" : "records";
+    reset.center = String(s.pivot);
+    reset.windowStart = String(s.start);
+    reset.windowEnd = String(s.end);
+  }
 
   const availableTabs = tabs.filter(([id]) => id !== "activity" || s.ticket);
   const lens =
@@ -289,11 +296,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
   const saved = pins.find((p) => String(p.id) === f.pin);
   const cohort = s.label;
   const chip = (label: string, patch: Record<string, string>) =>
-    button(h, {
-      className: "ip-chip",
-      label: h.span.class("ip-action").children(label, icon(h, "x")),
-      onClick: set(patch),
-    }).attr("aria-label", "Remove " + label);
+    filterChip(h, label, set(patch));
   const showSequence = lens === "timeline" && s.deviceCount > 0;
   const events = () =>
     sequence(
@@ -490,12 +493,126 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
       .attr("aria-label", "Investigation scope")
       .children(
         h.div.class("ip-toolbar", "ip-row").children(
-          button(h, {
-            label: h.span
-              .class("iw-line")
-              .children(icon(h, "filter"), "Filters", icon(h, "chevron-down")),
-            onClick: M.ToggleScope(),
-          }).attr("aria-expanded", m.scopeOpen ? "true" : "false"),
+          filterPopover(h, {
+            id: "investigation-filters",
+            title: "Investigation filters",
+            open: m.scopeOpen,
+            count: scopeCount,
+            onOpenChange: (open) => M.ShowScope({ open }),
+            fields: () => [
+              menuField(
+                h,
+                "Starting symptom",
+                searchSelect(
+                  h,
+                  "Starting symptom",
+                  s.anchor,
+                  [
+                    ["", s.ticket ? "Incident opening" : "No reference metric"],
+                    ...options(s.signals.map((x) => x.name)),
+                  ],
+                  (anchor) =>
+                    set({
+                      anchor,
+                      tracks:
+                        !anchor || s.tracks.includes(anchor)
+                          ? s.tracks.join(",")
+                          : [anchor, ...s.tracks].slice(0, 10).join(","),
+                    }),
+                  { search: "reference metrics" },
+                ),
+              ),
+              menuField(
+                h,
+                "Device scope",
+                searchSelect(
+                  h,
+                  "Device scope",
+                  s.selected === "device" ? "d/" + s.target : s.selected,
+                  [
+                    ["all", "All devices"],
+                    ...(s.synthetic
+                      ? ([
+                          ["affected", "Affected canaries"],
+                          ["peers", "Unaffected peers"],
+                        ] as const)
+                      : []),
+                    ...devices.map((d) => ["d/" + d, d] as const),
+                  ],
+                  (value) =>
+                    set(
+                      value.startsWith("d/")
+                        ? { scope: "device", device: value.slice(2) }
+                        : { scope: value },
+                    ),
+                  { search: "devices" },
+                ),
+              ),
+              menuField(
+                h,
+                "Version",
+                searchSelect(
+                  h,
+                  "Version",
+                  s.version,
+                  [["", "All versions"], ...options(versions)],
+                  (version) => set({ version }),
+                  { search: "versions" },
+                ),
+              ),
+              menuField(
+                h,
+                "Focus interval",
+                select(
+                  h,
+                  "Focus interval",
+                  preset?.id ?? "custom",
+                  [
+                    ...(!preset
+                      ? [["custom", "Custom interval"] as const]
+                      : []),
+                    ...presets.map((p) => [p.id, p.label] as const),
+                  ],
+                  (id) => {
+                    const p = presets.find((x) => x.id === id) ?? presets[0]!;
+                    return set({
+                      from: String(p.from),
+                      to: String(p.to),
+                      zoom: "0",
+                      cursor: String(p.from),
+                    });
+                  },
+                ),
+              ),
+              menuField(
+                h,
+                "Preceding context",
+                select(
+                  h,
+                  "Preceding context",
+                  f.lookback || "0",
+                  [
+                    ["0", "None"],
+                    ["2", "2 minutes"],
+                    ["5", "5 minutes"],
+                    ["10", "10 minutes"],
+                  ],
+                  (lookback) => set({ lookback }),
+                ),
+              ),
+              intervals(h, s, actions),
+            ],
+            summary:
+              fmt(s.deviceCount) +
+              (s.deviceCount === 1 ? " device · " : " devices · ") +
+              fmt(count) +
+              (count === 1 ? " log event in focus" : " log events in focus"),
+            reset: {
+              message: go(reset),
+              disabled: scopeCount === 0,
+              title: "Reset investigation filters",
+            },
+          }),
           s.selected === "all"
             ? h.span.children(cohort + " · " + fmt(s.deviceCount) + " devices")
             : chip(cohort, { scope: "all", device: "" }),
@@ -521,136 +638,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
               disabled: !m.back.length,
               onClick: M.Undo(),
             }),
-          m.scopeOpen &&
-            button(h, {
-              className: "ip-reset",
-              label: "Reset",
-              variant: "ghost",
-              onClick: go(origin),
-            }),
         ),
-        m.scopeOpen &&
-          h.div.class("ip-scope-fields").children(
-            menuField(
-              h,
-              "Starting symptom",
-              searchSelect(
-                h,
-                "Starting symptom",
-                s.anchor,
-                [
-                  ["", s.ticket ? "Incident opening" : "No reference metric"],
-                  ...options(s.signals.map((x) => x.name)),
-                ],
-                (anchor) =>
-                  set({
-                    anchor,
-                    tracks:
-                      !anchor || s.tracks.includes(anchor)
-                        ? s.tracks.join(",")
-                        : [anchor, ...s.tracks].slice(0, 10).join(","),
-                  }),
-                { search: "reference metrics" },
-              ),
-            ),
-            menuField(
-              h,
-              "Device scope",
-              searchSelect(
-                h,
-                "Device scope",
-                s.selected === "device" ? "d/" + s.target : s.selected,
-                [
-                  ["all", "All devices"],
-                  ...(s.synthetic
-                    ? ([
-                        ["affected", "Affected canaries"],
-                        ["peers", "Unaffected peers"],
-                      ] as const)
-                    : []),
-                  ...devices.map((d) => ["d/" + d, d] as const),
-                ],
-                (value) =>
-                  set(
-                    value.startsWith("d/")
-                      ? { scope: "device", device: value.slice(2) }
-                      : { scope: value },
-                  ),
-                { search: "devices" },
-              ),
-            ),
-            menuField(
-              h,
-              "Version",
-              searchSelect(
-                h,
-                "Version",
-                s.version,
-                [["", "All versions"], ...options(versions)],
-                (version) => set({ version }),
-                { search: "versions" },
-              ),
-            ),
-            menuField(
-              h,
-              "Focus interval",
-              select(
-                h,
-                "Focus interval",
-                preset?.id ?? "custom",
-                [
-                  ...(!preset ? [["custom", "Custom interval"] as const] : []),
-                  ...presets.map((p) => [p.id, p.label] as const),
-                ],
-                (id) => {
-                  const p = presets.find((x) => x.id === id) ?? presets[0]!;
-                  return set({
-                    from: String(p.from),
-                    to: String(p.to),
-                    zoom: "0",
-                    cursor: String(p.from),
-                  });
-                },
-              ),
-            ),
-            menuField(
-              h,
-              "Preceding context",
-              select(
-                h,
-                "Preceding context",
-                f.lookback || "0",
-                [
-                  ["0", "None"],
-                  ["2", "2 minutes"],
-                  ["5", "5 minutes"],
-                  ["10", "10 minutes"],
-                ],
-                (lookback) => set({ lookback }),
-              ),
-            ),
-          ),
-        m.scopeOpen &&
-          h.div
-            .class("ip-range-details", "ip-row")
-            .children(
-              h.span
-                .class("ip-volume")
-                .children(
-                  fmt(s.deviceCount) +
-                    (s.deviceCount === 1 ? " device · " : " devices · ") +
-                    fmt(count) +
-                    " log events in focus",
-                  " · Baseline " +
-                    clock(s.baselineFrom) +
-                    "–" +
-                    clock(s.baselineTo),
-                  s.contextFrom < s.from &&
-                    " · Context from " + clock(s.contextFrom),
-                ),
-              h.div.class("iw-spacer"),
-              intervals(h, s, actions),
-            ),
       ),
     saved &&
       h.details
