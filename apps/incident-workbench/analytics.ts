@@ -30,6 +30,8 @@ import "./analytics.css";
 type Days = 7 | 30;
 type Actions<M> = {
   period: (days: Days) => M;
+  query: string;
+  search: (q: string) => M;
   edit: (id: string) => M;
   child: (id: string) => M;
   observe: M;
@@ -59,7 +61,8 @@ function daily(rows: readonly Incident[], start: number, days: Days) {
   return points;
 }
 
-const ruleLink = (id: string) => "#rule/" + encodeURIComponent(id);
+const ruleLink = (id: string, days: Days) =>
+  "#rule/" + encodeURIComponent(id) + "?days=" + days;
 
 function periodPicker<M>(h: H<M>, days: Days, actions: Actions<M>) {
   return h.div
@@ -109,7 +112,7 @@ function state<M>(h: H<M>, path: readonly Rule[]) {
     .children(!paused ? "Enabled" : own?.enabled ? "Parent paused" : "Paused");
 }
 
-function context<M>(h: H<M>, path: readonly Rule[]) {
+function context<M>(h: H<M>, path: readonly Rule[], days: Days) {
   return h.div
     .class("ir-chain")
     .children(
@@ -121,7 +124,7 @@ function context<M>(h: H<M>, path: readonly Rule[]) {
           h.li.children(
             i === path.length - 1
               ? h.strong.children(r.name)
-              : h.a.attr("href", ruleLink(r.id)).children(r.name),
+              : h.a.attr("href", ruleLink(r.id, days)).children(r.name),
             " · " + describe(r.condition),
             !r.enabled && " · Paused",
           ),
@@ -163,11 +166,26 @@ function rules<M>(
   const active = w.rules.filter((r) =>
     tree.path(r.id).every((ancestor) => ancestor.enabled),
   ).length;
+  const query = actions.query.trim().toLowerCase();
+  const visible = tree
+    .ordered(null)
+    .filter(
+      (rule) =>
+        !query ||
+        tree
+          .path(rule.id)
+          .some((r) =>
+            [r.name, describe(r.condition), r.severity, r.autoResolve]
+              .join(" ")
+              .toLowerCase()
+              .includes(query),
+          ),
+    );
   return h.div.children(
     title(
       h,
       "Rules",
-      "Rules open incidents from telemetry or logs. Add a subrule to change severity or resolve an incident when another signal matches.",
+      "Root rules open incidents. Subrules refine their severity or resolve them automatically.",
       [
         button(h, { label: "Submit telemetry", onClick: actions.observe }),
         button(h, {
@@ -187,19 +205,38 @@ function rules<M>(
           " of " +
           w.rules.length +
           " active · Counts include subrules. Trends show daily incidents in UTC.",
-        actions: [periodPicker(h, days, actions)],
+        actions: [
+          h.label.class("iw-search").children(
+            icon(h, "search"),
+            h.input
+              .attr("type", "search")
+              .attr("aria-label", "Search rules")
+              .attr("placeholder", "Search rules and conditions")
+              .value(actions.query)
+              .on("input", (e) => actions.search(e.value)),
+          ),
+          periodPicker(h, days, actions),
+        ],
       }),
       w.rules.length === 0 &&
         h.p
           .class("ir-empty")
           .children("Create a rule to start matching observations."),
-      ...tree.ordered(null).map((rule) => {
+      w.rules.length > 0 &&
+        !visible.length &&
+        h.p
+          .class("ir-empty")
+          .children(
+            "No matching rules. ",
+            button(h, { label: "Clear search", onClick: actions.search("") }),
+          ),
+      ...visible.map((rule) => {
         const matches = tree.hits(rule.id);
         const path = tree.path(rule.id);
         const parent = path.at(-2);
         return h.a
           .key(rule.id)
-          .attr("href", ruleLink(rule.id))
+          .attr("href", ruleLink(rule.id, days))
           .class("ir-rule")
           .children(
             h.div
@@ -256,7 +293,12 @@ function ranking<M>(
                   .attr("href", e.href)
                   .children(
                     h.span.children(e.label),
-                    h.strong.children(e.count.toLocaleString()),
+                    h.strong
+                      .class("ir-inline")
+                      .children(
+                        e.count.toLocaleString(),
+                        icon(h, "chevron-right"),
+                      ),
                     h.span
                       .class("ir-track")
                       .children(
@@ -313,7 +355,7 @@ export function analytics<M>(
   if (page === "rule" && !rule)
     return h.p.children(
       "Rule unavailable. ",
-      h.a.attr("href", "#rules").children("View rules"),
+      h.a.attr("href", "#rules?days=" + days).children("View rules"),
     );
   const path = rule ? tree.path(rule.id) : [];
   const rows = rule ? tree.hits(rule.id) : recent;
@@ -331,7 +373,7 @@ export function analytics<M>(
     .map((r) => ({
       label: r.name,
       count: tree.hits(r.id).length,
-      href: ruleLink(r.id),
+      href: ruleLink(r.id, days),
     }))
     .sort((a, b) => b.count - a.count);
   const stat = (
@@ -368,7 +410,7 @@ export function analytics<M>(
     rule &&
       h.a
         .class("ir-back ir-inline")
-        .attr("href", "#rules")
+        .attr("href", "#rules?days=" + days)
         .children(icon(h, "chevron-left"), "All rules"),
     rule
       ? title(
@@ -401,7 +443,7 @@ export function analytics<M>(
             ", grouped by their current triage state.",
           [picker],
         ),
-    rule && path.length > 1 && context(h, path),
+    rule && path.length > 1 && context(h, path, days),
     rule &&
       h.div
         .class("ir-context")
@@ -459,7 +501,7 @@ export function analytics<M>(
           }),
           chart(h, {
             title: "Daily incidents",
-            kind: "area",
+            kind: "bar",
             data: daily(rows, start, days),
           }),
           !rule &&
@@ -487,7 +529,7 @@ export function analytics<M>(
             children.filter((r) => r.count > 0).slice(0, 5),
             [
               h.a
-                .attr("href", "#rules")
+                .attr("href", "#rules?days=" + days)
                 .children("All rules", icon(h, "chevron-right")),
             ],
             "Parent totals include all subrules.",
@@ -517,16 +559,19 @@ export function analytics<M>(
             counts(rows, "severity", inbox, severities),
           ),
     ),
-    rule &&
-      h.div
-        .class("ir-grid")
-        .children(
-          ranking(h, "Incidents by device", counts(rows, "device", inbox)),
-          ranking(
-            h,
-            "Incidents by software version",
-            counts(rows, "version", inbox),
-          ),
+    h.div
+      .class("ir-grid")
+      .children(
+        ranking(
+          h,
+          rule ? "Incidents by device" : "Top devices",
+          counts(rows, "device", inbox).slice(0, rule ? undefined : 5),
         ),
+        ranking(
+          h,
+          rule ? "Incidents by software version" : "Top software versions",
+          counts(rows, "version", inbox).slice(0, rule ? undefined : 5),
+        ),
+      ),
   );
 }

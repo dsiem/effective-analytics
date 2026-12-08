@@ -38,7 +38,6 @@ const answer = S.Struct({
   key: S.String,
   outcome: S.Union([result, S.String]),
 });
-const days = S.Literals([7, 30]);
 export const Model = S.Struct({
   layout: Layout.Model,
   theme: Theme.Model,
@@ -57,9 +56,12 @@ export const Model = S.Struct({
   attempt: S.Int,
   filters: Filters,
   selected: S.Array(S.String),
-  days,
+  preview: S.NullOr(S.String),
+  split: S.Boolean,
+  filtering: S.Boolean,
   modal: S.NullOr(Modal),
   saving: S.Boolean,
+  confirmingDiscard: S.Boolean,
   error: S.String,
   notice: S.NullOr(
     S.Struct({
@@ -87,12 +89,15 @@ export const M = UiSchema.TaggedEnum({
   RunCheck: { id: S.Literals(["pool", "cpu", "upstream"]) },
   ToggleHandoffPin: { id: S.Int },
   DraftNote: { id: S.String, note: S.String },
-  Period: { days },
   Filter: { filters: Filters, keepSelection: S.optionalKey(S.Boolean) },
   Investigated: { answer },
   MoreEvents: {},
   Retry: {},
+  Preview: { id: S.String },
+  TogglePreview: {},
+  ToggleFilters: {},
   Select: { ids: S.Array(S.String) },
+  ConfirmDiscard: { show: S.Boolean },
   Open: { modal: S.NullOr(Modal) },
   Save: { change: Change },
   Saved: { snapshot: Snapshot, change: Change },
@@ -112,9 +117,9 @@ export function route(hash: string) {
     filters:
       query !== undefined
         ? Object.fromEntries(new URLSearchParams(query))
-        : path === "telemetry"
-          ? {}
-          : { status: "Open" },
+        : !path || path === "inbox"
+          ? { status: "Open" }
+          : {},
   };
 }
 

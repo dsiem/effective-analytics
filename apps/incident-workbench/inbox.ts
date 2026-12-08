@@ -1,7 +1,6 @@
-import { searchTerms } from "./search";
 import { title, type H } from "@dsiem/workbench-ui";
 import { button, icon } from "@dsiem/workbench-ui/workspace-frame";
-import { filterToggle, viewBar } from "./views";
+import { viewBar } from "./views";
 import { periodStart } from "./analytics";
 import {
   statuses,
@@ -12,7 +11,7 @@ import {
   type Incident,
 } from "./domain";
 import { incidentLink, M, type Model, type Msg } from "./model";
-import { newReport, openTickets } from "./tickets";
+import { openTickets, inspection } from "./tickets";
 import { age, date, options, ownerBadge, select, severityBadge } from "./ui";
 
 const inStatus = (i: Incident, status: string | undefined) =>
@@ -37,15 +36,7 @@ export function inbox(h: H<Msg>, m: Model) {
     f.days === "7" || f.days === "30"
       ? periodStart(f.days === "7" ? 7 : 30, now)
       : 0;
-  const search = searchTerms(f.q ?? "", [
-    "status",
-    "owner",
-    "severity",
-    "device",
-    "version",
-    "source",
-    "resolution",
-  ]);
+  const terms = (f.q ?? "").toLowerCase().trim().split(/\s+/);
   const base = incidents.filter((i) => {
     if (
       i.created < start ||
@@ -53,7 +44,6 @@ export function inbox(h: H<Msg>, m: Model) {
         source(i) !== f.rule &&
         !paths.get(source(i))?.some((r) => r.id === f.rule)) ||
       (f.exactRule && source(i) !== f.exactRule) ||
-      (f.resolution !== undefined && (i.resolution ?? "") !== f.resolution) ||
       (f.severity && i.severity !== f.severity) ||
       (f.owner !== undefined && i.owner !== f.owner) ||
       (f.device !== undefined && i.device !== f.device) ||
@@ -72,27 +62,26 @@ export function inbox(h: H<Msg>, m: Model) {
       i.status,
       i.severity,
       ...i.history.map((x) => x.text),
-    ].join(" ");
-    return search(text, {
-      status: i.status,
-      owner: i.owner || "Unassigned",
-      severity: i.severity,
-      device: i.device,
-      version: i.version,
-      source: rule(i),
-      resolution: i.resolution ?? "Unresolved",
-    });
+    ]
+      .join(" ")
+      .toLowerCase();
+    return terms.every((t) => text.includes(t));
   });
-  const rows = base
-    .filter((i) => inStatus(i, f.status))
-    .sort(
-      (a, b) =>
-        (f.sort === "severity"
-          ? severities.indexOf(a.severity) - severities.indexOf(b.severity)
-          : 0) ||
-        (f.sort === "oldest" ? a.created - b.created : b.created - a.created),
+  const matching = (filters: typeof f) =>
+    base.filter(
+      (i) =>
+        inStatus(i, filters.status) &&
+        (filters.resolution === undefined ||
+          (i.resolution ?? "") === filters.resolution),
     );
-  const update = (key: string, value?: string) => {
+  const rows = matching(f).sort(
+    (a, b) =>
+      (f.sort === "severity"
+        ? severities.indexOf(a.severity) - severities.indexOf(b.severity)
+        : 0) ||
+      (f.sort === "oldest" ? a.created - b.created : b.created - a.created),
+  );
+  const changed = (key: string, value?: string) => {
     const filters = { ...f };
     if (key === "rule") delete filters.exactRule;
     if (
@@ -101,10 +90,19 @@ export function inbox(h: H<Msg>, m: Model) {
       (value || filters.status === "Resolved")
     )
       delete filters.status;
+    if (
+      key === "status" &&
+      value !== undefined &&
+      filters.resolution !== undefined &&
+      (value === "Resolved") !== Boolean(filters.resolution)
+    )
+      delete filters.resolution;
     if (value === undefined) delete filters[key];
     else filters[key] = value;
-    return M.Filter({ filters });
+    return filters;
   };
+  const update = (key: string, value?: string) =>
+    M.Filter({ filters: changed(key, value) });
   const filter = (
     key: string,
     label: string,
@@ -114,11 +112,15 @@ export function inbox(h: H<Msg>, m: Model) {
       update(key, v === "*" ? undefined : v),
     );
   const check = (label: string, checked: boolean, ids: readonly string[]) =>
-    h.input
-      .attr("type", "checkbox")
-      .attr("aria-label", label)
-      .checked(checked)
-      .on("change", M.Select({ ids }));
+    h.label
+      .class("iw-check")
+      .children(
+        h.input
+          .attr("type", "checkbox")
+          .attr("aria-label", label)
+          .checked(checked)
+          .on("change", M.Select({ ids })),
+      );
   const groups = Map.groupBy(rows, (i) =>
     f.group === "rule"
       ? rule(i)
@@ -128,11 +130,15 @@ export function inbox(h: H<Msg>, m: Model) {
           ? (i.resolution ?? "Unresolved")
           : "",
   );
+  const ordered = Array.from(groups.values()).flat();
+  const current = ordered.find((i) => i.id === m.preview) ?? ordered[0];
+  const index = current ? ordered.indexOf(current) : -1;
   const row = (i: Incident) => {
     const active = selected.includes(i.id);
     return h.tr
       .key(i.id)
-      .class(active && "iw-selected")
+      .id("row-" + i.id)
+      .class("iw-row", active && "iw-selected", current === i && "iw-current")
       .children(
         h.td.children(
           check(
@@ -143,13 +149,31 @@ export function inbox(h: H<Msg>, m: Model) {
         ),
         h.td.children(
           h.button
-            .class("iw-ticket")
+            .class("iw-ticket iw-preview-trigger")
+            .attr("aria-pressed", current === i ? "true" : "false")
+            .attr("aria-controls", m.split ? "incident-preview" : undefined)
+            .on("click", M.Preview({ id: i.id }))
+            .children(i.title),
+          h.button
+            .class("iw-ticket iw-open-trigger")
             .on("click", openTickets([i.id]))
             .children(i.title),
+          current === i &&
+            h.button
+              .class("iw-quick-edit")
+              .on("click", openTickets([i.id]))
+              .children("Triage " + i.id),
+          h.a
+            .class("iw-investigate")
+            .attrs({
+              href: incidentLink(i.id, f),
+              "aria-label": "Investigate " + i.id,
+            })
+            .children("Investigate"),
           h.div
             .class("iw-meta")
             .children(
-              i.id,
+              h.span.class("iw-id").children(i.id),
               " · ",
               i.device || (i.ruleId ? "Unknown device" : "Human report"),
               i.version ? " · " + i.version : "",
@@ -164,265 +188,262 @@ export function inbox(h: H<Msg>, m: Model) {
         h.td.children(
           h.time.attr("title", date(i.created)).children(age(i.created, now)),
         ),
-        h.td.children(
-          h.a
-            .class("iw-investigate")
-            .attrs({
-              href: incidentLink(i.id, f),
-              "aria-label": "Investigate " + i.id,
-            })
-            .children("Investigate", icon(h, "chevron-right")),
-        ),
       );
   };
-  const ordering = {
-    ...(f.sort ? { sort: f.sort } : {}),
-    ...(f.group ? { group: f.group } : {}),
+  const clear = M.Filter({
+    filters: {
+      ...(f.sort && { sort: f.sort }),
+      ...(f.group && { group: f.group }),
+    },
+  });
+  const facets = [
+    ["severity", f.severity],
+    ["owner", f.owner || "Unassigned"],
+    ["rule", names.get(f.rule ?? "") ?? "Human report"],
+    ["resolution", f.resolution || "Unresolved"],
+    ["days", "Last " + f.days + " days"],
+    ["device", "Device · " + (f.device || "Unknown")],
+    ["version", "Version · " + (f.version || "Unknown")],
+    ["exactRule", "Only " + names.get(f.exactRule ?? "")],
+  ] as const;
+  const applied = facets.filter(([key]) => f[key] !== undefined);
+  const step = (direction: -1 | 1) => {
+    const next = ordered[index + direction];
+    const label = direction === -1 ? "Previous incident" : "Next incident";
+    return button(h, {
+      label: icon(h, direction === -1 ? "chevron-left" : "chevron-right"),
+      size: "icon",
+      variant: "ghost",
+      disabled: !next,
+      ...(next && { onClick: M.Preview({ id: next.id }) }),
+    }).attrs({ "aria-label": label, title: label });
   };
-  return h.div.class("iw-inbox").children(
+  return h.div.class("iw-inbox", m.split && "iw-split").children(
     title(
       h,
       "Incident inbox",
-      "Select a title to triage, or investigate the signals around an incident.",
-      [
-        button(h, {
-          label: h.span
-            .class("iw-line")
-            .children(icon(h, "plus"), "Report incident"),
-          variant: "primary",
-          onClick: newReport,
-        }),
-      ],
+      rows.filter((i) => i.severity === "Critical").length +
+        " critical · " +
+        rows.filter((i) => !i.owner).length +
+        " unassigned · " +
+        rows.length +
+        " total in this view",
     ),
-    h.section
-      .class("wb-card iw-queue")
-      .attr("aria-label", "Incident queue")
+    h.div
+      .class("iw-tabs")
+      .attrs({ role: "group", "aria-label": "Incident status" })
       .children(
-        h.nav
-          .class("iw-queues")
-          .attr("aria-label", "Incident status")
-          .children(
-            ["Open", ...statuses, ""].map((status) =>
-              h.button
-                .class("iw-queue-tab", status && "iw-" + status)
-                .attr(
-                  "aria-pressed",
-                  (f.status ?? "") === status ? "true" : "false",
-                )
-                .on("click", update("status", status || undefined))
-                .children(
-                  h.span.class(status && "iw-status").children(status || "All"),
-                  h.span
-                    .class("iw-total")
-                    .children(
-                      String(base.filter((i) => inStatus(i, status)).length),
-                    ),
-                ),
-            ),
-          ),
-        h.div.class("iw-tools").children(
-          h.label.class("iw-search").children(
-            icon(h, "search"),
-            h.input
-              .class("wb-input")
-              .attr("type", "search")
-              .attr("aria-label", "Search incidents")
-              .attr("placeholder", "Search incidents or try owner:unassigned…")
-              .value(f.q ?? "")
-              .on("input", (e) => update("q", e.value || undefined)),
-          ),
-          filterToggle(h, m.scopeOpen),
-          viewBar(h, m, "inbox", f),
-        ),
-        m.scopeOpen &&
-          h.div.class("iw-tools", "iw-inbox-filters").children(
-            filter("rule", "All sources", [
-              ["manual", "Human report"],
-              ...rules.map((r) => [r.id, names.get(r.id) ?? r.name] as const),
-            ]),
-            filter("severity", "All severities", options(severities)),
-            filter("owner", "All assignees", [
-              ["", "Unassigned"],
-              ...options(owners),
-            ]),
-            filter("days", "Any time", [
-              ["7", "Last 7 days"],
-              ["30", "Last 30 days"],
-            ]),
-            filter("resolution", "All resolutions", [
-              ["", "Unresolved"],
-              ...options(resolutions),
-            ]),
-            filter(
-              "device",
-              "All devices",
-              options(
-                [...new Set(incidents.map((i) => i.device))]
-                  .filter(Boolean)
-                  .sort(),
-              ),
-            ),
-            filter(
-              "version",
-              "All versions",
-              options(
-                [...new Set(incidents.map((i) => i.version))]
-                  .filter(Boolean)
-                  .sort(),
-              ),
-            ),
-            h.small.children(
-              'Search within these filters. Try owner:unassigned -severity:low or owner:"Sam Patel". Other fields include status, device, version, source and resolution.',
-            ),
-          ),
-        h.div.class("iw-tools iw-secondary").children(
-          h.strong
-            .attr("aria-live", "polite")
+        ["Open", ...statuses, ""].map((status) => {
+          const filters = changed("status", status || undefined);
+          return h.button
+            .class("iw-tab", "iw-" + status)
+            .attr(
+              "aria-pressed",
+              (f.status ?? "") === status ? "true" : "false",
+            )
+            .on("click", M.Filter({ filters }))
             .children(
-              rows.length + " incident" + (rows.length === 1 ? "" : "s"),
+              h.span.class(status && "iw-status").children(status || "All"),
+              h.span
+                .class("iw-total")
+                .children(String(matching(filters).length)),
+            );
+        }),
+      ),
+    h.div.class("iw-tools iw-toolbar").children(
+      viewBar(h, m, "inbox", f),
+      h.label.class("iw-search").children(
+        icon(h, "search"),
+        h.input
+          .class("wb-input")
+          .attr("type", "search")
+          .attr("aria-label", "Search incidents")
+          .attr("placeholder", "Search incidents, devices, notes…")
+          .value(f.q ?? "")
+          .on("input", (e) => update("q", e.value || undefined)),
+      ),
+      button(h, {
+        label: h.span
+          .class("iw-line")
+          .children(
+            icon(h, "filter"),
+            "Filters",
+            applied.length ? " (" + applied.length + ")" : "",
+          ),
+        onClick: M.ToggleFilters(),
+      }).attrs({
+        "aria-expanded": m.filtering ? "true" : "false",
+        "aria-controls": "incident-filters",
+      }),
+      select(
+        h,
+        "Group by",
+        f.group ?? "",
+        [
+          ["", "No grouping"],
+          ["rule", "Group by rule"],
+          ["status", "Group by status"],
+          ["resolution", "Group by resolution"],
+        ],
+        (v) => update("group", v || undefined),
+      ),
+      select(
+        h,
+        "Sort by",
+        f.sort ?? "",
+        [
+          ["", "Newest first"],
+          ["oldest", "Oldest first"],
+          ["severity", "Severity first"],
+        ],
+        (v) => update("sort", v || undefined),
+      ),
+      button(h, {
+        label: icon(h, "panel-right"),
+        size: "icon",
+        className: "iw-toggle",
+        onClick: M.TogglePreview(),
+      }).attrs({
+        "aria-label": "Incident preview",
+        "aria-pressed": m.split ? "true" : "false",
+        title: m.split ? "Show full table" : "Show incident preview",
+      }),
+    ),
+    h.div
+      .id("incident-filters")
+      .class("iw-tools iw-filters")
+      .attr("hidden", m.filtering ? undefined : "")
+      .children(
+        filter("severity", "All severities", options(severities)),
+        filter("owner", "All assignees", [
+          ["", "Unassigned"],
+          ...options(owners),
+        ]),
+        filter("rule", "All sources", [
+          ["manual", "Human report"],
+          ...rules.map((r) => [r.id, names.get(r.id) ?? r.name] as const),
+        ]),
+        filter("resolution", "All resolutions", [
+          ["", "Unresolved"],
+          ...options(resolutions),
+        ]),
+      ),
+    (applied.length > 0 || f.q) &&
+      h.div.class("iw-tools iw-chips").children(
+        applied.map(([key, label]) =>
+          button(h, {
+            size: "small",
+            label: h.span.class("iw-line").children(label, icon(h, "x")),
+            onClick: update(key),
+          }).attr("aria-label", "Remove " + label),
+        ),
+        button(h, {
+          label: "Clear filters",
+          variant: "ghost",
+          size: "small",
+          onClick: clear,
+        }),
+      ),
+    h.div.class("iw-panes", current && "iw-populated").children(
+      h.section
+        .class("wb-card iw-queue")
+        .attr("aria-label", "Incident queue")
+        .children(
+          selected.length > 0 &&
+            h.div.class("iw-tools iw-bulk").children(
+              selected.length + " selected",
+              button(h, {
+                label: "Triage selected",
+                variant: "primary",
+                size: "small",
+                onClick: openTickets(selected),
+              }),
+              button(h, {
+                label: "Deselect",
+                size: "small",
+                onClick: M.Select({ ids: [] }),
+              }),
             ),
-          [
-            "severity",
-            "owner",
-            "rule",
-            "resolution",
-            "days",
-            "device",
-            "version",
-            "exactRule",
-          ].map(
-            (key) =>
-              f[key] !== undefined &&
+          rows.length
+            ? h.div.class("iw-scroll").children(
+                h.table.attr("aria-label", "Incidents").children(
+                  h.thead.children(
+                    h.tr.children(
+                      h.th.children(
+                        check(
+                          "Select all matching incidents",
+                          selected.length === rows.length,
+                          selected.length === rows.length
+                            ? []
+                            : rows.map((i) => i.id),
+                        ),
+                      ),
+                      [
+                        "Incident",
+                        "Severity",
+                        "Status",
+                        "Assignee",
+                        "Reported",
+                      ].map((label) =>
+                        h.th.children(
+                          label,
+                          label === "Incident" &&
+                            h.span
+                              .class("iw-result")
+                              .attr("aria-live", "polite")
+                              .children(" · " + rows.length),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Array.from(groups, ([name, items]) =>
+                    h.tbody.key(name || "all").children(
+                      name &&
+                        h.tr.children(
+                          h.th
+                            .attr("colspan", "6")
+                            .attr("scope", "rowgroup")
+                            .children(name + " · " + items.length),
+                        ),
+                      items.map(row),
+                    ),
+                  ),
+                ),
+              )
+            : h.div
+                .class("iw-empty")
+                .children(
+                  h.h2.children("No matching incidents"),
+                  button(h, { label: "Show all incidents", onClick: clear }),
+                ),
+        ),
+      current &&
+        m.split &&
+        h.aside
+          .id("incident-preview")
+          .class("wb-card iw-preview")
+          .attr("aria-label", "Incident preview")
+          .children(
+            h.div.class("iw-preview-nav").children(
+              h.span.class("iw-id").children(current.id),
               button(h, {
                 label: h.span
                   .class("iw-line")
-                  .children(
-                    key === "exactRule" || key === "rule"
-                      ? (names.get(f[key] ?? "") ?? "Human report")
-                      : key === "days"
-                        ? "Last " + f.days + " days"
-                        : f[key] ||
-                          (key === "owner"
-                            ? "Unassigned"
-                            : key === "resolution"
-                              ? "Unresolved"
-                              : "Unknown"),
-                    icon(h, "x"),
-                  ),
-                className: "iw-active-filter",
-                onClick: update(key),
-              }).attr("aria-label", "Remove " + key + " filter"),
-          ),
-          f.owner === undefined &&
-            button(h, {
-              label: "Unassigned · " + rows.filter((i) => !i.owner).length,
-              variant: "ghost",
-              onClick: update("owner", ""),
-            }),
-          !f.severity &&
-            button(h, {
-              label:
-                "Critical · " +
-                rows.filter((i) => i.severity === "Critical").length,
-              variant: "ghost",
-              onClick: update("severity", "Critical"),
-            }),
-          Object.keys(f).some(
-            (k) => !["sort", "group", "status"].includes(k),
-          ) &&
-            button(h, {
-              label: "Clear filters",
-              variant: "ghost",
-              onClick: M.Filter({
-                filters: {
-                  ...ordering,
-                  ...(f.status ? { status: f.status } : {}),
-                },
+                  .children(icon(h, "pencil"), "Triage incident"),
+                variant: "primary",
+                size: "small",
+                onClick: openTickets([current.id]),
               }),
-            }),
-          h.div.class("iw-spacer"),
-          select(
-            h,
-            "Group by",
-            f.group ?? "",
-            [
-              ["", "No grouping"],
-              ["rule", "Group by rule"],
-              ["status", "Group by status"],
-              ["resolution", "Group by resolution"],
-            ],
-            (v) => update("group", v),
-          ),
-          select(
-            h,
-            "Sort by",
-            f.sort ?? "",
-            [
-              ["", "Newest first"],
-              ["oldest", "Oldest first"],
-              ["severity", "Severity first"],
-            ],
-            (v) => update("sort", v),
-          ),
-        ),
-        selected.length > 0 &&
-          h.div.class("iw-tools iw-bulk").children(
-            selected.length + " selected",
-            button(h, {
-              label: "Triage selected",
-              variant: "primary",
-              onClick: openTickets(selected),
-            }),
-            button(h, {
-              label: "Deselect",
-              onClick: M.Select({ ids: [] }),
-            }),
-          ),
-        rows.length
-          ? h.div.class("iw-scroll").children(
-              h.table.attr("aria-label", "Incidents").children(
-                h.thead.children(
-                  h.tr.children(
-                    h.th.children(
-                      check(
-                        "Select all matching incidents",
-                        selected.length === rows.length,
-                        selected.length === rows.length
-                          ? []
-                          : rows.map((i) => i.id),
-                      ),
-                    ),
-                    [
-                      "Incident",
-                      "Severity",
-                      "Status",
-                      "Assignee",
-                      "Reported",
-                      "Investigation",
-                    ].map((label) => h.th.children(label)),
-                  ),
-                ),
-                Array.from(groups, ([name, items]) =>
-                  h.tbody.key(name || "all").children(
-                    name &&
-                      h.tr.children(
-                        h.th
-                          .attr("colspan", "7")
-                          .attr("scope", "rowgroup")
-                          .children(name + " · " + items.length),
-                      ),
-                    items.map(row),
-                  ),
-                ),
-              ),
-            )
-          : h.div.class("iw-empty").children(
-              h.h2.children("No matching incidents"),
-              button(h, {
-                label: "Show all incidents",
-                onClick: M.Filter({ filters: ordering }),
-              }),
+              h.div.class("iw-spacer"),
+              index + 1 + " of " + ordered.length,
+              step(-1),
+              step(1),
             ),
-      ),
+            h.div
+              .key(current.id)
+              .class("iw-preview-body")
+              .children(...inspection(h, current, m)),
+          ),
+    ),
   );
 }

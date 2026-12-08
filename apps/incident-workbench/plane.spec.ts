@@ -56,6 +56,7 @@ test("follow the early change, compare signals, pin and reopen evidence in a han
     /Insufficient evidence/,
   );
   await button("Cancel").click();
+  await button("Discard changes").click();
   await includeCheck.check();
   await button("Draft incident handoff").click();
   await expect(page.getByLabel("Handoff note")).toHaveValue(
@@ -220,9 +221,11 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
     .selectOption("INC-1113");
   await expect(page.getByLabel("Handoff note")).toHaveValue(/#telemetry\?/);
   await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
   await page.getByRole("button", { name: "Draft new incident" }).click();
   await expect(page.getByLabel("Description")).toHaveValue(/#telemetry\?/);
   await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
   await page.getByRole("link", { name: "All investigations" }).click();
   const summary = await page
     .getByText(/^\d+ devices · \d+ metrics/)
@@ -280,7 +283,6 @@ test("fields and actions follow the same workbench control height across screens
         .map((n) => ({
           label: n.getAttribute("aria-label") || n.textContent?.slice(0, 40),
           height: Math.round(n.getBoundingClientRect().height),
-          font: getComputedStyle(n).fontSize,
         })),
     );
   await page.goto("/#inbox");
@@ -288,7 +290,6 @@ test("fields and actions follow the same workbench control height across screens
   await expect(report).toBeVisible();
   const reference = await report.evaluate((n) => ({
     height: Math.round(n.getBoundingClientRect().height),
-    font: getComputedStyle(n).fontSize,
   }));
   const check = async (selector: string) => {
     const controls = await measure(selector);

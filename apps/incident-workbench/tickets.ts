@@ -5,6 +5,7 @@ import {
   dialogHeader,
 } from "@dsiem/workbench-ui/workspace-frame";
 import {
+  units,
   owners,
   severities,
   statuses,
@@ -13,9 +14,8 @@ import {
   type Incident,
 } from "./domain";
 import { incidentLink, M, type Model, type Msg, type Modal } from "./model";
-import { date, field, options, select, severityBadge } from "./ui";
+import { date, field, options, select, severityBadge, ownerBadge } from "./ui";
 
-const close = M.Open({ modal: null });
 export const newReport = M.Open({
   modal: {
     kind: "report",
@@ -38,6 +38,19 @@ export function ticketDialog(
   m: Model,
   d: Exclude<Modal, { kind: "editor" }>,
 ) {
+  const changed =
+    d.kind === "triage"
+      ? Object.keys(d.patch).length > 0 || !!d.note.trim()
+      : !!(
+          d.fields.title ||
+          d.fields.description ||
+          d.fields.device ||
+          d.fields.version ||
+          d.fields.owner ||
+          d.fields.severity !== "Unrated"
+        );
+  const discard = M.Open({ modal: null });
+  const close = changed ? M.ConfirmDiscard({ show: true }) : discard;
   const input = (
     label: string,
     value: string,
@@ -50,7 +63,6 @@ export function ticketDialog(
       label,
       multi
         ? h.textarea
-            .class("wb-input")
             .attr(
               "rows",
               label === "Handoff note" && value.includes("\n") ? "10" : "4",
@@ -59,7 +71,6 @@ export function ticketDialog(
             .value(value)
             .on("input", (e) => change(e.value))
         : h.input
-            .class("wb-input")
             .attr("placeholder", placeholder)
             .value(value)
             .on("input", (e) => change(e.value)),
@@ -67,15 +78,28 @@ export function ticketDialog(
   const error =
     m.error && h.p.class("iw-error").attr("role", "alert").children(m.error);
   const actions = (label: string, save: Msg, disabled = false) =>
-    h.div.class("iw-actions").children(
-      button(h, { label: "Cancel", onClick: close, disabled: m.saving }),
-      button(h, {
-        label,
-        variant: "primary",
-        onClick: save,
-        disabled: disabled || m.saving,
-      }),
-    );
+    m.confirmingDiscard
+      ? h.div.class("iw-actions").children(
+          h.strong.attr("role", "alert").children("Discard unsaved changes?"),
+          button(h, {
+            label: "Keep editing",
+            onClick: M.ConfirmDiscard({ show: false }),
+          }),
+          button(h, {
+            label: "Discard changes",
+            variant: "destructive",
+            onClick: discard,
+          }),
+        )
+      : h.div.class("iw-actions").children(
+          button(h, { label: "Cancel", onClick: close, disabled: m.saving }),
+          button(h, {
+            label,
+            variant: "primary",
+            onClick: save,
+            disabled: disabled || m.saving,
+          }),
+        );
   if (d.kind === "report") {
     const f = d.fields;
     const set = (patch: Partial<typeof f>) =>
@@ -145,7 +169,6 @@ export function ticketDialog(
   const patch = d.patch;
   const set = (p: typeof patch) => M.Open({ modal: { ...d, patch: p } });
   const { status, severity, owner } = patch;
-  const changed = Object.keys(patch).length > 0 || !!d.note.trim();
   return dialog(h, {
     id: "triage",
     className: "wb-dialog-panel iw-dialog iw-detail",
@@ -157,182 +180,278 @@ export function ticketDialog(
         ),
         onClose: close,
       }),
-      h.div.class("iw-form").children(
-        one && evidence(h, one, m, !changed && !m.saving),
-        one &&
-          !(m.path === "telemetry" && m.filters.incident === one.id) &&
-          !changed &&
-          !m.saving &&
-          h.a
-            .class("wb-btn wb-btn-outline wb-btn-default")
-            .attr(
-              "href",
-              incidentLink(one.id, m.path === "inbox" ? m.filters : undefined),
-            )
-            .on("click", close)
-            .children("Investigate telemetry"),
-        h.div.class("iw-pair iw-three").children(
-          field(
-            h,
-            "Status",
-            select(
+      h.div.class("iw-review").children(
+        one
+          ? h.div
+              .class("iw-inspect")
+              .children(...inspection(h, one, m, changed))
+          : h.section.class("iw-inspect iw-batch").children(
+              h.h2.children("Selected incidents"),
+              h.p.children(
+                "Changes and the handoff note apply to every incident below.",
+              ),
+              m.snapshot.workspace.incidents
+                .filter((i) => d.ids.includes(i.id))
+                .map((i) =>
+                  h.div.children(
+                    h.span.class("iw-id").children(i.id),
+                    h.strong.children(i.title),
+                    h.span.children(
+                      i.status +
+                        " · " +
+                        i.severity +
+                        " · " +
+                        (i.owner || "Unassigned"),
+                    ),
+                  ),
+                ),
+            ),
+        h.div.class("iw-form").children(
+          h.h2.children("Triage and handoff"),
+          h.div.class("iw-pair iw-three").children(
+            field(
               h,
               "Status",
-              status ?? one?.status ?? "*",
-              [...(one ? [] : [keep]), ...options(statuses)],
-              (v) => {
-                const rest = { ...patch };
-                delete rest.status;
-                if (v !== "Resolved") delete rest.resolution;
-                const value = statuses.find((s) => s === v);
-                return set(value ? { ...rest, status: value } : rest);
-              },
+              select(
+                h,
+                "Status",
+                status ?? one?.status ?? "*",
+                [...(one ? [] : [keep]), ...options(statuses)],
+                (v) => {
+                  const rest = { ...patch };
+                  delete rest.status;
+                  if (v !== "Resolved") delete rest.resolution;
+                  const value = statuses.find((s) => s === v);
+                  return set(value ? { ...rest, status: value } : rest);
+                },
+              ),
             ),
-          ),
-          field(
-            h,
-            "Severity",
-            select(
+            field(
               h,
               "Severity",
-              severity ?? one?.severity ?? "*",
-              [...(one ? [] : [keep]), ...options(severities)],
-              (v) => {
-                const rest = { ...patch };
-                delete rest.severity;
-                const value = severities.find((s) => s === v);
-                return set(value ? { ...rest, severity: value } : rest);
-              },
+              select(
+                h,
+                "Severity",
+                severity ?? one?.severity ?? "*",
+                [...(one ? [] : [keep]), ...options(severities)],
+                (v) => {
+                  const rest = { ...patch };
+                  delete rest.severity;
+                  const value = severities.find((s) => s === v);
+                  return set(value ? { ...rest, severity: value } : rest);
+                },
+              ),
             ),
-          ),
-          field(
-            h,
-            "Assignee",
-            select(
+            field(
               h,
               "Assignee",
-              owner ?? one?.owner ?? "*",
-              [...(one ? [] : [keep]), ...ownerOptions],
-              (v) => {
-                const rest = { ...patch };
-                delete rest.owner;
-                return set(v === "*" ? rest : { ...rest, owner: v });
-              },
-            ),
-          ),
-        ),
-        (status ?? one?.status) === "Resolved" &&
-          field(
-            h,
-            "Resolution",
-            select(
-              h,
-              "Resolution",
-              patch.resolution ??
-                (one ? (one.resolution ?? "Unspecified") : "*"),
-              [
-                ...(one
-                  ? []
-                  : [["*", "Keep existing or mark unspecified"] as const]),
-                ...options(resolutions),
-              ],
-              (v) => {
-                const next = { ...patch };
-                const value = resolutions.find((r) => r === v);
-                if (value) next.resolution = value;
-                else delete next.resolution;
-                return set(next);
-              },
-            ),
-          ),
-        input(
-          "Handoff note",
-          d.note,
-          (note) => M.Open({ modal: { ...d, note } }),
-          "Record findings or next steps for the assignee",
-          true,
-        ),
-        error,
-        actions(
-          "Save changes",
-          M.Save({
-            change: { kind: "triage", ids: d.ids, patch, note: d.note },
-          }),
-          !changed,
-        ),
-        one &&
-          h.section.class("iw-history").children(
-            h.h2.children("Activity"),
-            one.history.map((item) =>
-              h.div.children(
-                h.time.children(date(item.at)),
-                h.p.children(
-                  item.text
-                    .split("\n")
-                    .map((line, index) =>
-                      h.span.children(
-                        index > 0 ? "\n" : "",
-                        line.startsWith("#telemetry?") && !changed && !m.saving
-                          ? h.a
-                              .attr("href", line)
-                              .on("click", close)
-                              .children("Reopen telemetry window")
-                          : line,
-                      ),
-                    ),
-                ),
+              select(
+                h,
+                "Assignee",
+                owner ?? one?.owner ?? "*",
+                [...(one ? [] : [keep]), ...ownerOptions],
+                (v) => {
+                  const rest = { ...patch };
+                  delete rest.owner;
+                  return set(v === "*" ? rest : { ...rest, owner: v });
+                },
               ),
             ),
           ),
+          (status ?? one?.status) === "Resolved" &&
+            field(
+              h,
+              "Resolution",
+              select(
+                h,
+                "Resolution",
+                patch.resolution ??
+                  (one ? (one.resolution ?? "Unspecified") : "*"),
+                [
+                  ...(one
+                    ? []
+                    : [["*", "Keep existing or mark unspecified"] as const]),
+                  ...options(resolutions),
+                ],
+                (v) => {
+                  const next = { ...patch };
+                  const value = resolutions.find((r) => r === v);
+                  if (value) next.resolution = value;
+                  else delete next.resolution;
+                  return set(next);
+                },
+              ),
+            ),
+          input(
+            "Handoff note",
+            d.note,
+            (note) => M.Open({ modal: { ...d, note } }),
+            "Record findings or next steps for the assignee",
+            true,
+          ),
+          (owner ?? one?.owner)?.endsWith("Agent") &&
+            h.p
+              .class("wb-caption")
+              .children(
+                "Assignment adds the incident to the agent’s queue. An external worker must pick it up.",
+              ),
+          changed &&
+            h.div.class("iw-summary").children(
+              h.strong.children("Pending changes"),
+              Object.entries(patch).map(([key, value]) =>
+                h.div.children(
+                  key === "owner"
+                    ? "Assignee"
+                    : key.charAt(0).toUpperCase() + key.slice(1),
+                  " · ",
+                  value || "Unassigned",
+                ),
+              ),
+              d.note.trim() && h.div.children("Add handoff note"),
+            ),
+        ),
+      ),
+      error,
+      actions(
+        "Save changes",
+        M.Save({ change: { kind: "triage", ids: d.ids, patch, note: d.note } }),
+        !changed,
       ),
     ],
   });
 }
-function evidence(h: H<Msg>, i: Incident, m: Model, canNavigate: boolean) {
-  const path = i.ruleId ? lineage(m.snapshot.workspace.rules, i.ruleId) : [];
-  return h.section.class("iw-evidence").children(
-    h.div
-      .class("iw-line")
-      .children(severityBadge(h, i.severity), h.time.children(date(i.created))),
-    h.h2.children(i.title),
-    i.description &&
-      h.p.children(
-        i.description
-          .split("\n")
-          .map((line, index) =>
-            h.span.children(
-              index ? "\n" : "",
-              canNavigate && line.startsWith("#telemetry?")
-                ? h.a
-                    .attr("href", line)
-                    .on("click", close)
-                    .children("Reopen telemetry window")
-                : line,
-            ),
-          ),
-      ),
-    h.dl.children(
-      [
-        ["Device", i.device],
-        ["Software version", i.version],
-      ].map(([label, value]) =>
-        h.div.children(h.dt.children(label), h.dd.children(value || "Unknown")),
-      ),
-      h.div.children(
-        h.dt.children("Source"),
-        h.dd.children(
-          path.length
-            ? path.map((rule, index) =>
-                h.span.children(
-                  index > 0 && " › ",
-                  canNavigate
-                    ? h.a.attr("href", "#rule/" + rule.id).children(rule.name)
-                    : rule.name,
-                ),
-              )
-            : "Human report",
+function reading(h: H<Msg>, signal: NonNullable<Incident["openingMetric"]>) {
+  const { metric, value, previous } = signal;
+  const max = Math.max(value, previous, 1);
+  const delta = previous ? (value - previous) / previous : null;
+  return h.div.class("iw-reading").children(
+    h.div.class("iw-line").children(
+      h.strong.children(metric),
+      delta !== null &&
+        h.span.children(
+          new Intl.NumberFormat(undefined, {
+            style: "percent",
+            maximumFractionDigits: 1,
+            signDisplay: "exceptZero",
+          }).format(delta) + " from previous",
         ),
+    ),
+    (
+      [
+        ["At opening", value],
+        ["Previous", previous],
+      ] as const
+    ).map(([label, n]) =>
+      h.div.class("iw-measure").children(
+        h.span.children(label),
+        h.span
+          .class("iw-track")
+          .attr("aria-hidden", "true")
+          .children(h.span.style({ width: (100 * n) / max + "%" })),
+        h.strong.children(n + units[metric]),
       ),
     ),
   );
+}
+export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
+  const investigate =
+    !editing &&
+    !m.saving &&
+    !(m.path === "telemetry" && m.filters.incident === i.id);
+  const links = (text: string) =>
+    text.split("\n").map((line, index) =>
+      h.span.children(
+        index ? "\n" : "",
+        !editing && !m.saving && /^#(?:telemetry|observations)\?/.test(line)
+          ? h.a
+              .attr("href", line)
+              .on("click", M.Open({ modal: null }))
+              .children("Reopen telemetry window")
+          : line,
+      ),
+    );
+  const path = i.ruleId ? lineage(m.snapshot.workspace.rules, i.ruleId) : [];
+  return [
+    h.section.class("iw-evidence").children(
+      h.div
+        .class("iw-line")
+        .children(
+          severityBadge(h, i.severity),
+          h.span.class("iw-status", "iw-" + i.status).children(i.status),
+          i.resolution,
+        ),
+      h.h2.children(i.title),
+      investigate &&
+        h.a
+          .class("wb-btn wb-btn-outline wb-btn-default")
+          .attr(
+            "href",
+            incidentLink(i.id, m.path === "inbox" ? m.filters : undefined),
+          )
+          .on("click", M.Open({ modal: null }))
+          .children("Investigate telemetry"),
+      h.time.children("Reported " + date(i.created)),
+      h.dl.children(
+        h.div.children(
+          h.dt.children("Assignee"),
+          h.dd.children(ownerBadge(h, i.owner)),
+        ),
+        h.div.children(
+          h.dt.children("Source"),
+          h.dd.children(
+            path.length
+              ? path.map((rule, index) =>
+                  h.span.children(
+                    index > 0 && " › ",
+                    h.a
+                      .attr(
+                        "href",
+                        "#rule/" +
+                          rule.id +
+                          (m.filters.days === "7" ? "?days=7" : ""),
+                      )
+                      .attr("target", editing ? "_blank" : undefined)
+                      .attr(
+                        "title",
+                        editing
+                          ? "Open rule in a new tab to keep your draft"
+                          : undefined,
+                      )
+                      .children(rule.name),
+                  ),
+                )
+              : "Human report",
+          ),
+        ),
+        [
+          ["Device", i.device],
+          ["Software version", i.version],
+        ].map(([label, value]) =>
+          h.div.children(
+            h.dt.children(label),
+            h.dd.children(value || "Unknown"),
+          ),
+        ),
+      ),
+      i.description &&
+        h.h3.children(i.ruleId ? "Triggering evidence" : "Report"),
+      i.openingMetric && reading(h, i.openingMetric),
+      i.description &&
+        (i.openingMetric
+          ? h.details.children(
+              h.summary.children("Recorded evidence"),
+              h.p.class("iw-signal").children(links(i.description)),
+            )
+          : h.p.class(i.ruleId && "iw-signal").children(links(i.description))),
+    ),
+    h.section.class("iw-history").children(
+      h.h3.children("Activity"),
+      i.history.map((item) =>
+        h.div.children(
+          h.time.children(date(item.at)),
+          h.p.children(links(item.text)),
+        ),
+      ),
+    ),
+  ];
 }

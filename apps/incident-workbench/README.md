@@ -77,7 +77,13 @@ Metric rules compare CPU or memory percentages and latency in milliseconds. Rela
 
 ## Triage and handoff
 
-The inbox starts with open incidents. Try `owner:unassigned -severity:low` or `owner:"Sam Patel"`. **Filters** adds source, severity, assignee, time, resolution, device and version controls. Status counts follow your search and filters. Choose **All** to include closed tickets. Search report text, device IDs, versions, rule names and activity notes. Use the checkboxes to assign or update several tickets together. Choose **Resolved** to record why work ended. Reopening clears the current resolution and keeps the history. Select a resolution, device or version in a report to see the underlying tickets.
+The inbox starts with open incidents. Choose **All** to include closed tickets. Status counts follow your search and filters. The sidebar shortcuts always start a fresh queue across the fleet. Search report text, device IDs, versions, rule names and activity notes.
+
+On wide screens, select a row to inspect evidence and activity beside the queue. Use the arrows to move through the results and **Triage incident** to edit. The panel button switches to a full table. On smaller screens or in the full table, selecting a row opens the editor directly.
+
+For new metric incidents, the preview compares the opening reading with the previous reading. Expand **Recorded evidence** for the original text. Older tickets without structured readings show the text directly.
+
+Use the checkboxes to assign or update several tickets together. Review the selected incidents and pending changes before saving. Choose **Resolved** to record why work ended. Reopening clears the current resolution and keeps the history. Select a resolution, device or version in a report to see the underlying tickets.
 
 **Report incident** accepts free text. Leave the title blank to use the first line. Open a ticket to read the triggering evidence, assign a person or agent, and record a handoff. The example uses a sample roster. Assigning an agent puts work in its queue. An external worker must read and act on it.
 

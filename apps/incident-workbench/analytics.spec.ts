@@ -96,3 +96,24 @@ test("parent totals count each restart once and outcomes lead to the matching ti
   await expect(page).toHaveURL(/resolution=Expected\+behavior/);
   await expect(page.locator("tbody tr")).toHaveCount(resolved);
 });
+
+test("find a rule by condition and keep the reporting period through reload and drilldown", async ({
+  page,
+}) => {
+  await page.goto("/#rules");
+  await page.getByRole("button", { name: "7 days" }).click();
+  await page.getByLabel("Search rules").fill("CPU above");
+  await page.reload();
+  await expect(page.getByLabel("Search rules")).toHaveValue("CPU above");
+  await page.getByRole("link", { name: /High CPU utilization/ }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("link", { name: /Total incidents/ }).click();
+  await expect(page).toHaveURL(/days=7/);
+  await expect(
+    page.getByRole("button", { name: "Remove Last 7 days" }),
+  ).toBeVisible();
+});
