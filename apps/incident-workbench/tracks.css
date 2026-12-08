@@ -167,6 +167,10 @@
   stroke-dasharray: 5 4;
   stroke-width: 1.65;
 }
+.tr-line.tr-samples {
+  stroke-width: 6;
+  stroke-dasharray: none;
+}
 .tr-logs svg {
   fill: var(--ink);
   opacity: 0.56;

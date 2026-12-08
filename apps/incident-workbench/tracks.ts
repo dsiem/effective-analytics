@@ -120,28 +120,33 @@ function line(
 ) {
   let path = "",
     fill = "",
-    connected = false;
+    points = "";
   for (const [i, bin] of bins.entries()) {
     const value = mean(bin);
-    if (value === undefined) {
-      connected = false;
-      continue;
-    }
+    if (value === undefined) continue;
     const left = x(i).toFixed(2),
       y = height(value, top).toFixed(2);
-    // Each gap starts a new area. A round cap keeps isolated readings visible.
-    path += (connected ? "L" : "M") + left + " " + y + (connected ? "" : "h0");
+    const connected = bins[i - 1]?.n;
+    const last = !bins[i + 1]?.n;
+    if (!connected && last) {
+      points += "M" + left + " " + y + "h0";
+      continue;
+    }
+    path += (connected ? "L" : "M") + left + " " + y;
     if (!peer) {
       fill += connected ? "L" + left + " " + y : "M" + left + " 52V" + y;
-      if (!bins[i + 1]?.n) fill += "V52Z";
+      if (last) fill += "V52Z";
     }
-    connected = true;
   }
   return [
     !peer && h.path.class("tr-fill").attr("d", fill),
     h.path
       .class("tr-line", peer && "tr-peer")
       .attrs({ d: path, "vector-effect": "non-scaling-stroke" }),
+    points !== "" &&
+      h.path
+        .class("tr-line tr-samples", peer && "tr-peer")
+        .attrs({ d: points, "vector-effect": "non-scaling-stroke" }),
   ];
 }
 
