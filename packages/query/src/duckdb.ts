@@ -75,25 +75,23 @@ function adapt(
       try: run,
       catch: (cause) => sqlError(cause, operation),
     });
-    return lease.withPermit(
-      Effect.uninterruptibleMask((restore) =>
-        Effect.gen(function* () {
-          const pending = yield* Effect.forkChild(request, {
-            startImmediately: true,
-            uninterruptible: true,
-          });
-          return yield* restore(Fiber.join(pending)).pipe(
-            Effect.onInterrupt(() =>
-              Effect.gen(function* () {
-                native.interrupt();
-                // DuckDB may still return a result after an interrupt.
-                const exit = yield* Fiber.await(pending);
-                if (Exit.isSuccess(exit)) discard?.(exit.value);
-              }),
-            ),
-          );
-        }),
-      ),
+    return Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
+        const pending = yield* Effect.forkChild(request, {
+          startImmediately: true,
+          uninterruptible: true,
+        });
+        return yield* restore(Fiber.join(pending)).pipe(
+          Effect.onInterrupt(() =>
+            Effect.gen(function* () {
+              native.interrupt();
+              // DuckDB may still return a result after an interrupt.
+              const exit = yield* Fiber.await(pending);
+              if (Exit.isSuccess(exit)) discard?.(exit.value);
+            }),
+          ),
+        );
+      }),
     );
   }
 
@@ -126,46 +124,56 @@ function adapt(
       { interruptible: true },
     );
 
+  const materialize = <A>(
+    text: string,
+    params: readonly unknown[],
+    read: (result: DuckDBResult) => Promise<A>,
+  ) =>
+    lease.withPermit(
+      Effect.scoped(
+        Effect.flatMap(scopedResult(text, params, "execute"), (result) =>
+          call("execute", () => read(result)),
+        ),
+      ),
+    );
+
   const execute: Connection["execute"] = (text, params, transform) =>
-    Effect.scoped(
-      Effect.flatMap(scopedResult(text, params, "execute"), (result) =>
-        call("execute", async () => {
-          const rows = rowObjects(result.columnNames(), await result.getRows());
-          return transform ? transform(rows) : rows;
-        }),
-      ),
-    );
+    materialize(text, params, async (result) => {
+      const rows = rowObjects(result.columnNames(), await result.getRows());
+      return transform ? transform(rows) : rows;
+    });
   const executeValues: Connection["executeValues"] = (text, params) =>
-    Effect.scoped(
-      Effect.flatMap(scopedResult(text, params, "execute"), (result) =>
-        call("execute", () => result.getRows()),
-      ),
-    );
+    materialize(text, params, (result) => result.getRows());
   return {
     execute,
     executeUnprepared: execute,
     executeValues,
     executeValuesUnprepared: executeValues,
-    executeRaw: (text, params) => open(text, params, "execute"),
+    executeRaw: (text, params) =>
+      lease.withPermit(open(text, params, "execute")),
     executeStream: (text, params, transform) =>
       Stream.unwrap(
         Effect.gen(function* () {
-          const result = yield* scopedResult(text, params, "stream");
+          const result = yield* lease.withPermit(
+            scopedResult(text, params, "stream"),
+          );
           const names = yield* Effect.try({
             try: () => result.columnNames(),
             catch: (cause) => sqlError(cause, "stream"),
           });
           return Stream.paginate(undefined, () =>
-            call("fetch", async () => {
-              const chunk = await result.fetchChunk();
-              if (!chunk || chunk.rowCount === 0)
-                return [[], Option.none()] as const;
-              const rows = rowObjects(names, chunk.getRows());
-              return [
-                transform ? transform(rows) : rows,
-                Option.some(undefined),
-              ] as const;
-            }),
+            lease.withPermit(
+              call("fetch", async () => {
+                const chunk = await result.fetchChunk();
+                if (!chunk || chunk.rowCount === 0)
+                  return [[], Option.none()] as const;
+                const rows = rowObjects(names, chunk.getRows());
+                return [
+                  transform ? transform(rows) : rows,
+                  Option.some(undefined),
+                ] as const;
+              }),
+            ),
           );
         }),
       ),

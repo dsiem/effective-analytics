@@ -3,7 +3,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { DuckDBConnection, DuckDBMaterializedResult } from "@duckdb/node-api";
+import {
+  DuckDBConnection,
+  DuckDBMaterializedResult,
+  DuckDBResult,
+} from "@duckdb/node-api";
 import {
   Context,
   Deferred,
@@ -86,6 +90,35 @@ test("DuckDB stream consumers can use their transaction and roll back its writes
     ),
   );
 });
+
+test("reserved DuckDB reads close each result before starting the next statement", (t) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const sql = yield* makeClient();
+        const connection = yield* sql.reserve;
+        const run = t.mock.method(DuckDBConnection.prototype, "run");
+        const startedAtClose: number[] = [];
+        t.mock.method(
+          DuckDBMaterializedResult.prototype,
+          "closeSync",
+          function (this: DuckDBMaterializedResult) {
+            DuckDBResult.prototype.closeSync.call(this);
+            startedAtClose.push(run.mock.callCount());
+          },
+        );
+        yield* Effect.all(
+          [
+            connection.execute("SELECT 1", [], undefined),
+            connection.executeValues("SELECT 2", []),
+            connection.execute("SELECT 3", [], undefined),
+          ],
+          { concurrency: "unbounded" },
+        );
+        assert.deepEqual(startedAtClose, [1, 2, 3]);
+      }),
+    ),
+  ));
 
 test("interruption closes a late native result before returning the connection", (t) =>
   Effect.runPromise(
