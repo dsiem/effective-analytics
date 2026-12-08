@@ -4,7 +4,7 @@
 
 The inbox owns queue selection. Each incident has a linkable workspace with its opening evidence, live selection, event sequence, activity and handoff. Fleet exploration has a separate entry point. Existing investigation links still open their saved scope.
 
-Desktop density takes priority. Mobile browsers fit a 1280-pixel layout and allow zoom. Container queries still adapt the queue and charts when desktop panels shrink. The earlier prototypes below document how the design evolved.
+Incident Workbench supports desktop browsers only. Container queries adapt the queue and charts when desktop panels shrink. The earlier prototypes below document how the design evolved.
 
 ### Navigation and ownership
 
@@ -28,13 +28,13 @@ The implementation follows the judge’s choice of A as the starting point in ea
 
 ## What carried over
 
-- **Inbox.** All three proposals paired the queue with evidence. A left the most room for incidents. B contributed compact filters and C made ownership explicit. The preview can be switched off for column comparisons. Phones open the ticket directly.
+- **Inbox.** All three proposals paired the queue with evidence. A left the most room for incidents. B contributed compact filters and C made ownership explicit. The preview can be switched off for column comparisons.
 - **Handoff.** A kept evidence beside one staged edit. B made the saved activity easy to distinguish from the draft. C showed pending changes and named the affected tickets. A single save keeps assignment and notes together. A two-reading comparison uses the actual opening observation. A continuous metric chart would require history the app lacks.
 - **Reports and rules.** A kept the period and parent totals consistent across drilldowns. C contributed daily bars, device and version rankings, and clearer inherited conditions. Taxi inspired the grouped metric strip and filter surface. Search matches rule names, conditions, severity and automatic resolution, including ancestors.
 
 ## Verification
 
-The incident browser suite exercises search, grouping, keyboard access, individual and bulk edits, conflicts, rule changes, chart inspection and report drilldowns. The production preview was also checked in Chromium and WebKit at 320, 390, 768, 1024, 1200 and 1440 pixels, including browser storage across reloads. The shared shell was compared with the Taxi demo in light and dark mode.
+The incident browser suite exercises search, grouping, keyboard access, individual and bulk edits, conflicts, rule changes, chart inspection and report drilldowns. Desktop checks cover the full workspace and narrower windows, including browser storage across reloads. The shared shell was compared with the Taxi demo in light and dark mode.
 
 ## Rule workspace
 

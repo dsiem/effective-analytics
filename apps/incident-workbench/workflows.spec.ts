@@ -412,7 +412,7 @@ test("inspect the queue, narrow it without losing search, and return to the tabl
 test("a narrow window supports quick triage and keeps its save action reachable", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 360, height: 700 });
+  await page.setViewportSize({ width: 720, height: 700 });
   await page.goto("/#inbox");
   await expect(
     page.getByRole("complementary", { name: "Incident preview" }),
@@ -474,7 +474,6 @@ test("test unsaved SQL, keep it across navigation and discard without versioning
   page,
   request,
 }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/#rule/cpu");
   const revision = async () =>
     ((await (await request.get("/api/incidents")).json()) as Snapshot).revision;

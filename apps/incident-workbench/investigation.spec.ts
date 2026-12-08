@@ -55,11 +55,10 @@ test("follow a spike, compare peers, inspect the grouped plan and save evidence"
   await expect(table).toContainText("restored route");
 });
 
-test("mobile search, zoom, empty results and refresh from the incident API", async ({
+test("telemetry search, zoom, empty results and refresh from the incident API", async ({
   page,
   request,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#observations");
   const search = page.getByLabel("Search telemetry");
   await search.fill("collector v2 timed out");
@@ -68,7 +67,7 @@ test("mobile search, zoom, empty results and refresh from the incident API", asy
   await page.getByRole("button", { name: /Zoom to/ }).click();
   await expect(table).toContainText("retrying upload");
   await page.getByRole("button", { name: "Clear zoom" }).click();
-  await search.fill("unmatched mobile sample");
+  await search.fill("unmatched refresh sample");
   await expect(page.getByText("No matching observations")).toBeVisible();
   const { revision }: Snapshot = await (
     await request.get("/api/incidents")
@@ -79,15 +78,15 @@ test("mobile search, zoom, empty results and refresh from the incident API", asy
       change: {
         kind: "observe",
         observation: {
-          device: "mobile-test",
+          device: "refresh-test",
           version: "1",
-          signal: { kind: "log", line: "Unmatched mobile sample" },
+          signal: { kind: "log", line: "Unmatched refresh sample" },
         },
       },
     },
   });
   expect(response.ok()).toBe(true);
-  await expect(table).toContainText("mobile-test", { timeout: 12000 });
+  await expect(table).toContainText("refresh-test", { timeout: 12000 });
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

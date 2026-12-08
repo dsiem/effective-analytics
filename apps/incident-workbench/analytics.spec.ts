@@ -67,10 +67,9 @@ test("the keyboard chart accounts for every report in the selected period", asyn
   expect(sum).toBe(month);
 });
 
-test("a ranked rule leads to the same incidents by device on a phone", async ({
+test("a ranked rule leads to the same incidents by device", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#dashboard");
   await page.getByRole("button", { name: "30 days" }).click();
   const cpu = page.getByRole("link", { name: /High CPU utilization/ });

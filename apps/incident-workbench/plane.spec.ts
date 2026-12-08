@@ -97,7 +97,7 @@ test("drag updates the focus, undo restores it and signal search works in a narr
   await expect(page.getByLabel("Focus interval")).toHaveValue("custom");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByLabel("Focus interval")).toHaveValue("spike");
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 720, height: 844 });
   await page.getByRole("button", { name: /Choose signals/ }).click();
   await page.getByLabel("Search signals").fill("db.client.pool.max");
   await page.getByRole("button", { name: "Add Pool limit" }).click();
@@ -143,54 +143,36 @@ test("field filters narrow the timeline and the investigation URL restores them"
   await expect(page.getByText("Matching logs", { exact: true })).toHaveCount(0);
 });
 
-test("landscape fits the desktop workspace and supports jumping between the finder and timeline", async ({
-  browser,
-  baseURL,
+test("the desktop workspace supports jumping between the finder and timeline", async ({
+  page,
 }) => {
-  const page = await browser.newPage({
-    ...(baseURL ? { baseURL } : {}),
-    viewport: { width: 844, height: 390 },
-    hasTouch: true,
-    isMobile: true,
-  });
-  try {
-    await page.goto("/#telemetry?incident=INC-1113");
-    await expect(page.locator(".ip")).toBeVisible();
-    await expect(page.locator(".wb-workspace > .wb-sidebar")).toBeVisible();
-    expect(
-      await page.evaluate(() => document.documentElement.clientWidth),
-    ).toBeGreaterThanOrEqual(1280);
-    for (const property of ["text-size-adjust", "-webkit-text-size-adjust"]) {
-      if (await page.evaluate((name) => CSS.supports(name, "100%"), property)) {
-        await expect(page.locator("html")).toHaveCSS(property, "100%");
-      }
-    }
-    const toggle = page.getByRole("button", { name: "Filters", exact: true });
-    await toggle.click();
-    const device = page.getByLabel("Device scope");
-    const search = page.getByLabel("Find a device");
-    await expect(device).toBeVisible();
-    const dimensions = (node: Element) => [
-      node.getBoundingClientRect().height,
-      getComputedStyle(node).fontSize,
-    ];
-    expect(await device.evaluate(dimensions)).toEqual(
-      await search.evaluate(dimensions),
-    );
-    expect((await device.boundingBox())!.height).toBeCloseTo(
-      (await toggle.boundingBox())!.height,
-      1,
-    );
-    await toggle.click();
-    await page.getByRole("button", { name: /Choose signals/ }).click();
-    await expect(page.getByLabel("Search signals")).toBeFocused();
-    await expect(page.getByLabel("Search signals")).toBeInViewport();
-    await page.getByRole("button", { name: "Timeline", exact: true }).click();
-    await expect(page.getByLabel("Shared timeline")).toBeInViewport();
-    await expectNoHorizontalOverflow(page);
-  } finally {
-    await page.close();
-  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#telemetry?incident=INC-1113");
+  await expect(page.locator(".ip")).toBeVisible();
+  await expect(page.locator(".wb-workspace > .wb-sidebar")).toBeVisible();
+  const toggle = page.getByRole("button", { name: "Filters", exact: true });
+  await toggle.click();
+  const device = page.getByLabel("Device scope");
+  const search = page.getByLabel("Find a device");
+  await expect(device).toBeVisible();
+  const dimensions = (node: Element) => [
+    node.getBoundingClientRect().height,
+    getComputedStyle(node).fontSize,
+  ];
+  expect(await device.evaluate(dimensions)).toEqual(
+    await search.evaluate(dimensions),
+  );
+  expect((await device.boundingBox())!.height).toBeCloseTo(
+    (await toggle.boundingBox())!.height,
+    1,
+  );
+  await toggle.click();
+  await page.getByRole("button", { name: /Choose signals/ }).click();
+  await expect(page.getByLabel("Search signals")).toBeFocused();
+  await expect(page.getByLabel("Search signals")).toBeInViewport();
+  await page.getByRole("button", { name: "Timeline", exact: true }).click();
+  await expect(page.getByLabel("Shared timeline")).toBeInViewport();
+  await expectNoHorizontalOverflow(page);
 });
 
 test("incident context stays fixed, and a separate fleet pin only reaches a ticket through a draft", async ({
@@ -246,7 +228,6 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
 test("Fleet explorer offers a default window and accepts an optional device", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#telemetry");
 
   await expect(page.getByLabel("Device (optional)")).toHaveValue("");
@@ -327,7 +308,6 @@ test("fields and actions follow the same workbench control height across screens
 test("queue counts preserve search and a comparison survives a round trip", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#inbox?status=Open&q=INC-1113&sort=severity");
   await page.getByRole("button", { name: /^All\s*1$/ }).click();
   await page
@@ -419,7 +399,6 @@ test("a log lead locates its first sample without changing focus", async ({
 test("the sequence connects an earlier log to the chart and survives pinning", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#telemetry?incident=INC-1113");
   const sequence = page.getByRole("region", { name: "Event sequence" });
   await expect(sequence).toContainText("before the rise in Latency");
@@ -498,33 +477,20 @@ test("the incident keeps its opening reading while the cohort and handoff change
   await expectNoHorizontalOverflow(page);
 });
 
-test("a phone fits the same desktop inbox and investigation", async ({
-  browser,
-  baseURL,
+test("the desktop inbox opens an investigation with its timeline and sequence", async ({
+  page,
 }) => {
-  const page = await browser.newPage({
-    ...(baseURL ? { baseURL } : {}),
-    viewport: { width: 390, height: 844 },
-    isMobile: true,
-    hasTouch: true,
-  });
-  try {
-    await page.goto("/#inbox");
-    await expect(
-      page.getByRole("complementary", { name: "Incident preview" }),
-    ).toBeVisible();
-    await page
-      .getByRole("row")
-      .filter({ hasText: "INC-1113" })
-      .getByRole("link", { name: "Request latency spike" })
-      .click();
-    await expect(page.getByLabel("Shared timeline")).toBeVisible();
-    await expect(page.getByLabel("Event sequence")).toBeVisible();
-    expect(
-      await page.evaluate(() => window.visualViewport?.scale),
-    ).toBeLessThan(1);
-    await expectNoHorizontalOverflow(page);
-  } finally {
-    await page.close();
-  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#inbox");
+  await expect(
+    page.getByRole("complementary", { name: "Incident preview" }),
+  ).toBeVisible();
+  await page
+    .getByRole("row")
+    .filter({ hasText: "INC-1113" })
+    .getByRole("link", { name: "Request latency spike" })
+    .click();
+  await expect(page.getByLabel("Shared timeline")).toBeVisible();
+  await expect(page.getByLabel("Event sequence")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
 });
