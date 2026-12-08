@@ -8,13 +8,6 @@
   text-decoration: none;
   color: inherit;
 }
-.ir-report .wb-segment[aria-pressed="true"] {
-  background: var(--wb-surface);
-  border-color: var(--wb-border);
-  color: var(--wb-foreground);
-  font-weight: 600;
-  box-shadow: var(--wb-shadow);
-}
 .ir-inline,
 .ir-sources a,
 .ir-report .wb-panel-actions a {

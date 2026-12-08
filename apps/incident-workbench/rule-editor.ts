@@ -184,6 +184,7 @@ export function editor<M>(
       h,
       label,
       h.input
+        .class("wb-input")
         .attr("type", numeric ? "number" : "text")
         .attr("step", numeric ? "any" : undefined)
         .attr("min", numeric ? "0" : undefined)
@@ -446,6 +447,7 @@ export function editor<M>(
               h,
               "Log line",
               h.textarea
+                .class("wb-input")
                 .value(draft.log)
                 .on("input", (e) => actions.change({ ...draft, log: e.value })),
             ),

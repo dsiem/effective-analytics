@@ -145,6 +145,22 @@ test("landscape keeps the navigation compact and supports jumping between the fi
         ),
       ),
     ).toBe("100%");
+    const toggle = page.getByRole("button", { name: "Filters", exact: true });
+    await toggle.click();
+    const device = page.getByLabel("Device scope");
+    const search = page.getByLabel("Find a device");
+    await expect(device).toBeVisible();
+    const dimensions = (node: Element) => [
+      node.getBoundingClientRect().height,
+      getComputedStyle(node).fontSize,
+    ];
+    expect(await device.evaluate(dimensions)).toEqual(
+      await search.evaluate(dimensions),
+    );
+    expect((await device.boundingBox())?.height).toBe(
+      (await toggle.boundingBox())?.height,
+    );
+    await toggle.click();
     await page.getByRole("button", { name: /Choose signals/ }).click();
     await expect(page.getByLabel("Search signals")).toBeFocused();
     await expect(page.getByLabel("Search signals")).toBeInViewport();
@@ -234,4 +250,46 @@ test("returning from an incident restores the filtered inbox", async ({
   await page.getByRole("button", { name: "Remove Affected canaries" }).click();
   await page.getByRole("link", { name: "Back to inbox" }).click();
   await expect(page.getByLabel("Search incidents")).toHaveValue("INC-1113");
+});
+
+test("fields and actions follow the same workbench control height across screens", async ({
+  page,
+}) => {
+  const measure = async (selector: string) =>
+    page.locator(selector).evaluateAll((nodes) =>
+      nodes
+        .filter((n) => n.checkVisibility())
+        .map((n) => ({
+          label: n.getAttribute("aria-label") || n.textContent?.slice(0, 40),
+          height: Math.round(n.getBoundingClientRect().height),
+          font: getComputedStyle(n).fontSize,
+        })),
+    );
+  await page.goto("/#inbox");
+  const report = page.getByRole("button", { name: "Report incident" });
+  await expect(report).toBeVisible();
+  const reference = await report.evaluate((n) => ({
+    height: Math.round(n.getBoundingClientRect().height),
+    font: getComputedStyle(n).fontSize,
+  }));
+  const check = async (selector: string) => {
+    const controls = await measure(selector);
+    expect(controls.length).toBeGreaterThan(1);
+    for (const { label, ...control } of controls)
+      expect(control, label).toEqual(reference);
+  };
+  await check(".iw-tools select,.iw-tools input,.iw-tools .wb-btn");
+  await report.click();
+  await check(
+    ".iw-dialog input,.iw-dialog select,.iw-dialog .iw-actions button",
+  );
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.goto("/#telemetry");
+  await expect(page.getByLabel("Find an incident")).toBeVisible();
+  await check(".il input,.il select,.il .wb-btn");
+  await page.getByRole("link", { name: /INC-1113/ }).click();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await check(".ip-controls select,.ip-controls .wb-btn,.tr-tools .wb-btn");
+  await page.getByText("Saved views", { exact: true }).click();
+  await check(".iw-view-panel input,.iw-view-panel .wb-btn");
 });

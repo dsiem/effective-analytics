@@ -51,6 +51,7 @@ function intervals(h: H<Msg>, s: Investigation, a: Actions) {
       h,
       label,
       h.input
+        .class("wb-input")
         .attrs({
           type: "datetime-local",
           step: "0.001",
@@ -127,14 +128,12 @@ function comparison(h: H<Msg>, s: Investigation, a: Actions) {
     ),
     button(h, {
       label: "Focus canaries · " + n,
-      size: "small",
       onClick: a.set({ scope: "affected" }),
     }),
     button(h, {
       label:
         "Inspect unaffected · " +
         [...s.devices].filter((d) => s.controls.has(d)).length,
-      size: "small",
       onClick: a.set({ scope: "peers" }),
     }),
   );
@@ -272,7 +271,6 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
   const cohort = s.label;
   const chip = (label: string, patch: Record<string, string>) =>
     button(h, {
-      size: "small",
       className: "ip-chip",
       label: h.span.class("ip-action").children(label, icon(h, "x")),
       onClick: set(patch),
@@ -352,10 +350,10 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
             label: h.span
               .class("ip-action")
               .children("Open incident", icon(h, "arrow-up-right")),
-            size: "small",
             onClick: openTickets([s.ticket.id]),
           }),
         h.a
+          .class("wb-btn", "wb-btn-ghost")
           .attr("href", url("observations", raw))
           .attr(
             "title",
@@ -366,14 +364,12 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
           label: h.span
             .class("ip-action")
             .children(icon(h, "plus"), "Submit telemetry"),
-          size: "small",
           onClick: observe,
         }),
         button(h, {
           label: h.span
             .class("ip-action")
             .children(icon(h, "activity"), "View timeline"),
-          size: "small",
           className: "ip-skip",
           onClick: set({}, "timeline"),
         }),
@@ -401,13 +397,11 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
           h.div.class("iw-spacer"),
           button(h, {
             label: "Undo",
-            size: "small",
             disabled: !m.back.length,
             onClick: M.Undo(),
           }),
           button(h, {
             label: "Reset",
-            size: "small",
             variant: "ghost",
             onClick: go(origin),
           }),
@@ -508,7 +502,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
             ),
             h.div.class("ip-device-find").children(
               h.input
-                .class("ip-search")
+                .class("wb-input", "ip-search")
                 .attrs({
                   type: "search",
                   "aria-label": "Find a device",
@@ -521,7 +515,6 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                   h.small.children(matches.length + " matching devices"),
                   matches.slice(0, 8).map((device) =>
                     button(h, {
-                      size: "small",
                       label: device,
                       onClick: set({ scope: "device", device }),
                     }),
@@ -569,6 +562,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
         .children(
           tabs.map(([id, label]) =>
             h.button
+              .class("wb-btn", "wb-btn-ghost")
               .attr("aria-pressed", id === lens ? "true" : "false")
               .on("click", set({ lens: id }))
               .children(
@@ -587,7 +581,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
               ),
           ),
           h.button
-            .class("ip-return")
+            .class("wb-btn", "wb-btn-ghost", "ip-return")
             .on("click", set({}, "timeline"))
             .children(icon(h, "arrow-up"), "Timeline"),
         ),

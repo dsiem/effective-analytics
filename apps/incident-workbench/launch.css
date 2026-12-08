@@ -59,17 +59,8 @@
 }
 .il-bars span {
   flex: 1;
-  background: var(--blue);
+  background: var(--wb-accent);
   border-radius: 1px 1px 0 0;
-}
-.il a.wb-btn-primary {
-  color: var(--wb-on-primary);
-}
-.il a.wb-btn-outline {
-  color: var(--wb-foreground);
-}
-.il a.wb-btn {
-  text-decoration: none;
 }
 .il-dates {
   display: grid;
@@ -81,7 +72,7 @@
 }
 .il-saved a {
   padding: 0.32rem 0.55rem;
-  background: var(--wash);
+  background: var(--wb-accent-soft);
   border-radius: 0.4rem;
   text-decoration: none;
 }
@@ -89,18 +80,12 @@
   .il-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .il-list {
-    max-height: 15rem;
-  }
   .il-grid > section {
     padding: 1rem;
   }
 }
-.il .il-list a {
-  color: var(--wb-foreground);
-}
 .il-list a:hover strong {
-  color: var(--blue);
+  color: var(--wb-accent);
 }
 .il-chart-title {
   display: flex;
@@ -129,33 +114,12 @@
 .il-switch {
   display: none;
 }
-.il .iw-field :is(input, select) {
-  font-weight: 400;
-}
 @container plane (width < 49rem) {
   .il-switch {
     display: flex;
-    background: var(--wb-surface-soft);
-    border-radius: 0.6rem;
-    padding: 0.24rem;
-    border: 1px solid var(--wb-border);
   }
   .il-switch button {
     flex: 1;
-    background: none;
-    color: var(--wb-secondary);
-    border: 1px solid transparent;
-    border-radius: 0.42rem;
-    padding: 0.6rem;
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .il-switch button[aria-pressed="true"] {
-    background: var(--wb-surface);
-    border-color: var(--wb-border);
-    color: var(--wb-foreground);
-    box-shadow: var(--wb-shadow);
   }
   .il-grid.il-fleet > section:first-child,
   .il-grid:not(.il-fleet) > section:last-child {

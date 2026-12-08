@@ -50,11 +50,13 @@ export function ticketDialog(
       label,
       multi
         ? h.textarea
+            .class("wb-input")
             .attr("rows", "4")
             .attr("placeholder", placeholder)
             .value(value)
             .on("input", (e) => change(e.value))
         : h.input
+            .class("wb-input")
             .attr("placeholder", placeholder)
             .value(value)
             .on("input", (e) => change(e.value)),

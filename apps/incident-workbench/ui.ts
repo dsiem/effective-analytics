@@ -43,6 +43,7 @@ export function select<M>(
   change: (v: string) => M,
 ) {
   return h.select
+    .class("wb-input")
     .attr("aria-label", label)
     .value(value)
     .on("change", (e) => change(e.value))
@@ -53,7 +54,9 @@ export function select<M>(
 export const options = (values: readonly string[]) =>
   values.map((v) => [v, v] as const);
 export const field = <M>(h: H<M>, label: string, control: Child<M>) =>
-  h.label.class("iw-field").children(label, control);
+  h.label
+    .class("wb-field")
+    .children(h.span.class("wb-field-label").children(label), control);
 export const date = (at: number) =>
   new Date(at).toLocaleString(undefined, {
     dateStyle: "medium",

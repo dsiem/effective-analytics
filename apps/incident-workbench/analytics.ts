@@ -352,7 +352,7 @@ export function analytics<M>(
   const range = date.format(start) + " – " + date.format(now) + " UTC";
   const picker = periodPicker(h, days, actions);
   const view = h.a
-    .class("wb-btn wb-btn-outline wb-btn-small")
+    .class("wb-btn wb-btn-outline wb-btn-default")
     .attr("href", inbox())
     .children("View incidents", icon(h, "chevron-right"));
   const outcomes = counts(rows, "resolution", inbox, [

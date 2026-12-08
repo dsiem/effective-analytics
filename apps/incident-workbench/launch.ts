@@ -63,6 +63,7 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
       h,
       label,
       h.input
+        .class("wb-input")
         .attrs({ type: "datetime-local", step: "1" })
         .value(f[key] || iso(at))
         .on("change", (e) =>
@@ -167,9 +168,10 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
             .children((p.incident || "Fleet") + " · " + p.title),
         ),
       ),
-    h.div.class("il-switch").children(
+    h.div.class("wb-segments", "il-switch").children(
       ["From incident", "Explore fleet"].map((label, i) =>
         h.button
+          .class("wb-segment")
           .attr("aria-pressed", fleet === (i === 1) ? "true" : "false")
           .on("click", update({ entry: i ? "fleet" : "incident" }))
           .children(label),
@@ -182,11 +184,11 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
           "Open the incident window with its device or affected group selected. Pinned evidence stays with that incident.",
         ),
         h.input
-          .class("ip-search")
+          .class("wb-input", "ip-search")
           .attrs({
             type: "search",
             "aria-label": "Find an incident",
-            placeholder: "Search by incident, device, owner or status…",
+            placeholder: "Incident, device, owner or status",
           })
           .value(f.find ?? "")
           .on("input", (e) => update({ find: e.value })),
@@ -270,7 +272,6 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
                 (f.since || f.until) &&
                   button(h, {
                     label: "Latest hour",
-                    size: "small",
                     onClick: update({ since: "", until: "" }),
                   }),
               ),
@@ -279,7 +280,6 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
         h.div.children(
           button(h, {
             label: "Submit telemetry",
-            size: "small",
             onClick: observe,
           }),
         ),

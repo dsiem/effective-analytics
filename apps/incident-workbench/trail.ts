@@ -46,7 +46,6 @@ export function checks(h: H<Msg>, m: Model, s: Investigation) {
             button(h, {
               label: saved ? "Run again" : "Run check",
               onClick: M.RunCheck({ id: test.id }),
-              size: "small",
             }),
           ),
           saved &&
@@ -59,7 +58,6 @@ export function checks(h: H<Msg>, m: Model, s: Investigation) {
               h.div.class("ip-row").children(
                 button(h, {
                   label: "Show source tracks",
-                  size: "small",
                   onClick: M.Study({
                     filters: sourceFilters,
                     replace: false,
@@ -67,7 +65,6 @@ export function checks(h: H<Msg>, m: Model, s: Investigation) {
                 }),
                 button(h, {
                   label: "Pin check",
-                  size: "small",
                   disabled: m.saving,
                   onClick: M.Save({
                     change: {
@@ -82,7 +79,6 @@ export function checks(h: H<Msg>, m: Model, s: Investigation) {
                 stale &&
                   button(h, {
                     label: "Restore selection",
-                    size: "small",
                     onClick: revisit(saved),
                   }),
               ),
@@ -146,7 +142,6 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
             h.div.class("iw-spacer"),
             button(h, {
               label: "Revisit",
-              size: "small",
               onClick: revisit(p),
             }),
           ),
@@ -163,6 +158,7 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
           h.label.class("ip-stack").children(
             "Interpretation",
             h.textarea
+              .class("wb-input")
               .attr("rows", "2")
               .attr(
                 "placeholder",
@@ -174,7 +170,6 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
           !s.ticket &&
             h.div.class("ip-row").children(
               button(h, {
-                size: "small",
                 label: "Draft new incident",
                 onClick: M.Open({
                   modal: {
@@ -219,7 +214,6 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
           h.div.class("ip-row").children(
             button(h, {
               label: "Save interpretation",
-              size: "small",
               disabled: m.saving || draft === p.note,
               onClick: M.Save({
                 change: { kind: "annotate", id: p.id, note: draft },
@@ -229,7 +223,6 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
               h.summary.children("Remove pin"),
               button(h, {
                 label: "Confirm removal",
-                size: "small",
                 disabled: m.saving,
                 onClick: M.Save({ change: { kind: "unpin", id: p.id } }),
               }),

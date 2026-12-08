@@ -4,7 +4,6 @@
   --label-width: 11.5rem;
   container: tracks / inline-size;
   padding: 0.875rem 1rem;
-  font-size: 0.79rem;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -16,12 +15,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.55rem;
-}
-.tr-tools h2 {
-  font-size: 0.98rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  margin-right: 0.25rem;
 }
 .tr-tools label {
   cursor: pointer;
@@ -38,7 +31,7 @@
 .tr-label small,
 .tr-axis,
 .tr-help {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   color: var(--wb-muted);
 }
 .tr-other {
@@ -147,13 +140,13 @@
   font-size: 0.75rem;
 }
 .tr-label strong {
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 .tr-label > span {
   color: var(--ink);
   font-weight: 600;
-  font-size: 0.81rem;
+  font-size: 0.8125rem;
 }
 .tr-lane svg {
   display: block;
@@ -220,11 +213,7 @@
   }
   .tr-axis {
     gap: 0.4rem;
-    font-size: 0.65rem;
-  }
-  .tr-label,
-  .tr-label small {
-    font-size: 0.68rem;
+    font-size: 0.75rem;
   }
 }
 .tr-lane:nth-child(4n + 3) {
@@ -272,14 +261,9 @@
 .tr-key::before {
   border-color: var(--wb-secondary);
 }
-.tr-tools label:has(input) {
-  padding: 0.28rem 0.48rem;
-  border-radius: 0.4rem;
-  background: var(--wb-surface-soft);
-}
 .tr-tools label:has(:checked) {
-  background: var(--wash);
-  color: var(--blue);
+  background: var(--wb-accent-soft);
+  color: var(--wb-accent);
 }
 .tr-inspect input {
   height: 1.5rem;
@@ -327,15 +311,8 @@
   .tr-label {
     padding: 0.3rem;
   }
-  .tr-label strong,
-  .tr-label > span {
-    font-size: 0.76rem;
-  }
-  .tr-label small {
-    font-size: 0.69rem;
-  }
 }
 .ip .tr-filter {
-  color: var(--blue);
+  color: var(--wb-accent);
   margin: 0.5rem 0;
 }

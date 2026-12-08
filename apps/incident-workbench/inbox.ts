@@ -228,6 +228,7 @@ export function inbox(h: H<Msg>, m: Model) {
           h.label.class("iw-search").children(
             icon(h, "search"),
             h.input
+              .class("wb-input")
               .attr("type", "search")
               .attr("aria-label", "Search incidents")
               .attr("placeholder", "Search incidents or try owner:unassigned…")
@@ -298,7 +299,6 @@ export function inbox(h: H<Msg>, m: Model) {
             (key) =>
               f[key] !== undefined &&
               button(h, {
-                size: "small",
                 label: h.span
                   .class("iw-line")
                   .children(
@@ -321,14 +321,12 @@ export function inbox(h: H<Msg>, m: Model) {
           f.owner === undefined &&
             button(h, {
               label: "Unassigned",
-              size: "small",
               variant: "ghost",
               onClick: update("owner", ""),
             }),
           !f.severity &&
             button(h, {
               label: "Critical",
-              size: "small",
               variant: "ghost",
               onClick: update("severity", "Critical"),
             }),
@@ -336,7 +334,6 @@ export function inbox(h: H<Msg>, m: Model) {
             button(h, {
               label: "Clear filters",
               variant: "ghost",
-              size: "small",
               onClick: clear,
             }),
           h.div.class("iw-spacer"),
@@ -370,12 +367,10 @@ export function inbox(h: H<Msg>, m: Model) {
             button(h, {
               label: "Triage selected",
               variant: "primary",
-              size: "small",
               onClick: openTickets(selected),
             }),
             button(h, {
               label: "Deselect",
-              size: "small",
               onClick: M.Select({ ids: [] }),
             }),
           ),

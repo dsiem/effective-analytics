@@ -23,6 +23,11 @@
         border-color 140ms,
         box-shadow 140ms;
     }
+    /* WebKit can ignore min-height on native single-line pickers. */
+    select.wb-input:not([multiple]):not([size]),
+    input.wb-input[type="datetime-local"] {
+      height: var(--wb-control-height);
+    }
     .wb-visibility {
       min-width: 0;
       margin: 0;
@@ -124,7 +129,7 @@
       resize: vertical;
     }
     @media (pointer: coarse) {
-      :is(input, textarea).wb-input {
+      :is(input, select, textarea).wb-input {
         font-size: 1rem;
       }
     }

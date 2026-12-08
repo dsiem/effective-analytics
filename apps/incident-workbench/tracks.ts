@@ -329,7 +329,6 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
       h.div.class("tr-tools").children(
         h.h2.children("Signal timeline"),
         button(h, {
-          size: "small",
           label: h.span
             .class("ip-action")
             .children(
@@ -340,7 +339,7 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
         }),
         h.div.class("iw-spacer"),
         s.peers.length > 0 &&
-          h.label.children(
+          h.label.class("wb-btn", "wb-btn-ghost").children(
             h.input
               .attr("type", "checkbox")
               .checked(compare)
@@ -348,7 +347,6 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
             "Compare peers",
           ),
         button(h, {
-          size: "small",
           label: h.span
             .class("ip-action")
             .children(
@@ -441,7 +439,6 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
           .on("input", (e) => inspect(Number(e.value))),
         h.span.children(interval),
         button(h, {
-          size: "small",
           label: h.span
             .class("ip-action")
             .children(icon(h, "pin"), "Pin readings"),

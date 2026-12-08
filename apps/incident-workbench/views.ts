@@ -15,11 +15,9 @@ export function viewBar(
     "#" + page + "?" + new URLSearchParams(v.filters);
   return h.div.class("iw-views").children(
     h.details.children(
-      h.summary.children(
-        icon(h, "layers"),
-        "Saved views",
-        icon(h, "chevron-down"),
-      ),
+      h.summary
+        .class("wb-btn", "wb-btn-outline")
+        .children(icon(h, "layers"), "Saved views", icon(h, "chevron-down")),
       h.div.class("iw-view-panel").children(
         h.strong.children(
           "Save this " + (page === "inbox" ? "queue" : "investigation"),
@@ -29,6 +27,7 @@ export function viewBar(
         ),
         h.div.class("iw-line").children(
           h.input
+            .class("wb-input")
             .attrs({
               "aria-label": "View name",
               placeholder: "Name this view",
@@ -38,7 +37,6 @@ export function viewBar(
             .on("input", (e) => M.ViewName({ name: e.value })),
           button(h, {
             label: "Save view",
-            size: "small",
             variant: "primary",
             disabled: m.saving || !m.viewName.trim(),
             onClick: M.Save({
@@ -55,7 +53,6 @@ export function viewBar(
             h.details.children(
               h.summary.children("Remove"),
               button(h, {
-                size: "small",
                 label: "Remove from workspace",
                 disabled: m.saving,
                 onClick: M.Save({ change: { kind: "removeView", id: v.id } }),
@@ -65,13 +62,19 @@ export function viewBar(
         ),
       ),
     ),
-    views.slice(0, 4).map((v) => h.a.attr("href", link(v)).children(v.name)),
+    views
+      .slice(0, 4)
+      .map((v) =>
+        h.a
+          .class("wb-btn", "wb-btn-outline")
+          .attr("href", link(v))
+          .children(v.name),
+      ),
   );
 }
 
 export function filterToggle(h: H<Msg>, open: boolean) {
   return button(h, {
-    size: "small",
     label: h.span
       .class("iw-line")
       .children(icon(h, "filter"), "Filters", icon(h, "chevron-down")),

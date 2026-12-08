@@ -219,7 +219,7 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
   const detail = tabs.find(([id]) => id === f.detail)?.[0] ?? "examples";
   const small = (text: string) => h.span.class("pl-muted").children(text);
   const btn = (label: string, onClick: Msg, disabled = false) =>
-    button(h, { label, size: "small", onClick, disabled });
+    button(h, { label, onClick, disabled });
   const update = (patch: Record<string, string>) =>
     actions.set({ patternPage: "", samplePage: "", ...patch });
   const pager = (p: ReturnType<typeof pageOf>, key: string) =>
@@ -405,7 +405,7 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
           h.div.class("pl-levels").children(
             Object.entries(l.fields).map(([key, value]) =>
               h.button
-                .class("pl-field")
+                .class("wb-btn", "pl-field")
                 .attrs({
                   "aria-label": "Filter by " + key + "=" + value,
                   "aria-pressed": filters.include.has(key, value)
@@ -473,7 +473,7 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
         h.div.class("pl-row").children(
           level(p.first.level),
           h.button
-            .class("pl-return")
+            .class("wb-btn", "wb-btn-ghost", "pl-return")
             .on("click", actions.set({}, "leads"))
             .children("← Back to patterns"),
 
@@ -500,9 +500,10 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
         ),
         h.h3.children(p.name),
         h.div.children(summary),
-        h.div.class("pl-tabs").children(
+        h.div.class("wb-segments", "pl-tabs").children(
           tabs.map(([id, label]) =>
             h.button
+              .class("wb-segment")
               .attr("aria-pressed", id === detail ? "true" : "false")
               .on("click", actions.set({ detail: id, samplePage: "" }))
               .children(label),
@@ -542,6 +543,7 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
         h.div.class("iw-tools").children(
           h.label.class("iw-search").children(
             h.input
+              .class("wb-input")
               .attr("type", "search")
               .attr("aria-label", "Filter log patterns")
               .attr("placeholder", "Search logs, “exact phrases” or -exclude…")

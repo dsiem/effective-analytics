@@ -163,14 +163,12 @@ function view(h: Html.H<Msg>, m: Model) {
                   id +
                   " · " +
                   (w.incidents.find((i) => i.id === id)?.title ?? ""),
-                size: "small",
                 onClick: openTickets([id]),
               }),
             ),
             button(h, {
               label: "Dismiss",
               variant: "ghost",
-              size: "small",
               onClick: M.Dismiss(),
             }),
           ),

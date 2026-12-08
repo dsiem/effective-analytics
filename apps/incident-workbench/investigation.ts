@@ -75,13 +75,11 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
           h.span.children("Opened " + stamp(ticket.created) + " UTC"),
           button(h, {
             label: "Open incident",
-            size: "small",
             onClick: openTickets([ticket.id]),
           }),
           (scope.device || scope.version) &&
             button(h, {
               label: "Compare fleet",
-              size: "small",
               onClick: filter({ device: "", version: "", tab: "By device" }),
             }),
           h.a.attr("href", "#observations").children("Leave incident"),
@@ -95,6 +93,7 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
         h.label.class("iw-search").children(
           icon(h, "search"),
           h.input
+            .class("wb-input")
             .attr("type", "search")
             .attr("aria-label", "Search telemetry")
             .attr("placeholder", "Search logs or metric names…")
@@ -155,7 +154,6 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
         zoomed &&
           button(h, {
             label: "Clear zoom",
-            size: "small",
             onClick: filter({ from: "", to: "" }),
           }),
         h.div.class("iw-spacer"),
@@ -195,7 +193,6 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
     button(h, {
       label: "Add to handoff (" + picked.length + ")",
       variant: "primary",
-      size: "small",
       onClick: M.Open({
         modal: {
           kind: "triage",
@@ -422,7 +419,6 @@ function evidence(
                   ? incidentIds.map((id) =>
                       button(h, {
                         label: id,
-                        size: "small",
                         onClick: openTickets([id]),
                       }),
                     )

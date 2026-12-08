@@ -362,6 +362,7 @@
     .wb-segment:is(
       [aria-selected="true"],
       [aria-checked="true"],
+      [aria-pressed="true"],
       input:checked + *
     ) {
       font-weight: bold;

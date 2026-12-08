@@ -44,7 +44,7 @@ export function facets(
     .sort((a, b) => b[1] - a[1]);
   const chip = (label: string, patch: Record<string, string>) =>
     h.button
-      .class("pl-chip")
+      .class("wb-btn", "pl-chip")
       .attr("aria-label", "Remove " + label)
       .on("click", update(patch))
       .children(label, icon(h, "x"));
@@ -54,6 +54,7 @@ export function facets(
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([level, n]) =>
           h.button
+            .class("wb-btn")
             .attrs({
               "aria-pressed": filters.include.has("Level", level)
                 ? "true"
@@ -74,7 +75,7 @@ export function facets(
         ),
       filters.active &&
         h.button
-          .class("pl-clear")
+          .class("wb-btn", "wb-btn-ghost", "pl-clear")
           .on("click", update(clearLogs))
           .children("Clear log filters"),
     ),
@@ -94,7 +95,7 @@ export function facets(
           update({ facet, facetSearch: "" }),
         ),
         h.input
-          .class("ip-search")
+          .class("wb-input", "ip-search")
           .attrs({
             type: "search",
             "aria-label": "Find field values",
@@ -115,6 +116,7 @@ export function facets(
                 [false, true].map((omit) => {
                   const label = omit ? "Exclude" : "Include";
                   return h.button
+                    .class("wb-btn")
                     .attrs({
                       "aria-pressed": (omit
                         ? filters.exclude

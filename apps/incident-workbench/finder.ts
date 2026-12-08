@@ -79,14 +79,13 @@ export function finder(h: H<Msg>, s: Investigation, a: Actions) {
       s.tracks.map((name) =>
         button(h, {
           label: name + " ×",
-          size: "small",
           onClick: toggle(name),
         }),
       ),
     ),
     h.div.class("ip-row").children(
       h.input
-        .class("ip-search")
+        .class("wb-input", "ip-search")
         .attr("type", "search")
         .attr("aria-label", "Search signals")
         .attr("id", "study-finder")
@@ -148,7 +147,6 @@ export function finder(h: H<Msg>, s: Investigation, a: Actions) {
                   ? "Hide device series"
                   : "Browse device series",
               variant: "ghost",
-              size: "small",
               onClick: a.set({
                 series: f.series === m.name ? "" : m.name,
                 deviceSearch: "",
@@ -182,7 +180,6 @@ export function finder(h: H<Msg>, s: Investigation, a: Actions) {
           ),
           button(h, {
             label: (selected ? "Remove " : "Add ") + m.name,
-            size: "small",
             disabled: !selected && s.tracks.length >= 10,
             onClick: toggle(m.name),
           }),
@@ -246,8 +243,8 @@ function deviceSeries(
       "Includes other cohorts within the version filter. Choosing a series focuses the entire investigation on that device.",
     ),
     h.input
+      .class("wb-input", "ip-search")
       .attr("type", "search")
-      .class("ip-search")
       .attr("aria-label", "Find device series")
       .attr("placeholder", "Device ID or version")
       .value(query)
@@ -262,7 +259,6 @@ function deviceSeries(
           : "Peak " + fmt(d.peak) + " " + unit,
         button(h, {
           label: "Focus device",
-          size: "small",
           disabled: !selected && s.tracks.length === 10,
           onClick: a.set({
             scope: "device",
@@ -277,13 +273,11 @@ function deviceSeries(
       h.div.class("ip-row").children(
         button(h, {
           label: "Previous devices",
-          size: "small",
           disabled: page === 0,
           onClick: a.set({ seriesPage: String(page - 1) }),
         }),
         button(h, {
           label: "Next devices",
-          size: "small",
           disabled: (page + 1) * size >= rows.length,
           onClick: a.set({ seriesPage: String(page + 1) }),
         }),

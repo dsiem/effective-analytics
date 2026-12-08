@@ -7,12 +7,6 @@
 .tc-card .wb-segments {
   flex-wrap: wrap;
 }
-.tc-card .wb-segment[aria-pressed="true"] {
-  border-color: var(--wb-border);
-  background: var(--wb-surface);
-  color: var(--wb-foreground);
-  box-shadow: var(--wb-shadow);
-}
 .tc-body,
 .tc-empty {
   padding: 0 1.25rem 1rem;
