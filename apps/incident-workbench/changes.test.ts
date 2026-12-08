@@ -2,6 +2,66 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { commit, readSnapshot } from "./changes";
 import { seed } from "./seed";
+import { recording } from "./recording";
+import { telemetry, sampleLimit } from "./domain";
+
+test("older demos regain the rollout at its original time without replacing saved work", () => {
+  const now = Date.UTC(2026, 11, 8);
+  const demo = seed(now);
+  const spike = demo.incidents[0]!;
+  const opening = demo.recent.find(
+    (event) =>
+      event.at === spike.created &&
+      event.openings.some((o) => o.incidentId === spike.id),
+  )!;
+  const extra: typeof opening = {
+    at: now,
+    observation: {
+      device: "custom",
+      version: "1",
+      signal: { kind: "log", line: "user event" },
+    },
+    openings: [],
+  };
+  const workspace = {
+    incidents: [{ ...spike, owner: "Sam Patel" }, ...demo.incidents.slice(1)],
+    rules: demo.rules.slice(1),
+    recent: [opening, extra],
+  };
+  const restored = readSnapshot({ revision: 7, workspace });
+  assert.equal(restored.revision, 7);
+  const { samples, ...saved } = restored.workspace;
+  assert.deepEqual(saved, workspace);
+  assert.equal(recording(restored.workspace).anchor, spike.created);
+  assert.equal(samples?.length, demo.samples!.length + 1);
+  assert.deepEqual(samples?.at(-1)?.observation, extra.observation);
+  assert.deepEqual(readSnapshot(restored), restored);
+
+  const partial = { ...workspace, samples: telemetry(workspace) };
+  assert.deepEqual(readSnapshot({ revision: 7, workspace: partial }), restored);
+
+  const full = {
+    ...workspace,
+    samples: Array(sampleLimit).fill(partial.samples[1]),
+  };
+  assert.deepEqual(
+    readSnapshot({ revision: 7, workspace: full }).workspace,
+    full,
+  );
+});
+
+test("a matching ticket ID alone never adds demo readings", () => {
+  const demo = seed(Date.UTC(2026, 11, 8));
+  const workspace = {
+    incidents: [demo.incidents[0]],
+    rules: demo.rules,
+    recent: [],
+  };
+  assert.equal(
+    readSnapshot({ revision: 0, workspace }).workspace.samples,
+    undefined,
+  );
+});
 
 test("saved flat workspaces retain reports, ownership and unknown historical outcomes", () => {
   const w = seed(Date.now());

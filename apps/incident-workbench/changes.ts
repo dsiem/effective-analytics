@@ -1,4 +1,5 @@
 import { Schema as S } from "effect";
+import { restoreDemoSamples } from "./seed.ts";
 import {
   Workspace,
   ViewSpec,
@@ -197,7 +198,7 @@ export function readSnapshot(input: unknown): Snapshot {
     !("recent" in input.workspace)
   ) {
     const { revision, workspace } = S.decodeUnknownSync(legacy)(input);
-    return decode({
+    input = {
       revision,
       workspace: {
         recent: [],
@@ -211,7 +212,8 @@ export function readSnapshot(input: unknown): Snapshot {
           resolution: i.status === "Resolved" ? "Unspecified" : null,
         })),
       },
-    });
+    };
   }
-  return decode(input);
+  const snapshot = decode(input);
+  return { ...snapshot, workspace: restoreDemoSamples(snapshot.workspace) };
 }

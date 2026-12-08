@@ -1,6 +1,8 @@
 import {
   ingest,
   report,
+  sampleLimit,
+  telemetry,
   triage,
   type Observation,
   type Rule,
@@ -209,8 +211,9 @@ const mix: Source[] = [
   "watchdog",
   "latency",
 ];
+const rolloutAge = 3;
 const recent: [number, Source, Status, string, string?][] = [
-  [3, "rollout", "New", ""],
+  [rolloutAge, "rollout", "New", ""],
   [
     12,
     "cpu",
@@ -403,4 +406,35 @@ export function seed(now: number): Workspace {
   }
   for (const entry of recent.toReversed()) add(...entry);
   return workspace;
+}
+
+// Older demos kept only the rule-matching window. A later submission can
+// create a samples array from that window without the original demo history.
+export function restoreDemoSamples(workspace: Workspace): Workspace {
+  const retained = telemetry(workspace);
+  if (retained.length >= sampleLimit) return workspace;
+  const oldest = workspace.incidents.at(-1);
+  if (oldest && retained[0] && retained[0].at <= oldest.created)
+    return workspace;
+  const tickets = new Map(workspace.incidents.map((i) => [i.id, i]));
+  const spike = tickets.get("INC-1113");
+  if (!spike) return workspace;
+  const demo = seed(spike.created + rolloutAge * minute);
+  for (const incident of demo.incidents) {
+    const saved = tickets.get(incident.id);
+    if (saved?.created !== incident.created || saved.device !== incident.device)
+      return workspace;
+  }
+
+  const key = ({ at, observation }: (typeof retained)[number]) =>
+    JSON.stringify([at, observation]);
+  const existing = new Set(retained.map(key));
+  const missing = telemetry(demo).filter(
+    (sample) => !existing.has(key(sample)),
+  );
+  const available = sampleLimit - retained.length;
+  const samples = [...missing.slice(-available), ...retained].sort(
+    (a, b) => a.at - b.at,
+  );
+  return { ...workspace, samples };
 }
