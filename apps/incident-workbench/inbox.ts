@@ -349,9 +349,7 @@ export function inbox(h: H<Msg>, m: Model) {
       rows.filter((i) => i.severity === "Critical").length +
         " critical · " +
         rows.filter((i) => !i.owner).length +
-        " unassigned · " +
-        rows.length +
-        " total in this view",
+        " unassigned in this view",
     ),
     statusFilters(
       h,
@@ -369,6 +367,12 @@ export function inbox(h: H<Msg>, m: Model) {
       }),
     ),
     h.div.class("iw-tools iw-toolbar").children(
+      searchField(h, {
+        label: "Search incidents",
+        placeholder: "Search incidents, devices, notes…",
+        value: f.q ?? "",
+        onInput: (q) => update("q", q || undefined),
+      }),
       filterPopover(h, {
         id: "inbox-filters",
         title: "Inbox filters",
@@ -384,12 +388,6 @@ export function inbox(h: H<Msg>, m: Model) {
           disabled: panelKeys.every((key) => f[key] === undefined),
           title: "Reset severity, assignee, source and resolution",
         },
-      }),
-      searchField(h, {
-        label: "Search incidents",
-        placeholder: "Search incidents, devices, notes…",
-        value: f.q ?? "",
-        onInput: (q) => update("q", q || undefined),
       }),
       selectField<Msg, Record<string, string>>(
         h,

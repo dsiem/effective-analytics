@@ -18,6 +18,7 @@ import {
 import { M, type Model, type Msg, type Filters } from "./model";
 import { ruleLink } from "./rule-workspace";
 import { daily, reportDate, reportData, reportingDays } from "./reporting";
+
 export function periodPicker(h: H<Msg>, filters: Filters) {
   const days = reportingDays(filters.days);
   return h.div
@@ -124,26 +125,27 @@ export function incidentReport(h: H<Msg>, m: Model, rule?: Rule) {
       href: ruleLink(filters, { id: r.id, view: "incidents" }),
     }))
     .sort((a, b) => b.count - a.count);
-  const stat = (
-    label: string,
-    value: number,
-    detail: string,
-    symbol: IconName,
-    href: string,
-  ) =>
-    h.a.attr("href", href).children(
+  const stat = (options: {
+    label: string;
+    value: number;
+    detail: string;
+    symbol: IconName;
+    href: string;
+    tone?: "new" | "critical" | "resolved";
+  }) =>
+    h.a.attrs({ href: options.href, "data-tone": options.tone }).children(
       metric(h, {
-        label,
-        value: value.toLocaleString(),
-        detail,
-        icon: icon(h, symbol),
+        label: options.label,
+        value: options.value.toLocaleString(),
+        detail: options.detail,
+        icon: icon(h, options.symbol),
       }),
     );
   const range =
     reportDate.format(start) + " – " + reportDate.format(now) + " UTC";
   const picker = periodPicker(h, filters);
   const view = h.a
-    .class("wb-btn wb-btn-outline wb-btn-default")
+    .class("wb-btn wb-btn-primary wb-btn-default")
     .attr("href", inbox())
     .children("View incidents", icon(h, "chevron-right"));
   const outcomes = counts(rows, "resolution", inbox, [
@@ -156,40 +158,48 @@ export function incidentReport(h: H<Msg>, m: Model, rule?: Rule) {
     counts(rows, "status", inbox, statuses),
   );
   return [
-    !rule && title(h, "Incident overview", "Reports opened " + range, [picker]),
+    !rule && title(h, "Incident overview", range, [picker, view]),
     rule &&
       h.div
         .class("ir-context")
-        .children("Historical incidents across all versions", picker),
-    h.div
-      .class("ir-totals")
-      .children(
-        stat("Total incidents", rows.length, range, "activity", inbox()),
-        stat(
-          "New",
-          openNew.length,
-          openNew.filter((r) => !r.owner).length + " unassigned",
-          "layers",
-          inbox({ status: "New" }),
-        ),
-        stat(
-          "Critical",
-          critical.length,
+        .children("Incidents across all rule versions", picker, view),
+    h.div.class("ir-totals").children(
+      stat({
+        label: "Total incidents",
+        value: rows.length,
+        detail: (rows.length - resolved).toLocaleString() + " currently open",
+        symbol: "activity",
+        href: inbox(),
+      }),
+      stat({
+        label: "New",
+        value: openNew.length,
+        detail: openNew.filter((r) => !r.owner).length + " unassigned",
+        symbol: "layers",
+        href: inbox({ status: "New" }),
+        tone: "new",
+      }),
+      stat({
+        label: "Critical",
+        value: critical.length,
+        detail:
           critical.filter((r) => r.status !== "Resolved").length +
-            " unresolved",
-          "arrow-up",
-          inbox({ severity: "Critical" }),
-        ),
-        stat(
-          "Resolved",
-          resolved,
-          rows.length
-            ? Math.round((100 * resolved) / rows.length) + "% of incidents"
-            : "No incidents",
-          "check",
-          inbox({ status: "Resolved" }),
-        ),
-      ),
+          " unresolved",
+        symbol: "arrow-up",
+        href: inbox({ severity: "Critical" }),
+        tone: "critical",
+      }),
+      stat({
+        label: "Resolved",
+        value: resolved,
+        detail: rows.length
+          ? Math.round((100 * resolved) / rows.length) + "% of incidents"
+          : "No incidents",
+        symbol: "check",
+        href: inbox({ status: "Resolved" }),
+        tone: "resolved",
+      }),
+    ),
     h.div.class("ir-grid ir-primary").children(
       card(
         h,
@@ -200,12 +210,12 @@ export function incidentReport(h: H<Msg>, m: Model, rule?: Rule) {
               rule && children.length
                 ? "Daily incidents including subrules, in UTC"
                 : "Incidents opened per day in UTC",
-            actions: [view],
           }),
           chart(h, {
             title: "Daily incidents",
             kind: "bar",
             data: daily(rows, start, days),
+            width: 620,
           }),
           !rule &&
             h.div

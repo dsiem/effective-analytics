@@ -30,10 +30,17 @@ import { route, type Msg, type Model } from "./model";
 import { read } from "./storage";
 import { readDrafts } from "./drafts";
 import { readResponder } from "./navigation";
-import "./style.css";
+import "./workspace.css";
+import "./controls.css";
+import "./inbox.css";
+import "./incident-details.css";
 import "./discussion.css";
 import "./related.css";
+import "./analytics.css";
+import "./reports.css";
+import "./rules.css";
 import "./rule-editor.css";
+import "./mentions.css";
 
 const themeStorageKey = "incident-workbench.theme";
 

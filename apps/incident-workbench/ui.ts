@@ -96,23 +96,24 @@ export function statusFilters<M>(
   }[],
 ) {
   return h.div
-    .class("iw-tabs")
+    .class("iw-section-nav")
     .attrs({ role: "group", "aria-label": label })
     .children(
       filters.map((filter) =>
         h.button
-          .class("iw-tab")
+          .class("iw-section-link")
           .attrs({
             type: "button",
             "aria-pressed": filter.selected ? "true" : "false",
           })
           .on("click", filter.onClick)
-          .children(
-            filter.label,
-            h.span.class("iw-total").children(String(filter.count)),
-          ),
+          .children(filter.label, navCount(h, filter.count)),
       ),
     );
+}
+
+export function navCount<M>(h: H<M>, count: number) {
+  return h.span.class("iw-section-count").children(String(count));
 }
 
 export function emptyResults<M>(

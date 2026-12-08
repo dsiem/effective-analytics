@@ -10,7 +10,14 @@ import {
   type Model,
   type Msg,
 } from "./model";
-import { field, menuField, options, select, severityBadge } from "./ui";
+import {
+  field,
+  menuField,
+  options,
+  select,
+  severityBadge,
+  navCount,
+} from "./ui";
 import { assignmentControl, claim } from "./assignment";
 import { incidentBrief } from "./incident-brief";
 import { conclusionPanel } from "./conclusion-panel";
@@ -660,14 +667,14 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
           saved.note && h.p.children(saved.note),
         ),
     h.nav
-      .class("ip-tabs")
+      .class("ip-tabs iw-section-nav")
       .attr("aria-label", "Investigation views")
       .children(
         availableTabs.map(([id, label]) => {
           const count = id === "evidence" ? pins.length : null;
           return h.button
             .key(id)
-            .class("ip-view")
+            .class("iw-section-link")
             .attrs({
               type: "button",
               "aria-label": count === null ? label : label + " · " + count,
@@ -677,11 +684,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                   : "false",
             })
             .on("click", set({ lens: id }, "panel"))
-            .children(
-              label,
-              count !== null &&
-                h.span.class("ip-count").children(String(count)),
-            );
+            .children(label, count !== null && navCount(h, count));
         }),
       ),
     h.div

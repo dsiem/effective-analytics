@@ -55,7 +55,7 @@ export function mentionInbox(h: H<Msg>, m: Model) {
     pageTitle(
       h,
       "Mentions",
-      "To mention someone in an incident or rule comment, type @ followed by their full name.",
+      "Find comments from incidents and detection rules.",
     ),
     h.div.class("iw-mention-tools").children(
       menuField(

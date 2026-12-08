@@ -33,7 +33,6 @@ import {
 import { daily, ruleTree, reportData, reportingDays } from "./reporting";
 import { incidentReport, periodPicker } from "./incident-report";
 import { searchField, statusFilters, emptyResults, severityBadge } from "./ui";
-import "./analytics.css";
 
 function context<M>(h: H<M>, path: readonly Rule[], filters: Filters) {
   return h.div
@@ -341,16 +340,13 @@ function definition(
   const run = currentRun(m);
   const path = lineage(w.rules, rule.id);
 
-  const section = (n: string, label: string, content: Child<Msg>) =>
-    h.section
-      .class("ir-step")
-      .children(h.h2.children(h.span.children(n), label), content);
+  const section = (label: string, content: Child<Msg>) =>
+    h.section.class("ir-step").children(h.h2.children(label), content);
   return h.div.class("ir-definition-layout").children(
     h.div.children(
       card(h, [
-        section("1", "Event", h.p.class("ir-prose").children(rule.description)),
+        section("Event", h.p.class("ir-prose").children(rule.description)),
         section(
-          "2",
           "Reference SQL",
           rule.referenceSql
             ? h.div.children(
@@ -366,7 +362,6 @@ function definition(
               ),
         ),
         section(
-          "3",
           "Pipeline implementation",
           h.div.children(
             h.p.children(
@@ -495,11 +490,12 @@ export function rulePage(h: H<Msg>, m: Model, id: string) {
       .attr("aria-label", "Rule lifecycle")
       .children(lifecycle(h, latest, delivery)),
     h.nav
-      .class("ir-tabs")
+      .class("iw-section-nav")
       .attr("aria-label", "Rule views")
       .children(
         sections.map((key) =>
           h.a
+            .class("iw-section-link")
             .attr("href", ruleLink(filters, { id, view: key }))
             .attr("aria-current", section === key ? "page" : undefined)
             .children(ruleSections[key]),
