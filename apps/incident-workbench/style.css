@@ -883,9 +883,6 @@ input[type="checkbox"] {
     width: 0.8rem;
     height: 0.8rem;
   }
-  .iw-scroll .iw-selected {
-    box-shadow: inset 0 0 0 1px var(--wb-accent);
-  }
   .iw-scroll .iw-row {
     display: grid;
     grid-template-columns: 1.1rem 5.75rem minmax(0, 1fr) 8.75rem auto;
