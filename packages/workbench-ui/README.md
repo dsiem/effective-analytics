@@ -12,9 +12,9 @@ The [NYC taxi app](../../apps/taxi-workbench/) shows how the pieces fit together
 
 ## Install local packages
 
-Inside this workspace, declare `@dsiem/workbench-ui` and `@dsiem/table` as
-`workspace:*` dependencies and install `effect@4.2.0`. For a separate Vite app,
-follow the steps below.
+Inside this workspace, declare `@dsiem/workbench-ui`, `@dsiem/table`, and
+`@dsiem/ui-controls` as `workspace:*` dependencies and install `effect@4.2.0`.
+For a separate Vite app, follow the steps below.
 
 From the repository root, install dependencies and pack the packages.
 
@@ -37,7 +37,12 @@ overrides:
   "@dsiem/workbench-core": file:./workbench-core.tgz
 ```
 
-In the app, run `pnpm add effect@4.2.0 ./table.tgz ./workbench-ui.tgz`.
+Install the packages in your app.
+
+```sh
+pnpm add effect@4.2.0 ./workbench-ui.tgz ./table.tgz ./ui-controls.tgz
+```
+
 The [external consumer test](../../test/built/workbench-packages.test.mjs)
 checks the quickstart against these archives.
 
