@@ -3,10 +3,19 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Context, Effect, Layer, Schema, Stream } from "effect";
+import { DuckDBConnection, DuckDBMaterializedResult } from "@duckdb/node-api";
+import {
+  Context,
+  Deferred,
+  Effect,
+  Fiber,
+  Layer,
+  Schema,
+  Stream,
+} from "effect";
 import { SqlClient } from "effect/sql";
 import { Compute, Q, Scalar, duckdbCapabilities } from "@dsiem/query";
-import { makeClient } from "@dsiem/query/duckdb";
+import { layer as duckdbLayer, makeClient } from "@dsiem/query/duckdb";
 import { checkPortableReport } from "./portable-report.js";
 import { fixtureLeaderboard } from "../examples/leaderboard.js";
 
@@ -78,9 +87,76 @@ test("DuckDB stream consumers can use their transaction and roll back its writes
   );
 });
 
+test("interruption closes a late native result before returning the connection", (t) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const sql = yield* makeClient();
+        const connection = yield* sql.reserve;
+        const result = yield* connection.executeRaw("SELECT 1", []);
+        assert.ok(result instanceof DuckDBMaterializedResult);
+
+        // Deliver a real result on the next microtask, after cancellation wins.
+        const run = t.mock.method(
+          DuckDBConnection.prototype,
+          "run",
+          () => Promise.resolve(result),
+          { times: 1 },
+        );
+        const pending = yield* Effect.forkChild(
+          connection.executeRaw("SELECT 1", []),
+          { startImmediately: true },
+        );
+        yield* Fiber.interrupt(pending);
+        assert.equal(run.mock.callCount(), 1);
+        yield* Effect.promise(() =>
+          assert.rejects(result.getRows(), /closed|destroyed/i),
+        );
+        assert.deepEqual(yield* connection.executeValues("SELECT 42", []), [
+          [42],
+        ]);
+      }),
+    ),
+  ));
+
+test("a reserved DuckDB connection survives failed transforms and interrupted streams", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const connection = yield* sql.reserve;
+      const failed = yield* Effect.flip(
+        connection.execute("SELECT 1", [], () => {
+          throw new Error("invalid row");
+        }),
+      );
+      assert.equal(failed._tag, "SqlError");
+      assert.equal(failed.reason.operation, "execute");
+      assert.equal(failed.reason.message, "invalid row");
+
+      const reading = yield* Deferred.make<void>();
+      const consumer = yield* connection
+        .executeStream("SELECT * FROM range(5000)", [], undefined)
+        .pipe(
+          Stream.runForEach(() =>
+            Effect.andThen(Deferred.succeed(reading, undefined), Effect.never),
+          ),
+          Effect.forkChild,
+        );
+      yield* Deferred.await(reading);
+      yield* Fiber.interrupt(consumer);
+      assert.deepEqual(yield* connection.executeValues("SELECT 42", []), [
+        [42],
+      ]);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(duckdbLayer()),
+      Effect.timeout("5 seconds"),
+    ),
+  ));
+
 test("DuckDB reuses a leaderboard plan across inputs and streams through the compute layer", async () => {
   const layer = Compute.layer(Reports, config).pipe(
-    Layer.provide(Layer.effect(SqlClient.SqlClient, makeClient())),
+    Layer.provide(duckdbLayer()),
   );
   const tenant = "O'Reilly";
   const report = fixtureLeaderboard(

@@ -1,5 +1,5 @@
 import { Command } from "effect/ui";
-import { Effect, Schema } from "effect";
+import { Effect, Schema, type Scope } from "effect";
 
 /** Identifies the implementation supplied by a workflow's layer. */
 export type WorkflowCommand<Name extends string> = Name extends string
@@ -26,8 +26,9 @@ export function workflowCommand<
   });
   const layer = definition.toLayer(
     Effect.map(
-      Effect.context<R>(),
-      (context) => (input) => Effect.provideContext(execute(input), context),
+      Effect.context<Exclude<R, Scope.Scope>>(),
+      (context) => (input) =>
+        Effect.provideContext(Effect.scoped(execute(input)), context),
     ),
   );
   return {

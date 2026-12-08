@@ -630,16 +630,16 @@ test("rejects transactions and unsafe parameter values before submitting SQL", a
     Number.NaN,
     Number.POSITIVE_INFINITY,
     9007199254740992,
+    new Date(Number.NaN),
     {},
   ]) {
-    await assert.rejects(
-      server.run(
-        Effect.gen(function* () {
-          const sql = yield* DatabricksClient.DatabricksClient;
-          yield* sql.arrow(sql`SELECT ${value}`);
-        }),
-      ),
+    const error = await server.run(
+      Effect.gen(function* () {
+        const sql = yield* DatabricksClient.DatabricksClient;
+        return yield* Effect.flip(sql.arrow(sql`SELECT ${value}`));
+      }),
     );
+    assert.equal(error.reason.operation, "bind");
   }
   assert.equal(server.requests.length, 0);
 });

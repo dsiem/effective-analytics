@@ -1,5 +1,5 @@
 {
   "compilerOptions": { "lib": ["ES2023", "DOM"] },
-  "extends": "../../tsconfig.json",
+  "extends": "../tsconfig.base.json",
   "include": ["src/**/*.ts", "test/**/*.ts"]
 }

@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { Effect, Schema } from "effect";
+import { Context, Data, Effect, Layer, type Redacted, Schema } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { analysisQuestion } from "./analysis-context.js";
 import { previewTable } from "./answer.js";
 import * as GenieChat from "./chat.js";
@@ -10,47 +11,103 @@ export const Receipt = Schema.Struct({
 });
 export type Receipt = typeof Receipt.Type;
 
+type Dataset = Parameters<typeof analysisQuestion>[0];
+type Config = {
+  readonly host: string;
+  readonly token: string | Redacted.Redacted<string>;
+  readonly spaceId: string;
+};
+
+export class InvalidWorkspaceOrigin extends Data.TaggedError(
+  "InvalidWorkspaceOrigin",
+) {
+  override readonly message =
+    "DATABRICKS_HOST must be an HTTPS workspace origin.";
+}
+
+const workspaceOrigin = (host: string) => {
+  const url = URL.parse(host);
+  return url &&
+    url.protocol === "https:" &&
+    !url.username &&
+    !url.password &&
+    url.pathname === "/" &&
+    !url.search &&
+    !url.hash
+    ? url
+    : undefined;
+};
+
+const requestJson = (
+  origin: URL,
+  token: Config["token"],
+  { path, method, body }: GenieChat.Request,
+) =>
+  Effect.gen(function* () {
+    const client = HttpClient.withScope(
+      HttpClient.filterStatusOk(yield* HttpClient.HttpClient),
+    );
+    const request = HttpClientRequest.make(method)(new URL(path, origin)).pipe(
+      HttpClientRequest.bearerToken(token),
+      HttpClientRequest.setHeader("content-type", "application/json"),
+    );
+    const response = yield* client.execute(
+      body ? yield* HttpClientRequest.bodyJson(request, body) : request,
+    );
+    return yield* response.json;
+  }).pipe(
+    Effect.scoped,
+    Effect.provideService(FetchHttpClient.RequestInit, {
+      redirect: "error",
+      credentials: "omit",
+    }),
+    Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
+  );
+
 export function make(
-  { spaceId, token, host }: { spaceId: string; token: string; host: string },
-  dataset: { table: string; filterInstructions: string },
+  { spaceId, token, host }: Config,
+  dataset: Dataset,
   send: typeof fetch = fetch,
 ) {
-  const origin = new URL(host);
-  if (
-    origin.protocol !== "https:" ||
-    origin.username ||
-    origin.password ||
-    origin.pathname !== "/" ||
-    origin.search ||
-    origin.hash
-  )
-    throw new Error("DATABRICKS_HOST must be an HTTPS workspace origin.");
+  const origin = workspaceOrigin(host);
+  if (!origin) throw new InvalidWorkspaceOrigin();
+  return makeAssistant(dataset, spaceId, (request) =>
+    requestJson(origin, token, request).pipe(
+      Effect.provide(FetchHttpClient.layer),
+      Effect.provideService(FetchHttpClient.Fetch, send),
+    ),
+  );
+}
 
-  const request = ({ path, method, body }: GenieChat.Request) =>
-    Effect.tryPromise({
-      try: async (signal) => {
-        const response = await send(new URL(path, origin), {
-          method,
-          headers: {
-            authorization: `Bearer ${token}`,
-            "content-type": "application/json",
-          },
-          ...(body ? { body: JSON.stringify(body) } : {}),
-          signal,
-          redirect: "error",
-        });
-        if (!response.ok)
-          throw new Error(`Genie returned HTTP ${response.status}`);
-        return response.json() as Promise<unknown>;
-      },
-      catch: () => ({
-        message: "Could not reach the Genie space. Check workspace access.",
-      }),
-    });
+export class Assistant extends Context.Service<
+  Assistant,
+  ReturnType<typeof make>
+>()("@dsiem/genie-client/report-assistant/Assistant") {}
+
+export const layer = ({ spaceId, token, host }: Config, dataset: Dataset) =>
+  Layer.effect(
+    Assistant,
+    Effect.gen(function* () {
+      const origin = workspaceOrigin(host);
+      if (!origin) return yield* new InvalidWorkspaceOrigin();
+      const http = yield* HttpClient.HttpClient;
+      return makeAssistant(dataset, spaceId, (request) =>
+        requestJson(origin, token, request).pipe(
+          Effect.provideService(HttpClient.HttpClient, http),
+        ),
+      );
+    }),
+  );
+
+function makeAssistant<E>(
+  dataset: Dataset,
+  spaceId: string,
+  request: (request: GenieChat.Request) => Effect.Effect<unknown, E>,
+) {
+  const client = GenieChat.make({ spaceId, request });
   const key = randomBytes(32);
   const sign = (id: string) =>
     createHmac("sha256", key).update(id).digest("base64url");
-  const client = GenieChat.make({ spaceId, request });
   const submit = (input: {
     question: string;
     continuation: string | null;

@@ -1,4 +1,4 @@
-import { Duration, Effect, Schedule, Stream } from "effect";
+import { Duration, Effect, Option, Schedule, Schema, Stream } from "effect";
 import { HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 import { ConnectionError, SqlError } from "effect/sql/SqlError";
 import type { DatabricksClientConfig } from "../DatabricksClient.js";
@@ -8,49 +8,41 @@ import {
   afterSubmission,
   failure,
   httpFailure,
-  parseUrl,
+  decodeStorageUrl,
+  WorkspaceOrigin,
+  Identifier,
   timeout,
 } from "./protocol.js";
 
+const WarehouseConfig = Schema.Struct({
+  host: WorkspaceOrigin,
+  warehouseId: Identifier,
+  byteLimit: Schema.optional(Schema.Int.check(Schema.isGreaterThan(0))),
+});
+
+const invalidConfig = () =>
+  failure("Invalid Databricks client configuration", "configure");
+
+const durationMillis = (input: Duration.Input) =>
+  Duration.fromInput(input).pipe(
+    Option.map(Duration.toMillis),
+    Option.filter((millis) => Number.isFinite(millis) && millis > 0),
+    Effect.fromOption(invalidConfig),
+  );
+
 export const makeTransport = (options: DatabricksClientConfig) =>
   Effect.gen(function* () {
-    const config = yield* Effect.try({
-      try: () => {
-        const host = parseUrl(options.host);
-        if (
-          host.pathname !== "/" ||
-          host.search ||
-          !options.warehouseId.trim()
-        ) {
-          throw new Error(
-            "Expected a workspace origin and a nonempty warehouse ID",
-          );
-        }
-        const poll = Duration.toMillis(
-          Duration.fromInputUnsafe(options.pollInterval ?? "250 millis"),
-        );
-        const query = Duration.toMillis(
-          Duration.fromInputUnsafe(options.queryTimeout ?? "2 minutes"),
-        );
-        const request = Duration.toMillis(
-          Duration.fromInputUnsafe(options.requestTimeout ?? "30 seconds"),
-        );
-        if (![poll, query, request].every((n) => Number.isFinite(n) && n > 0)) {
-          throw new Error(
-            "Timeouts and polling interval must be positive finite durations",
-          );
-        }
-        if (
-          options.byteLimit !== undefined &&
-          (!Number.isSafeInteger(options.byteLimit) || options.byteLimit <= 0)
-        ) {
-          throw new Error("byteLimit must be a positive safe integer");
-        }
-        return { host: host.origin, poll, query, request };
-      },
-      catch: () =>
-        failure("Invalid Databricks client configuration", "configure"),
-    });
+    const { host, warehouseId, byteLimit } = yield* Schema.decodeEffect(
+      WarehouseConfig,
+    )(options).pipe(Effect.mapError(invalidConfig));
+    const config = {
+      host: host.origin,
+      warehouseId,
+      byteLimit,
+      poll: yield* durationMillis(options.pollInterval ?? "250 millis"),
+      query: yield* durationMillis(options.queryTimeout ?? "2 minutes"),
+      request: yield* durationMillis(options.requestTimeout ?? "30 seconds"),
+    };
     const withQueryTimeout = <A, E, R>(consumer: Effect.Effect<A, E, R>) =>
       consumer.pipe(
         Effect.timeoutOrElse({
@@ -133,11 +125,14 @@ export const makeTransport = (options: DatabricksClientConfig) =>
 
     const download = (link: ExternalLink, maxBytes?: number) =>
       Effect.gen(function* () {
-        const safeUrl = yield* Effect.try({
-          try: () =>
-            parseUrl(link.external_link, options.allowDatabricksStorageProxy),
-          catch: () => failure("Invalid Arrow download URL", "download"),
-        });
+        const safeUrl = yield* decodeStorageUrl(
+          link.external_link,
+          options.allowDatabricksStorageProxy,
+        ).pipe(
+          Effect.mapError(() =>
+            failure("Invalid Arrow download URL", "download"),
+          ),
+        );
         return yield* withTransport(
           Effect.gen(function* () {
             // Fresh request: signed storage URLs never inherit workspace headers.
@@ -158,8 +153,9 @@ export const makeTransport = (options: DatabricksClientConfig) =>
               Effect.gen(function* () {
                 size += part.byteLength;
                 if (size > maxBytes)
-                  return yield* Effect.fail(
-                    failure("Arrow result exceeds the byte limit", "download"),
+                  return yield* failure(
+                    "Arrow result exceeds the byte limit",
+                    "download",
                   );
                 parts.push(part);
               }),

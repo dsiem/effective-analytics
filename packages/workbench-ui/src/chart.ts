@@ -8,7 +8,7 @@ const plotTop = 35;
 const plotBottom = 215;
 
 const Reading = Schema.Struct({
-  x: Schema.Number,
+  x: Schema.Finite,
   label: Schema.String,
   value: Schema.String,
 });
@@ -31,8 +31,7 @@ const ChartHover = Mount.make(
       let activeIndex: number | undefined;
       const controlIsFocused = () =>
         frame.ownerDocument.activeElement === control;
-      const listeners = new AbortController();
-      const options = { signal: listeners.signal };
+      const options = { signal: yield* Effect.abortSignal };
 
       const show = (index: number | undefined) => {
         activeIndex = index;
@@ -108,7 +107,6 @@ const ChartHover = Mount.make(
         options,
       );
 
-      yield* Effect.addFinalizer(() => Effect.sync(() => listeners.abort()));
       yield* Stream.runForEach(changes, ({ readings: next }) =>
         Effect.sync(() => {
           readings = next;

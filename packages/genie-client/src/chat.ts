@@ -125,41 +125,36 @@ export const make = <E, R>(options: {
       return { data, progress };
     });
 
-  const submit = (input: {
+  const submit = Effect.fn("genie.submit")(function* (input: {
     readonly content: string;
     readonly conversationId?: string;
-  }) =>
-    Effect.gen(function* (): Effect.fn.Return<
-      GenieOperation,
-      E | GenieResponseError,
-      R
-    > {
-      const body = { content: input.content };
-      if (input.conversationId) {
-        const data = yield* request({
-          kind: "submit",
-          method: "POST",
-          path: paths.messages(input.conversationId),
-          body,
-        });
-        const message = yield* decode(SubmittedMessage, data);
-        return {
-          conversationId: message.conversation_id,
-          messageId: message.message_id,
-        };
-      }
+  }): Effect.fn.Return<GenieOperation, E | GenieResponseError, R> {
+    const body = { content: input.content };
+    if (input.conversationId) {
       const data = yield* request({
         kind: "submit",
         method: "POST",
-        path: paths.startConversation,
+        path: paths.messages(input.conversationId),
         body,
       });
-      const started = yield* decode(Started, data);
+      const message = yield* decode(SubmittedMessage, data);
       return {
-        conversationId: started.conversation_id,
-        messageId: started.message.message_id,
+        conversationId: message.conversation_id,
+        messageId: message.message_id,
       };
-    }).pipe(Effect.withSpan("genie.submit"));
+    }
+    const data = yield* request({
+      kind: "submit",
+      method: "POST",
+      path: paths.startConversation,
+      body,
+    });
+    const started = yield* decode(Started, data);
+    return {
+      conversationId: started.conversation_id,
+      messageId: started.message.message_id,
+    };
+  });
 
   const pollMessage = (operation: GenieOperation) =>
     readMessage(operation).pipe(Effect.withSpan("genie.poll"));
@@ -292,24 +287,26 @@ export const make = <E, R>(options: {
       };
     });
 
-  const result = (operation: GenieOperation) =>
-    Effect.gen(function* () {
-      const message = yield* readMessage(operation);
-      return yield* assembleResult({
-        operation,
-        message,
-        waitForQueries: false,
-      });
-    }).pipe(Effect.withSpan("genie.result"));
+  const result = Effect.fn("genie.result")(function* (
+    operation: GenieOperation,
+  ) {
+    const message = yield* readMessage(operation);
+    return yield* assembleResult({
+      operation,
+      message,
+      waitForQueries: false,
+    });
+  });
 
   /** Wait for a submitted turn, including any query attachments still executing. */
   const complete = (operation: GenieOperation) =>
     Effect.gen(function* () {
-      let message = yield* pollMessage(operation);
-      while (message.progress.state === "pending") {
-        yield* Effect.sleep("1 second");
-        message = yield* pollMessage(operation);
-      }
+      const message = yield* pollMessage(operation).pipe(
+        Effect.repeat({
+          while: ({ progress }) => progress.state === "pending",
+          schedule: Schedule.spaced("1 second"),
+        }),
+      );
       return yield* assembleResult({
         operation,
         message,

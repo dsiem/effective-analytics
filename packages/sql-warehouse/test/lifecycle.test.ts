@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Fiber, Latch, Redacted, Tracer } from "effect";
+import { Effect, Fiber, Latch, Layer, Redacted, Tracer } from "effect";
 import * as TestClock from "effect/testing/TestClock";
 import { DatabricksClient } from "../src/index.js";
 
@@ -143,9 +143,8 @@ for (const shape of ["rows", "values", "arrow"] as const) {
               pollInterval: "1 millis",
               queryTimeout: "1 second",
               fetch,
-            }),
+            }).pipe(Layer.provideMerge(TestClock.layer())),
           ),
-          Effect.provide(TestClock.layer()),
         ),
       );
 

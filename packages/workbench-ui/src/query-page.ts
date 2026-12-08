@@ -1,6 +1,6 @@
 import { Command, Component, Query, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Cause, Effect, Option, Schema } from "effect";
+import { Cause, Effect, Option, Schema, type Scope } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { Child, H } from "./primitives.js";
 
@@ -20,7 +20,7 @@ export function make<A, R>(
   null,
   { readonly _tag: "Retry" },
   never,
-  R,
+  Exclude<R, Scope.Scope>,
   Html.Elements
 > {
   const prefix = `@dsiem/workbench-ui/QueryPage/${options.name}` as const;
@@ -71,13 +71,6 @@ export function make<A, R>(
         ),
     })
     .pipe(
-      Component.provide(
-        ReportData.toLayer(
-          Effect.map(
-            Effect.context<R>(),
-            (context) => () => Effect.provideContext(options.load, context),
-          ),
-        ),
-      ),
+      Component.provide(ReportData.toLayer(() => Effect.scoped(options.load))),
     );
 }

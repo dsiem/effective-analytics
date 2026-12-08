@@ -4,7 +4,7 @@ import { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
-import { Effect, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import * as TestClock from "effect/testing/TestClock";
 import * as RunLifecycle from "../src/run-lifecycle.js";
@@ -76,8 +76,9 @@ test("polls through a transient failure, stops on readiness, and retries only th
       assert.deepEqual([checks, reports], [3, 2]);
     }).pipe(
       Effect.scoped,
-      Effect.provide(TestHost.layer()),
-      Effect.provide(TestClock.layer()),
+      Effect.provide(
+        TestHost.layer().pipe(Layer.provideMerge(TestClock.layer())),
+      ),
     ),
   );
 });

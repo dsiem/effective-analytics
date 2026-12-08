@@ -1,14 +1,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect } from "effect";
+import { Deferred, Effect, Fiber, Layer, Redacted } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import * as ReportAssistant from "../src/report-assistant.js";
+
+const config = {
+  host: "https://workspace.example",
+  token: Redacted.make("fixture"),
+  spaceId: "space",
+};
+const dataset = { table: "repairs", filterInstructions: "" };
+const question = {
+  question: "Which repairs?",
+  filters: {},
+  context: {},
+  continuation: null,
+};
 
 test("a failed wait returns a serializable receipt and resuming never resubmits", async () => {
   const methods: string[] = [];
   let available = false;
   const assistant = ReportAssistant.make(
-    { host: "https://workspace.example", token: "fixture", spaceId: "space" },
-    { table: "repairs", filterInstructions: "" },
+    { ...config, token: "fixture" },
+    dataset,
     async (_url, init) => {
       methods.push(init!.method!);
       if (init?.method === "POST")
@@ -26,12 +40,6 @@ test("a failed wait returns a serializable receipt and resuming never resubmits"
         : new Response(null, { status: 503 });
     },
   );
-  const question = {
-    question: "Which repairs?",
-    filters: {},
-    context: {},
-    continuation: null,
-  };
   const accepted = await Effect.runPromise(assistant.submit(question));
   assert.deepEqual(methods, ["POST"]);
   const error = await Effect.runPromise(
@@ -59,4 +67,88 @@ test("a failed wait returns a serializable receipt and resuming never resubmits"
   const legacy = await Effect.runPromise(Effect.flip(assistant(question)));
   assert.equal(legacy._tag, "AnswerUnavailable");
   assert.equal(legacy.accepted.messageId, "m");
+});
+
+test("the assistant layer rejects invalid origins in the error channel", async () => {
+  const error = await Effect.runPromise(
+    Effect.service(ReportAssistant.Assistant).pipe(
+      Effect.provide(
+        ReportAssistant.layer(
+          { ...config, host: "http://insecure.example" },
+          dataset,
+        ).pipe(Layer.provide(FetchHttpClient.layer)),
+      ),
+      Effect.flip,
+    ),
+  );
+  assert.ok(error instanceof ReportAssistant.InvalidWorkspaceOrigin);
+});
+
+test("the assistant uses the supplied HTTP client and releases unread error bodies", async () => {
+  const signals: AbortSignal[] = [];
+  const http = HttpClient.make((request, url, signal) =>
+    Effect.sync(() => {
+      assert.equal(url.origin, config.host);
+      assert.equal(request.headers.authorization, "Bearer fixture");
+      signals.push(signal);
+      return HttpClientResponse.fromWeb(
+        request,
+        new Response("private error", { status: 503 }),
+      );
+    }),
+  );
+  const error = await Effect.runPromise(
+    Effect.gen(function* () {
+      const assistant = yield* ReportAssistant.Assistant;
+      return yield* Effect.flip(assistant.submit(question));
+    }).pipe(
+      Effect.provide(ReportAssistant.layer(config, dataset)),
+      Effect.provideService(HttpClient.HttpClient, http),
+    ),
+  );
+  assert.equal(error._tag, "SubmissionUnconfirmed");
+  assert.doesNotMatch(JSON.stringify(error), /private error|fixture/);
+  assert.deepEqual(
+    signals.map((signal) => signal.aborted),
+    [true],
+  );
+});
+
+test("interrupting a submission releases the request while reading its body", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const reading = yield* Deferred.make<AbortSignal>();
+      const assistant = ReportAssistant.make(
+        config,
+        dataset,
+        async (_url, init) => {
+          assert.equal(init?.redirect, "error");
+          const signal = init.signal;
+          assert.ok(signal);
+          return new Response(
+            new ReadableStream<Uint8Array>(
+              {
+                pull(controller) {
+                  Deferred.doneUnsafe(reading, Effect.succeed(signal));
+                  signal.addEventListener(
+                    "abort",
+                    () => controller.error(signal.reason),
+                    { once: true },
+                  );
+                },
+              },
+              { highWaterMark: 0 },
+            ),
+          );
+        },
+      );
+      const submission = yield* assistant
+        .submit(question)
+        .pipe(Effect.forkChild);
+      const signal = yield* Deferred.await(reading);
+      assert.equal(signal.aborted, false);
+      yield* Fiber.interrupt(submission);
+      assert.equal(signal.aborted, true);
+    }).pipe(Effect.timeout("5 seconds")),
+  );
 });

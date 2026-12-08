@@ -85,32 +85,24 @@ const validateManifest = (
 ) =>
   Effect.gen(function* () {
     if (manifest?.format !== "JSON_ARRAY")
-      return yield* Effect.fail(
-        failure("Expected inline JSON manifest", "manifest"),
-      );
+      return yield* failure("Expected inline JSON manifest", "manifest");
 
     const count = manifest.total_chunk_count;
     const truncated = manifest.truncated ?? false;
     if (rowLimit === undefined && truncated)
-      return yield* Effect.fail(
-        failure("Truncated inline JSON results", "manifest"),
-      );
+      return yield* failure("Truncated inline JSON results", "manifest");
     if (
       rowLimit !== undefined &&
       ((truncated && manifest.total_row_count !== rowLimit) ||
         (manifest.total_row_count !== undefined &&
           manifest.total_row_count > rowLimit))
     )
-      return yield* Effect.fail(
-        failure(
-          "Expected inline JSON results within the row limit",
-          "manifest",
-        ),
+      return yield* failure(
+        "Expected inline JSON results within the row limit",
+        "manifest",
       );
     if (count === 0 && mismatches(manifest.total_row_count, 0))
-      return yield* Effect.fail(
-        failure("Missing inline JSON chunks", "manifest"),
-      );
+      return yield* failure("Missing inline JSON chunks", "manifest");
 
     const total = count === 0 ? 0 : manifest.total_row_count;
     const columns = manifest.schema?.columns;
@@ -119,9 +111,7 @@ const validateManifest = (
       (columns && mismatches(manifest.schema?.column_count, columns.length)) ||
       columns?.some((column, index) => mismatches(column.position, index))
     )
-      return yield* Effect.fail(
-        failure("Invalid inline JSON columns", "manifest"),
-      );
+      return yield* failure("Invalid inline JSON columns", "manifest");
     return { count, truncated, total, columns, chunks: manifest.chunks };
   });
 

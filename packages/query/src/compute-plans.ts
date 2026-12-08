@@ -168,7 +168,7 @@ const validSqlValue = (
 const encode = (compiled: CompiledQuery, input: unknown) =>
   Effect.gen(function* () {
     if (typeof input !== "object" || input === null)
-      return yield* Effect.fail(invalid("Parameters must be an object"));
+      return yield* invalid("Parameters must be an object");
     const { dialect } = compiled.explanation;
     const values = yield* Effect.forEach(compiled.arguments, (arg) => {
       if (arg._tag === "Param" && !Object.hasOwn(input, arg.name))
@@ -232,14 +232,12 @@ const encode = (compiled: CompiledQuery, input: unknown) =>
           return value;
         });
         if (tuple.some((value) => value === undefined || value === null)) {
-          return yield* Effect.fail(
-            invalid("Fixture key contains null or missing value"),
-          );
+          return yield* invalid("Fixture key contains null or missing value");
         }
         const fingerprint = JSON.stringify(tuple);
         if (seen.has(fingerprint))
-          return yield* Effect.fail(
-            invalid(`Duplicate fixture key: ${key.fields.join(", ")}`),
+          return yield* invalid(
+            `Duplicate fixture key: ${key.fields.join(", ")}`,
           );
         seen.add(fingerprint);
       }
@@ -250,15 +248,19 @@ const encode = (compiled: CompiledQuery, input: unknown) =>
 const decode = (compiled: CompiledQuery, row: unknown) =>
   Effect.gen(function* () {
     if (typeof row !== "object" || row === null)
-      return yield* Effect.fail(
-        invalid("Driver returned a non-object row", undefined, "Decode"),
+      return yield* invalid(
+        "Driver returned a non-object row",
+        undefined,
+        "Decode",
       );
     const entries: Array<readonly [string, unknown]> = [];
     for (const [name, column] of Object.entries(compiled.fields)) {
       const value: unknown = Reflect.get(row, name);
       if (!Object.hasOwn(row, name))
-        return yield* Effect.fail(
-          invalid(`Missing result field ${name}`, undefined, "Decode"),
+        return yield* invalid(
+          `Missing result field ${name}`,
+          undefined,
+          "Decode",
         );
       const decoded = yield* Schema.decodeUnknownEffect(column.schema)(
         value,
@@ -345,16 +347,14 @@ export function makePlans<
   const planDynamic = <Q extends Statement>(query: Q, options?: PlanOptions) =>
     Effect.gen(function* () {
       if (!isStatement(query))
-        return yield* Effect.fail(
-          new PlanningError({
-            reason: "InvalidExpression",
-            path: [],
-            message: "Query was not created by this package",
-          }),
-        );
-      const result = compile(query.node, target, options);
-      if (result._tag === "Failure") return yield* Effect.fail(result.failure);
-      const compiled = result.success;
+        return yield* new PlanningError({
+          reason: "InvalidExpression",
+          path: [],
+          message: "Query was not created by this package",
+        });
+      const compiled = yield* Effect.fromResult(
+        compile(query.node, target, options),
+      );
       yield* validate(compiled.sources);
       const plan = Object.freeze({
         kind: query.kind,

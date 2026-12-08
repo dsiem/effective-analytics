@@ -155,10 +155,10 @@ export const bindJob = <Input, Report, E, R, RequestError, RequestServices>(
   { request, statusOf }: JobTransport<RequestError, RequestServices>,
   { jobId, parameters, readReport }: JobDefinition<Input, Report, E, R>,
 ) => {
-  const jobConfigured =
-    jobId !== null
-      ? Effect.void
-      : Effect.fail(unavailable("jobs", "Configure the job ID."));
+  const configuredId =
+    jobId === null
+      ? Effect.fail(unavailable("jobs", "Configure the job ID."))
+      : Effect.succeed(jobId);
   const decodeInput = Schema.decodeUnknownOption(parameters);
   const encodeInput = Schema.encodeEffect(parameters);
 
@@ -174,10 +174,10 @@ export const bindJob = <Input, Report, E, R, RequestError, RequestServices>(
       ),
     );
 
-  const decode =
-    <A>(schema: Schema.Decoder<A>) =>
-    (value: unknown) =>
-      Schema.decodeUnknownEffect(schema)(value).pipe(
+  const decode = <A>(schema: Schema.Decoder<A>) => {
+    const parse = Schema.decodeUnknownEffect(schema);
+    return (value: unknown) =>
+      parse(value).pipe(
         Effect.mapError(
           (cause) =>
             new UpstreamError({
@@ -187,22 +187,23 @@ export const bindJob = <Input, Report, E, R, RequestError, RequestServices>(
             }),
         ),
       );
+  };
+  const decodeStarted = decode(Started);
+  const decodeRuns = decode(Runs);
+  const decodeRun = decode(Run);
 
-  const submit = (
+  const submit = Effect.fn("jobs.submit")(function* (
     { input, requestId }: { readonly input: Input; readonly requestId: string },
     requestedBy: string | null,
-  ) =>
-    jobConfigured.pipe(
-      Effect.andThen(
-        encodeInput(input).pipe(
-          Effect.mapError(
-            (cause) =>
-              new InvalidRequest({
-                message: "The job parameters are invalid.",
-                cause,
-              }),
-          ),
-        ),
+  ) {
+    const id = yield* configuredId;
+    const values = yield* encodeInput(input).pipe(
+      Effect.mapError(
+        (cause) =>
+          new InvalidRequest({
+            message: "The job parameters are invalid.",
+            cause,
+          }),
       ),
       Effect.filterOrFail(
         (values) => !Object.hasOwn(values, "requested_by"),
@@ -211,72 +212,64 @@ export const bindJob = <Input, Report, E, R, RequestError, RequestServices>(
             message: "requested_by is reserved for viewer attribution.",
           }),
       ),
-      Effect.flatMap((values) => {
-        const ordered = Object.fromEntries(
-          Object.keys(values)
-            .sort()
-            .map((key) => [key, values[key]]),
-        );
-        const token = createHash("sha256")
-          .update(JSON.stringify([jobId, requestId, ordered]))
-          .digest("hex");
-        return requestRun(
-          `${jobs}/run-now`,
-          "You need permission to start this job.",
-          "POST",
-          {
-            job_id: jobId,
-            job_parameters: { ...values, requested_by: requestedBy ?? "" },
-            idempotency_token: token,
-          },
-        );
-      }),
-      Effect.flatMap(decode(Started)),
-      Effect.map(({ run_id: id }) => ({ id })),
     );
+    const ordered = Object.fromEntries(
+      Object.keys(values)
+        .sort()
+        .map((key) => [key, values[key]]),
+    );
+    const token = createHash("sha256")
+      .update(JSON.stringify([id, requestId, ordered]))
+      .digest("hex");
+    const started = yield* requestRun(
+      `${jobs}/run-now`,
+      "You need permission to start this job.",
+      "POST",
+      {
+        job_id: id,
+        job_parameters: { ...values, requested_by: requestedBy ?? "" },
+        idempotency_token: token,
+      },
+    ).pipe(Effect.flatMap(decodeStarted));
+    return { id: started.run_id };
+  });
 
-  const list = jobConfigured.pipe(
-    Effect.andThen(
-      requestRun(
-        `${jobs}/runs/list?job_id=${jobId}&limit=${historyLimit}`,
-        "The run history is under lock. You need permission to browse it.",
-      ),
-    ),
-    Effect.flatMap(decode(Runs)),
-    Effect.map(({ runs }) =>
-      (runs ?? [])
-        .filter((run) => run.job_id === jobId)
-        .slice(0, historyLimit)
-        .map((run) => summary(run, parametersOf(run).requestedBy)),
-    ),
-  );
+  const list = Effect.gen(function* () {
+    const id = yield* configuredId;
+    const { runs } = yield* requestRun(
+      `${jobs}/runs/list?job_id=${id}&limit=${historyLimit}`,
+      "The run history is under lock. You need permission to browse it.",
+    ).pipe(Effect.flatMap(decodeRuns));
+    return (runs ?? [])
+      .filter((run) => run.job_id === id)
+      .slice(0, historyLimit)
+      .map((run) => summary(run, parametersOf(run).requestedBy));
+  }).pipe(Effect.withSpan("jobs.list"));
 
-  const lookup = (id: JobRunId) =>
-    jobConfigured.pipe(
-      Effect.andThen(
-        request(
-          `${jobs}/runs/get?run_id=${id}&include_resolved_values=true`,
-        ).pipe(
-          Effect.mapError((error) => {
-            switch (statusOf(error)) {
-              case 404:
-                return notFound();
-              case 403:
-                return permissionDenied(
-                  "This run is under lock. You need permission to open it.",
-                );
-              default:
-                return error;
-            }
-          }),
-        ),
-      ),
-      Effect.flatMap(decode(Run)),
+  const lookup = Effect.fn("jobs.lookup")(function* (id: JobRunId) {
+    const configured = yield* configuredId;
+    return yield* request(
+      `${jobs}/runs/get?run_id=${id}&include_resolved_values=true`,
+    ).pipe(
+      Effect.mapError((error) => {
+        switch (statusOf(error)) {
+          case 404:
+            return notFound();
+          case 403:
+            return permissionDenied(
+              "This run is under lock. You need permission to open it.",
+            );
+          default:
+            return error;
+        }
+      }),
+      Effect.flatMap(decodeRun),
       Effect.filterOrFail(
-        (run) => run.job_id === jobId && run.run_id === id,
+        (run) => run.job_id === configured && run.run_id === id,
         notFound,
       ),
     );
+  });
 
   const get = (id: JobRunId) =>
     lookup(id).pipe(
@@ -306,32 +299,29 @@ export const bindJob = <Input, Report, E, R, RequestError, RequestServices>(
       ),
       Effect.flatMap(() => readReport(id)),
       Effect.flatMap(
-        Option.match({
-          onSome: Effect.succeed,
-          onNone: () =>
-            Effect.fail(
-              unavailable(
-                "jobs",
-                "The completed report is missing. Check the job's results table.",
-              ),
-            ),
-        }),
+        Effect.fromOption(() =>
+          unavailable(
+            "jobs",
+            "The completed report is missing. Check the job's results table.",
+          ),
+        ),
       ),
     );
 
   return { submit, list, get, result };
 };
 
-export const sqlJsonReport =
-  <Report>(sql: SqlClient, table: Expression, report: Schema.Decoder<Report>) =>
-  (id: JobRunId) =>
-    SqlSchema.findAll({
-      Request: Schema.Void,
-      Result: Schema.Struct({ report_json: Schema.fromJsonString(report) }),
-      execute: () => sql`SELECT report_json FROM ${table}
+export function sqlJsonReport<Report>(
+  sql: SqlClient,
+  table: Expression,
+  report: Schema.Decoder<Report>,
+) {
+  const find = SqlSchema.findOneOption({
+    Request: JobRunId,
+    Result: Schema.Struct({ report_json: Schema.fromJsonString(report) }),
+    execute: (id) => sql`SELECT report_json FROM ${table}
       WHERE run_id = CAST(${String(id)} AS BIGINT) LIMIT 1`,
-    })(undefined).pipe(
-      Effect.map(([row]) =>
-        row ? Option.some(row.report_json) : Option.none(),
-      ),
-    );
+  });
+  return (id: JobRunId) =>
+    find(id).pipe(Effect.map(Option.map((row) => row.report_json)));
+}
