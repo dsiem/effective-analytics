@@ -13,6 +13,7 @@ import {
   statuses,
   resolutions,
   lineage,
+  versions,
   type Incident,
 } from "./domain";
 import { ticketDraftKey, ticketBaseline } from "./handoff-drafts";
@@ -411,7 +412,15 @@ export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
     !m.saving &&
     !(m.path === "telemetry" && m.filters.incident === i.id);
   const links = (text: string) => linkedText(h, text, !editing && !m.saving);
-  const path = i.ruleId ? lineage(m.snapshot.workspace.rules, i.ruleId) : [];
+  const { workspace } = m.snapshot;
+  const source = i.detection;
+  const rules =
+    source && i.ruleId
+      ? (versions(workspace, i.ruleId).find(
+          (v) => v.number === source.familyVersion,
+        )?.rules ?? [])
+      : workspace.rules;
+  const path = i.ruleId ? lineage(rules, i.ruleId) : [];
   return [
     h.section.class("iw-evidence").children(
       h.div
@@ -429,7 +438,7 @@ export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
               .children(i.title)
           : i.title,
       ),
-      h.time.children("Reported " + date(i.created)),
+      h.time.children((source ? "Detected " : "Reported ") + date(i.created)),
       investigate &&
         !!m.modal &&
         h.a
@@ -451,7 +460,11 @@ export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
             ),
         ),
         h.div.children(
-          h.dt.children("Source"),
+          h.dt.children(
+            source
+              ? `External detection · family v${source.familyVersion}`
+              : "Source",
+          ),
           h.dd.children(
             path.length
               ? path.map((rule, index) =>
@@ -469,15 +482,24 @@ export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
                         "title",
                         editing
                           ? "Open rule in a new tab to keep your draft"
-                          : undefined,
+                          : source
+                            ? "Open the current rule"
+                            : undefined,
                       )
                       .children(rule.name),
                   ),
                 )
-              : "Human report",
+              : (i.ruleId ?? "Human report"),
           ),
         ),
         [
+          ...(source
+            ? [
+                ["Reported pipeline", source.pipeline],
+                ["Job revision", source.jobRevision],
+                ["Source ID", source.sourceId],
+              ]
+            : []),
           ["Device", i.device],
           ["Software version", i.version],
         ].map(([label, value]) =>
@@ -521,7 +543,12 @@ export function activity(h: H<Msg>, i: Incident, enabled: boolean) {
     h.h3.children("Activity"),
     i.history.map((item) =>
       h.div.children(
-        h.time.children(date(item.at), item.actor && " · " + item.actor),
+        h.time.children(
+          date(item.at),
+          item.actor && " · " + item.actor,
+          item.detectionUpdateId &&
+            " · Evidence update " + item.detectionUpdateId,
+        ),
         h.p.children(linkedText(h, item.text, enabled)),
       ),
     ),

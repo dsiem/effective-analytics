@@ -9,6 +9,7 @@ import {
 } from "./domain";
 import { M, type Model, type Msg } from "./model";
 import { definitionChanges, referenceResults } from "./rule-check-view";
+import { investigationExamples } from "./rule-example-view";
 import { date, field } from "./ui";
 import "./rule-review.css";
 
@@ -65,6 +66,13 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
         action,
         reviewer: m.reviewer,
         note: m.reviewNote,
+        ...(run?.outcome != null && {
+          check: {
+            baseline: run.baseline,
+            ...(run.exampleId !== undefined && { exampleId: run.exampleId }),
+            outcome: run.outcome,
+          },
+        }),
       },
     });
   const problem = publicationProblem(latest.rules);
@@ -77,7 +85,9 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
       : typeof run.outcome === "string" ||
           run.outcome.some((result) => result.error || result.previous?.error)
         ? "Reference checks contain errors"
-        : "Reference checks completed on retained observations";
+        : run.exampleId !== undefined
+          ? "Investigation example replayed"
+          : "Reference checks completed on retained observations";
   const decision =
     !latest.published &&
     h.section
@@ -91,6 +101,10 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
               "Family v" + latest.number + " · " + stage(latest),
             ),
             h.span.class("wb-caption").children(evidence),
+            run?.outcome != null &&
+              h.span
+                .class("wb-caption")
+                .children("The current result will be saved with this action."),
             action === "changes" &&
               h.span.children("Save a revised draft to submit again."),
           ),
@@ -98,7 +112,7 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
           button(h, {
             label: "Submit for review",
             variant: "primary",
-            disabled: m.saving,
+            disabled: m.saving || busy,
             onClick: decide("submit"),
           }),
         action === "submit" &&
@@ -146,13 +160,17 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
                   button(h, {
                     label: "Request changes",
                     disabled:
-                      m.saving || !m.reviewer.trim() || !m.reviewNote.trim(),
+                      m.saving ||
+                      busy ||
+                      !m.reviewer.trim() ||
+                      !m.reviewNote.trim(),
                     onClick: decide("changes"),
                   }),
                   button(h, {
                     label: "Approve and publish",
                     variant: "primary",
-                    disabled: m.saving || !!problem || !m.reviewer.trim(),
+                    disabled:
+                      m.saving || busy || !!problem || !m.reviewer.trim(),
                     onClick: decide("publish"),
                   }),
                 ),
@@ -161,6 +179,14 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
       );
   return h.div.class("ir-review-main").children(
     decision,
+    investigationExamples(
+      h,
+      m.snapshot.workspace.ruleExamples ?? [],
+      history,
+      id,
+      baseline?.number ?? null,
+      busy,
+    ),
     card(
       h,
       [
@@ -251,15 +277,18 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
                   .children(v.at === null ? "" : date(v.at)),
               ),
             v.reviews.map((review) =>
-              h.p.children(
-                [
-                  decisions[review.action],
-                  review.reviewer,
-                  date(review.at),
-                  review.note,
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
+              h.div.children(
+                h.p.children(
+                  [
+                    decisions[review.action],
+                    review.reviewer,
+                    date(review.at),
+                    review.note,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                ),
+                savedEvidence(h, m, id, v.number, review),
               ),
             ),
             v !== latest &&
@@ -280,5 +309,32 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
       ],
       "ir-review-card",
     ),
+  );
+}
+
+function savedEvidence(
+  h: H<Msg>,
+  m: Model,
+  id: string,
+  version: number,
+  review: FamilyVersion["reviews"][number],
+) {
+  const check = review.check;
+  if (!check) return null;
+  const key = [id, version, review.action].join("/");
+  const open = m.openReviewCheck === key;
+  const workspace = m.snapshot.workspace;
+  return h.div.children(
+    button(h, {
+      label: open ? "Hide saved review evidence" : "Show saved review evidence",
+      onClick: M.ShowReviewCheck({ key: open ? null : key }),
+    }),
+    open &&
+      referenceResults(
+        h,
+        check.samples ? { ...workspace, samples: check.samples } : workspace,
+        { ...check, id },
+        version,
+      ),
   );
 }

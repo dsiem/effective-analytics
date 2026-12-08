@@ -7,7 +7,8 @@ import {
   type Rule,
   type Workspace,
 } from "./domain";
-import { classificationImpact } from "./rule-impact";
+import { classificationImpact, impactGroups } from "./rule-impact";
+import { exampleVerdict, sampleText } from "./rule-example-view";
 import type { Model } from "./model";
 import { delta, pipelineIds, type RuleRun } from "./rule-results";
 
@@ -63,20 +64,30 @@ export function definitionChanges<M>(
 export function referenceResults<M>(
   h: H<M>,
   w: Workspace,
-  run: Model["referenceRun"],
+  run: Pick<
+    NonNullable<Model["referenceRun"]>,
+    "id" | "baseline" | "outcome" | "exampleId" | "candidate"
+  > | null,
+  archivedVersion?: number,
 ) {
   if (!run) return null;
   if (run.outcome === null)
     return h.p
       .attr("role", "status")
-      .children("Checking retained observations…");
+      .children(
+        run.exampleId === undefined
+          ? "Checking retained observations…"
+          : "Replaying captured observations…",
+      );
   if (typeof run.outcome === "string")
     return h.p
-      .attr("id", "row-reference-results")
+      .attr("id", archivedVersion ? undefined : "row-reference-results")
       .class("iw-error")
       .attr("role", "alert")
       .children(run.outcome);
-  const samples = telemetry(w);
+  const example = w.ruleExamples?.find((e) => e.id === run.exampleId);
+  const samples = example?.samples ?? telemetry(w);
+  const source = example || archivedVersion ? "captured" : "retained";
   const instances = (label: string, ids: readonly number[], expand = false) =>
     h.details.attr("open", expand ? "" : undefined).children(
       h.summary.children(label + " (" + ids.length + ")"),
@@ -188,9 +199,9 @@ export function referenceResults<M>(
     ? run.outcome
     : [...issues, ...run.outcome.filter((r) => !issues.includes(r))];
   const history = run.id ? versions(w, run.id) : [];
-  const latest = history.at(-1)?.number;
+  const latest = archivedVersion ?? history.at(-1)?.number;
   const baseline = history.find((v) => v.number === run.baseline);
-  const family = history.at(-1)?.rules;
+  const family = history.find((v) => v.number === latest)?.rules;
   const impact =
     baseline && family
       ? classificationImpact(baseline.rules, family, run.outcome)
@@ -215,9 +226,12 @@ export function referenceResults<M>(
       .children(
         h.thead.children(
           h.tr.children(
-            ["Retained sample", "Earlier", "Latest", "Change"].map((label) =>
-              h.th.children(label),
-            ),
+            [
+              source === "captured" ? "Captured sample" : "Retained sample",
+              "Earlier",
+              archivedVersion ? "Reviewed" : "Latest",
+              "Change",
+            ].map((label) => h.th.children(label)),
           ),
         ),
         h.tbody.children(
@@ -244,61 +258,80 @@ export function referenceResults<M>(
   return card(
     h,
     [
+      example &&
+        latest !== undefined &&
+        exampleVerdict(h, example, run.outcome, run.baseline, latest),
       baseline &&
-        h.section
-          .class("ir-impact")
-          .children(
-            h.h3.children("Classification impact · reference preview"),
-            h.p
-              .class("wb-caption")
-              .children(
-                "Reference SQL estimates outcomes on retained observations, including paused rules. Actual deployments, manual overrides and later evidence can differ.",
-              ),
-            impact === null
-              ? h.p.children(
-                  "Impact unavailable. Every rule in both versions needs a successful reference check.",
-                )
-              : h.div.children(
-                  totals(counts(impact.previous), counts(impact.latest)),
-                  h.strong.children(
-                    `Changed classifications · ${impact.changes.length}`,
+        h.section.class("ir-impact").children(
+          h.h3.children("Classification impact · reference preview"),
+          h.p
+            .class("wb-caption")
+            .children(
+              `Reference SQL estimates outcomes on ${source} observations, including paused rules. Actual deployments, manual overrides and later evidence can differ.`,
+            ),
+          impact === null
+            ? h.p.children(
+                "Impact unavailable. Every rule in both versions needs a successful reference check.",
+              )
+            : h.div.children(
+                totals(counts(impact.previous), counts(impact.latest)),
+                h.strong.children(
+                  `Changed classifications · ${impact.changes.length}`,
+                ),
+                impactGroups(impact.changes).map(([label, ids]) =>
+                  instances(label, ids),
+                ),
+                !run.outcome.some(
+                  (result) =>
+                    result.matches.length || result.previous?.matches.length,
+                ) &&
+                  h.p.children(
+                    "No matching observations in either version. This sample provides no positive evidence.",
                   ),
-                  !run.outcome.some(
-                    (result) =>
-                      result.matches.length || result.previous?.matches.length,
-                  ) &&
-                    h.p.children(
-                      "No matching observations in either version. This sample provides no positive evidence.",
-                    ),
-                  impact.changes.length > 0 &&
-                    h.div
-                      .class("ir-impact-scroll")
-                      .children(
-                        h.table
-                          .class("ir-impact-table")
-                          .children(
-                            h.thead.children(
-                              h.tr.children(
-                                h.th.children("Observation"),
-                                h.th.children("Earlier policy"),
-                                h.th.children("Latest policy"),
-                              ),
-                            ),
-                            h.tbody.children(
-                              impact.changes.map((row) =>
-                                h.tr.children(
-                                  h.td.children(
-                                    `#${row.id} · ${samples[row.id]?.observation.device ?? "Unknown device"}`,
-                                  ),
-                                  h.td.children(policy(row.before)),
-                                  h.td.children(policy(row.after)),
+                impact.changes.length > 0 &&
+                  h.div.class("ir-impact-scroll").children(
+                    h.table.class("ir-impact-table").children(
+                      h.thead.children(
+                        h.tr.children(
+                          h.th.children("Observation"),
+                          h.th.children("Earlier policy"),
+                          h.th.children(
+                            archivedVersion
+                              ? "Reviewed policy"
+                              : "Latest policy",
+                          ),
+                        ),
+                      ),
+                      h.tbody.children(
+                        impact.changes.map((row) =>
+                          h.tr.children(
+                            h.td.children(
+                              `#${row.id} · ${sampleText(samples[row.id]!)}`,
+                              samples[row.id]!.incidentIds.map((id) =>
+                                h.div.children(
+                                  h.a
+                                    .attr(
+                                      "href",
+                                      "#telemetry?incident=" +
+                                        encodeURIComponent(id),
+                                    )
+                                    .children(id),
                                 ),
                               ),
                             ),
+                            h.td
+
+                              .children(policy(row.before)),
+                            h.td
+
+                              .children(policy(row.after)),
                           ),
+                        ),
                       ),
-                ),
-          ),
+                    ),
+                  ),
+              ),
+        ),
       panelHeader(h, {
         title: run.baseline
           ? `Family v${run.baseline} → v${latest}`
@@ -307,10 +340,10 @@ export function referenceResults<M>(
             : run.id
               ? "Reference results"
               : "Reference checks · " + ordered.length + " rules",
-        description: `${samples.length} retained observations · Matches before ticket classification · Includes paused rules. Use Pipeline to test an external job.`,
+        description: `${samples.length} ${source} observations · Matches before ticket classification · Includes paused rules. Use Pipeline to test an external job.`,
       }),
       ...ordered.map((result) => {
-        const rule = w.rules.find((r) => r.id === result.id)!;
+        const rule = (family ?? w.rules).find((r) => r.id === result.id)!;
         const before = result.previous;
         const previousRule = baseline?.rules.find((r) => r.id === result.id);
         return h.section
@@ -343,7 +376,10 @@ export function referenceResults<M>(
                       report(before),
                     ),
                     h.div.children(
-                      h.strong.children("Latest · v" + latest),
+                      h.strong.children(
+                        (archivedVersion ? "Reviewed · v" : "Latest · v") +
+                          latest,
+                      ),
                       report(result),
                     ),
                   )
@@ -352,5 +388,5 @@ export function referenceResults<M>(
       }),
     ],
     "ir-reference",
-  ).attr("id", "row-reference-results");
+  ).attr("id", archivedVersion ? undefined : "row-reference-results");
 }

@@ -293,6 +293,41 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
   const pins = pinsFor(m, s);
   return h.section.class("ip-stack").children(
     h.h2.children("Evidence trail"),
+    h.details.class("ip-stack").children(
+      h.summary.children("Draft a detection rule"),
+      h.p.children(
+        "Bring the saved conclusion and pins selected for handoff into a rule draft. In the editor, label submitted observations to test the rule later.",
+      ),
+      (m.conclusionDrafts[handoffKey(s)] ||
+        pins.some(
+          (p) =>
+            !m.omittedPins.includes(p.id) &&
+            m.drafts[p.id] !== undefined &&
+            m.drafts[p.id] !== p.note,
+        )) &&
+        h.p
+          .class("ip-warning")
+          .children(
+            "Only saved edits will be included. Save any changes to the conclusion or pin notes first.",
+          ),
+      h.div.class("ip-row").children(
+        button(h, {
+          label: "Draft new rule",
+          disabled: m.saving,
+          onClick: M.StartDefinition({ id: "" }),
+        }),
+        select<Msg>(
+          h,
+          "Add to existing rule",
+          "",
+          [
+            ["", "Add to existing rule…"],
+            ...m.snapshot.workspace.rules.map((r) => [r.id, r.name] as const),
+          ],
+          (id) => M.StartDefinition({ id }),
+        ).disabled(m.saving),
+      ),
+    ),
     h.p.children(
       s.ticket
         ? "These pins belong to " + s.ticket.id + "."

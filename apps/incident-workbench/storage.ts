@@ -4,6 +4,7 @@ import {
   type Snapshot,
   type Change,
 } from "./changes";
+import { exportFingerprint } from "./pipeline-export";
 import { seed } from "./seed";
 
 const key = "incident-workbench.v1";
@@ -38,7 +39,11 @@ export async function write(
     const current = await read();
     if (current.revision !== revision)
       throw Error("The workspace changed. Review the latest data and retry.");
-    const next = commit(current, change, Date.now());
+    const fingerprint =
+      change.kind === "pipelineCheck"
+        ? await exportFingerprint(current.workspace)
+        : undefined;
+    const next = commit(current, change, Date.now(), fingerprint);
     localStorage.setItem(key, JSON.stringify(next));
     return next;
   });

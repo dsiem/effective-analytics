@@ -1,5 +1,6 @@
 import { runReferences } from "./rule-sql";
 import { versions, type Workspace } from "./domain";
+import { replayExample } from "./rule-examples";
 
 self.onmessage = async ({
   data,
@@ -7,6 +8,7 @@ self.onmessage = async ({
   workspace: Workspace;
   id: string | null;
   baseline: number | null;
+  exampleId?: number;
 }>) => {
   try {
     const { workspace, id, baseline } = data;
@@ -16,7 +18,17 @@ self.onmessage = async ({
         : undefined;
     if (baseline !== null && !before)
       throw Error("Unknown comparison version.");
-    self.postMessage(await runReferences(workspace, id, before?.rules));
+    const example =
+      id && data.exampleId !== undefined
+        ? replayExample(workspace, id, data.exampleId)
+        : undefined;
+    self.postMessage(
+      await runReferences(
+        example ? { ...workspace, samples: example.samples } : workspace,
+        example?.ruleId ?? id,
+        before?.rules,
+      ),
+    );
   } catch (error) {
     self.postMessage(String(error));
   }

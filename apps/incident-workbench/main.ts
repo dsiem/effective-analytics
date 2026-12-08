@@ -13,7 +13,11 @@ import {
 } from "@dsiem/workbench-ui/workspace-frame";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
-import { pipelinePanel } from "./rule-pipeline";
+import {
+  pipelinePanel,
+  pipelineSubscriptions,
+  currentFingerprint,
+} from "./rule-pipeline";
 import { pipelineExport } from "./pipeline-export";
 import { reviewPanel } from "./rule-review";
 import { referenceSubscriptions } from "./rule-run";
@@ -26,6 +30,7 @@ import { check, checkKey, hypotheses } from "./hypotheses";
 import { investigation } from "./investigation";
 import { context, investigationSubscriptions } from "./investigation-source";
 import { inbox } from "./inbox";
+import { prepareExample } from "./rule-example-editor";
 import { editor, newRule, newObservation } from "./rule-editor";
 import { ticketDialog, openTickets, newReport } from "./tickets";
 import { affected, Change, Snapshot } from "./changes";
@@ -225,7 +230,10 @@ function view(h: Html.H<Msg>, m: Model) {
         stale: !!saved && saved.version !== familyNumber(w, family),
         change: (draft) => M.EditDefinition({ draft }),
         close: M.CancelDefinition(),
-        save: (rule) => M.Save({ change: { kind: "rule", rule } }),
+        save: (rule, example) =>
+          M.Save({
+            change: { kind: "rule", rule, ...(example ? { example } : {}) },
+          }),
         preview: (rule) => M.PreviewDefinition({ rule }),
         checking: run?.outcome === null,
         results: referenceResults(h, withCandidate(w, run?.candidate), run),
@@ -321,6 +329,7 @@ function view(h: Html.H<Msg>, m: Model) {
               : analytics(h, w, page, m.path.slice(5), days, m.now, {
                   dismissResults: M.CloseChecks(),
                   run: (id) => M.RunReferences({ id, baseline: null }),
+                  fingerprint: currentFingerprint(m),
                   pipelinePanel: (id) => pipelinePanel(h, m, id),
                   reviewPanel: (id) => reviewPanel(h, m, id),
                   referenceRun: run,
@@ -378,8 +387,11 @@ const App = Html.component({
         ruleEdits: {},
         reviewer: "",
         releaseForm: null,
+        checkerJson: "",
+        fingerprint: null,
         reviewNote: "",
         referenceRun: null,
+        openReviewCheck: null,
         back: [],
         checks: {},
         ...readDrafts(sessionStorage),
@@ -427,6 +439,46 @@ const App = Html.component({
           return $.evolve({ scopeOpen: !m.scopeOpen, scopeSearch: "" });
         case "ScopeSearch":
           return $.evolve({ scopeSearch: msg.text });
+        case "StartDefinition": {
+          if (m.saving) return m;
+          const { id } = msg;
+          const w = m.snapshot.workspace;
+          const target = {
+            path: id ? "rule/" + id : "rules",
+            filters: { view: "edit" },
+          };
+          const { key } = ruleLocation(target);
+          const previous = m.ruleEdits[key];
+          const draft =
+            previous?.draft ?? newRule(w.rules.find((r) => r.id === id));
+          if (draft.kind !== "rule") return m;
+          if (draft.example)
+            return $.evolve({
+              ...target,
+              referenceRun: null,
+              error:
+                "This draft already has an investigation example. Save or detach it before adding another.",
+            }).run(RememberFilters.make({ ...target, top: true, push: true }));
+          const input = prepareExample(m, study(w, m.filters));
+          const edited = {
+            ...draft,
+            description: draft.description || input.name,
+            example: { input, offset: 0 },
+          };
+          return $.evolve({
+            ...target,
+            ruleEdits: {
+              ...m.ruleEdits,
+              [key]: {
+                draft: edited,
+                version: previous?.version ?? familyNumber(w, id),
+              },
+            },
+            referenceRun: null,
+            notice: null,
+            error: "",
+          }).run(RememberFilters.make({ ...target, top: true, push: true }));
+        }
         case "EditDefinition": {
           if (msg.draft.kind !== "rule" || m.saving) return m;
           const { key, id } = ruleLocation(m);
@@ -460,6 +512,8 @@ const App = Html.component({
             error: "",
           }).run(RememberFilters.make({ ...target, top: true }));
         }
+        case "ShowReviewCheck":
+          return $.evolve({ openReviewCheck: msg.key });
         case "CloseChecks":
           return $.evolve({ referenceRun: null });
         case "PreviewDefinition":
@@ -474,6 +528,14 @@ const App = Html.component({
           });
         case "ReleaseInput":
           return $.evolve({ releaseForm: msg.form });
+        case "CheckerInput":
+          return $.evolve({ checkerJson: msg.json, error: "" });
+        case "Fingerprinted":
+          return msg.revision === m.snapshot.revision
+            ? $.evolve({
+                fingerprint: { revision: msg.revision, hash: msg.hash },
+              })
+            : m;
         case "ExportRules":
           return $.evolve({}).run(ExportRules.make({ snapshot: m.snapshot }));
         case "ReviewInput":
@@ -487,12 +549,14 @@ const App = Html.component({
               revision: m.snapshot.revision,
               id: msg.id,
               baseline: msg.baseline,
+              ...(msg.exampleId !== undefined && { exampleId: msg.exampleId }),
               outcome: null,
             },
           });
         case "ReferencesDone":
           return m.referenceRun?.revision === msg.revision &&
             m.referenceRun.id === msg.id &&
+            m.referenceRun.exampleId === msg.exampleId &&
             m.referenceRun.baseline === msg.baseline
             ? $.evolve({
                 referenceRun: { ...m.referenceRun, outcome: msg.outcome },
@@ -501,9 +565,11 @@ const App = Html.component({
         case "Navigate":
           return $.evolve({
             ...route(msg.hash),
+            openReviewCheck: null,
             pinName: null,
             reviewer: "",
             releaseForm: null,
+            checkerJson: "",
             reviewNote: "",
             referenceRun: null,
             scopeOpen: false,
@@ -779,6 +845,18 @@ const App = Html.component({
           });
         case "Saved": {
           const { snapshot, change } = msg;
+          if (change.kind === "pipelineCheck")
+            return $.evolve({
+              snapshot,
+              checkerJson: "",
+              saving: false,
+              error: "",
+              notice: {
+                text: "Checker results imported. Release reports are unchanged.",
+                ids: [],
+                evidence: false,
+              },
+            });
           if (change.kind === "saveView" || change.kind === "removeView")
             return $.evolve({
               snapshot,
@@ -901,7 +979,10 @@ const App = Html.component({
               return step.evolve({ ruleEdits: edits });
             const target = {
               path: "rule/" + change.rule.id,
-              filters: { days: m.filters.days ?? "30" },
+              filters: {
+                days: m.filters.days ?? "30",
+                ...(change.example ? { view: "review" } : {}),
+              },
             };
             return step
               .evolve({ ...target, ruleEdits: edits, referenceRun: null })
@@ -935,6 +1016,7 @@ const App = Html.component({
         : []),
       ...investigationSubscriptions(model),
       ...referenceSubscriptions(model),
+      ...pipelineSubscriptions(model),
       ...frameSubscriptions<Msg>(layout, theme),
       Subscription.make(
         "navigation",

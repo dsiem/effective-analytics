@@ -9,10 +9,12 @@ export function referenceSubscriptions(model: Model) {
   if (!run || run.outcome !== null || run.revision !== model.snapshot.revision)
     return [];
   const { revision, id, baseline } = run;
+  const source =
+    run.exampleId === undefined ? {} : { exampleId: run.exampleId };
   return [
     Subscription.make(
       "rule-references",
-      JSON.stringify([revision, id, baseline]),
+      JSON.stringify([revision, id, baseline, run.exampleId]),
       () =>
         Stream.fromEffect(
           Effect.callback<Msg>((resume) => {
@@ -26,7 +28,13 @@ export function referenceSubscriptions(model: Model) {
               close();
               resume(
                 Effect.succeed(
-                  M.ReferencesDone({ revision, id, baseline, outcome }),
+                  M.ReferencesDone({
+                    revision,
+                    id,
+                    baseline,
+                    outcome,
+                    ...source,
+                  }),
                 ),
               );
             };
@@ -49,6 +57,7 @@ export function referenceSubscriptions(model: Model) {
               worker.onmessageerror = () =>
                 finish("Could not read the rule results.");
               worker.postMessage({
+                ...source,
                 workspace: withCandidate(
                   model.snapshot.workspace,
                   run.candidate,

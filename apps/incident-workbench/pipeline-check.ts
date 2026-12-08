@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { Schema } from "effect";
 import { PipelineSnapshot } from "./pipeline-export";
+import { unique } from "./pipeline-evidence";
 import { delta } from "./rule-results";
 import { runSnapshotReferences } from "./rule-sql";
 
@@ -20,15 +21,11 @@ export function snapshotSha256(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-function unique(values: readonly (string | number)[], label: string) {
-  if (new Set(values).size !== values.length)
-    throw Error(`Duplicate ${label}.`);
-}
-
 export async function checkPipeline(
   snapshotText: string,
   input: unknown,
   selected: readonly string[] = [],
+  job?: { job: string; revision: string },
 ) {
   const snapshot = Schema.decodeUnknownSync(PipelineSnapshot)(
     JSON.parse(snapshotText),
@@ -82,12 +79,15 @@ export async function checkPipeline(
   }
   const supplied = new Map(actual.rules.map((rule) => [rule.id, rule.matches]));
   const results = (await runSnapshotReferences({ ...snapshot, rules })).map(
-    (reference) => {
+    (reference, index) => {
+      const { familyId, familyVersion } = rules[index]!;
       const matches = supplied.get(reference.id);
       if (!matches) throw Error(`Missing actual rule ${reference.id}.`);
       const difference = delta(reference.matches, matches);
       return {
         id: reference.id,
+        familyId,
+        familyVersion,
         error: reference.error,
         reference: reference.matches,
         missing: reference.error ? null : difference.removed,
@@ -97,6 +97,8 @@ export async function checkPipeline(
   );
   return {
     snapshotSha256: fingerprint,
+    ...job,
+    scope: selected.length ? selected : "all",
     ok: results.every(
       (rule) =>
         rule.error === null &&
@@ -109,16 +111,21 @@ export async function checkPipeline(
 
 async function main(args: readonly string[]) {
   const [snapshotPath, actualPath, ...flags] = args;
-  if (
-    !snapshotPath ||
-    !actualPath ||
-    flags.length % 2 !== 0 ||
-    flags.some((value, i) => i % 2 === 0 && value !== "--rule")
-  ) {
-    throw Error(
-      "Usage: node --import tsx pipeline-check.ts snapshot.json actual.json [--rule ID ...]",
-    );
+  const usage =
+    "Usage: node --import tsx pipeline-check.ts snapshot.json actual.json [--rule ID ...] [--job NAME --revision REVISION]";
+  if (!snapshotPath || !actualPath) throw Error(usage);
+  const selected: string[] = [];
+  let job = "",
+    revision = "";
+  for (let i = 0; i < flags.length; i += 2) {
+    const value = flags[i + 1]?.trim();
+    if (!value || value.startsWith("--")) throw Error(usage);
+    if (flags[i] === "--rule") selected.push(value);
+    else if (flags[i] === "--job" && !job) job = value;
+    else if (flags[i] === "--revision" && !revision) revision = value;
+    else throw Error(usage);
   }
+  if (!!job !== !!revision) throw Error(usage);
   const [snapshot, actual] = await Promise.all([
     readFile(snapshotPath, "utf8"),
     readFile(actualPath, "utf8"),
@@ -126,7 +133,8 @@ async function main(args: readonly string[]) {
   const result = await checkPipeline(
     snapshot,
     JSON.parse(actual),
-    flags.filter((_, i) => i % 2 === 1),
+    selected,
+    job ? { job, revision } : undefined,
   );
   process.stdout.write(JSON.stringify(result, null, 2) + "\n");
   process.exitCode = result.ok ? 0 : 1;

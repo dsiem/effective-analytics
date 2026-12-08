@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Rule } from "./domain";
-import { classificationImpact, classifications } from "./rule-impact";
+import {
+  classificationImpact,
+  classifications,
+  impactGroups,
+} from "./rule-impact";
 import type { RuleRun } from "./rule-results";
 
 const root: Rule = {
@@ -151,5 +155,26 @@ test("adding a matching child shows its policy override while unchanged policy i
       [{ ...hit(root.id), previous: hit(root.id) }],
     ),
     null,
+  );
+});
+
+test("impact drilldowns expose critical losses even when aggregate counts cancel", () => {
+  const critical: Rule = { ...root, severity: "Critical" };
+  const planned: Rule = { ...root, autoResolve: "Expected behavior" };
+  assert.deepEqual(
+    impactGroups([
+      { id: 3, before: critical, after: planned },
+      { id: 4, before: planned, after: critical },
+      { id: 5, before: root, after: null },
+      { id: 6, before: null, after: root },
+    ]),
+    [
+      ["New openings", [6]],
+      ["Removed openings", [5]],
+      ["Newly critical", [4]],
+      ["No longer critical", [3]],
+      ["New automatic resolutions", [3]],
+      ["From automatic resolution to triage", [4]],
+    ],
   );
 });

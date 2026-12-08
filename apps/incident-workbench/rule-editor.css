@@ -124,3 +124,13 @@
   line-height: 1.65;
   background: var(--wb-surface-soft);
 }
+
+.iw-example-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--wb-border);
+  overflow-wrap: anywhere;
+}

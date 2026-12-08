@@ -1,4 +1,6 @@
+import { PipelineCheck } from "./pipeline-evidence.ts";
 import { Schema } from "effect";
+import { Outcome } from "./rule-results.ts";
 import { Conclusion } from "./conclusion.ts";
 
 export const statuses = [
@@ -116,8 +118,27 @@ export const Rule = Schema.Struct({
 );
 export type Rule = typeof Rule.Type;
 
+export const Sample = Schema.Struct({
+  at: Schema.Finite,
+  observation: Observation,
+  incidentIds: Schema.Array(Schema.String),
+});
+export type Sample = typeof Sample.Type;
+
+export const ReviewCheck = Schema.Struct({
+  baseline: Schema.NullOr(Schema.Int),
+  exampleId: Schema.optionalKey(Schema.Int),
+  outcome: Outcome,
+});
+export type ReviewCheck = typeof ReviewCheck.Type;
 export const ReviewAction = Schema.Literals(["submit", "changes", "publish"]);
 const Review = Schema.Struct({
+  check: Schema.optionalKey(
+    Schema.Struct({
+      ...ReviewCheck.fields,
+      samples: Schema.optionalKey(Schema.Array(Sample)),
+    }),
+  ),
   action: ReviewAction,
   at: Schema.Finite,
   note: Schema.String,
@@ -140,7 +161,16 @@ const FamilyHistory = Schema.Struct({
   reviews: Schema.Array(Review),
 });
 
+const identifier = text.check(Schema.isTrimmed());
+export const DetectionSource = Schema.Struct({
+  pipeline: identifier,
+  sourceId: identifier,
+  jobRevision: identifier,
+  familyVersion: Schema.Int.check(Schema.isGreaterThan(0)),
+});
+
 export const Incident = Schema.Struct({
+  detection: Schema.optionalKey(DetectionSource),
   conclusion: Schema.optionalKey(
     Schema.Struct({ revision: Schema.Int, value: Conclusion }),
   ),
@@ -157,7 +187,12 @@ export const Incident = Schema.Struct({
   severity: Severity,
   owner: Schema.String,
   history: Schema.Array(
-    Schema.Struct({ at: Schema.Finite, text, actor: Schema.optionalKey(text) }),
+    Schema.Struct({
+      at: Schema.Finite,
+      text,
+      actor: Schema.optionalKey(text),
+      detectionUpdateId: Schema.optionalKey(identifier),
+    }),
   ),
 });
 export type Incident = typeof Incident.Type;
@@ -176,11 +211,6 @@ const Event = Schema.Struct({
   openings: Schema.Array(Opening),
 });
 type Event = typeof Event.Type;
-const Sample = Schema.Struct({
-  at: Schema.Finite,
-  observation: Observation,
-  incidentIds: Schema.Array(Schema.String),
-});
 export const sampleLimit = 2000;
 export const Finding = Schema.Struct({
   incident: Schema.String,
@@ -191,12 +221,34 @@ export const Finding = Schema.Struct({
   revision: Schema.Int,
 });
 export type Finding = typeof Finding.Type;
-const Pin = Schema.Struct({
+export const Pin = Schema.Struct({
   ...Finding.fields,
   id: Schema.Int,
   at: Schema.Finite,
   note: Schema.String,
 });
+export type Pin = typeof Pin.Type;
+export const RuleExampleInput = Schema.Struct({
+  name: text,
+  incident: Schema.String,
+  filters: Schema.Record(Schema.String, Schema.String),
+  notes: Schema.String,
+  pins: Schema.Array(Pin),
+  revision: Schema.Int,
+  samples: Schema.Array(Sample),
+  expected: Schema.Array(
+    Schema.Struct({ index: Schema.Int, match: Schema.Boolean }),
+  ),
+});
+export type RuleExampleInput = typeof RuleExampleInput.Type;
+export const RuleExample = Schema.Struct({
+  ...RuleExampleInput.fields,
+  id: Schema.Int,
+  ruleId: text,
+  version: Schema.Int,
+  at: Schema.Finite,
+});
+export type RuleExample = typeof RuleExample.Type;
 export const ViewSpec = Schema.Struct({
   responder: Schema.optionalKey(text),
   page: Schema.Literals(["inbox", "telemetry"]),
@@ -220,12 +272,14 @@ const ImplementationRecord = Schema.Struct({
 });
 
 export const Workspace = Schema.Struct({
+  ruleExamples: Schema.optionalKey(Schema.Array(RuleExample)),
   views: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ViewSpec.fields, id: Schema.Int })),
   ),
   pins: Schema.optionalKey(Schema.Array(Pin)),
   incidents: Schema.Array(Incident),
   rules: Schema.Array(Rule),
+  pipelineChecks: Schema.optionalKey(Schema.Array(PipelineCheck)),
   implementations: Schema.optionalKey(Schema.Array(ImplementationRecord)),
   ruleHistory: Schema.optionalKey(Schema.Array(FamilyHistory)),
   recent: Schema.Array(Event),
@@ -336,7 +390,7 @@ export function matches(
   }
 }
 
-function nextNumber(incidents: readonly Incident[]) {
+export function nextNumber(incidents: readonly Incident[]) {
   return (
     incidents.reduce((max, incident) => {
       const suffix = /^INC-(\d+)$/.exec(incident.id)?.[1];

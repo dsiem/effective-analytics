@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { pipelineExport } from "./pipeline-export.ts";
 import { defineConfig } from "vite";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { Schema } from "effect";
@@ -69,8 +71,14 @@ export default defineConfig({
                 409,
                 "The workspace changed. Review the latest data and retry.",
               );
-            const next = commit(current, input.change, Date.now());
-            persist(next);
+            const fingerprint =
+              input.change.kind === "pipelineCheck"
+                ? createHash("sha256")
+                    .update(pipelineExport(current.workspace))
+                    .digest("hex")
+                : undefined;
+            const next = commit(current, input.change, Date.now(), fingerprint);
+            if (next !== current) persist(next);
             res.end(JSON.stringify(next));
           } catch (error) {
             fail(

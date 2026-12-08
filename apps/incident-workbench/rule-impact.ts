@@ -63,3 +63,41 @@ export function classificationImpact(
 
   return { previous, latest, changes };
 }
+
+type ClassificationChange = {
+  id: number;
+  before: Rule | null;
+  after: Rule | null;
+};
+
+export function impactGroups(changes: readonly ClassificationChange[]) {
+  const groups: [string, number[]][] = [];
+  function include(
+    label: string,
+    matches: (row: ClassificationChange) => boolean,
+  ) {
+    const ids = changes.filter(matches).map((row) => row.id);
+    if (ids.length) groups.push([label, ids]);
+  }
+  include("New openings", (row) => !row.before);
+  include("Removed openings", (row) => !row.after);
+  include(
+    "Newly critical",
+    (row) =>
+      row.before?.severity !== "Critical" && row.after?.severity === "Critical",
+  );
+  include(
+    "No longer critical",
+    (row) =>
+      row.before?.severity === "Critical" && row.after?.severity !== "Critical",
+  );
+  include(
+    "New automatic resolutions",
+    (row) => !row.before?.autoResolve && !!row.after?.autoResolve,
+  );
+  include(
+    "From automatic resolution to triage",
+    (row) => !!row.before?.autoResolve && !!row.after && !row.after.autoResolve,
+  );
+  return groups;
+}

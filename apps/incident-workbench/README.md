@@ -2,6 +2,8 @@
 
 Triage incidents across a fictional device fleet, compare telemetry, and turn pinned findings into a handoff.
 
+Incident Workbench supports desktop browsers only.
+
 From the repository root, install the workspace dependencies with `corepack pnpm install`, then run `corepack pnpm dev:incidents`. Open the local URL printed by Vite.
 
 ## Start an investigation
@@ -21,8 +23,6 @@ The incident workspace keeps the owner picker in its header. Changing the owner 
 **Investigation conclusion** records the likely cause, supporting and contradictory observations, recovery and open questions. An unfinished draft stays in the current tab. **Save conclusion** updates the shared incident and its activity. New handoffs include the saved conclusion, even without pinned evidence. If someone else changes it, review their version before keeping or discarding your draft.
 
 **Fleet explorer** starts a separate investigation from a recording or submitted telemetry. From an incident, **Data sources → Explore this window separately** carries the current selection into fleet exploration. Fleet pins can populate a new incident report or a handoff for an existing ticket. Select the sources together and review the draft before saving.
-
-Phones open a scaled desktop workspace. Pinch to inspect details. Narrow desktop windows still adapt to the available space.
 
 The timeline starts with the metric that triggered the ticket when available. Other tickets use the opening time as a reference. Open the matching log or read the report, then choose a metric under **Filters → Starting symptom** if one would help. When there are too few baseline readings, inspect individual submissions for gaps.
 
@@ -68,9 +68,11 @@ The workspace retains up to 2,000 observations, including signals that match no 
 
 ## Develop a detection rule
 
+From an investigation, open **Evidence → Draft a detection rule**. Start a new rule or add the saved conclusion and selected pins to an existing one. Label submitted observations that should match and ones that should be excluded. Save the draft, then open the example in **Review** and choose **Replay example**. The captured rows survive changes to the telemetry history.
+
 In **Detection rules → New rule**, describe an event or sequence. Add reference SQL and use **Test draft** to find examples. Save a version and review the family. Publication makes the definition available to engineering.
 
-In **Pipeline**, download the test snapshot, [check an external job](PIPELINE.md) and record which release implements the published version. The engineer owns the code and deployment. See [How rule versions work](RULES.md) for a sequence query, review history and replay limits.
+In **Pipeline**, download the test snapshot, [check an external job](PIPELINE.md), import the result and record which release implements the published version. The engineer owns the code and deployment. See [How rule versions work](RULES.md) for a sequence query, review history and replay limits.
 
 ## Follow one restart
 
@@ -146,4 +148,45 @@ A worker can close an assignment with `patch: { resolution: "Fixed" }`. To send 
 }
 ```
 
-See [changes.ts](changes.ts) for the request schema and [domain.ts](domain.ts) for the matching and triage logic. Live collectors and automated investigations are outside this example.
+### Receive an external detection
+
+An external job can send its final classification to the same local API. Use synthetic data. The job owns matching, grouping and deployment. The workbench trusts the reported job revision and evidence. Receiving a detection leaves release reports, checker results and retained telemetry unchanged.
+
+Send this change inside `{ revision, change }`. Replace `occurredAt` with the opening time in Unix milliseconds. The inbox uses that time for reporting. Activity records when the workbench received the detection.
+
+```json
+{
+  "kind": "detection",
+  "detection": {
+    "pipeline": "fleet-restarts",
+    "sourceId": "edge-17/restart/428",
+    "jobRevision": "build-91",
+    "ruleId": "restart",
+    "familyVersion": 1,
+    "occurredAt": 1796727600000,
+    "device": "edge-17",
+    "version": "4.8.2",
+    "evidence": "The device logged app restarted. See fleet run 428."
+  }
+}
+```
+
+Choose a rule with reference SQL in a published family version. Older publications are valid. The selected version supplies the title, severity and automatic resolution. A current pause on the rule or an ancestor blocks new tickets. Open the ticket preview to inspect its source and evidence.
+
+Use one stable `sourceId` per detection within a pipeline, including across job upgrades. Snapshot row numbers expire with the export. An identical retry with the current workspace revision returns the unchanged workspace, even after triage or a pause. After HTTP 409, fetch the current revision before retrying. Reusing the same key with changed fields returns HTTP 400 and identifies the original ticket.
+
+To add evidence or correct an earlier report, send a separate change. Each update adds a dated entry to **Activity** and preserves the opening evidence, rule version and triage decisions.
+
+```json
+{
+  "kind": "detectionEvidence",
+  "pipeline": "fleet-restarts",
+  "sourceId": "edge-17/restart/428",
+  "updateId": "recovery-1",
+  "evidence": "The device resumed reporting five minutes later."
+}
+```
+
+Keep the same `updateId` when retrying an update. An identical retry changes nothing. Reusing that ID with different evidence on the same detection returns HTTP 400. Use a fresh update ID for each correction.
+
+See [changes.ts](changes.ts) for the request schema, [intake.ts](intake.ts) for external detections and [domain.ts](domain.ts) for local matching and triage. Live collectors and automated investigations are outside this example.

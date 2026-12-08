@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { telemetry, versions, type Workspace } from "./domain";
+import { telemetry, versions, type Workspace } from "./domain.ts";
 
 const ObservationRow = Schema.Struct({
   id: Schema.Int,
@@ -44,7 +44,7 @@ export function observationRows(samples: ReturnType<typeof telemetry>) {
   });
 }
 
-export function pipelineExport(workspace: Workspace): string {
+export function pipelineSnapshot(workspace: Workspace): PipelineSnapshot {
   const rules = workspace.rules
     .filter((rule) => rule.parentId === null)
     .flatMap((root) => {
@@ -68,10 +68,21 @@ export function pipelineExport(workspace: Workspace): string {
         ) ?? []
       );
     });
-  const snapshot: PipelineSnapshot = {
+  return {
     format: "incident-pipeline-v1",
     rules,
     observations: observationRows(telemetry(workspace)),
   };
-  return JSON.stringify(snapshot, null, 2) + "\n";
+}
+
+export function pipelineExport(workspace: Workspace): string {
+  return JSON.stringify(pipelineSnapshot(workspace), null, 2) + "\n";
+}
+
+export async function exportFingerprint(workspace: Workspace) {
+  const bytes = new TextEncoder().encode(pipelineExport(workspace));
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 }

@@ -13,6 +13,7 @@ import {
   ingest,
   lineage,
   metrics,
+  RuleExampleInput,
   Resolution,
   resolutions,
   severities,
@@ -24,11 +25,21 @@ import {
   type Workspace,
 } from "./domain";
 import { field, select as dropdown } from "./ui";
+import { exampleEditor } from "./rule-example-editor";
 
 const signals = [...metrics, "Log"] as const;
 export const Draft = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("rule"),
+    example: Schema.optionalKey(
+      Schema.Struct({
+        input: Schema.Struct({
+          ...RuleExampleInput.fields,
+          name: Schema.String,
+        }),
+        offset: Schema.Int,
+      }),
+    ),
     id: Schema.String,
     name: Schema.String,
     description: Schema.String,
@@ -129,7 +140,7 @@ export function editor<M>(
     error?: string;
     change: (draft: Draft) => M;
     close: M;
-    save: (rule: Rule) => M;
+    save: (rule: Rule, example?: RuleExampleInput) => M;
     submit: (observation: Observation) => M;
   },
 ): View.Content<M> {
@@ -243,13 +254,17 @@ export function editor<M>(
       ],
       (id) => actions.change({ ...draft, parentId: id || null }),
     ).disabled(!!draft.id);
-    const problem = duplicate
-      ? "Another rule already uses this name."
-      : !description
-        ? "Describe the event or sequence of events."
-        : parentMissing
-          ? "Choose an existing parent rule."
-          : undefined;
+    const { example, ...withoutExample } = draft;
+    const problem =
+      example && !example.input.name.trim()
+        ? "Name the investigation example."
+        : duplicate
+          ? "Another rule already uses this name."
+          : !description
+            ? "Describe the event or sequence of events."
+            : parentMissing
+              ? "Choose an existing parent rule."
+              : undefined;
     const stored = workspace.rules.find((rule) => rule.id === draft.id);
     const history = versions(workspace, draft.id || draft.parentId || "");
     const published = history.findLast((version) => version.published);
@@ -270,7 +285,18 @@ export function editor<M>(
         }
       : undefined;
     const locked = actions.saving || actions.stale;
-    const save = validRule && !locked ? actions.save(validRule) : undefined;
+    const inputExample = example?.input;
+    const save =
+      validRule && !locked
+        ? actions.save(
+            validRule,
+            inputExample && {
+              ...inputExample,
+              name: inputExample.name.trim(),
+              samples: inputExample.expected.length ? inputExample.samples : [],
+            },
+          )
+        : undefined;
     const test =
       validRule?.referenceSql && !locked
         ? actions.preview?.(validRule)
@@ -314,6 +340,12 @@ export function editor<M>(
         : field(h, parentLabel, parent),
     ]);
     const reference = section("Reference SQL (optional)", [
+      example &&
+        h.p
+          .class("wb-caption")
+          .children(
+            "Test draft uses current submissions. Save the draft to replay labeled observations in Review.",
+          ),
       h.textarea
         .class("wb-input")
         .attr("aria-label", "Reference SQL")
@@ -433,6 +465,18 @@ export function editor<M>(
           .attr("role", "alert")
           .children(actions.error),
       h.div.class("iw-rule-editor-grid").children(definition, policy),
+      example &&
+        section(
+          "Investigation example",
+          exampleEditor(
+            h,
+            example.input,
+            example.offset,
+            (input, offset) =>
+              actions.change({ ...draft, example: { input, offset } }),
+            actions.change(withoutExample),
+          ),
+        ),
       reference,
     );
   }

@@ -41,6 +41,7 @@ type Actions<M> = {
   filterScope: (key: string) => M;
   observe: M;
   toggle: (id: string) => M;
+  fingerprint: string | undefined;
   pipelinePanel: (id: string) => View.Content<M>;
   reviewPanel: (id: string) => View.Content<M>;
   dismissResults: M;
@@ -187,7 +188,7 @@ function lifecycle<M>(
       !latest.published && published ? `Published v${published}` : "",
     ],
     [delivery.label, pending && current ? `v${target} pending` : ""],
-    [
+    delivery.verification ?? [
       target ? `Unknown for v${target}` : "No published query",
       current?.release?.evidence
         ? `Evidence supplied for v${current.version}`
@@ -227,7 +228,7 @@ function rules<M>(
       rule,
       path,
       latest,
-      delivery: handoff(w, rule.id, history),
+      delivery: handoff(w, rule.id, history, actions.fingerprint),
       running,
       paused,
 
@@ -386,7 +387,7 @@ function rules<M>(
       h.p
         .class("ir-foot")
         .children(
-          "Engineers report deployments. Snapshot verification stays unknown because the external checker does not send results here. Incident counts include subrules. Daily trends use UTC.",
+          "Engineers report deployments. Snapshot verification shows the latest imported check for each rule. Open Pipeline for its scope and history. Incident counts include subrules. Daily trends use UTC.",
         ),
     ]),
   );
@@ -650,7 +651,7 @@ export function analytics<M>(
   function header(rule: Rule) {
     const history = versions(w, rule.id);
     const latest = history.at(-1)!;
-    const delivery = handoff(w, rule.id, history);
+    const delivery = handoff(w, rule.id, history, actions.fingerprint);
     const demo = running.length
       ? `Local demo v${delivery.published} · ${running.every((r) => r.enabled) ? "Enabled" : "Paused"}`
       : "No local demo matcher";

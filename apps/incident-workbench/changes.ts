@@ -1,5 +1,14 @@
 import { Schema as S } from "effect";
+import {
+  Detection,
+  DetectionEvidence,
+  appendDetectionEvidence,
+  receiveDetection,
+} from "./intake.ts";
+import { importCheck } from "./pipeline-evidence.ts";
+import { pipelineSnapshot } from "./pipeline-export.ts";
 import { upgradeRules } from "./legacy-rules.ts";
+import { captureExample, recordCheck } from "./rule-examples.ts";
 import { restoreDemoSamples } from "./seed.ts";
 import { ConclusionEdit, conclusionText } from "./conclusion.ts";
 import {
@@ -8,6 +17,8 @@ import {
   Finding,
   Rule,
   ReviewAction,
+  RuleExampleInput,
+  ReviewCheck,
   Implementation,
   LegacyRule,
   Observation,
@@ -58,7 +69,14 @@ export const Change = S.Union([
     actor: S.optionalKey(S.String),
   }),
   S.Struct({ kind: S.Literal("observe"), observation: Observation }),
-  S.Struct({ kind: S.Literal("rule"), rule: Rule }),
+  S.Struct({ kind: S.Literal("detection"), detection: Detection }),
+  DetectionEvidence,
+  S.Struct({
+    kind: S.Literal("rule"),
+    rule: Rule,
+    example: S.optionalKey(RuleExampleInput),
+  }),
+  S.Struct({ kind: S.Literal("pipelineCheck"), id: S.String, json: S.String }),
   S.Struct({ kind: S.Literal("implementation"), ...Implementation.fields }),
   S.Struct({ kind: S.Literal("toggleRule"), id: S.String }),
   S.Struct({
@@ -66,6 +84,7 @@ export const Change = S.Union([
     id: S.String,
     version: S.Int,
     action: ReviewAction,
+    check: S.optionalKey(ReviewCheck),
     note: S.String,
     reviewer: S.String,
   }),
@@ -97,7 +116,7 @@ function withHistory(
 
 function apply(
   w: Workspace,
-  c: Change,
+  c: Exclude<Change, { kind: "pipelineCheck" }>,
   now: number,
   revision: number,
 ): Workspace {
@@ -199,6 +218,10 @@ function apply(
     }
     case "observe":
       return ingest(w, c.observation, now);
+    case "detection":
+      return receiveDetection(w, c.detection, now);
+    case "detectionEvidence":
+      return appendDetectionEvidence(w, c, now);
     case "triage":
       if (
         !c.ids.length ||
@@ -276,7 +299,13 @@ function apply(
         ...history,
         reviews: [
           ...history.reviews,
-          { action: c.action, reviewer, note, at: now },
+          {
+            action: c.action,
+            reviewer,
+            note,
+            at: now,
+            ...(c.check && { check: recordCheck(w, c.id, c.check) }),
+          },
         ],
       });
     }
@@ -312,12 +341,23 @@ function apply(
       };
       const root = lineage(next.rules, r.id)[0];
       if (!root) throw Error("Choose an existing parent rule.");
-      return withHistory(next, {
+      const past = versions(w, root.id);
+      const updated = withHistory(next, {
         rootId: root.id,
-        past: versions(w, root.id),
+        past,
         at: now,
         reviews: [],
       });
+      if (!c.example) return updated;
+      const example = captureExample(
+        w,
+        c.example,
+        r.id,
+        past.length + 1,
+        revision + 1,
+        now,
+      );
+      return { ...updated, ruleExamples: [example, ...(w.ruleExamples ?? [])] };
     }
   }
 }
@@ -325,11 +365,28 @@ export function commit(
   snapshot: Snapshot,
   change: Change,
   now: number,
+  exportSha256?: string,
 ): Snapshot {
-  return {
-    revision: snapshot.revision + 1,
-    workspace: apply(snapshot.workspace, change, now, snapshot.revision),
-  };
+  if (change.kind === "pipelineCheck") {
+    if (!exportSha256)
+      throw Error("The current export fingerprint is required.");
+    const w = snapshot.workspace;
+    const check = importCheck(
+      change.json,
+      change.id,
+      pipelineSnapshot(w),
+      exportSha256,
+      now,
+    );
+    return {
+      revision: snapshot.revision + 1,
+      workspace: { ...w, pipelineChecks: [check, ...(w.pipelineChecks ?? [])] },
+    };
+  }
+  const workspace = apply(snapshot.workspace, change, now, snapshot.revision);
+  return workspace === snapshot.workspace
+    ? snapshot
+    : { revision: snapshot.revision + 1, workspace };
 }
 
 export function affected(

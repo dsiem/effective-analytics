@@ -10,9 +10,21 @@ The author describes an event. The reference SQL identifies its instances. A dat
 4. In **Review**, compare any earlier family version with the latest on the same observations. Inspect added and removed instances. Submit the family for review. A reviewer can request changes with a note or approve and publish. Editing creates a fresh draft and preserves earlier decisions.
 5. Publication requires reference SQL on the root. Each published rule with SQL appears in **Awaiting report** until engineering reports that version. A description-only child can stay in the family and gain SQL later.
 
+## Keep an investigation as a test case
+
+In **Evidence**, select the pins you want to carry over. Save any edits to their notes and the incident conclusion. Open **Draft a detection rule** and choose a new or existing rule. The editor takes a copy of that context.
+
+Name the example. Mark individual submitted observations **Should match** or **Should not match**. The labels apply to the opening IDs returned by this rule’s reference SQL, before the family chooses a classification. Unmarked rows supply sequence context. Saving at least one label preserves all submitted rows in the selected device, version and investigation window, including rows hidden by log filters. Without labels, the example stores only context. Generated charts and aggregates can support a finding but cannot supply SQL rows.
+
+In **Review**, expand an example and choose **Replay example**. The latest definition and the comparison version use the same frozen inputs. A query error or an absent earlier definition leaves the expectation unavailable. Reopening the investigation follows the saved filters against current data.
+
+For example, label a restart five minutes after a configuration change as planned. Label a restart five minutes before a change on another device as unplanned. The seeded planned restart query accepts both. Try the ordered query below and compare the two versions. The second restart should return to manual triage if no other subrule matches.
+
+Submitting, requesting changes or publishing saves the displayed check with that action. **Version history → Show saved review evidence** reopens the result, including its inputs, after telemetry expires. Run the desired comparison immediately before the action. Each action records one result. These are local review records supplied by the client.
+
 ## Implement and report a release
 
-The catalogue and rule header show the latest definition, the last reported implementation and snapshot verification separately. Verification stays **Unknown** for a published query because the external checker returns its result to the engineer. If the engineer supplies a link or notes, the workbench identifies the version that evidence belongs to. Open **Pipeline** to inspect it. Agreement on one snapshot only covers that snapshot.
+The catalogue and rule header show the latest definition, the last reported implementation and snapshot verification separately. Verification stays **Unknown** until someone imports checker output for that published rule version. A release note or evidence link alone leaves verification unchanged. Open **Pipeline** for the checked job revision, scope, differences and earlier results. Changes to exported observations or published definitions make previous checks historical.
 
 Open **Pipeline** for the exact published definition, even while the next draft is under review. Implement and deploy in your usual repository and job system. The workbench sends no notification and issues no deployment commands.
 
@@ -29,9 +41,9 @@ A restart can match both a configuration change and a security alert. Changing t
 ## What runs locally
 
 - Existing workspaces start at a published baseline. Migration derives descriptions and SQL from old conditions once. Stable rule IDs preserve ticket counts. `versions(workspace, id)` reconstructs each family. `commit` checks changes for the local API and browser storage. Workspace revisions protect concurrent writes.
-- Seeded and migrated rules retain their fixed demo matchers. Editing SQL leaves these matchers unchanged. Removing SQL removes the matcher from that draft. New rules have no demo matcher. The workbench has no connector that ingests external job output as tickets.
+- Seeded and migrated rules retain their fixed demo matchers. Editing SQL leaves these matchers unchanged. Removing SQL removes the matcher from that draft. New rules have no demo matcher. An external job can [send a classified detection to the local API](README.md#receive-an-external-detection) to open a ticket under a published version.
 - Only the local demo processes **Submit telemetry**. It uses published matchers and incident policy. Pausing an ancestor pauses the branch. Late evidence uses the version that opened the incident and respects current pauses. Subrules use the same device within ten minutes either side of the opening event.
-- Browser checks run SQL on explicit request in a disposable worker. For rules with a complete demo branch they also replay that matcher, including paused rules, before sibling ranking. Results expire on workspace changes. External checks run separately against an exported snapshot.
+- Browser checks run SQL on explicit request in a disposable worker. For rules with a complete demo branch they also replay that matcher, including paused rules, before sibling ranking. Unsaved results expire on workspace changes. External checks run separately against an exported snapshot.
 
 ## Write a reference query
 
@@ -56,7 +68,7 @@ Each row has `device`, `version` (device software) and `at_ms` (Unix millisecond
 
 ## What agreement establishes
 
-Checks use up to 2,000 retained submissions, including unmatched observations. The generated investigation recording and the ticket reporting period do not enter the comparison. A missing match is present only in SQL. An extra match is present only in the pipeline. Empty results provide no positive examples. A query error or absent implementation leaves that comparison unavailable.
+Ordinary checks use up to 2,000 retained submissions, including unmatched observations. The generated investigation recording and the ticket reporting period do not enter the comparison. A missing match is present only in SQL. An extra match is present only in the pipeline. Empty results provide no positive examples. A query error or absent implementation leaves that comparison unavailable.
 
 Agreement applies to these inputs and the current evaluator. It cannot establish equivalence for unseen inputs, verify the prose, or reconstruct a past deployment's binaries or input stream. Compare boundary cases and representative data before publishing. Publication is a reviewer decision. The app allows publication without a passing comparison. The local review records a supplied name and decision. It has no authenticated reviewer roles or enforced separation of duties.
 
@@ -64,6 +76,6 @@ Agreement applies to these inputs and the current evaluator. It cannot establish
 
 Review shows saved changes to the family before you run a comparison. The first version shows its definitions.
 
-Compare versions to estimate matching openings, critical classifications, automatic resolutions and distinct devices in retained observations. Inspect individual rows to see which rule wins. The preview uses reference SQL for each rule in both versions, including paused rules. A child needs a matching parent. Among matching leaves, severity wins, followed by depth and rule ID.
+Compare versions to estimate matching openings, critical classifications, automatic resolutions and distinct devices in the selected observations. Expand the affected groups to inspect new or removed openings, lost critical classifications and changes to automatic resolution. Inspect individual rows to see which rule wins. The preview uses reference SQL for each rule in both versions, including paused rules. A child needs a matching parent. Among matching leaves, severity wins, followed by depth and rule ID.
 
 Incomplete checks leave the projection unavailable. An empty sample provides no positive evidence. These estimates omit manual overrides and later evidence. Engineering reports and local demo checks remain separate.
