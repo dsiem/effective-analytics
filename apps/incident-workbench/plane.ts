@@ -39,11 +39,11 @@ const fmt = (n: number) => n.toLocaleString("en");
 const url = (path: string, filters: Record<string, string>) =>
   "#" + path + "?" + new URLSearchParams(filters);
 const tabs = [
-  ["timeline", "Timeline", "Timeline", "activity"],
-  ["changes", "Log changes", "Logs", "table-2"],
-  ["checks", "Compare & test", "Compare", "route"],
-  ["activity", "Activity", "Activity", "message-square"],
-  ["evidence", "Evidence", "Evidence", "pin"],
+  ["timeline", "Timeline"],
+  ["changes", "Log changes"],
+  ["checks", "Compare & test"],
+  ["activity", "Activity"],
+  ["evidence", "Evidence"],
 ] as const;
 function intervals(h: H<Msg>, s: Investigation, a: Actions) {
   const iso = (at: number) => new Date(at).toISOString().slice(0, -1);
@@ -283,7 +283,8 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
     to: String(s.to - 1),
   };
   const allLogs = [...s.logs, ...s.peerLogs];
-  const saved = pinsFor(m, s).find((p) => String(p.id) === f.pin);
+  const pins = pinsFor(m, s);
+  const saved = pins.find((p) => String(p.id) === f.pin);
   const cohort = s.label;
   const chip = (label: string, patch: Record<string, string>) =>
     button(h, {
@@ -296,7 +297,12 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
     ? devices.filter((d) => d.toLowerCase().includes(scopeQuery))
     : [];
   const showSequence = lens === "timeline" && s.deviceCount > 0;
-  const showHandoff = m.handoffOpen && lens !== "evidence";
+  const showHandoff =
+    m.handoffOpen ??
+    (lens === "evidence" &&
+      (pins.length > 0 ||
+        !!s.ticket?.conclusion ||
+        !!m.handoffNotes[s.ticket?.id ?? ""]));
   const events = () =>
     sequence(
       h,
@@ -687,52 +693,52 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
       .class("ip-tabs")
       .attr("aria-label", "Investigation views")
       .children(
-        availableTabs.map(([id, label, short, glyph]) => {
-          const suffix = id === "evidence" ? " · " + pinsFor(m, s).length : "";
-          return h.button
-            .class("wb-btn", "wb-btn-ghost")
-            .attrs({
-              "aria-label": label + suffix,
-              "aria-pressed":
-                id === lens || (id === "timeline" && lens === "signals")
-                  ? "true"
-                  : "false",
-            })
-            .on("click", set({ lens: id }, "panel"))
-            .children(
-              icon(h, glyph),
-              h.span.class("ip-long").children(label + suffix),
-              h.span.class("ip-short").children(short + suffix),
-            );
-        }),
-        lens !== "evidence" &&
-          button(h, {
-            label: h.span
-              .class("ip-action")
+        h.div.class("ip-views").children(
+          availableTabs.map(([id, label]) => {
+            const count = id === "evidence" ? pins.length : null;
+            return h.button
+              .key(id)
+              .class("ip-view")
+              .attrs({
+                type: "button",
+                "aria-label": count === null ? label : label + " · " + count,
+                "aria-pressed":
+                  id === lens || (id === "timeline" && lens === "signals")
+                    ? "true"
+                    : "false",
+              })
+              .on("click", set({ lens: id }, "panel"))
               .children(
-                icon(h, "message-square"),
-                showHandoff ? "Close handoff" : "Handoff",
-              ),
-            onClick: M.ToggleHandoff(),
-          }).attr("aria-expanded", showHandoff ? "true" : "false"),
+                label,
+                count !== null &&
+                  h.span.class("ip-count").children(String(count)),
+              );
+          }),
+        ),
+        button(h, {
+          className: "ip-handoff",
+          label: h.span
+            .class("ip-action")
+            .children(icon(h, "panel-right"), "Handoff"),
+          onClick: M.ToggleHandoff({ open: !showHandoff }),
+        })
+          .attr("aria-expanded", showHandoff ? "true" : "false")
+          .attr("aria-controls", showHandoff ? "handoff-panel" : undefined),
       ),
     h.div
       .class("ib-work", (showHandoff || showSequence) && "ib-split")
+      .attrs({ id: "study-panel", tabindex: "-1" })
       .children(
-        h.div
-          .class("ip-stack")
-          .attrs({ id: "study-panel", tabindex: "-1" })
-          .children(panel()),
+        h.div.class("ip-stack").children(panel()),
         (showHandoff || showSequence) &&
-          h.aside
-            .class("ib-side", "ip-stack")
-            .children(
-              showHandoff &&
-                h.div
-                  .class("wb-card", "ip-panel")
-                  .children(handoffPanel(h, m, s)),
-              showSequence && events(),
-            ),
+          h.aside.class("ib-side", "ip-stack").children(
+            showHandoff &&
+              h.div
+                .class("wb-card", "ip-panel")
+                .id("handoff-panel")
+                .children(handoffPanel(h, m, s)),
+            showSequence && events(),
+          ),
       ),
     h.small.children(
       fmt(total(allLogs, s.start, s.end)) +

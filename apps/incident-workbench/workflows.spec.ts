@@ -17,7 +17,7 @@ test("report in free text, hand off to an agent, and resolve via the API", async
   request,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
+  await page.goto("/#inbox");
   await page.getByRole("button", { name: "Report incident" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
@@ -89,7 +89,7 @@ test("report in free text, hand off to an agent, and resolve via the API", async
 test("group and rank the backlog, then bulk assign and investigate", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#inbox");
   await page.getByLabel("Group by").selectOption("rule");
   await expect(
     page.getByRole("rowheader", { name: /High CPU utilization/ }),
@@ -357,7 +357,7 @@ test("inspect the queue, narrow it without losing search, and return to the tabl
   browserName,
 }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
-  await page.goto("/");
+  await page.goto("/#inbox");
   const preview = page.getByRole("complementary", { name: "Incident preview" });
   await page
     .getByRole("row")
@@ -413,7 +413,7 @@ test("a narrow window supports quick triage and keeps its save action reachable"
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 700 });
-  await page.goto("/");
+  await page.goto("/#inbox");
   await expect(
     page.getByRole("complementary", { name: "Incident preview" }),
   ).toBeHidden();

@@ -42,37 +42,13 @@ import {
   hasTicketEdits,
   resolveHandoff,
 } from "./handoff-drafts";
-import {
-  navigation,
-  readResponder,
-  responderKey,
-  responderPicker,
-} from "./navigation";
+import { navigation, readResponder } from "./navigation";
 import "./style.css";
 import "./rule-editor.css";
 
 const themeStorageKey = "incident-workbench.theme";
 const layout = (message: Layout.Message) => M.Layout({ message });
 const theme = (message: Theme.Message) => M.Theme({ message });
-class RememberResponder extends Command.Service<RememberResponder>()(
-  "RememberResponder",
-  {
-    args: { name: S.String },
-    success: S.Union([M.cases.ResponderStored, M.cases.ResponderStorageFailed]),
-  },
-) {}
-const rememberResponder = RememberResponder.toLayer(
-  Effect.succeed(({ name }) =>
-    Effect.sync(() => {
-      try {
-        localStorage.setItem(responderKey, name);
-        return M.ResponderStored();
-      } catch {
-        return M.ResponderStorageFailed();
-      }
-    }),
-  ),
-);
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : "Could not save changes.";
 class PersistDrafts extends Command.Service<PersistDrafts>()("PersistDrafts", {
@@ -125,14 +101,15 @@ const remember = RememberFilters.toLayer(
         requestAnimationFrame(() => {
           const target = document.getElementById("study-" + destination);
           if (!target) return;
-          target.focus({ preventScroll: true });
           const top = target.getBoundingClientRect().top;
           if (
             destination !== "panel" ||
             top < parseFloat(getComputedStyle(target).scrollMarginTop) ||
-            top > window.innerHeight / 2
-          )
+            top >= window.innerHeight
+          ) {
+            target.focus({ preventScroll: true });
             target.scrollIntoView({ block: "start" });
+          }
         });
     }),
   ),
@@ -263,7 +240,7 @@ function view(h: Html.H<Msg>, m: Model) {
     brand: {
       name: "Incidents",
       description: "",
-      href: "#inbox",
+      href: "#dashboard",
       icon: "activity",
     },
     links: nav.links,
@@ -272,7 +249,6 @@ function view(h: Html.H<Msg>, m: Model) {
     onLayout: layout,
     theme: m.theme,
     onTheme: theme,
-    footer: [responderPicker(h, m)],
     headerActions: [
       nav.action,
       page === "inbox" &&
@@ -414,7 +390,8 @@ const App = Html.component({
         selected: [],
         preview: null,
         split: true,
-        handoffOpen: false,
+        handoffOpen: null,
+        collapsedGroups: [],
         filtering: false,
         layout: Layout.restore(Layout.init(), prefs),
         theme: restored.model,
@@ -432,29 +409,11 @@ const App = Html.component({
       switch (msg._tag) {
         case "NameView":
           return m.saving ? m : $.evolve({ pinName: msg.name, error: "" });
-        case "ChooseResponder": {
-          const remember = RememberResponder.make({ name: msg.name });
-          const identity = { responder: msg.name, error: "" };
-          if (
-            m.path !== "inbox" ||
-            m.filters.queue !== "mine" ||
-            m.filters.owner !== m.responder ||
-            m.filters.status !== "Open"
-          )
-            return $.evolve(identity).run(remember);
-          const filters = { ...m.filters, owner: msg.name };
+        case "ToggleGroup":
           return $.evolve({
-            ...identity,
-            filters,
-            preview: null,
-            selected: [],
-          }).run(remember, RememberFilters.make({ path: "inbox", filters }));
-        }
-        case "ResponderStored":
-          return m;
-        case "ResponderStorageFailed":
-          return $.evolve({
-            error: "Could not remember this responder after reload.",
+            collapsedGroups: m.collapsedGroups.includes(msg.group)
+              ? m.collapsedGroups.filter((group) => group !== msg.group)
+              : [...m.collapsedGroups, msg.group],
           });
         case "Layout": {
           const next = Layout.update(m.layout, msg.message);
@@ -587,7 +546,7 @@ const App = Html.component({
           );
         }
         case "ToggleHandoff":
-          return $.evolve({ handoffOpen: !m.handoffOpen });
+          return $.evolve({ handoffOpen: msg.open });
         case "EditConclusion": {
           if (m.saving) return m;
           const conclusionDrafts = { ...m.conclusionDrafts };
@@ -992,7 +951,6 @@ const App = Html.component({
     Component.provide(
       Layer.mergeAll(
         frameCommands,
-        rememberResponder,
         saves,
         remember,
         revealRow,

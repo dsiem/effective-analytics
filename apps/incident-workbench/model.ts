@@ -74,7 +74,8 @@ export const Model = S.Struct({
   selected: S.Array(S.String),
   preview: S.NullOr(S.String),
   split: S.Boolean,
-  handoffOpen: S.Boolean,
+  handoffOpen: S.NullOr(S.Boolean),
+  collapsedGroups: S.Array(S.String),
   filtering: S.Boolean,
   modal: S.NullOr(Modal),
   saving: S.Boolean,
@@ -92,9 +93,7 @@ export const Model = S.Struct({
 });
 export type Model = typeof Model.Type;
 export const M = UiSchema.TaggedEnum({
-  ChooseResponder: { name: S.Literals(responders) },
-  ResponderStored: {},
-  ResponderStorageFailed: {},
+  ToggleGroup: { group: S.String },
   NameView: { name: S.NullOr(S.String) },
   Layout: { message: Layout.Message },
   Theme: { message: Theme.Message },
@@ -105,7 +104,7 @@ export const M = UiSchema.TaggedEnum({
     destination: S.optionalKey(Destination),
   },
   ToggleScope: {},
-  ToggleHandoff: {},
+  ToggleHandoff: { open: S.Boolean },
   EditConclusion: { id: S.String, draft: S.NullOr(ConclusionEdit) },
   ScopeSearch: { text: S.String },
   Undo: {},
@@ -159,11 +158,11 @@ export function route(hash: string) {
     path:
       path === "telemetry" && query && new URLSearchParams(query).has("tab")
         ? "observations"
-        : path || "inbox",
+        : path || "dashboard",
     filters:
       query !== undefined
         ? Object.fromEntries(new URLSearchParams(query))
-        : !path || path === "inbox"
+        : path === "inbox"
           ? { status: "Open" }
           : {},
   };

@@ -4,7 +4,7 @@ import type { Snapshot } from "./changes";
 test("follow a spike, compare peers, inspect the grouped plan and save evidence", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#inbox");
   await page
     .getByRole("row")
     .filter({ hasText: "INC-1113" })

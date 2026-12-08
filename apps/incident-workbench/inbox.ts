@@ -129,7 +129,45 @@ export function inbox(h: H<Msg>, m: Model) {
           ? (i.resolution ?? "Unresolved")
           : "",
   );
-  const ordered = Array.from(groups.values()).flat();
+  const sections = Array.from(groups, ([name, items]) => {
+    const key = JSON.stringify([f.group, name]);
+    return {
+      key,
+      name,
+      items,
+      collapsed: !!name && m.collapsedGroups.includes(key),
+    };
+  });
+  const groupHeading = ({
+    key,
+    name,
+    items,
+    collapsed,
+  }: (typeof sections)[number]) => {
+    const hiddenSelection = collapsed
+      ? items.filter((i) => selected.includes(i.id)).length
+      : 0;
+    return h.tr.class("iw-group").children(
+      h.th
+        .attr("colspan", "7")
+        .attr("scope", "rowgroup")
+        .children(
+          h.button
+            .attr("type", "button")
+            .attr("aria-expanded", collapsed ? "false" : "true")
+            .on("click", M.ToggleGroup({ group: key }))
+            .children(
+              icon(h, collapsed ? "chevron-right" : "chevron-down"),
+              name + " · " + items.length,
+              hiddenSelection > 0 &&
+                h.span.children(hiddenSelection + " selected"),
+            ),
+        ),
+    );
+  };
+  const ordered = sections.flatMap((group) =>
+    group.collapsed ? [] : group.items,
+  );
   const current = ordered.find((i) => i.id === m.preview) ?? ordered[0];
   const index = current ? ordered.indexOf(current) : -1;
   const row = (i: Incident) => {
@@ -350,7 +388,7 @@ export function inbox(h: H<Msg>, m: Model) {
           onClick: clear,
         }),
       ),
-    h.div.class("iw-panes", current && "iw-populated").children(
+    h.div.class("iw-panes", rows.length > 0 && "iw-populated").children(
       h.section
         .class("wb-card iw-queue")
         .attr("aria-label", "Incident queue")
@@ -403,17 +441,13 @@ export function inbox(h: H<Msg>, m: Model) {
                       ),
                     ),
                   ),
-                  Array.from(groups, ([name, items]) =>
-                    h.tbody.key(name || "all").children(
-                      name &&
-                        h.tr.children(
-                          h.th
-                            .attr("colspan", "7")
-                            .attr("scope", "rowgroup")
-                            .children(name + " · " + items.length),
-                        ),
-                      items.map(row),
-                    ),
+                  sections.map((group) =>
+                    h.tbody
+                      .key(group.key)
+                      .children(
+                        group.name && groupHeading(group),
+                        !group.collapsed && group.items.map(row),
+                      ),
                   ),
                 ),
               )

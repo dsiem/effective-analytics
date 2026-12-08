@@ -8,9 +8,11 @@ From the repository root, install the workspace dependencies with `corepack pnpm
 
 ![Incident inbox with the priority queue and selected incident](../../.github/assets/incident-investigations.png)
 
-Choose a **Demo responder** in the sidebar. The browser remembers the name, initially Maya Chen. **Assigned to me** lists that responder’s open incidents. **Assign to me** claims an unassigned open incident from its preview or workspace. Activity records the selected name on reports, triage changes and conclusions. Anyone can switch names in this demo.
+The app opens on **Reports**. Select a chart or count to inspect the matching incidents, or open **Inbox** under **Operations**. The Incidents logo returns to Reports.
 
-**Needs attention** sorts open incidents by severity, then puts unassigned and new incidents first within each severity. Click a row to investigate. The panel icon previews the report and related incidents without leaving the queue. Use **Triage incident** to assign someone or stage several changes together. With the preview hidden, the pencil opens triage directly. Sorting and grouping keep your bulk selection.
+**Assigned to me** lists your open incidents. **Assign to me** claims an unassigned open incident from its preview or workspace. The demo uses Maya Chen unless this browser previously saved another responder. Activity records that name on reports, triage changes and conclusions.
+
+**Needs attention** sorts open incidents by severity, then puts unassigned and new incidents first within each severity. Click a row to investigate. The panel icon previews the report and related incidents without leaving the queue. Use **Triage incident** to assign someone or stage several changes together. With the preview hidden, the pencil opens triage directly. Select a group heading to collapse or expand its rows. Collapsed groups retain checked incidents and show how many remain selected. The preview arrows skip collapsed rows.
 
 The incident workspace keeps the owner picker in its header. Changing the owner there saves immediately. **Back to inbox** restores the queue. The opening reading stays fixed as you change the selected devices, metric and focus interval. **Activity** shows saved updates. **Update incident** opens the triage form.
 
@@ -34,7 +36,7 @@ Open **Request latency spike** in the inbox. The example follows a collector rol
 2. **Log changes** ranks patterns around the symptom. Try **Most events** to see how routine traffic dominates. Return to **Investigative leads** and choose **Look 2 min earlier**. The focus stays fixed. Open **Connection pool configuration** to see eight earlier INFO events and the change from 32 to 8 connections. **Locate on timeline** moves the cursor to the first example. **Add Pool limit** also plots that signal. Enable **Compare peers** to see the dashed control line stay at 32.
 3. **Compare & test** shows baseline and focus means, relative change and readings from other devices. A missing or nonpositive baseline has no percentage change. Pin the comparison or run a check when its signals are available. Choose **Inspect unaffected** and rerun. The controls lack the latency spike, so the checks return insufficient evidence. Timing alone cannot establish cause.
 4. **Evidence** keeps readings, patterns, individual messages, comparisons and check results. **Revisit** opens the original selection against current data. The pin retains its original values and filters.
-5. Open **Handoff** beside the timeline to select sources and write the next steps. **Draft incident handoff** opens the note for review. Drafts, unsaved interpretations and excluded pins survive reloads and navigation in the same browser tab. Save the handoff to add it to the incident activity.
+5. Open **Handoff** from any investigation view to select sources and write the next steps. **Draft incident handoff** opens the note for review. Drafts, unsaved interpretations and excluded pins survive reloads and navigation in the same browser tab. Save the handoff to add it to the incident activity.
 
 ### Reconstruct the order of events
 
@@ -52,7 +54,7 @@ Try `level:info "pool configuration" -restored` after looking two minutes earlie
 
 Choose **Pin view** to name a filtered queue or investigation. Open it from **Pinned views** to run the same filters against current data. Choose **Unpin view** there to remove the shortcut. You can also bookmark the URL.
 
-The workspace stores pins by demo responder. Switching names changes which pins appear. Anyone who can access the workspace can select that name. Earlier shared views remain visible to everyone.
+The workspace stores pins by responder. Earlier shared views remain visible to everyone.
 
 ### What the example measures
 

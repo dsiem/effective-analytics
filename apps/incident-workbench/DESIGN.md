@@ -8,9 +8,9 @@ Desktop density takes priority. Mobile browsers fit a 1280-pixel layout and allo
 
 ### Navigation and ownership
 
-Operations groups the inbox, its open queues, fleet exploration and reports. Configuration contains detection rules. Queue links stay available in the collapsed sidebar. An incident link carries its originating inbox filters so related investigations can return to the same queue.
+Reports opens first and sits above Operations. Operations groups the inbox, its open queues and fleet exploration. Configuration contains detection rules. Queue links stay available in the collapsed sidebar. An incident link carries its originating inbox filters so related investigations can return to the same queue.
 
-The demo responder is a browser preference. It supplies the name for new incident activity and selects which personal shortcuts to display. The workspace stores these shortcuts with the existing view format. Older views without a responder remain shared. This separation is for convenience. The demo has no access controls.
+The demo keeps the previously saved responder when available and otherwise uses Maya Chen. It supplies the name for new incident activity and selects which personal shortcuts to display. The workspace stores these shortcuts with the existing view format. Older views without a responder remain shared. This separation is for convenience. The demo has no access controls.
 
 Saved conclusions belong to the incident. Each edit records the revision it started from. A newer shared conclusion requires the author to review it before replacing it. The original evidence and prior conclusions remain available through the evidence trail and activity history.
 

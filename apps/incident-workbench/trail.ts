@@ -293,7 +293,6 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
   const pins = pinsFor(m, s);
   return h.section.class("ip-stack").children(
     h.h2.children("Evidence trail"),
-    handoffPanel(h, m, s),
     h.p.children(
       s.ticket
         ? "These pins belong to " + s.ticket.id + "."

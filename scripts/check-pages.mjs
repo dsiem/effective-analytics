@@ -15,7 +15,7 @@ try {
     for (const [name, content] of [
       [
         "Incident Workbench",
-        () => page.getByRole("heading", { name: "Incident inbox" }),
+        () => page.getByRole("heading", { name: "Incident overview" }),
       ],
       ["Query playground", () => page.locator("tbody tr").first()],
       [
@@ -31,6 +31,7 @@ try {
       await page.getByRole("link", { name }).click();
       await expect(content()).toBeVisible({ timeout: 15000 });
       if (name === "Incident Workbench") {
+        await page.getByRole("link", { name: "Inbox", exact: true }).click();
         await page.getByRole("button", { name: "Report incident" }).click();
         await page
           .getByLabel("Description")

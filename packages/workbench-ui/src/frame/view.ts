@@ -123,9 +123,10 @@ function sidebar<M, R = never>(
           : navigationButton,
       ),
       h.div.class("wb-sidebar-group").children(
-        h.p
-          .class("wb-sidebar-section-label wb-sidebar-label")
-          .children(options.links[0]?.section ?? "Workspace"),
+        options.links[0]?.section !== "" &&
+          h.p
+            .class("wb-sidebar-section-label wb-sidebar-label")
+            .children(options.links[0]?.section ?? "Workspace"),
         options.links.flatMap((item, index) => {
           const label =
             item.count === undefined

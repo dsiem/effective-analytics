@@ -17,41 +17,6 @@ input[type="checkbox"] {
   color: var(--wb-muted);
   font-size: 0.77rem;
 }
-.iw-responder {
-  display: grid;
-  gap: 0.35rem;
-  margin: 0 0.25rem 0.6rem;
-  position: relative;
-}
-.iw-responder select {
-  width: 100%;
-  min-width: 0;
-}
-.iw-initials {
-  display: none;
-}
-.wb-collapsed .iw-responder {
-  width: 2.25rem;
-  height: 2.25rem;
-  margin-inline: auto;
-  border-radius: 0.5rem;
-  background: var(--wb-subtle);
-}
-.wb-collapsed .iw-responder:focus-within {
-  outline: 2px solid var(--wb-foreground);
-}
-.wb-collapsed .iw-initials {
-  display: grid;
-  place-items: center;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-.wb-collapsed .iw-responder select {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  height: 100%;
-}
 .iw-pin-dialog.wb-dialog-panel {
   max-width: 28rem;
 }
@@ -250,10 +215,44 @@ input[type="checkbox"] {
 .iw-scroll :is(th, td):last-child {
   padding-right: 1rem;
 }
-.iw-scroll th[scope="rowgroup"] {
-  padding: 0.65rem 1rem;
-  background: var(--wb-neutral);
+.iw-scroll tr.iw-group {
+  padding: 0;
+  background: var(--wb-surface-soft);
 }
+.iw-scroll tr.iw-group th[scope="rowgroup"] {
+  background: var(--wb-surface-soft);
+  width: 100%;
+  padding: 0;
+  border-top: 1px solid var(--wb-row-border);
+}
+.iw-group button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.68rem 1rem;
+  color: var(--wb-foreground);
+  background: transparent;
+  border: 0;
+  text-align: left;
+  font: inherit;
+}
+.iw-group button:hover {
+  background: var(--wb-subtle);
+}
+.iw-group button:focus-visible {
+  outline-offset: -3px;
+}
+.iw-group button span {
+  margin-left: auto;
+  color: var(--wb-muted);
+  font-weight: 400;
+}
+.iw-group .wb-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
 .iw-scroll input {
   margin: 0;
   accent-color: var(--wb-primary);
@@ -266,6 +265,9 @@ input[type="checkbox"] {
   background: var(--wb-surface-soft);
 }
 .iw-scroll .iw-selected,
+.iw-scroll .iw-selected:hover td {
+  background: var(--wb-accent-soft);
+}
 .iw-bulk {
   background: var(--wb-neutral);
 }
@@ -719,11 +721,12 @@ input[type="checkbox"] {
     display: none;
   }
   .iw-split .iw-current,
+  .iw-split .iw-current:hover,
   .iw-split .iw-current:hover td {
-    background: var(--wb-neutral);
+    background: var(--wb-accent-soft);
   }
   .iw-split .iw-current {
-    box-shadow: inset 3px 0 var(--wb-primary);
+    box-shadow: inset 3px 0 var(--wb-accent);
   }
 }
 @media (max-width: 740px) {

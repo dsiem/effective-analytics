@@ -6,6 +6,13 @@ test("the active queue follows an incident and stays usable when collapsed", asy
 }) => {
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(
+    page.getByRole("heading", { name: "Incident overview" }),
+  ).toBeVisible();
+  await expect(
+    nav.getByRole("link", { name: "Reports", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("combobox")).toHaveCount(0);
   const critical = nav.getByRole("link", { name: /^Critical/ });
   await critical.click();
   await expect(critical).toHaveAttribute("aria-current", "page");
@@ -23,17 +30,19 @@ test("the active queue follows an incident and stays usable when collapsed", asy
     nav.getByRole("link", { name: /Assigned to me/ }),
   ).toHaveAttribute("aria-current", "page");
   await expect(page).toHaveURL(/owner=Maya\+Chen/);
-  await nav.getByLabel("Demo responder").selectOption("Alex Rivera");
-  await expect(page).toHaveURL(/owner=Alex\+Rivera/);
-  await page.reload();
-  await expect(nav.getByLabel("Demo responder")).toHaveValue("Alex Rivera");
+  await nav.getByRole("link", { name: "Incidents", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Incident overview" }),
+  ).toBeVisible();
 });
-test("claim records the chosen demo responder in activity", async ({
+test("claim records the existing responder in activity", async ({
   page,
   request,
 }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("incident-workbench.responder", "Sam Patel"),
+  );
   await page.goto("/#telemetry?incident=INC-1113");
-  await page.getByLabel("Demo responder").selectOption("Sam Patel");
   try {
     await page.getByRole("button", { name: "Assign to me" }).click();
     await expect(page.getByLabel("Assign INC-1113")).toHaveValue("Sam Patel");
@@ -66,7 +75,6 @@ test("personal pins reopen queue and investigation filters and can be removed", 
   page,
 }) => {
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  const responder = nav.getByLabel("Demo responder");
   const pin = async (name: string) => {
     await page.getByRole("button", { name: "Pin view", exact: true }).click();
     await page.getByLabel("View name").fill(name);
@@ -88,11 +96,6 @@ test("personal pins reopen queue and investigation filters and can be removed", 
   ).toHaveAttribute("aria-current", "page");
   await pin("Latency investigation");
   await page.reload();
-  await responder.selectOption("Jordan Kim");
-  await expect(nav.getByRole("link", { name: "My latency queue" })).toHaveCount(
-    0,
-  );
-  await responder.selectOption("Maya Chen");
   await nav.getByRole("link", { name: "My latency queue" }).click();
   await expect(page).toHaveURL(/q=INC-1113/);
   await page.getByRole("button", { name: "Unpin view" }).click();
@@ -100,4 +103,83 @@ test("personal pins reopen queue and investigation filters and can be removed", 
   await expect(page).toHaveURL(/incident=INC-1113/);
   await page.getByRole("button", { name: "Unpin view" }).click();
   await expect(nav.getByText("Pinned views")).toHaveCount(0);
+});
+
+test("collapsing a group preserves selection and skips hidden previews", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#inbox");
+  await page.getByLabel("Group by").selectOption("status");
+  const group = page
+    .getByRole("rowheader", { name: /^New ·/ })
+    .getByRole("button");
+  const selected = page.getByRole("checkbox", {
+    name: "Select INC-1113",
+    exact: true,
+  });
+  await selected.check();
+  const preview = page.getByRole("complementary", { name: "Incident preview" });
+  await expect(preview).toContainText("INC-1113");
+  const row = page.getByRole("row").filter({ has: selected });
+  expect(
+    await row.evaluate((el) => getComputedStyle(el).backgroundColor),
+  ).not.toBe(
+    await group.evaluate(
+      (el) => getComputedStyle(el.closest("th")!).backgroundColor,
+    ),
+  );
+  await group.press("Enter");
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await expect(group).toContainText("1 selected");
+  await expect(selected).toHaveCount(0);
+  await expect(
+    preview.getByRole("heading", { name: "Request latency spike" }),
+  ).toHaveCount(0);
+  await group.press("Space");
+  await expect(group).toHaveAttribute("aria-expanded", "true");
+  await expect(selected).toBeChecked();
+  await page
+    .getByRole("button", { name: "Triage incident", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog")).not.toContainText(
+    "Edits stay in this tab",
+  );
+});
+
+test("Evidence keeps the view controls aligned and shares one handoff panel", async ({
+  page,
+}) => {
+  await page.goto("/#telemetry?incident=INC-1113");
+  const nav = page.getByRole("navigation", { name: "Investigation views" });
+  const evidence = nav.getByRole("button", { name: /^Evidence/ });
+  const handoff = nav.getByRole("button", { name: "Handoff", exact: true });
+  const draft = page.getByRole("region", { name: "Handoff draft" });
+  for (const width of [1440, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await nav.getByRole("button", { name: "Timeline" }).click();
+    const positions = () =>
+      nav.getByRole("button").evaluateAll((nodes) =>
+        nodes.map((n) => {
+          const { left, top } = n.getBoundingClientRect();
+          return [Math.round(left), Math.round(top)];
+        }),
+      );
+    const before = await positions();
+    await evidence.click();
+    await expect(evidence).toHaveAttribute("aria-pressed", "true");
+    expect(await positions()).toEqual(before);
+    await expect(handoff).toBeVisible();
+    if ((await handoff.getAttribute("aria-expanded")) === "false")
+      await handoff.click();
+    await expect(draft).toHaveCount(1);
+    await expect(draft).toBeVisible();
+    await nav.getByRole("button", { name: "Activity" }).click();
+    await expect(handoff).toBeVisible();
+    await evidence.click();
+    await handoff.click();
+    await expect(draft).toHaveCount(0);
+    await expect(handoff).toHaveAttribute("aria-expanded", "false");
+  }
 });

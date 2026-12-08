@@ -82,40 +82,39 @@ export function ticketDialog(
   const stale =
     savedDraft && savedDraft.baseline !== ticketBaseline(d, m.snapshot);
   const changedEvidence = d.regeneration !== undefined;
-  const draftNotice = h.div.class("ip-stack").children(
-    h.small.children(
-      "Edits stay in this tab. Reopen this form to continue your draft.",
-    ),
-    stale &&
-      h.p
-        .class("ip-warning")
-        .attr("role", "alert")
-        .children(
-          "This incident changed while you were drafting. Review its current status and assignee before applying your draft.",
-        ),
-    stale &&
-      button(h, {
-        label: "Use draft with current incident",
-        onClick: M.RebaseTicket(),
-      }),
-    changedEvidence &&
-      h.p
-        .class("ip-warning")
-        .attr("role", "alert")
-        .children(
-          "The conclusion, evidence or next steps changed. This draft may contain older findings or excluded evidence. Choose which version to use before saving.",
-        ),
-    changedEvidence &&
-      button(h, {
-        label: "Rebuild from selected evidence",
-        onClick: M.ResolveHandoff({ regenerate: true }),
-      }),
-    changedEvidence &&
-      button(h, {
-        label: "Keep edited draft as written",
-        onClick: M.ResolveHandoff({ regenerate: false }),
-      }),
-  );
+  const draftNotice =
+    (stale || changedEvidence) &&
+    h.div.class("ip-stack").children(
+      stale &&
+        h.p
+          .class("ip-warning")
+          .attr("role", "alert")
+          .children(
+            "This incident changed while you were drafting. Review its current status and assignee before applying your draft.",
+          ),
+      stale &&
+        button(h, {
+          label: "Use draft with current incident",
+          onClick: M.RebaseTicket(),
+        }),
+      changedEvidence &&
+        h.p
+          .class("ip-warning")
+          .attr("role", "alert")
+          .children(
+            "The conclusion, evidence or next steps changed. This draft may contain older findings or excluded evidence. Choose which version to use before saving.",
+          ),
+      changedEvidence &&
+        button(h, {
+          label: "Rebuild from selected evidence",
+          onClick: M.ResolveHandoff({ regenerate: true }),
+        }),
+      changedEvidence &&
+        button(h, {
+          label: "Keep edited draft as written",
+          onClick: M.ResolveHandoff({ regenerate: false }),
+        }),
+    );
 
   const error =
     m.error && h.p.class("iw-error").attr("role", "alert").children(m.error);

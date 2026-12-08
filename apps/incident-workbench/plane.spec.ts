@@ -135,7 +135,7 @@ test("field filters narrow the timeline and the investigation URL restores them"
     page.getByRole("button", { name: /Connection pool configuration/ }),
   ).toBeVisible();
   const filtered = page.url();
-  await page.goto("/");
+  await page.goto("/#inbox");
   await page.goto(filtered);
   await page.reload();
   await page.getByRole("button", { name: "Remove limit = 8" }).click();
@@ -509,7 +509,7 @@ test("a phone fits the same desktop inbox and investigation", async ({
     hasTouch: true,
   });
   try {
-    await page.goto("/");
+    await page.goto("/#inbox");
     await expect(
       page.getByRole("complementary", { name: "Incident preview" }),
     ).toBeVisible();

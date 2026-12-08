@@ -10,40 +10,13 @@ import { responders, type Incident } from "./domain";
 import { M, type Model, type Msg, type Filters } from "./model";
 import { field } from "./ui";
 
-export const responderKey = "incident-workbench.responder";
 export function readResponder() {
   try {
-    const name = localStorage.getItem(responderKey);
+    const name = localStorage.getItem("incident-workbench.responder");
     return responders.find((r) => r === name) ?? responders[0];
   } catch {
     return responders[0];
   }
-}
-
-export function responderPicker(h: H<Msg>, m: Model) {
-  return h.label.class("iw-responder").children(
-    h.span.class("wb-sidebar-label", "wb-caption").children("Demo responder"),
-    h.span
-      .class("iw-initials")
-      .attr("aria-hidden", "true")
-      .children(
-        m.responder
-          .split(" ")
-          .map((w) => w[0])
-          .join(""),
-      ),
-    h.select
-      .class("wb-input")
-      .attr("aria-label", "Demo responder")
-      .attr("title", "Demo responder · " + m.responder)
-      .value(m.responder)
-      .on("change", (e) =>
-        M.ChooseResponder({
-          name: responders.find((r) => r === e.value) ?? m.responder,
-        }),
-      )
-      .children(responders.map((r) => h.option.attr("value", r).children(r))),
-  );
 }
 
 const href = (page: string, filters: Filters) => {
@@ -124,6 +97,14 @@ export function navigation(h: H<Msg>, m: Model, active: string, days: number) {
   const period = days === 7 ? "?days=7" : "";
   const links: FrameLink[] = [
     {
+      section: "",
+      id: "dashboard",
+      label: "Reports",
+      icon: "layout-dashboard",
+      href: "#dashboard" + period,
+      current: active === "dashboard",
+    },
+    {
       section: "Operations",
       id: "inbox",
       label: "Inbox",
@@ -138,13 +119,6 @@ export function navigation(h: H<Msg>, m: Model, active: string, days: number) {
       icon: "search",
       href: "#telemetry",
       current: active === "telemetry" && !selectedView,
-    },
-    {
-      id: "dashboard",
-      label: "Reports",
-      icon: "layout-dashboard",
-      href: "#dashboard" + period,
-      current: active === "dashboard",
     },
     {
       section: "Configuration",
