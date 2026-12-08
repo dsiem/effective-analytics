@@ -297,10 +297,14 @@ function rules<M>(
       .children(
         scopes.map((s) =>
           h.button
+            .class("iw-tab")
             .attr("type", "button")
             .attr("aria-pressed", s === selected ? "true" : "false")
             .on("click", actions.filterScope(s.key))
-            .children(s.label, h.span.children(String(s.items.length))),
+            .children(
+              s.label,
+              h.span.class("iw-total").children(String(s.items.length)),
+            ),
         ),
       ),
     card(h, [

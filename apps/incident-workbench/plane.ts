@@ -435,7 +435,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
             ),
         ),
         h.div.class("ip-head-actions", "ip-row").children(
-          s.ticket && assignmentControl(h, s.ticket),
+          s.ticket && assignmentControl(h, m, s.ticket),
           s.ticket && claim(h, m, s.ticket),
           s.ticket &&
             button(h, {

@@ -289,10 +289,12 @@ test("fields and actions follow the same workbench control height across screens
     for (const { label, ...control } of controls)
       expect(control, label).toEqual(reference);
   };
-  await check(".iw-tools select,.iw-tools .iw-search,.iw-tools .wb-btn");
+  await check(
+    ".iw-tools button.wb-input,.iw-tools .iw-search,.iw-tools .wb-btn",
+  );
   await report.click();
   await check(
-    ".iw-dialog input,.iw-dialog select,.iw-dialog .iw-actions button",
+    ".iw-dialog input,.iw-dialog button.wb-input,.iw-dialog select,.iw-dialog .iw-actions button",
   );
   await page.getByRole("button", { name: "Close draft", exact: true }).click();
   await page.goto("/#telemetry");
@@ -341,7 +343,7 @@ test("queue counts preserve search and a comparison survives a round trip", asyn
   await expect(table).toBeVisible();
   await page.getByRole("link", { name: "Back to inbox" }).click();
   await expect(page.getByLabel("Search incidents")).toHaveValue("INC-1113");
-  await expect(page.getByLabel("Sort by")).toHaveValue("oldest");
+  await expect(page.getByLabel("Sort by")).toHaveText("Oldest first");
   await expect(page.getByRole("button", { name: /^All\s*1$/ })).toHaveAttribute(
     "aria-pressed",
     "true",

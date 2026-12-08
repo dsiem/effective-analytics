@@ -101,13 +101,9 @@
   padding: 0.56rem 1.25rem;
   font-size: 0.8125rem;
 }
-.ir-ranks a:hover,
-.ir-rule:hover {
+.ir-ranks a:is(:hover, :focus-visible),
+a.ir-rule:is(:hover, :focus-visible) {
   background: var(--wb-surface-hover);
-}
-.ir-ranks a:hover strong,
-.ir-rule:hover strong {
-  color: var(--wb-accent);
 }
 .ir-track {
   grid-column: 1 / -1;
@@ -253,7 +249,7 @@
   margin-bottom: 1.25rem;
   overflow: auto;
 }
-.ir-tabs :is(a, button) {
+.ir-tabs a {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -268,16 +264,14 @@
   border-bottom: 2px solid transparent;
   cursor: pointer;
 }
-.ir-tabs
-  :is([aria-current="page"], [aria-pressed="true"], a:hover, button:hover) {
+.ir-tabs a:is([aria-current="page"], :hover) {
   color: var(--wb-foreground);
   border-bottom-color: currentColor;
 }
-.ir-tabs span {
-  font-size: 0.73rem;
-  border-radius: 1rem;
-  background: var(--wb-subtle);
-  padding: 0.1rem 0.42rem;
+.ir-tabs .iw-tab {
+  white-space: nowrap;
+  margin-bottom: 0;
+  font-size: 0.875rem;
 }
 .ir-tabs :focus-visible {
   outline-offset: -3px;
@@ -304,9 +298,6 @@
   font-weight: 550;
   font-size: 0.75rem;
   padding-block: 0.55rem;
-}
-.ir-columns:hover {
-  background: var(--wb-subtle);
 }
 .ir-columns span:nth-last-child(2) {
   justify-self: end;

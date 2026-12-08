@@ -1,16 +1,15 @@
 import type { H } from "@dsiem/workbench-ui";
-import { owners, type Incident } from "./domain";
+import type { Incident } from "./domain";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { M, type Msg, type Model } from "./model";
-import { options, select } from "./ui";
+import { assignee } from "./assignee";
 
-export function assignmentControl(h: H<Msg>, incident: Incident) {
-  const choices = [...new Set([...owners, incident.owner].filter(Boolean))];
-  return select(
+export function assignmentControl(h: H<Msg>, m: Model, incident: Incident) {
+  return assignee(
     h,
+    m.snapshot.workspace.incidents,
     "Assign " + incident.id,
     incident.owner,
-    [["", "Unassigned"], ...options(choices)],
     (owner) =>
       M.Save({
         change: {
@@ -20,6 +19,7 @@ export function assignmentControl(h: H<Msg>, incident: Incident) {
           note: "",
         },
       }),
+    { disabled: m.saving },
   );
 }
 

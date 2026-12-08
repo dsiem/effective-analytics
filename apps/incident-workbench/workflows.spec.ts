@@ -1,3 +1,4 @@
+import { choose } from "./picker-test";
 import { expect, test, type Page } from "@playwright/test";
 import type { Snapshot } from "./changes";
 
@@ -23,7 +24,8 @@ test("report in free text, hand off to an agent, and resolve via the API", async
   await dialog
     .getByLabel("Description")
     .fill("Screen freezes after login\nOnly on the night shift");
-  await dialog.getByLabel("Assignee").selectOption("Diagnostics Agent");
+  await dialog.getByLabel("Assignee", { exact: true }).click();
+  await page.getByRole("option", { name: "Diagnostics Agent" }).click();
   await dialog.getByRole("button", { name: "Create incident" }).click();
   const ticket = page.getByRole("table").getByRole("link", {
     name: "Screen freezes after login",
@@ -37,7 +39,9 @@ test("report in free text, hand off to an agent, and resolve via the API", async
     .getByRole("button", { name: /^Preview INC-/ })
     .click();
   await page.getByRole("button", { name: "Triage incident" }).click();
-  await expect(dialog.getByLabel("Assignee")).toHaveValue("Diagnostics Agent");
+  await expect(dialog.getByLabel("Assignee", { exact: true })).toHaveText(
+    "Diagnostics Agent",
+  );
   await dialog.getByLabel("Handoff note").fill("Confirmed on two devices");
   const url = "/api/incidents";
   const { workspace, revision }: Snapshot = await (
@@ -69,7 +73,7 @@ test("report in free text, hand off to an agent, and resolve via the API", async
   await dialog
     .getByRole("button", { name: "Use draft with current incident" })
     .click();
-  await expect(dialog.getByLabel("Status")).toHaveValue("Resolved");
+  await expect(dialog.getByLabel("Status")).toHaveText("Resolved");
   await save.click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole("button", { name: /^Resolved/ }).click();
@@ -90,32 +94,36 @@ test("group and rank the backlog, then bulk assign and investigate", async ({
   page,
 }) => {
   await page.goto("/#inbox");
-  await page.getByLabel("Group by").selectOption("rule");
+  await choose(page, "Group by", "Group by rule");
   await expect(
     page.getByRole("rowheader", { name: /High CPU utilization/ }),
   ).toBeVisible();
-  await page.getByLabel("Group by").selectOption("status");
+  await choose(page, "Group by", "Group by status");
   await expect(page.getByRole("rowheader", { name: /Triaged/ })).toBeVisible();
-  await page.getByLabel("Group by").selectOption("");
-  await page.getByLabel("Sort by").selectOption("severity");
+  await choose(page, "Group by", "No grouping");
+  await choose(page, "Sort by", "Severity first");
   const rows = page.locator("tbody tr");
   await expect(rows.first()).toContainText("Critical");
   for (const i of [0, 1]) await rows.nth(i).getByRole("checkbox").check();
-  await page.getByLabel("Sort by").selectOption("oldest");
+  await choose(page, "Sort by", "Oldest first");
   await expect(page.locator(".iw-bulk")).toContainText("2 selected");
-  await page.getByLabel("Group by").selectOption("status");
+  await choose(page, "Group by", "Group by status");
   await expect(page.locator(".iw-bulk")).toContainText("2 selected");
   await page.getByRole("button", { name: "Triage selected" }).click();
   const d = page.getByRole("dialog");
-  await d.getByLabel("Status").selectOption("Investigating");
-  await d.getByLabel("Severity").selectOption("High");
-  await d.getByLabel("Assignee").selectOption("Sam Patel");
+  await choose(page, "Status", "Investigating");
+  await choose(page, "Severity", "High");
+  await expect(d.getByLabel("Assignee", { exact: true })).toHaveText(
+    "Keep current",
+  );
+  await d.getByLabel("Assignee", { exact: true }).click();
+  await page.getByRole("option", { name: "Sam Patel" }).click();
   await d.getByLabel("Handoff note").fill("Batch review 804");
   await d.getByRole("button", { name: "Save changes" }).click();
   await expect(d).toHaveCount(0);
   await page.reload();
   await page.getByLabel("Search incidents").fill("Batch review 804");
-  await page.getByLabel("Group by").selectOption("");
+  await choose(page, "Group by", "No grouping");
   await expect(rows).toHaveCount(2);
   for (const i of [0, 1]) {
     for (const text of ["Investigating", "High"])
@@ -276,20 +284,18 @@ test("late context reclassifies one restart, reopens it and preserves the resolu
   await send("configuration changed");
   await expect(open).toContainText(id);
   await open.click();
-  await expect(d.getByLabel("Resolution", { exact: true })).toHaveValue(
+  await expect(d.getByLabel("Resolution", { exact: true })).toHaveText(
     "Expected behavior",
   );
   await d.getByRole("button", { name: "Close draft", exact: true }).click();
   await send("security alert");
   await expect(open).toContainText(id);
   await open.click();
-  await expect(d.getByLabel("Severity")).toHaveValue("Critical");
-  await expect(d.getByLabel("Status")).not.toHaveValue("Resolved");
+  await expect(d.getByLabel("Severity")).toHaveText("Critical");
+  await expect(d.getByLabel("Status")).not.toHaveText("Resolved");
   await expect(d).toContainText("Expected behavior");
-  await d.getByLabel("Status").selectOption("Resolved");
-  await d
-    .getByLabel("Resolution", { exact: true })
-    .selectOption("False positive");
+  await choose(page, "Status", "Resolved");
+  await choose(page, "Resolution", "False positive");
   await d.getByRole("button", { name: "Save changes" }).click();
   await expect(d).toHaveCount(0);
   await page.goto("/#rule/restart?view=incidents");
@@ -417,7 +423,7 @@ test("inspect the queue, narrow it without losing search, and return to the tabl
   await page.getByRole("button", { name: /^Investigating/ }).click();
   await expect(page.getByLabel("Search incidents")).toHaveValue("edge-ber-04");
   await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page.getByLabel("All severities").selectOption("High");
+  await choose(page, "All severities", "High");
   await page.reload();
   await expect(page.getByRole("button", { name: "Remove High" })).toBeVisible();
   await expect(preview).toContainText("High CPU utilization");

@@ -1,5 +1,6 @@
 import { title, type H } from "@dsiem/workbench-ui";
-import { icon } from "@dsiem/ui-controls";
+import { assignee } from "./assignee";
+import { icon, selectField } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { compareIncidents } from "./inbox-order";
 import { relatedLinks } from "./related";
@@ -7,14 +8,13 @@ import { periodStart } from "./analytics";
 import {
   statuses,
   severities,
-  owners,
   resolutions,
   lineage,
   type Incident,
 } from "./domain";
 import { incidentLink, M, type Model, type Msg } from "./model";
 import { openTickets, inspection } from "./tickets";
-import { age, date, options, ownerBadge, select, severityBadge } from "./ui";
+import { age, date, options, ownerBadge, severityBadge } from "./ui";
 
 const inStatus = (i: Incident, status: string | undefined) =>
   !status ||
@@ -107,8 +107,12 @@ export function inbox(h: H<Msg>, m: Model) {
     label: string,
     choices: readonly (readonly [string, string])[],
   ) =>
-    select(h, label, f[key] ?? "*", [["*", label], ...choices], (v) =>
-      update(key, v === "*" ? undefined : v),
+    selectField(
+      h,
+      label,
+      f[key] ?? "*",
+      Object.fromEntries([["*", label], ...choices]),
+      (v) => update(key, v === "*" ? undefined : v),
     );
   const check = (label: string, checked: boolean, ids: readonly string[]) =>
     h.label
@@ -315,33 +319,38 @@ export function inbox(h: H<Msg>, m: Model) {
         "aria-expanded": m.filtering ? "true" : "false",
         "aria-controls": "incident-filters",
       }),
-      select(
+      selectField<Msg, Record<string, string>>(
         h,
         "Group by",
         f.group ?? "",
-        [
-          ["", "No grouping"],
-          ["rule", "Group by rule"],
-          ["status", "Group by status"],
-          ["resolution", "Group by resolution"],
-        ],
+        {
+          "": "No grouping",
+          rule: "Group by rule",
+          status: "Group by status",
+          resolution: "Group by resolution",
+        },
         (v) => update("group", v || undefined),
       ),
-      select(
-        h,
-        "Sort by",
-        f.sort ?? "",
-        [
-          ["", "Needs attention"],
-          ["newest", "Newest first"],
-          ["oldest", "Oldest first"],
-          ["severity", "Severity first"],
-        ],
-        (v) => update("sort", v || undefined),
-      ).attr(
-        "title",
-        "Needs attention ranks by severity, then unassigned, new and most recent.",
-      ),
+      h.div
+        .class("iw-sort")
+        .children(
+          selectField<Msg, Record<string, string>>(
+            h,
+            "Sort by",
+            f.sort ?? "",
+            {
+              "": "Needs attention",
+              newest: "Newest first",
+              oldest: "Oldest first",
+              severity: "Severity first",
+            },
+            (v) => update("sort", v || undefined),
+          ),
+        )
+        .attr(
+          "title",
+          "Needs attention ranks by severity, then unassigned, new and most recent.",
+        ),
       button(h, {
         label: icon(h, "panel-right"),
         size: "icon",
@@ -359,10 +368,14 @@ export function inbox(h: H<Msg>, m: Model) {
       .attr("hidden", m.filtering ? undefined : "")
       .children(
         filter("severity", "All severities", options(severities)),
-        filter("owner", "All assignees", [
-          ["", "Unassigned"],
-          ...options(owners),
-        ]),
+        assignee(
+          h,
+          incidents,
+          "All assignees",
+          f.owner ?? "*",
+          (v) => update("owner", v === "*" ? undefined : v),
+          { fallback: "All assignees" },
+        ),
         filter("rule", "All sources", [
           ["manual", "Human report"],
           ...rules.map((r) => [r.id, names.get(r.id) ?? r.name] as const),

@@ -127,7 +127,8 @@ test("handoff exclusions, pin interpretation and triage edits survive reload and
   await dialog
     .getByLabel("Handoff note")
     .fill("Edited handoff for the next investigator");
-  await dialog.getByLabel("Assignee").selectOption("Diagnostics Agent");
+  await dialog.getByLabel("Assignee", { exact: true }).click();
+  await page.getByRole("option", { name: "Diagnostics Agent" }).click();
   await page.goto("/#telemetry?incident=INC-1114&lens=evidence");
   await page.goBack();
   await page.reload();
@@ -137,7 +138,9 @@ test("handoff exclusions, pin interpretation and triage edits survive reload and
   await expect(dialog.getByLabel("Handoff note")).toHaveValue(
     "Edited handoff for the next investigator",
   );
-  await expect(dialog.getByLabel("Assignee")).toHaveValue("Diagnostics Agent");
+  await expect(dialog.getByLabel("Assignee", { exact: true })).toHaveText(
+    "Diagnostics Agent",
+  );
   await dialog
     .getByRole("button", { name: "Save changes", exact: true })
     .click();

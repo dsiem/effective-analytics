@@ -1,3 +1,4 @@
+import { choose } from "./picker-test";
 import { expect, test } from "@playwright/test";
 import type { Snapshot } from "./changes";
 
@@ -44,11 +45,22 @@ test("claim records the existing responder in activity", async ({
   );
   await page.goto("/#telemetry?incident=INC-1113");
   try {
+    const owner = page.getByLabel("Assign INC-1113");
+    await owner.press("a");
+    await expect(owner).toHaveText("Unassigned");
+    await choose(page, "Assign INC-1113", "Alex Rivera");
+    await expect(owner).toHaveText("Alex Rivera");
+    await page.reload();
+    await expect(owner).toHaveText("Alex Rivera");
+    await choose(page, "Assign INC-1113", "Unassigned");
     await page.getByRole("button", { name: "Assign to me" }).click();
-    await expect(page.getByLabel("Assign INC-1113")).toHaveValue("Sam Patel");
+    await expect(page.getByLabel("Assign INC-1113")).toHaveText("Sam Patel");
     await page.getByRole("button", { name: "Activity", exact: true }).click();
     await expect(
-      page.locator(".iw-history").getByText(/· Sam Patel/),
+      page
+        .locator(".iw-history")
+        .getByText(/· Sam Patel/)
+        .first(),
     ).toBeVisible();
     await page.getByRole("link", { name: /Assigned to me/ }).click();
     await expect(
@@ -110,7 +122,7 @@ test("collapsing a group preserves selection and skips hidden previews", async (
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#inbox");
-  await page.getByLabel("Group by").selectOption("status");
+  await choose(page, "Group by", "Group by status");
   const group = page
     .getByRole("rowheader", { name: /^New ·/ })
     .getByRole("button");
@@ -182,4 +194,91 @@ test("Evidence keeps the view controls aligned and shares one handoff panel", as
     await expect(draft).toHaveCount(0);
     await expect(handoff).toHaveAttribute("aria-expanded", "false");
   }
+});
+
+test("searches hundreds of owners and keeps cancellation separate from assignment", async ({
+  page,
+  request,
+}) => {
+  const snapshot: Snapshot = await (await request.get("/api/incidents")).json();
+  const resolved = snapshot.workspace.incidents.find(
+    (i) => i.status === "Resolved",
+  );
+  if (!resolved) throw Error("Expected a resolved sample incident");
+  const extra = Array.from({ length: 500 }, (_, index) => ({
+    ...resolved,
+    id: "INC-" + (9000 + index),
+    owner: "Responder " + index,
+  }));
+  await page.route("**/api/incidents", (route) =>
+    route.fulfill({
+      json: {
+        ...snapshot,
+        workspace: {
+          ...snapshot.workspace,
+          incidents: [...snapshot.workspace.incidents, ...extra],
+        },
+      },
+    }),
+  );
+  await page.goto("/#inbox");
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const filter = page.getByRole("combobox", { name: "All assignees" });
+  await filter.click();
+  const search = page.getByRole("combobox", { name: "Search assignees" });
+  await expect(search).toBeFocused();
+  await search.fill("nobody here");
+  await expect(page.getByText("No matching assignees")).toBeVisible();
+  await search.fill("ONDER 499");
+  await search.press("Enter");
+  await expect(filter).toHaveText("Responder 499");
+  await expect(page).toHaveURL(/owner=Responder\+499/);
+  await filter.click();
+  await expect(search).toHaveValue("");
+  await search.fill("Unassigned");
+  await search.press("Escape");
+  await expect(filter).toBeFocused();
+  await expect(filter).toHaveText("Responder 499");
+  await choose(page, "All assignees", "All assignees");
+  await page.getByRole("button", { name: "Report incident" }).click();
+  const owner = page.getByRole("combobox", { name: "Assignee", exact: true });
+  await owner.click();
+  await expect(search).toBeFocused();
+  await search.fill("Responder 499");
+  await search.press("Escape");
+  await expect(owner).toBeFocused();
+  await expect(owner).toHaveText("Unassigned");
+  await owner.click();
+  await search.fill("499");
+  await search.press("Enter");
+  await expect(owner).toHaveText("Responder 499");
+  await choose(page, "Assignee", "Unassigned");
+  await expect(owner).toHaveText("Unassigned");
+});
+
+test("incident and detection rule titles share hover and keyboard cues", async ({
+  page,
+}) => {
+  await page.goto("/#inbox");
+  const incident = page.locator(".iw-ticket").first();
+  await incident.hover();
+  await expect(incident).toHaveCSS("text-decoration-line", "underline");
+  const accent = await incident.evaluate(
+    (node) => getComputedStyle(node).color,
+  );
+  await page.goto("/#rules");
+  const row = page.locator("a.ir-rule").first();
+  const title = row.locator(".ir-rule-name strong");
+  await row.hover();
+  await expect(title).toHaveCSS("color", accent);
+  await expect(title).toHaveCSS("text-decoration-line", "underline");
+  await expect(row.locator(".ir-rule-name p").first()).toHaveCSS(
+    "text-decoration-line",
+    "none",
+  );
+  await page.mouse.move(0, 0);
+  await page.keyboard.press("Tab");
+  await row.focus();
+  await expect(row).toBeFocused();
+  await expect(title).toHaveCSS("text-decoration-line", "underline");
 });

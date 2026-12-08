@@ -1,6 +1,7 @@
+import { assignee } from "./assignee";
 import { claim } from "./assignment";
-import type { H } from "@dsiem/workbench-ui";
-import { icon } from "@dsiem/ui-controls";
+import type { Child, H } from "@dsiem/workbench-ui";
+import { icon, selectField } from "@dsiem/ui-controls";
 import {
   button,
   dialog,
@@ -8,7 +9,6 @@ import {
 } from "@dsiem/workbench-ui/workspace-frame";
 import {
   units,
-  owners,
   severities,
   statuses,
   resolutions,
@@ -18,7 +18,7 @@ import {
 } from "./domain";
 import { ticketDraftKey, ticketBaseline } from "./handoff-drafts";
 import { incidentLink, M, type Model, type Msg, type Modal } from "./model";
-import { date, field, options, select, severityBadge, ownerBadge } from "./ui";
+import { date, field, options, severityBadge, ownerBadge } from "./ui";
 
 export const newReport = M.Open({
   modal: {
@@ -35,7 +35,7 @@ export const newReport = M.Open({
 });
 export const openTickets = (ids: readonly string[]) =>
   M.Open({ modal: { kind: "triage", ids, patch: {}, note: "" } });
-const ownerOptions = [["", "Unassigned"], ...options(owners)] as const;
+
 const keep = ["*", "Keep current"] as const;
 export function ticketDialog(
   h: H<Msg>,
@@ -78,6 +78,20 @@ export function ticketDialog(
             .attr("placeholder", placeholder)
             .value(value)
             .on("input", (e) => change(e.value)),
+    );
+  const menuField = (label: string, control: Child<Msg>) =>
+    h.div
+      .class("wb-field")
+      .children(h.span.class("wb-field-label").children(label), control);
+  const menu = (
+    label: string,
+    value: string,
+    choices: readonly (readonly [string, string])[],
+    change: (value: string) => Msg,
+  ) =>
+    menuField(
+      label,
+      selectField(h, label, value, Object.fromEntries(choices), change),
     );
   const savedDraft = m.ticketDrafts[ticketDraftKey(d)];
   const stale =
@@ -188,18 +202,17 @@ export function ticketDialog(
             ),
           ),
           h.div.class("iw-pair").children(
-            field(
-              h,
-              "Severity",
-              select(h, "Severity", f.severity, options(severities), (v) =>
-                set({ severity: severities.find((s) => s === v) ?? "Unrated" }),
-              ),
+            menu("Severity", f.severity, options(severities), (v) =>
+              set({ severity: severities.find((s) => s === v) ?? "Unrated" }),
             ),
-            field(
-              h,
+            menuField(
               "Assignee",
-              select(h, "Assignee", f.owner, ownerOptions, (v) =>
-                set({ owner: v }),
+              assignee(
+                h,
+                m.snapshot.workspace.incidents,
+                "Assignee",
+                f.owner,
+                (v) => set({ owner: v }),
               ),
             ),
           ),
@@ -261,78 +274,63 @@ export function ticketDialog(
         h.div.class("iw-form").children(
           h.h2.children("Triage and handoff"),
           h.div.class("iw-pair iw-three").children(
-            field(
-              h,
+            menu(
               "Status",
-              select(
-                h,
-                "Status",
-                status ?? one?.status ?? "*",
-                [...(one ? [] : [keep]), ...options(statuses)],
-                (v) => {
-                  const rest = { ...patch };
-                  delete rest.status;
-                  if (v !== "Resolved") delete rest.resolution;
-                  const value = statuses.find((s) => s === v);
-                  return set(value ? { ...rest, status: value } : rest);
-                },
-              ),
+              status ?? one?.status ?? "*",
+              [...(one ? [] : [keep]), ...options(statuses)],
+              (v) => {
+                const rest = { ...patch };
+                delete rest.status;
+                if (v !== "Resolved") delete rest.resolution;
+                const value = statuses.find((s) => s === v);
+                return set(value ? { ...rest, status: value } : rest);
+              },
             ),
-            field(
-              h,
+            menu(
               "Severity",
-              select(
-                h,
-                "Severity",
-                severity ?? one?.severity ?? "*",
-                [...(one ? [] : [keep]), ...options(severities)],
-                (v) => {
-                  const rest = { ...patch };
-                  delete rest.severity;
-                  const value = severities.find((s) => s === v);
-                  return set(value ? { ...rest, severity: value } : rest);
-                },
-              ),
+              severity ?? one?.severity ?? "*",
+              [...(one ? [] : [keep]), ...options(severities)],
+              (v) => {
+                const rest = { ...patch };
+                delete rest.severity;
+                const value = severities.find((s) => s === v);
+                return set(value ? { ...rest, severity: value } : rest);
+              },
             ),
-            field(
-              h,
+            menuField(
               "Assignee",
-              select(
+              assignee(
                 h,
+                m.snapshot.workspace.incidents,
                 "Assignee",
                 owner ?? one?.owner ?? "*",
-                [...(one ? [] : [keep]), ...ownerOptions],
                 (v) => {
                   const rest = { ...patch };
                   delete rest.owner;
                   return set(v === "*" ? rest : { ...rest, owner: v });
                 },
+                { fallback: one ? undefined : "Keep current" },
               ),
             ),
           ),
           (status ?? one?.status) === "Resolved" &&
-            field(
-              h,
+            menu(
               "Resolution",
-              select(
-                h,
-                "Resolution",
-                patch.resolution ??
-                  (one ? (one.resolution ?? "Unspecified") : "*"),
-                [
-                  ...(one
-                    ? []
-                    : [["*", "Keep existing or mark unspecified"] as const]),
-                  ...options(resolutions),
-                ],
-                (v) => {
-                  const next = { ...patch };
-                  const value = resolutions.find((r) => r === v);
-                  if (value) next.resolution = value;
-                  else delete next.resolution;
-                  return set(next);
-                },
-              ),
+              patch.resolution ??
+                (one ? (one.resolution ?? "Unspecified") : "*"),
+              [
+                ...(one
+                  ? []
+                  : [["*", "Keep existing or mark unspecified"] as const]),
+                ...options(resolutions),
+              ],
+              (v) => {
+                const next = { ...patch };
+                const value = resolutions.find((r) => r === v);
+                if (value) next.resolution = value;
+                else delete next.resolution;
+                return set(next);
+              },
             ),
           input(
             "Handoff note",
