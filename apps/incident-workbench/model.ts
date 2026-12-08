@@ -1,11 +1,13 @@
 import { Schema as S } from "effect";
+import { HypothesisId } from "./hypotheses";
+import { TelemetryResult } from "./worker-protocol";
 import { UiSchema } from "effect/ui";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { Change, Snapshot } from "./changes";
 import { Finding, Rule, Release, responders } from "./domain";
 import { Outcome } from "./rule-results";
-import { Draft } from "./rule-editor";
+import { RuleDraft, ObservationDraft } from "./editor-drafts";
 import { DraftState, TicketDraft } from "./drafts";
 import { ConclusionEdit } from "./conclusion";
 
@@ -17,22 +19,10 @@ export const Destination = S.Literals([
   "inspector",
   "leads",
 ]);
-const Modal = S.Union([
-  S.Struct({ kind: S.Literal("editor"), draft: Draft }),
-  TicketDraft,
-]);
-const group = S.Struct({ name: S.String, count: S.Int });
-const result = S.Struct({
-  indices: S.Array(S.Int),
-  devices: S.Array(group),
-  versions: S.Array(group),
-  plans: S.Array(
-    S.Struct({ name: S.String, sql: S.String, details: S.String }),
-  ),
-});
+const Modal = S.Union([ObservationDraft, TicketDraft]);
 const answer = S.Struct({
   key: S.String,
-  outcome: S.Union([result, S.String]),
+  outcome: S.Union([TelemetryResult, S.String]),
 });
 const ReleaseForm = S.Struct({
   reports: S.Int,
@@ -50,7 +40,7 @@ export const Model = S.Struct({
   now: S.Number,
   path: S.String,
   investigation: S.NullOr(answer),
-  ruleEdits: S.Record(S.String, S.Struct({ draft: Draft, version: S.Int })),
+  ruleEdits: S.Record(S.String, S.Struct({ draft: RuleDraft, version: S.Int })),
   releaseForm: S.NullOr(ReleaseForm),
   checkerJson: S.String,
   fingerprint: S.NullOr(S.Struct({ revision: S.Int, hash: S.String })),
@@ -83,7 +73,6 @@ export const Model = S.Struct({
   filtering: S.Boolean,
   modal: S.NullOr(Modal),
   saving: S.Boolean,
-  savingRuleKey: S.NullOr(S.String),
   confirmingDiscard: S.NullOr(S.String),
   error: S.String,
   notice: S.NullOr(
@@ -112,7 +101,7 @@ export const M = UiSchema.TaggedEnum({
   ShowScope: { open: S.Boolean },
   EditConclusion: { id: S.String, draft: S.NullOr(ConclusionEdit) },
   Undo: {},
-  RunCheck: { id: S.Literals(["pool", "cpu", "upstream"]) },
+  RunCheck: { id: HypothesisId },
   TogglePin: { id: S.Int },
   DraftNote: { id: S.String, note: S.String },
   DiscardPinNote: { id: S.String },
@@ -130,7 +119,7 @@ export const M = UiSchema.TaggedEnum({
   Fingerprinted: { revision: S.Int, hash: S.String },
   ReviewInput: { reviewer: S.String, reviewNote: S.String },
   StartDefinition: { id: S.String },
-  EditDefinition: { draft: Draft },
+  EditDefinition: { draft: RuleDraft },
   CancelDefinition: {},
   CloseChecks: {},
   ShowReviewCheck: { key: S.NullOr(S.String) },
@@ -156,7 +145,12 @@ export const M = UiSchema.TaggedEnum({
   ConfirmDiscard: { key: S.NullOr(S.String) },
   Open: { modal: S.NullOr(Modal) },
   Save: { change: Change, draftKey: S.optionalKey(S.String) },
-  Saved: { snapshot: Snapshot, change: Change, draftKey: S.NullOr(S.String) },
+  Saved: {
+    snapshot: Snapshot,
+    change: Change,
+    draftKey: S.NullOr(S.String),
+    ruleKey: S.NullOr(S.String),
+  },
   Failed: { error: S.String, latest: S.NullOr(Snapshot) },
   Refresh: { snapshot: Snapshot, now: S.Number },
   Offline: {},

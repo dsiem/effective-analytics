@@ -1,11 +1,11 @@
 import { icon } from "@dsiem/ui-controls";
-import type { H } from "@dsiem/workbench-ui";
+import { title as pageTitle, type H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { responder } from "./people";
 import type { Workspace } from "./domain";
 import { commentHref } from "./discussion-navigation";
 import { M, type Model, type Msg } from "./model";
-import { date, field, menuField, ownerBadge, select } from "./ui";
+import { emptyResults, date, field, menuField, ownerBadge, select } from "./ui";
 
 const mentionPattern = (responder: string) =>
   new RegExp(`(?<![\\w@])(@${responder})(?!\\w)`, "i");
@@ -22,6 +22,7 @@ export function unreadMentions(w: Workspace, responder: string) {
 export function mentionInbox(h: H<Msg>, m: Model) {
   const w = m.snapshot.workspace;
   const scope = m.filters.scope ?? "mentions";
+  const search = (q: string) => M.Filter({ filters: { ...m.filters, q } });
   const q = m.filters.q?.trim().toLowerCase() ?? "";
   const pattern = mentionPattern(m.responder);
   const rows = (w.threads ?? [])
@@ -51,9 +52,10 @@ export function mentionInbox(h: H<Msg>, m: Model) {
     })
     .sort((a, b) => b.c.id - a.c.id);
   return h.section.class("ir-report iw-mentions").children(
-    h.h1.children("Mentions"),
-    h.p.children(
-      "Use @ followed by a responder’s full name in an incident or rule comment. Mentions appear here in this workspace.",
+    pageTitle(
+      h,
+      "Mentions",
+      "To mention someone in an incident or rule comment, type @ followed by their full name.",
     ),
     h.div.class("iw-mention-tools").children(
       menuField(
@@ -84,20 +86,26 @@ export function mentionInbox(h: H<Msg>, m: Model) {
           .attr("type", "search")
           .attr("placeholder", "Text, author, incident or rule")
           .value(m.filters.q ?? "")
-          .on("input", (e) =>
-            M.Filter({ filters: { ...m.filters, q: e.value } }),
-          ),
+          .on("input", (e) => search(e.value)),
       ),
     ),
     !rows.length &&
-      h.p.children(
+      emptyResults(
+        h,
         q
-          ? "No matching comments."
+          ? "No matching comments"
           : scope === "all"
-            ? "No comments yet."
+            ? "No comments yet"
             : scope === "unread"
-              ? "No unread mentions."
-              : "No mentions for " + m.responder + ".",
+              ? "No unread mentions"
+              : "No mentions for " + m.responder,
+        q
+          ? button(h, { label: "Clear search", onClick: search("") })
+          : scope !== "all" &&
+              button(h, {
+                label: "Show all comments",
+                onClick: M.Filter({ filters: { ...m.filters, scope: "all" } }),
+              }),
       ),
     rows.length > 0 &&
       h.div.class("iw-mention-list").children(

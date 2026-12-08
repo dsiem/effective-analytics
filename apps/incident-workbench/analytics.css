@@ -268,11 +268,6 @@ a.ir-rule:is(:hover, :focus-visible) {
   color: var(--wb-foreground);
   border-bottom-color: currentColor;
 }
-.ir-tabs .iw-tab {
-  white-space: nowrap;
-  margin-bottom: 0;
-  font-size: 0.875rem;
-}
 .ir-tabs :focus-visible {
   outline-offset: -3px;
 }
@@ -488,20 +483,6 @@ a.ir-rule:is(:hover, :focus-visible) {
   }
 }
 
-@container incident-report (width < 30rem) {
-  .ir-tabs {
-    gap: 0.4rem;
-    justify-content: space-between;
-    flex-wrap: wrap;
-  }
-  .ir-tabs button {
-    font-size: 0.77rem;
-    gap: 0.12rem;
-  }
-  .ir-tabs span {
-    padding: 0.1rem 0.24rem;
-  }
-}
 .ir-pipeline {
   overflow-wrap: anywhere;
   grid-template-columns: minmax(0, 1fr) minmax(19rem, 34%);

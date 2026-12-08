@@ -1,9 +1,36 @@
-import { checkRevision } from "./changes";
-import { Effect, Stream } from "effect";
-import { withCandidate } from "./rule-workspace";
+import { Effect, Schema, Stream } from "effect";
 import { Subscription } from "effect/ui";
-import { M, type Model, type Msg } from "./model";
-import type { Outcome } from "./rule-results";
+import { checkRevision } from "./changes";
+import { M, type Model } from "./model";
+import { Outcome } from "./rule-results";
+import { withCandidate } from "./rule-workspace";
+import type { ReferenceRequest } from "./worker-protocol";
+import { requestWorker } from "./worker-request";
+
+const decode = Schema.decodeUnknownSync(Outcome);
+
+function check(request: typeof ReferenceRequest.Type) {
+  return Effect.acquireUseRelease(
+    Effect.try({
+      try: () =>
+        new Worker(new URL("./rule.worker.ts", import.meta.url), {
+          type: "module",
+        }),
+      catch: String,
+    }),
+    (worker) => requestWorker(worker, request, decode),
+    (worker) => Effect.sync(() => worker.terminate()),
+  ).pipe(
+    Effect.timeoutOrElse({
+      duration: "30 seconds",
+      orElse: () =>
+        Effect.fail(
+          "The check exceeded 30 seconds. Try one rule or narrow its query.",
+        ),
+    }),
+    Effect.catch(Effect.succeed),
+  );
+}
 
 export function referenceSubscriptions(model: Model) {
   const run = model.referenceRun;
@@ -13,68 +40,24 @@ export function referenceSubscriptions(model: Model) {
     run.revision !== checkRevision(model.snapshot)
   )
     return [];
-  const { revision, id, baseline } = run;
-  const source =
-    run.exampleId === undefined ? {} : { exampleId: run.exampleId };
+  const { revision, id, baseline, exampleId } = run;
+  const source = exampleId === undefined ? {} : { exampleId };
   return [
     Subscription.make(
       "rule-references",
-      JSON.stringify([revision, id, baseline, run.exampleId]),
+      [revision, id, baseline, exampleId ?? null],
       () =>
         Stream.fromEffect(
-          Effect.callback<Msg>((resume) => {
-            let worker: Worker | undefined;
-            let timer: ReturnType<typeof setTimeout> | undefined;
-            const close = () => {
-              clearTimeout(timer);
-              worker?.terminate();
-            };
-            const finish = (outcome: Outcome) => {
-              close();
-              resume(
-                Effect.succeed(
-                  M.ReferencesDone({
-                    revision,
-                    id,
-                    baseline,
-                    outcome,
-                    ...source,
-                  }),
-                ),
-              );
-            };
-            try {
-              worker = new Worker(
-                new URL("./rule.worker.ts", import.meta.url),
-                { type: "module" },
-              );
-              timer = setTimeout(
-                () =>
-                  finish(
-                    "The check exceeded 30 seconds. Try one rule or narrow its query.",
-                  ),
-                30_000,
-              );
-              worker.onmessage = ({ data }: MessageEvent<Outcome>) =>
-                finish(data);
-              worker.onerror = (e) =>
-                finish(e.message || "Could not start the SQL worker.");
-              worker.onmessageerror = () =>
-                finish("Could not read the rule results.");
-              worker.postMessage({
-                ...source,
-                workspace: withCandidate(
-                  model.snapshot.workspace,
-                  run.candidate,
-                ),
-                id,
-                baseline,
-              });
-              return Effect.sync(close);
-            } catch (error) {
-              finish(String(error));
-            }
-          }),
+          check({
+            ...source,
+            workspace: withCandidate(model.snapshot.workspace, run.candidate),
+            id,
+            baseline,
+          }).pipe(
+            Effect.map((outcome) =>
+              M.ReferencesDone({ revision, id, baseline, outcome, ...source }),
+            ),
+          ),
         ),
     ),
   ];

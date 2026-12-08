@@ -1,5 +1,5 @@
 import { choose } from "./picker-test";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import type { Snapshot } from "./changes";
 
 async function publish(page: Page) {
@@ -561,4 +561,33 @@ test("test unsaved SQL, keep it across navigation and discard without versioning
   await edit.click();
   await expect(sql).not.toHaveValue("SELECT id FROM observations WHERE false");
   expect(await revision()).toBe(before);
+});
+
+test("finishing a rule save leaves the next editor and its unsaved text intact", async ({
+  page,
+}) => {
+  const description = page.getByLabel("Description", { exact: true });
+  await page.goto("/#rule/cpu?view=edit");
+  await description.fill("Keep my unsaved CPU notes");
+
+  await page.goto("/#rules?view=edit");
+  await page.getByLabel("Rule name").fill("Delayed save");
+  await description.fill("Report devices with a delayed heartbeat.");
+  const pending = Promise.withResolvers<Route>();
+  await page.route("**/api/incidents", (route) => {
+    if (route.request().method() === "POST") pending.resolve(route);
+    else return route.continue();
+  });
+  await page.getByRole("button", { name: "Save draft" }).click();
+  const request = await pending.promise;
+  await page.goto("/#rule/cpu?view=edit");
+  await expect(description).toHaveValue("Keep my unsaved CPU notes");
+  await request.continue();
+  await expect(
+    page.getByText(/Draft saved\. Review the rule family/),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/#rule\/cpu\?view=edit$/);
+  await expect(description).toHaveValue("Keep my unsaved CPU notes");
+  await page.goto("/#rules?view=edit");
+  await expect(page.getByLabel("Rule name")).toHaveValue("");
 });

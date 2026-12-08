@@ -119,9 +119,6 @@
 .it-groups > * > :last-child {
   text-align: right;
 }
-.it-page .iw-empty button {
-  margin-top: 1rem;
-}
 .it-signal.metric:before {
   background: light-dark(#3875cf, #78b2ff);
 }

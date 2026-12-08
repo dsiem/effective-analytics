@@ -435,8 +435,8 @@ function implemented(rule: Rule): rule is Task {
   return rule.condition !== null;
 }
 
-export function publicationProblem(rules: readonly Rule[]): string | undefined {
-  if (!rules.find((rule) => rule.parentId === null)?.referenceSql)
+export function publicationProblem(root: Rule): string | undefined {
+  if (!root.referenceSql)
     return "Add reference SQL to the root rule before publishing.";
   return undefined;
 }

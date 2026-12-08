@@ -1,16 +1,14 @@
 import { runReferences } from "./rule-sql";
-import { versions, type Workspace } from "./domain";
+import { versions } from "./domain";
 import { replayExample } from "./rule-examples";
 
-self.onmessage = async ({
-  data,
-}: MessageEvent<{
-  workspace: Workspace;
-  id: string | null;
-  baseline: number | null;
-  exampleId?: number;
-}>) => {
+import { Schema } from "effect";
+import { ReferenceRequest } from "./worker-protocol";
+
+const decode = Schema.decodeUnknownSync(ReferenceRequest);
+self.onmessage = async (event: MessageEvent<unknown>) => {
   try {
+    const data = decode(event.data);
     const { workspace, id, baseline } = data;
     const before =
       id && baseline !== null

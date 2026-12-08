@@ -8,21 +8,7 @@ import {
 import { Context, Effect, Layer } from "effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { makePGliteDatabase } from "../../packages/query/support/pglite.js";
-import type { telemetry } from "./domain";
-
-export interface TelemetryRequest {
-  id: number;
-  revision: number;
-  events: ReturnType<typeof telemetry>;
-  scope: {
-    start: number;
-    end: number;
-    device: string;
-    version: string;
-    signal: string;
-    search: string;
-  };
-}
+import type { TelemetryRequest } from "./worker-protocol";
 
 const Events = Q.relation(
   "Events",
@@ -245,12 +231,3 @@ export const prepareInvestigation = Effect.gen(function* () {
       }),
     );
 });
-
-export type TelemetryResponse =
-  | {
-      id: number;
-      result: Effect.Success<
-        ReturnType<Effect.Success<typeof prepareInvestigation>>
-      >;
-    }
-  | { id: number; error: string };

@@ -1,12 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ManagedRuntime } from "effect";
-import {
-  prepareInvestigation,
-  TelemetryLive,
-  type TelemetryRequest,
-} from "./telemetry-query";
+import { prepareInvestigation, TelemetryLive } from "./telemetry-query";
 
+import type { TelemetryRequest } from "./worker-protocol";
 const start = Date.UTC(2026, 0, 1);
 const end = start + 60_000;
 const request: TelemetryRequest = {

@@ -59,7 +59,7 @@ test("checks depend on measured timing and refuse an unsupported explanation", (
   assert.equal(s.deviceCount, 8);
   assert.equal(s.peerCount, 112);
   assert.deepEqual(
-    hypotheses.map((h) => check(s, h).title),
+    hypotheses.map((h) => check(s, h.id).title),
     [
       "Supports the pool hypothesis",
       "Weakened as an initial cause",
@@ -72,7 +72,7 @@ test("checks depend on measured timing and refuse an unsupported explanation", (
   ])
     for (const h of hypotheses)
       assert.equal(
-        check(study(w, { ...filters, incident: "INC-1113" }), h).title,
+        check(study(w, { ...filters, incident: "INC-1113" }), h.id).title,
         "Insufficient evidence",
       );
 });

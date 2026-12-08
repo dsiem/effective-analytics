@@ -1,5 +1,21 @@
 # Incident workbench design review
 
+## Following a change through the app
+
+A rule editor sends `M.EditDefinition({ draft })`. The message takes a `RuleDraft`, so a telemetry submission cannot enter the rule history. Both forms share field controls. Each owns its validation and actions.
+
+| When you change                 | Start here                                                                                                                                                              |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A route or the docked workspace | `workbench-view.ts` renders the current model. `main.ts` handles navigation and assembles the Effect UI component.                                                      |
+| A message or a draft            | `model.ts` defines the message and state schemas. `rule-update.ts` and `draft-update.ts` handle edits.                                                                  |
+| What happens after a save       | `save-update.ts` applies the result to the current screen. `workbench-effects.ts` runs commands and subscriptions.                                                      |
+| What gets stored                | `snapshot.ts` upgrades stored data. `changes.ts` applies edits and advances the revision. `rule-changes.ts` owns rule publication and review.                           |
+| A query in the browser          | `worker-protocol.ts` defines the messages. `rule-run.ts` runs one check per worker. `investigation-source.ts` reuses PostgreSQL while the observations page stays open. |
+
+The queue, investigation and rule editor share one workspace revision. Keeping one component lets a save finish after navigation without losing drafts on other screens. The save command carries the submitted draft key. Its completion handler can clear that draft even if the user has since opened another rule.
+
+The desktop views share search fields, status filters and empty states. Each screen still owns its filter meanings and URL parameters. A docked panel can be narrow even on a large monitor, so its controls respond to the available panel width.
+
 ## Desktop workspace
 
 The inbox owns queue selection. Each incident has a linkable workspace with its opening evidence, live selection, event sequence and activity. When assigning an incident, a responder can add the saved investigation and selected evidence to the same activity note. Fleet exploration has a separate entry point. Existing investigation links still open their saved scope.

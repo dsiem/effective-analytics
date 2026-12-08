@@ -3,7 +3,14 @@ import { pipelineExport } from "./pipeline-export.ts";
 import { defineConfig } from "vite";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { Schema } from "effect";
-import { commit, readSnapshot, RequestBody, type Snapshot } from "./changes.ts";
+import {
+  commit,
+  readSnapshot,
+  RequestBody,
+  requireRevision,
+  RevisionConflict,
+  type Snapshot,
+} from "./changes.ts";
 import { seed } from "./seed.ts";
 
 export default defineConfig({
@@ -66,11 +73,7 @@ export default defineConfig({
               JSON.parse(body),
             );
             const current = read();
-            if (input.revision !== current.revision)
-              return fail(
-                409,
-                "The workspace changed. Review the latest data and retry.",
-              );
+            requireRevision(current, input.revision);
             const fingerprint =
               input.change.kind === "pipelineCheck"
                 ? createHash("sha256")
@@ -82,7 +85,7 @@ export default defineConfig({
             res.end(JSON.stringify(next));
           } catch (error) {
             fail(
-              400,
+              error instanceof RevisionConflict ? 409 : 400,
               error instanceof Error
                 ? error.message
                 : "Could not process request.",

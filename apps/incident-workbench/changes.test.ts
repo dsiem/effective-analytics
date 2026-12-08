@@ -112,3 +112,34 @@ test("reject orphan rules, reparenting and contradictory outcomes at the write b
     /Only resolved/,
   );
 });
+
+test("condition-only snapshots keep independent check revisions and reject partially migrated rules", () => {
+  const workspace = seed(Date.UTC(2026, 11, 8));
+  const rules = workspace.rules.map(
+    ({ description: _description, referenceSql: _sql, ...rule }) => rule,
+  );
+  const saved = {
+    revision: 12,
+    checkRevision: 8,
+    workspace: { ...workspace, rules },
+  };
+  const migrated = readSnapshot(saved);
+  assert.equal(migrated.checkRevision, 8);
+  assert.deepEqual(migrated.workspace.incidents, workspace.incidents);
+  assert.deepEqual(readSnapshot(migrated), migrated);
+
+  const first = rules[0];
+  assert.ok(first);
+  for (const partial of [
+    { ...first, description: "Preserve my description" },
+    { ...first, referenceSql: "SELECT id FROM observations" },
+    workspace.rules[0],
+  ]) {
+    assert.throws(() =>
+      readSnapshot({
+        ...saved,
+        workspace: { ...workspace, rules: [partial, ...rules.slice(1)] },
+      }),
+    );
+  }
+});

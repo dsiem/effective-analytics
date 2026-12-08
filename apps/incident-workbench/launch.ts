@@ -1,5 +1,5 @@
 import { searchSelect } from "./search-picker";
-import type { H } from "@dsiem/workbench-ui";
+import { title, type H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { telemetry } from "./domain";
@@ -125,11 +125,10 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
   };
 
   return h.div.class("ip", "il").children(
-    h.header.children(
-      h.h1.children("Fleet explorer"),
-      h.p.children(
-        "Explore a recording or compare submitted telemetry across devices. For an incident investigation, start in the inbox.",
-      ),
+    title(
+      h,
+      "Fleet explorer",
+      "Compare devices in a recording or explore submitted telemetry. To investigate an incident, open it in the inbox.",
     ),
     (w.pins ?? []).length > 0 &&
       h.details.class("il-recent").children(
@@ -157,7 +156,7 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
         samples.length
           ? h.div.class("ip-stack").children(
               h.small.children(
-                "Defaults to the hour ending at the latest submission. Times are UTC and the end is exclusive.",
+                "The default hour ends at the latest submission. The end time is excluded.",
               ),
               menuField(
                 h,

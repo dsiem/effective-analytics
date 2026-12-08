@@ -1,36 +1,23 @@
 .iw-rule-editor {
+  container: rule-editor / inline-size;
   display: grid;
   min-width: 0;
   gap: 1rem;
 }
 
-.iw-rule-editor-heading,
-.iw-rule-editor-card-heading h2,
-.iw-rule-editor-heading p,
-.iw-rule-editor-bar p,
-.iw-rule-editor-card p {
-  margin: 0;
+.iw-rule-editor .wb-page-title {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
 }
-
-.iw-rule-editor-title,
+.iw-rule-editor-bar p {
+  margin: 0 auto 0 0;
+}
 .iw-rule-editor-bar,
 .iw-rule-editor-actions {
   display: flex;
   gap: 0.6rem;
   align-items: center;
-}
-
-.iw-rule-editor-title {
   flex-wrap: wrap;
-  margin-bottom: 0.2rem;
-}
-
-.iw-rule-editor-title h1 {
-  margin: 0;
-  font-size: clamp(1.35rem, 3vw, 1.8rem);
-  line-height: 1.18;
-  letter-spacing: -0.035em;
-  overflow-wrap: anywhere;
 }
 
 .iw-rule-editor-version {
@@ -46,17 +33,11 @@
   position: sticky;
   top: var(--wb-workspace-header-height, 0);
   z-index: 2;
-  flex-wrap: wrap;
-  justify-content: space-between;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--wb-border);
   border-radius: var(--wb-radius);
   background: var(--wb-surface);
   box-shadow: var(--wb-shadow);
-}
-
-.iw-rule-editor-actions {
-  flex-wrap: wrap;
 }
 
 .iw-rule-editor-grid {
@@ -66,27 +47,10 @@
   grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 1fr);
 }
 
-.iw-rule-editor-card {
-  min-width: 0;
-  border: 1px solid var(--wb-border);
-  border-radius: var(--wb-radius);
-  background: var(--wb-surface);
-}
-
-.iw-rule-editor-card-heading {
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--wb-panel-border);
-}
-
-.iw-rule-editor-card-heading h2 {
-  font-size: 0.95rem;
-  line-height: 1.5rem;
-}
-
 .iw-rule-editor-fields {
   display: grid;
   gap: 0.85rem;
-  padding: 1rem;
+  padding: 0 1.25rem 1.25rem;
   min-width: 0;
 }
 
@@ -105,7 +69,7 @@
   padding-top: 0.75rem;
 }
 
-@media (max-width: 850px) {
+@container rule-editor (width < 42rem) {
   .iw-rule-editor-grid {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -110,6 +110,29 @@ test("telemetry search, zoom, empty results and refresh from the incident API", 
   ).toBe(true);
 });
 
+test("changing search while PostgreSQL loads shows the latest selection", async ({
+  page,
+  context,
+}) => {
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await context.route(/\.wasm(?:\?.*)?$/, async (route) => {
+    started.resolve();
+    await release.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto("/#observations?search=no-such-observation");
+    await started.promise;
+    await page.getByLabel("Search telemetry").fill("collector v2 timed out");
+  } finally {
+    release.resolve();
+  }
+  await expect(
+    page.getByRole("table", { name: "Telemetry events" }),
+  ).toContainText("retrying upload", { timeout: 15000 });
+});
+
 test("retry after a failed PostgreSQL download without losing the search", async ({
   page,
   context,

@@ -76,7 +76,7 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
         }),
       },
     });
-  const problem = publicationProblem(latest.rules);
+  const problem = publicationProblem(root);
   const baseline =
     live && live.number !== latest.number ? live : history.at(-2);
   const evidence = !run

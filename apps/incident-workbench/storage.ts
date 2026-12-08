@@ -1,50 +1,62 @@
-import {
-  commit,
-  readSnapshot as decode,
-  type Snapshot,
-  type Change,
-} from "./changes";
+import { Schema as S } from "effect";
+import { commit, requireRevision, type Change } from "./changes";
+import { Snapshot, readSnapshot } from "./snapshot";
 import { exportFingerprint } from "./pipeline-export";
 import { seed } from "./seed";
 
 const key = "incident-workbench.v1";
+const decodeSnapshot = S.decodeUnknownSync(Snapshot);
+const isApiError = S.is(S.Struct({ error: S.NonEmptyString }));
 
-export async function read(): Promise<Snapshot> {
-  if (import.meta.env.DEV) {
-    const result = await fetch("/api/incidents");
-    if (!result.ok) throw Error("Cannot read the local incident API.");
-    return decode(await result.json());
+async function request(init?: RequestInit): Promise<Snapshot> {
+  const response = await fetch("/api/incidents", init);
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    throw Error(
+      isApiError(body)
+        ? body.error
+        : "The local incident API could not process the request.",
+    );
   }
+  return decodeSnapshot(await response.json());
+}
+
+function readLocal(): Snapshot {
   const raw = localStorage.getItem(key);
-  if (raw) return decode(JSON.parse(raw));
+  if (raw !== null) return readSnapshot(JSON.parse(raw));
   const initial = { revision: 0, workspace: seed(Date.now()) };
   localStorage.setItem(key, JSON.stringify(initial));
   return initial;
 }
+
+export async function read(): Promise<Snapshot> {
+  if (import.meta.env.DEV) return request();
+  // Static previews without Web Locks can still open the workspace.
+  return navigator.locks
+    ? navigator.locks.request(key, readLocal)
+    : readLocal();
+}
+
 export async function write(
   revision: number,
   change: Change,
 ): Promise<Snapshot> {
   if (import.meta.env.DEV) {
-    const response = await fetch("/api/incidents", {
+    return request({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ revision, change }),
     });
-    const data = await response.json();
-    if (!response.ok) throw Error(data.error || "Could not save.");
-    return decode(data);
   }
   return navigator.locks.request(key, async () => {
-    const current = await read();
-    if (current.revision !== revision)
-      throw Error("The workspace changed. Review the latest data and retry.");
+    const current = readLocal();
+    requireRevision(current, revision);
     const fingerprint =
       change.kind === "pipelineCheck"
         ? await exportFingerprint(current.workspace)
         : undefined;
     const next = commit(current, change, Date.now(), fingerprint);
-    localStorage.setItem(key, JSON.stringify(next));
+    if (next !== current) localStorage.setItem(key, JSON.stringify(next));
     return next;
   });
 }

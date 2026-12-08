@@ -1,28 +1,30 @@
+import { Record, Schema } from "effect";
 import { clock, rise, stats, within, type Investigation } from "./study";
 
-export const hypotheses = [
-  {
-    id: "pool",
+const definitions = {
+  pool: {
     title: "Did a smaller connection pool delay uploads?",
     metrics: ["Pool limit", "Pool wait", "Latency"],
     next: "Check the configuration diff and compare recovery after the limit was restored.",
   },
-  {
-    id: "upstream",
+  upstream: {
     title: "Did the collector slow down first?",
     metrics: ["Upstream latency", "Latency", "Pool wait"],
     next: "Inspect collector saturation and route-specific tails. A stable mean can hide slow requests.",
   },
-  {
-    id: "cpu",
+  cpu: {
     title: "Did CPU pressure start the spike?",
     metrics: ["CPU", "Retries", "Latency"],
     next: "Compare retry work with a CPU profile. Later CPU pressure could still prolong the incident.",
   },
-] as const;
-export type Hypothesis = (typeof hypotheses)[number];
+} as const;
+const ids = Record.keys(definitions);
+export const HypothesisId = Schema.Literals(ids);
+type HypothesisId = typeof HypothesisId.Type;
+export const hypotheses = ids.map((id) => ({ id, ...definitions[id] }));
 const fmt = (n: number) => n.toLocaleString("en", { maximumFractionDigits: 2 });
-export function check(s: Investigation, h: Hypothesis) {
+export function check(s: Investigation, id: HypothesisId) {
+  const h = definitions[id];
   const base = (name: string) =>
     stats(s.readings, name, s.baselineFrom, s.baselineTo);
   const focus = (name: string) => stats(s.readings, name, s.from, s.to);
@@ -61,7 +63,7 @@ export function check(s: Investigation, h: Hypothesis) {
     return insufficient(
       "This selection does not establish a latency spike against an earlier, sampled baseline. Try a different interval or cohort.",
     );
-  if (h.id === "pool") {
+  if (id === "pool") {
     const wait = rise(s.readings, "Pool wait", s);
     const limit = base("Pool limit");
     const drop =
@@ -112,7 +114,7 @@ export function check(s: Investigation, h: Hypothesis) {
           "The observed order does not put the limit drop and increased waiting before latency.",
         );
   }
-  const metric = h.id === "cpu" ? "CPU" : "Upstream latency";
+  const metric = id === "cpu" ? "CPU" : "Upstream latency";
   const first = rise(s.readings, metric, s);
   if ((base(metric)?.points.length ?? 0) < 2 || !focus(metric))
     return insufficient(
@@ -142,5 +144,5 @@ export function check(s: Investigation, h: Hypothesis) {
       );
 }
 
-export const checkKey = (s: Investigation, id: Hypothesis["id"]) =>
+export const checkKey = (s: Investigation, id: HypothesisId) =>
   JSON.stringify([s.ticket?.id, s.synthetic, s.start, s.end, id]);

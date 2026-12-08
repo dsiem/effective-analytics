@@ -15,7 +15,17 @@ import {
 } from "./domain";
 import { incidentLink, M, type Model, type Msg } from "./model";
 import { openTickets, incidentDetails } from "./tickets";
-import { age, date, menuField, options, ownerBadge, severityBadge } from "./ui";
+import {
+  searchField,
+  statusFilters,
+  emptyResults,
+  age,
+  date,
+  menuField,
+  options,
+  ownerBadge,
+  severityBadge,
+} from "./ui";
 
 const inStatus = (i: Incident, status: string | undefined) =>
   !status ||
@@ -343,27 +353,21 @@ export function inbox(h: H<Msg>, m: Model) {
         rows.length +
         " total in this view",
     ),
-    h.div
-      .class("iw-tabs")
-      .attrs({ role: "group", "aria-label": "Incident status" })
-      .children(
-        ["Open", ...statuses, ""].map((status) => {
-          const filters = changed("status", status || undefined);
-          return h.button
-            .class("iw-tab", "iw-" + status)
-            .attr(
-              "aria-pressed",
-              (f.status ?? "") === status ? "true" : "false",
-            )
-            .on("click", M.Filter({ filters }))
-            .children(
-              h.span.class(status && "iw-status").children(status || "All"),
-              h.span
-                .class("iw-total")
-                .children(String(matching(filters).length)),
-            );
-        }),
-      ),
+    statusFilters(
+      h,
+      "Incident status",
+      ["Open", ...statuses, ""].map((status) => {
+        const filters = changed("status", status || undefined);
+        return {
+          label: status
+            ? h.span.class("iw-status", "iw-" + status).children(status)
+            : "All",
+          count: matching(filters).length,
+          selected: (f.status ?? "") === status,
+          onClick: M.Filter({ filters }),
+        };
+      }),
+    ),
     h.div.class("iw-tools iw-toolbar").children(
       filterPopover(h, {
         id: "inbox-filters",
@@ -381,16 +385,12 @@ export function inbox(h: H<Msg>, m: Model) {
           title: "Reset severity, assignee, source and resolution",
         },
       }),
-      h.label.class("iw-search").children(
-        icon(h, "search"),
-        h.input
-          .class("wb-input")
-          .attr("type", "search")
-          .attr("aria-label", "Search incidents")
-          .attr("placeholder", "Search incidents, devices, notes…")
-          .value(f.q ?? "")
-          .on("input", (e) => update("q", e.value || undefined)),
-      ),
+      searchField(h, {
+        label: "Search incidents",
+        placeholder: "Search incidents, devices, notes…",
+        value: f.q ?? "",
+        onInput: (q) => update("q", q || undefined),
+      }),
       selectField<Msg, Record<string, string>>(
         h,
         "Group by",
@@ -521,12 +521,11 @@ export function inbox(h: H<Msg>, m: Model) {
                   ),
                 ),
               )
-            : h.div
-                .class("iw-empty")
-                .children(
-                  h.h2.children("No matching incidents"),
-                  button(h, { label: "Show all incidents", onClick: clear }),
-                ),
+            : emptyResults(
+                h,
+                "No matching incidents",
+                button(h, { label: "Show all incidents", onClick: clear }),
+              ),
         ),
       current &&
         m.split &&

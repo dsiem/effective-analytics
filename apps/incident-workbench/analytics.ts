@@ -28,7 +28,7 @@ import { handoff } from "./rule-pipeline";
 import { stage } from "./rule-review";
 import { referenceResults } from "./rule-check-view";
 import type { Model } from "./model";
-import { severityBadge } from "./ui";
+import { searchField, statusFilters, emptyResults, severityBadge } from "./ui";
 import "./analytics.css";
 
 type Days = 7 | 30;
@@ -276,7 +276,7 @@ function rules<M>(
   return h.div.children(
     title(
       h,
-      "Rules",
+      "Detection rules",
       rows.length + " rules across " + histories.size + " families",
       [
         button(h, { label: "Submit telemetry", onClick: actions.observe }),
@@ -291,34 +291,24 @@ function rules<M>(
     actions.referenceRun &&
       button(h, { label: "Close checks", onClick: actions.dismissResults }),
     referenceResults(h, w, actions.referenceRun),
-    h.div
-      .class("ir-tabs")
-      .attr("role", "group")
-      .attr("aria-label", "Rule status")
-      .children(
-        scopes.map((s) =>
-          h.button
-            .class("iw-tab")
-            .attr("type", "button")
-            .attr("aria-pressed", s === selected ? "true" : "false")
-            .on("click", actions.filterScope(s.key))
-            .children(
-              s.label,
-              h.span.class("iw-total").children(String(s.items.length)),
-            ),
-        ),
-      ),
+    statusFilters(
+      h,
+      "Rule status",
+      scopes.map((scope) => ({
+        label: scope.label,
+        count: scope.items.length,
+        selected: scope === selected,
+        onClick: actions.filterScope(scope.key),
+      })),
+    ),
     card(h, [
       h.div.class("ir-tools").children(
-        h.label.class("iw-search").children(
-          icon(h, "search"),
-          h.input
-            .attr("type", "search")
-            .attr("aria-label", "Search rules")
-            .attr("placeholder", "Search rules and conditions")
-            .value(actions.query)
-            .on("input", (e) => actions.search(e.value)),
-        ),
+        searchField(h, {
+          label: "Search rules",
+          placeholder: "Search rules and conditions",
+          value: actions.query,
+          onInput: actions.search,
+        }),
         periodPicker(h, days, actions),
       ),
       h.div
@@ -335,13 +325,25 @@ function rules<M>(
           ].map((label) => h.span.children(label)),
         ),
       !visible.length &&
-        h.p
-          .class("ir-empty")
-          .children(
-            rows.length
-              ? "No rules match these filters."
-              : "Create a rule to describe an event.",
-          ),
+        (rows.length
+          ? emptyResults(
+              h,
+              "No matching rules",
+              query
+                ? button(h, {
+                    label: "Clear search",
+                    onClick: actions.search(""),
+                  })
+                : button(h, {
+                    label: "Show all rules",
+                    onClick: actions.filterScope("all"),
+                  }),
+            )
+          : emptyResults(
+              h,
+              "No rules yet",
+              "Select New rule to describe an event.",
+            )),
       ...visible.map(({ rule, path, latest, delivery, running, review }) => {
         const matches = tree.hits(rule.id);
         const parent = path.at(-2);

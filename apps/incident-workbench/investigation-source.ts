@@ -1,8 +1,9 @@
-import { Effect, Stream } from "effect";
+import { Context, Effect, Layer, Schema, Stream } from "effect";
 import { Subscription } from "effect/ui";
 import { telemetry } from "./domain";
-import { M, type Model, type Msg } from "./model";
-import type { TelemetryRequest, TelemetryResponse } from "./telemetry-query";
+import { M, type Model } from "./model";
+import { type TelemetryRequest, TelemetryResponse } from "./worker-protocol";
+import { requestWorker } from "./worker-request";
 
 export function context(m: Model) {
   const { workspace, revision } = m.snapshot;
@@ -69,71 +70,64 @@ export function context(m: Model) {
   };
 }
 
-let worker: Worker | undefined;
-let serial = 0;
-function close() {
-  worker?.terminate();
-  worker = undefined;
-}
-function run(request: TelemetryRequest, key: string) {
-  return Effect.callback<Msg>((resume) => {
-    const fail = (message: string) => {
-      close();
-      resume(
-        Effect.succeed(M.Investigated({ answer: { key, outcome: message } })),
-      );
-    };
-    try {
-      const current = (worker ??= new Worker(
-        new URL("./telemetry.worker.ts", import.meta.url),
-        { type: "module" },
-      ));
-      current.onmessage = ({ data }: MessageEvent<TelemetryResponse>) => {
-        if (data.id !== request.id) return;
-        if ("error" in data) return fail(data.error);
-        resume(
-          Effect.succeed(
-            M.Investigated({
-              answer: {
-                key,
-                outcome: data.result,
-              },
-            }),
-          ),
-        );
-      };
-      current.onerror = (e) => {
-        e.preventDefault();
-        fail(e.message || "Could not load browser PostgreSQL.");
-      };
-      current.onmessageerror = () => fail("Could not read the query response.");
-      current.postMessage(request);
-      return Effect.sync(() => {
-        current.onmessage = null;
-        current.onerror = null;
-        current.onmessageerror = null;
-      });
-    } catch (error) {
-      fail(String(error));
-    }
+const decode = Schema.decodeUnknownSync(TelemetryResponse);
+
+function makeWorker() {
+  let worker: Worker | undefined;
+  let serial = 0;
+  const close = Effect.sync(() => {
+    worker?.terminate();
+    worker = undefined;
   });
+  const query = (input: Omit<TelemetryRequest, "id">) =>
+    Effect.gen(function* () {
+      const current = yield* Effect.try({
+        try: () =>
+          (worker ??= new Worker(
+            new URL("./telemetry.worker.ts", import.meta.url),
+            { type: "module" },
+          )),
+        catch: String,
+      });
+      const id = ++serial;
+      const reply = yield* requestWorker(current, { ...input, id }, (data) => {
+        const response = decode(data);
+        return response.id === id ? response : undefined;
+      });
+      if ("error" in reply) return yield* Effect.fail(reply.error);
+      return reply.result;
+    }).pipe(
+      Effect.tapError(() => close),
+      Effect.catch(Effect.succeed),
+    );
+  return { close, query };
 }
+
+export class TelemetryWorker extends Context.Service<
+  TelemetryWorker,
+  ReturnType<typeof makeWorker>
+>()("incidents/TelemetryWorker") {
+  static readonly layer = Layer.sync(TelemetryWorker, makeWorker);
+}
+
 export function investigationSubscriptions(m: Model) {
   if (m.path !== "observations") return [];
   const { events, scope, key } = context(m);
   return [
     Subscription.make(
       "telemetry-worker",
-      Stream.never.pipe(Stream.ensuring(Effect.sync(close))),
+      Stream.never.pipe(
+        Stream.ensuring(TelemetryWorker.use(({ close }) => close)),
+      ),
     ),
     Subscription.make("telemetry-query", key, () =>
       Stream.fromEffect(
-        Effect.suspend(() =>
-          run(
-            { id: ++serial, revision: m.snapshot.revision, events, scope },
-            key,
-          ),
-        ).pipe(Effect.delay("160 millis")),
+        TelemetryWorker.use(({ query }) =>
+          query({ revision: m.snapshot.revision, events, scope }),
+        ).pipe(
+          Effect.delay("160 millis"),
+          Effect.map((outcome) => M.Investigated({ answer: { key, outcome } })),
+        ),
       ),
     ),
   ];

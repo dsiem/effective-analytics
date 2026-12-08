@@ -5,7 +5,7 @@ import type { Msg } from "./model";
 import type { Study, Actions } from "./study";
 import { logFilters } from "./log-filters";
 import { facets, clearLogs } from "./facets";
-import { select } from "./ui";
+import { searchField, select } from "./ui";
 
 type Log = Study["logs"][number];
 type Scope = Pick<
@@ -613,15 +613,12 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
     h.div.class("pl-grid").children(
       h.div.class("pl-stack").children(
         h.div.class("iw-tools").children(
-          h.label.class("iw-search").children(
-            h.input
-              .class("wb-input")
-              .attr("type", "search")
-              .attr("aria-label", "Filter log patterns")
-              .attr("placeholder", "Search logs, “exact phrases” or -exclude…")
-              .value(f.logSearch ?? "")
-              .on("input", (e) => update({ logSearch: e.value })),
-          ),
+          searchField(h, {
+            label: "Filter log patterns",
+            placeholder: "Search logs, “exact phrases” or -exclude…",
+            value: f.logSearch ?? "",
+            onInput: (logSearch) => update({ logSearch }),
+          }),
           select(
             h,
             "Order patterns",

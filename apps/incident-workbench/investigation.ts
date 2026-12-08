@@ -5,7 +5,13 @@ import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { metrics, sampleLimit, units, type Observation } from "./domain";
 import { M, type Model, type Msg } from "./model";
 import { openTickets } from "./tickets";
-import { select, options, severityBadge } from "./ui";
+import {
+  searchField,
+  emptyResults,
+  select,
+  options,
+  severityBadge,
+} from "./ui";
 import { context } from "./investigation-source";
 import { timeline } from "./telemetry-chart";
 import "./investigation.css";
@@ -93,16 +99,12 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
           .class("iw-error")
           .children("This incident is unavailable. Showing fleet telemetry."),
       h.div.class("iw-tools it-filters").children(
-        h.label.class("iw-search").children(
-          icon(h, "search"),
-          h.input
-            .class("wb-input")
-            .attr("type", "search")
-            .attr("aria-label", "Search telemetry")
-            .attr("placeholder", "Search logs or metric names…")
-            .value(scope.search)
-            .on("input", (e) => filter({ search: e.value })),
-        ),
+        searchField(h, {
+          label: "Search telemetry",
+          placeholder: "Search logs or metric names…",
+          value: scope.search,
+          onInput: (search) => filter({ search }),
+        }),
         select(
           h,
           "Time window",
@@ -329,20 +331,19 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
           ),
       inspect,
       !rows.length
-        ? h.div.class("iw-empty").children(
-            h.h2.children("No matching observations"),
+        ? emptyResults(
+            h,
+            "No matching observations",
             "Try another device or widen the time window. Older observations may have expired.",
-            h.div.children(
-              button(h, {
-                label: "Show all retained telemetry",
-                onClick: M.Filter({
-                  filters: {
-                    ...(ticket ? { incident: ticket.id } : {}),
-                    period: "all",
-                  },
-                }),
+            button(h, {
+              label: "Show all retained telemetry",
+              onClick: M.Filter({
+                filters: {
+                  ...(ticket ? { incident: ticket.id } : {}),
+                  period: "all",
+                },
               }),
-            ),
+            }),
           )
         : tab === "Events"
           ? evidence(h, m, outcome.indices, filter)

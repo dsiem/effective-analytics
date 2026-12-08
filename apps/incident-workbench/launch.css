@@ -1,11 +1,13 @@
-.il header p,
+.il .wb-page-title {
+  margin-bottom: 0;
+}
 .il section > p {
   color: var(--wb-secondary);
   margin-top: 0.25rem;
 }
 .il-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
   gap: 1rem;
   align-items: start;
 }
@@ -42,9 +44,6 @@
   width: 100%;
 }
 @container plane (width < 49rem) {
-  .il-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .il-grid > section {
     padding: 1rem;
   }

@@ -1,3 +1,4 @@
+import type { View } from "effect/ui";
 import type { H, Child } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import { severities, type Severity } from "./domain";
@@ -59,4 +60,65 @@ export function age(at: number, now: number) {
   if (min < 60) return min + "m ago";
   if (min < 1440) return Math.floor(min / 60) + "h ago";
   return Math.floor(min / 1440) + "d ago";
+}
+
+export function searchField<M>(
+  h: H<M>,
+  options: {
+    label: string;
+    placeholder: string;
+    value: string;
+    onInput: (value: string) => M;
+  },
+) {
+  return h.label.class("iw-search").children(
+    icon(h, "search"),
+    h.input
+      .class("wb-input")
+      .attrs({
+        type: "search",
+        "aria-label": options.label,
+        placeholder: options.placeholder,
+      })
+      .value(options.value)
+      .on("input", (event) => options.onInput(event.value)),
+  );
+}
+
+export function statusFilters<M>(
+  h: H<M>,
+  label: string,
+  filters: readonly {
+    label: Child<M>;
+    count: number;
+    selected: boolean;
+    onClick: M;
+  }[],
+) {
+  return h.div
+    .class("iw-tabs")
+    .attrs({ role: "group", "aria-label": label })
+    .children(
+      filters.map((filter) =>
+        h.button
+          .class("iw-tab")
+          .attrs({
+            type: "button",
+            "aria-pressed": filter.selected ? "true" : "false",
+          })
+          .on("click", filter.onClick)
+          .children(
+            filter.label,
+            h.span.class("iw-total").children(String(filter.count)),
+          ),
+      ),
+    );
+}
+
+export function emptyResults<M>(
+  h: H<M>,
+  heading: string,
+  ...content: View.Children<M, never>
+) {
+  return h.div.class("iw-empty").children(h.h2.children(heading), content);
 }

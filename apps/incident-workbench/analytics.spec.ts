@@ -170,3 +170,26 @@ test("find a rule by condition and keep the reporting period through reload and 
     page.getByRole("button", { name: "Remove Last 7 days" }),
   ).toBeVisible();
 });
+
+test("clearing an empty rule search keeps the selected status and reporting period", async ({
+  page,
+}) => {
+  await page.goto("/#rules?days=7");
+  const pending = page.getByRole("button", { name: /^Awaiting report/ });
+  await pending.click();
+  const search = page.getByRole("searchbox", { name: "Search rules" });
+  await search.fill("no-such-rule-119");
+  await expect(
+    page.getByRole("heading", { name: "No matching rules" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toHaveValue("");
+  await expect(pending).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(
+    page.getByRole("link", { name: /High CPU utilization/ }),
+  ).toBeVisible();
+});

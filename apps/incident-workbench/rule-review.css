@@ -45,7 +45,7 @@
   margin-top: 0.75rem;
   align-items: start;
 }
-@media (min-width: 850px) {
+@container incident-report (width >= 40rem) {
   .ir-decision:has(details[open]) .ir-decision-status {
     grid-area: 1 / 1;
     align-self: start;
@@ -168,7 +168,7 @@
 .ir-run-report details {
   margin: 0.5rem 0;
 }
-@media (max-width: 550px) {
+@container incident-report (width < 34rem) {
   .ir-result-pair,
   .ir-change-pair {
     grid-template-columns: 1fr;
