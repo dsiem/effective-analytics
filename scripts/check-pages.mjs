@@ -42,7 +42,7 @@ try {
         await page.reload();
         await expect(report).toBeVisible();
         await page
-          .getByRole("link", { name: "Telemetry", exact: true })
+          .getByRole("link", { name: "Investigation", exact: true })
           .click();
         await page
           .getByRole("link", { name: /Request latency spike/ })

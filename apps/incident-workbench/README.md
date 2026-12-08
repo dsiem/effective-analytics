@@ -8,7 +8,7 @@ From the repository root, install the workspace dependencies with `corepack pnpm
 
 ![Choose an incident or explore fleet telemetry](../../.github/assets/incident-investigations.png)
 
-In the inbox, select a title to triage a ticket or choose **Investigate** on its row. **Back to inbox** restores your queue. You can also start from **Telemetry**.
+In the inbox, select a title to triage a ticket or choose **Investigate** on its row. **Back to inbox** restores your queue. You can also start from **Investigation**.
 
 **From an incident** opens a window around the ticket’s creation time. The device or affected group is already selected. Changing filters keeps evidence with that ticket. Use **All investigations** to choose a different incident, or **Data sources → Explore this window separately** to keep the selection and start pinning to the fleet trail.
 

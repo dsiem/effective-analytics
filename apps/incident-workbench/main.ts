@@ -31,9 +31,9 @@ const themeStorageKey = "incident-workbench.theme";
 const layout = (message: Layout.Message) => M.Layout({ message });
 const theme = (message: Theme.Message) => M.Theme({ message });
 const links = [
-  { id: "inbox", label: "Incident inbox", icon: "table-2" },
-  { id: "telemetry", label: "Telemetry", icon: "search" },
   { id: "dashboard", label: "Dashboard", icon: "layout-dashboard" },
+  { id: "inbox", label: "Inbox", icon: "table-2" },
+  { id: "telemetry", label: "Investigation", icon: "search" },
   { id: "rules", label: "Rules", icon: "layers" },
 ] as const;
 const errorText = (error: unknown) =>
@@ -166,8 +166,7 @@ function view(h: Html.H<Msg>, m: Model) {
           : ""),
       current: link.id === active,
     })),
-    current:
-      links.find((link) => link.id === active)?.label ?? "Incident inbox",
+    current: links.find((link) => link.id === active)?.label ?? "Inbox",
     layout: m.layout,
     onLayout: layout,
     theme: m.theme,
