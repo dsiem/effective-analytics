@@ -5,6 +5,8 @@ import { commit, readSnapshot, RequestBody, type Snapshot } from "./changes.ts";
 import { seed } from "./seed.ts";
 
 export default defineConfig({
+  optimizeDeps: { exclude: ["@electric-sql/pglite"] },
+  worker: { format: "es" },
   server: {
     watch: { ignored: ["**/.incidents*"] },
     cors: false,

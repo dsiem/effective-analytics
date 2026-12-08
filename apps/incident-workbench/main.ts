@@ -13,6 +13,8 @@ import {
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { analytics } from "./analytics";
+import { investigation } from "./investigation";
+import { context, investigationSubscriptions } from "./investigation-source";
 import { inbox } from "./inbox";
 import { editor, newRule, newObservation } from "./rule-editor";
 import { ticketDialog, openTickets } from "./tickets";
@@ -26,6 +28,7 @@ const layout = (message: Layout.Message) => M.Layout({ message });
 const theme = (message: Theme.Message) => M.Theme({ message });
 const links = [
   { id: "inbox", label: "Incident inbox", icon: "table-2" },
+  { id: "telemetry", label: "Telemetry", icon: "search" },
   { id: "dashboard", label: "Dashboard", icon: "layout-dashboard" },
   { id: "rules", label: "Rules", icon: "layers" },
 ] as const;
@@ -33,12 +36,16 @@ const errorText = (error: unknown) =>
   error instanceof Error ? error.message : "Could not save changes.";
 class RememberFilters extends Command.Service<RememberFilters>()(
   "RememberFilters",
-  { args: { filters: Filters } },
+  {
+    args: { path: S.String, filters: Filters, push: S.optionalKey(S.Boolean) },
+  },
 ) {}
 const remember = RememberFilters.toLayer(
-  Effect.succeed(({ filters }) =>
+  Effect.succeed(({ path, filters, push }) =>
     Effect.sync(() => {
-      history.replaceState(null, "", "#inbox?" + new URLSearchParams(filters));
+      const hash = "#" + path + "?" + new URLSearchParams(filters);
+      if (push) history.pushState(null, "", hash);
+      else history.replaceState(null, "", hash);
     }),
   ),
 );
@@ -78,7 +85,7 @@ function view(h: Html.H<Msg>, m: Model) {
   const w = m.snapshot.workspace;
   const page = m.path.startsWith("rule/")
     ? "rule"
-    : m.path === "rules" || m.path === "dashboard"
+    : m.path === "telemetry" || m.path === "rules" || m.path === "dashboard"
       ? m.path
       : "inbox";
   const active = page === "rule" ? "rules" : page;
@@ -151,23 +158,25 @@ function view(h: Html.H<Msg>, m: Model) {
           ),
       page === "inbox"
         ? inbox(h, m)
-        : analytics(h, w, page, m.path.slice(5), m.days, m.now, {
-            child: (id) => edit(newRule(undefined, id)),
-            period: (days) => M.Period({ days }),
-            edit: (id) => edit(newRule(w.rules.find((r) => r.id === id))),
-            observe: edit(newObservation()),
-            toggle: (id) => {
-              const rule = w.rules.find((r) => r.id === id);
-              return rule
-                ? M.Save({
-                    change: {
-                      kind: "rule",
-                      rule: { ...rule, enabled: !rule.enabled },
-                    },
-                  })
-                : close;
-            },
-          }),
+        : page === "telemetry"
+          ? investigation(h, m, edit(newObservation()))
+          : analytics(h, w, page, m.path.slice(5), m.days, m.now, {
+              child: (id) => edit(newRule(undefined, id)),
+              period: (days) => M.Period({ days }),
+              edit: (id) => edit(newRule(w.rules.find((r) => r.id === id))),
+              observe: edit(newObservation()),
+              toggle: (id) => {
+                const rule = w.rules.find((r) => r.id === id);
+                return rule
+                  ? M.Save({
+                      change: {
+                        kind: "rule",
+                        rule: { ...rule, enabled: !rule.enabled },
+                      },
+                    })
+                  : close;
+              },
+            }),
     ],
     overlays: modal
       ? [
@@ -203,6 +212,9 @@ const App = Html.component({
         snapshot: $.props.snapshot,
         now: Date.now(),
         days: 30,
+        investigation: null,
+        visibleEvents: 40,
+        attempt: 0,
         selected: [],
         layout: Layout.restore(Layout.init(), prefs),
         theme: restored.model,
@@ -227,6 +239,7 @@ const App = Html.component({
         case "Navigate":
           return $.evolve({
             ...route(msg.hash),
+            visibleEvents: 40,
             selected: [],
             modal: null,
             notice: null,
@@ -235,9 +248,27 @@ const App = Html.component({
           });
         case "Period":
           return $.evolve({ days: msg.days });
+        case "Investigated":
+          return m.path === "telemetry" && msg.answer.key === context(m).key
+            ? $.evolve({ investigation: msg.answer })
+            : m;
+        case "MoreEvents":
+          return $.evolve({ visibleEvents: m.visibleEvents + 40 });
+        case "Retry":
+          return $.evolve({ attempt: m.attempt + 1 });
         case "Filter":
-          return $.evolve({ filters: msg.filters, selected: [] }).run(
-            RememberFilters.make({ filters: msg.filters }),
+          return $.evolve({
+            filters: msg.filters,
+            selected: msg.keepSelection ? m.selected : [],
+            visibleEvents: msg.keepSelection ? m.visibleEvents : 40,
+          }).run(
+            RememberFilters.make({
+              path: m.path,
+              filters: msg.filters,
+              push:
+                m.path === "telemetry" &&
+                m.filters.search === msg.filters.search,
+            }),
           );
         case "Select":
           return $.evolve({ selected: msg.ids });
@@ -271,6 +302,7 @@ const App = Html.component({
             saving: false,
             error: msg.error,
             snapshot: msg.latest ?? m.snapshot,
+            selected: msg.latest ? [] : m.selected,
           });
         case "Saved": {
           const { snapshot, change } = msg;
@@ -306,12 +338,13 @@ const App = Html.component({
             ...(showAll ? { filters: {} } : {}),
           });
           return showAll
-            ? step.run(RememberFilters.make({ filters: {} }))
+            ? step.run(RememberFilters.make({ path: "inbox", filters: {} }))
             : step;
         }
       }
     },
-    subscriptions: () => [
+    subscriptions: ({ model }) => [
+      ...investigationSubscriptions(model),
       ...frameSubscriptions<Msg>(layout, theme),
       Subscription.make(
         "navigation",

@@ -9,7 +9,7 @@
   "packageManager": "pnpm@11.29.0",
   "scripts": {
     "dev": "pnpm --filter @dsiem/taxi-workbench run dev",
-    "dev:incidents": "pnpm --filter @dsiem/workbench-ui... run build && pnpm --filter @dsiem/incident-workbench run dev",
+    "dev:incidents": "pnpm --filter @dsiem/workbench-ui... --filter @dsiem/query run build && pnpm --filter @dsiem/incident-workbench run dev",
     "start": "pnpm --filter @dsiem/taxi-workbench run start",
     "test:play": "pnpm --filter @dsiem/taxi-workbench run test:play",
     "db:setup": "pnpm --filter @dsiem/taxi-workbench run db:setup",

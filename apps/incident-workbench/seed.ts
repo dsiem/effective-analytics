@@ -187,6 +187,7 @@ const reports = [
 
 type Source =
   | keyof ReturnType<typeof signals>
+  | "rollout"
   | "human"
   | "config"
   | "security";
@@ -209,7 +210,7 @@ const mix: Source[] = [
   "latency",
 ];
 const recent: [number, Source, Status, string, string?][] = [
-  [3, "latency", "New", ""],
+  [3, "rollout", "New", ""],
   [
     12,
     "cpu",
@@ -235,8 +236,72 @@ const recent: [number, Source, Status, string, string?][] = [
   [210, "growth", "Investigating", "Jordan Kim"],
 ];
 
+type Device = (typeof devices)[number];
+type Emit = (device: Device, signal: Observation["signal"], at: number) => void;
+
+function rollout(emit: Emit, canary: Device, at: number) {
+  const latency = [205, 218, 210, 216, 221, 743, 612, 344, 224];
+  for (const [index, value] of latency.entries()) {
+    const time = at + (index - 5) * 55_000;
+    if (index === 4) {
+      emit(
+        canary,
+        {
+          kind: "log",
+          line: "INFO rollout started · routing canary traffic to collector v2",
+        },
+        time - 15000,
+      );
+    }
+    if (index === 5) {
+      emit(
+        canary,
+        { kind: "log", line: "WARN collector v2 timed out · retrying upload" },
+        time - 12000,
+      );
+    }
+    if (index === 6) {
+      emit(
+        canary,
+        {
+          kind: "log",
+          line: "INFO rollout paused · restored route to collector v1",
+        },
+        time - 10000,
+      );
+    }
+    for (const [i, device] of devices.entries()) {
+      const peer = (step: number) => 178 + i * 7 + (((step + i + 8) * 13) % 29);
+      emit(
+        device,
+        {
+          kind: "metric",
+          metric: "Latency",
+          value: device === canary ? value : peer(index),
+          previous:
+            device === canary ? (latency[index - 1] ?? 212) : peer(index - 1),
+        },
+        time,
+      );
+    }
+    if (index === latency.length - 1) {
+      emit(
+        canary,
+        {
+          kind: "log",
+          line: "INFO collector v1 acknowledged all pending uploads",
+        },
+        time + 1000,
+      );
+    }
+  }
+}
+
 export function seed(now: number): Workspace {
   let workspace: Workspace = { incidents: [], rules, recent: [] };
+  const emit: Emit = (device, signal, at) => {
+    workspace = ingest(workspace, { ...device, signal }, at);
+  };
   const outcomes: Resolution[] = [
     "Fixed",
     "Self-recovered",
@@ -254,7 +319,22 @@ export function seed(now: number): Workspace {
   ) {
     const created = now - age * minute;
     const context = devices[(age + Math.floor(age / 1440)) % devices.length]!;
-    if (source === "human") {
+    if (source === "rollout") {
+      rollout(emit, context, created);
+    } else if (source === "human") {
+      emit(
+        context,
+        {
+          kind: "log",
+          line: "WARN sync stalled · waiting for a collector acknowledgement",
+        },
+        created - minute,
+      );
+      emit(
+        context,
+        { kind: "metric", metric: "Latency", value: 294, previous: 220 },
+        created - 15000,
+      );
       const [title, description] = reports[age % reports.length]!;
       workspace = report(
         workspace,
@@ -263,21 +343,32 @@ export function seed(now: number): Workspace {
       );
     } else {
       const nested = source === "config" || source === "security";
+      const trigger = signals(age)[nested ? "restart" : source];
+      const baseline =
+        trigger.kind === "metric" ? trigger.previous : 41 + (age % 16);
+      const metric = trigger.kind === "metric" ? trigger.metric : "CPU";
+      emit(
+        context,
+        { kind: "metric", metric, value: baseline, previous: baseline - 3 },
+        created - 2 * minute,
+      );
       if (nested) {
         const line =
           source === "config"
             ? "INFO configuration changed during scheduled rollout"
             : "WARN security alert from the device integrity monitor";
-        workspace = ingest(
-          workspace,
-          { ...context, signal: { kind: "log", line } },
-          created - minute,
-        );
+        emit(context, { kind: "log", line }, created - minute);
       }
-      workspace = ingest(
-        workspace,
-        { ...context, signal: signals(age)[nested ? "restart" : source] },
-        created,
+      emit(context, trigger, created);
+      emit(
+        context,
+        {
+          kind: "metric",
+          metric,
+          value: baseline + 2,
+          previous: trigger.kind === "metric" ? trigger.value : baseline,
+        },
+        created + minute,
       );
     }
     const incident = workspace.incidents[0];

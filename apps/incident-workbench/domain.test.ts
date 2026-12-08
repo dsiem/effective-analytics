@@ -9,6 +9,7 @@ import {
   matches,
   lineage,
   report,
+  telemetry,
   triage,
   type Rule,
 } from "./domain";
@@ -308,6 +309,69 @@ test("late context updates the same ticket and reopens automatic closures on esc
     ticket.history.some((entry) => entry.text.includes("Check rollout")),
   );
   assert.match(ticket.history[0]!.text, /Reopened/);
+  assert.deepEqual(
+    telemetry(escalated).map((sample) => sample.incidentIds),
+    [[id], [id], [id]],
+  );
+});
+
+test("telemetry retains unmatched observations and only links tickets changed by that submission", () => {
+  const first = log(restartRules, "restart", 1);
+  const second = log(first, "restart", 2);
+  const ids = second.incidents.map((i) => i.id);
+  const changed = log(second, "alert", 3);
+  const unchanged = log(changed, "another alert", 4);
+  const expired = log(unchanged, "heartbeat", 3 * tenMinutes);
+  assert.equal(expired.recent.length, 1);
+  assert.deepEqual(
+    telemetry(expired).map((sample) => sample.incidentIds),
+    [[ids[1]], [ids[0]], ids, [], []],
+  );
+});
+
+test("telemetry bootstraps old snapshots from recent openings and bounds history independently", () => {
+  const { recent, incidents, rules } = log(restartRules, "restart", 0);
+  let workspace: Workspace = { recent, incidents, rules };
+  assert.deepEqual(telemetry(workspace)[0]?.incidentIds, [incidents[0]!.id]);
+  for (let i = 1; i <= 2000; i++) {
+    workspace = log(workspace, "heartbeat", i * 3 * tenMinutes);
+  }
+  const samples = telemetry(workspace);
+  assert.equal(samples.length, 2000);
+  assert.equal(samples[0]?.at, 3 * tenMinutes);
+  assert.equal(samples.at(-1)?.at, 2000 * 3 * tenMinutes);
+  assert.equal(workspace.incidents.length, 1);
+});
+
+test("the newest sample incident has a latency baseline, spike, recovery and comparable peers", () => {
+  const now = Date.UTC(2026, 11, 8);
+  const workspace = seed(now);
+  const ticket = workspace.incidents[0]!;
+  assert.equal(ticket.ruleId, "latency");
+  const samples = telemetry(workspace);
+  assert.deepEqual(
+    samples,
+    samples.toSorted((a, b) => a.at - b.at),
+  );
+  assert.ok(samples.at(-1)!.at <= now);
+  const nearby = samples.filter(
+    (s) => Math.abs(s.at - ticket.created) <= 5 * 60_000,
+  );
+  const readings = nearby.flatMap(({ observation: { device, signal } }) =>
+    device === ticket.device &&
+    signal.kind === "metric" &&
+    signal.metric === "Latency"
+      ? [signal.value]
+      : [],
+  );
+  assert.ok(
+    readings[0]! < 250 && Math.max(...readings) > 700 && readings.at(-1)! < 250,
+  );
+  assert.ok(nearby.some((s) => s.observation.version !== ticket.version));
+  assert.deepEqual(
+    nearby.flatMap((s) => s.incidentIds),
+    [ticket.id],
+  );
 });
 
 test("context also matches before the root, in the same log, and across the full anchored window", () => {

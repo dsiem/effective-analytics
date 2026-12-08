@@ -41,6 +41,12 @@ try {
         await expect(report).toBeVisible();
         await page.reload();
         await expect(report).toBeVisible();
+        await page
+          .getByRole("link", { name: "Telemetry", exact: true })
+          .click();
+        await expect(
+          page.getByRole("table", { name: "Telemetry events" }),
+        ).toContainText("collector v2", { timeout: 15000 });
       }
     }
   } finally {

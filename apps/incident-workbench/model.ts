@@ -18,6 +18,19 @@ const Modal = S.Union([
   }),
 ]);
 export type Modal = typeof Modal.Type;
+const group = S.Struct({ name: S.String, count: S.Int });
+const result = S.Struct({
+  indices: S.Array(S.Int),
+  devices: S.Array(group),
+  versions: S.Array(group),
+  plans: S.Array(
+    S.Struct({ name: S.String, sql: S.String, details: S.String }),
+  ),
+});
+const answer = S.Struct({
+  key: S.String,
+  outcome: S.Union([result, S.String]),
+});
 const days = S.Literals([7, 30]);
 export const Model = S.Struct({
   layout: Layout.Model,
@@ -25,6 +38,9 @@ export const Model = S.Struct({
   snapshot: Snapshot,
   now: S.Number,
   path: S.String,
+  investigation: S.NullOr(answer),
+  visibleEvents: S.Int,
+  attempt: S.Int,
   filters: Filters,
   selected: S.Array(S.String),
   days,
@@ -40,7 +56,10 @@ export const M = UiSchema.TaggedEnum({
   Theme: { message: Theme.Message },
   Navigate: { hash: S.String },
   Period: { days },
-  Filter: { filters: Filters },
+  Filter: { filters: Filters, keepSelection: S.optionalKey(S.Boolean) },
+  Investigated: { answer },
+  MoreEvents: {},
+  Retry: {},
   Select: { ids: S.Array(S.String) },
   Open: { modal: S.NullOr(Modal) },
   Save: { change: Change },
@@ -52,12 +71,14 @@ export const M = UiSchema.TaggedEnum({
 });
 export type Msg = typeof M.Type;
 export function route(hash: string) {
-  const [path, query] = hash.replace(/^#/, "").split("?");
+  const [path, query] = hash.replace(/^#/, "").split(/\?(.*)/s);
   return {
     path: path || "inbox",
     filters:
       query !== undefined
         ? Object.fromEntries(new URLSearchParams(query))
-        : { status: "Open" },
+        : path === "telemetry"
+          ? {}
+          : { status: "Open" },
   };
 }

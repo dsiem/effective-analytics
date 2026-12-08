@@ -130,12 +130,36 @@ const Event = Schema.Struct({
   openings: Schema.Array(Opening),
 });
 type Event = typeof Event.Type;
+const Sample = Schema.Struct({
+  at: Schema.Finite,
+  observation: Observation,
+  incidentIds: Schema.Array(Schema.String),
+});
+export const sampleLimit = 2000;
 export const Workspace = Schema.Struct({
   incidents: Schema.Array(Incident),
   rules: Schema.Array(Rule),
   recent: Schema.Array(Event),
+  samples: Schema.optionalKey(Schema.Array(Sample)),
 });
 export type Workspace = typeof Workspace.Type;
+
+export function telemetry(
+  workspace: Workspace,
+): readonly (typeof Sample.Type)[] {
+  // Older snapshots only retained the rule matcher's short context window.
+  return (
+    workspace.samples ??
+    workspace.recent
+      .toSorted((a, b) => a.at - b.at)
+      .slice(-sampleLimit)
+      .map(({ at, observation, openings }) => ({
+        at,
+        observation,
+        incidentIds: openings.map((o) => o.incidentId),
+      }))
+  );
+}
 
 export const contextMinutes = 10;
 const windowMs = contextMinutes * 60_000;
@@ -375,11 +399,13 @@ export function ingest(
         updates.set(opening.incidentId, { opening, branch });
     }
   }
+  const incidentIds: string[] = [];
   const incidents = workspace.incidents.map((incident) => {
     const update = updates.get(incident.id);
-    return update
-      ? reclassify(incident, update.opening, update.branch, now)
-      : incident;
+    if (!update) return incident;
+    const next = reclassify(incident, update.opening, update.branch, now);
+    if (next.ruleId !== incident.ruleId) incidentIds.push(incident.id);
+    return next;
   });
   let number = nextNumber(incidents);
   for (const rule of rules) {
@@ -392,6 +418,7 @@ export function ingest(
     const id = `INC-${number++}`;
     const branch = classify(rules, { rule, event }, recent);
     incidents.unshift(detection(branch, id));
+    incidentIds.push(id);
     openings.push({
       incidentId: id,
       rootId: rule.id,
@@ -399,7 +426,10 @@ export function ingest(
       manualSeverity: false,
     });
   }
-  return { rules, incidents, recent };
+  const previous = telemetry(workspace);
+  const samples = [...previous, { at: now, observation, incidentIds }];
+  if ((previous.at(-1)?.at ?? now) > now) samples.sort((a, b) => a.at - b.at);
+  return { rules, incidents, recent, samples: samples.slice(-sampleLimit) };
 }
 
 export function triage(

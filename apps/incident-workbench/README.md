@@ -4,6 +4,24 @@ Use the same Effect UI workspace, theme, dialogs and charts as NYC Taxi Workbenc
 
 From the repository root, install the workspace dependencies with `corepack pnpm install`, then run `corepack pnpm dev:incidents`. Open the local URL printed by Vite.
 
+## Investigate a latency spike
+
+![Latency readings around the incident, with the triggering observation selected for handoff](../../.github/assets/incident-telemetry.png)
+
+1. In a fresh inbox, open the newest **Request latency spike** on `edge-fra-02` and choose **Investigate telemetry**. The chart opens ten minutes either side of the ticket. Latency rises from 221 to 743 ms. The red line marks the opening time.
+2. Read the nearby logs. The canary switched to collector v2, timed out and switched back. Latency then fell to 224 ms. Select a point to narrow the interval or **Clear zoom** to return.
+3. Choose **Compare fleet**. The other five devices stayed near their baselines. **By device** and **By version** count observations. Select a group to see its events.
+4. Open **Inspect query** to see the workspace revision, logical relations, physical tables, parameters and generated PostgreSQL for the selected view.
+5. Return to the canary's events. Select the spike and rollback log, choose **Add to handoff**, edit the note and save. Activity keeps the readings and a link that runs the same time window against the current workspace.
+
+Open **Telemetry** directly to explore the latest hour of recorded data. Search matches literal text in logs and metric names, ignoring case. The URL keeps the filters and chart choice. Ticket links identify observations that opened or reclassified incidents. Nearby events can provide context without changing a ticket.
+
+### Where queries run
+
+[Telemetry queries](telemetry-query.ts) join logical events to device and version records. Providers apply the scope before aggregation. An Effect Layer supplies the read-only compute target that plans the three reports. A browser worker runs those plans in embedded PostgreSQL on both the local API and static Pages builds. Each run loads one workspace snapshot and reads all three results in a single transaction. The event query returns indices into that snapshot so one observation linked to several tickets still counts once.
+
+The workspace retains up to 2,000 observations, including signals that match no rule. Rule matching still uses its own short window. Existing workspaces keep their tickets and start with whatever recent observations remain. To try the full sample without overwriting local work, start the dev server with a new file, for example `INCIDENT_FILE=.incidents-rollout.json corepack pnpm dev:incidents`. For the static demo, use a fresh browser profile.
+
 ## Follow one restart
 
 In **Rules → App restart**, compare the total with **Subrule matches**. A parent includes every descendant. **This rule only** counts incidents that matched the parent without a more specific classification. The dashboard ranks root rules so a restart contributes once. Counts use the current classification and resolution, grouped by the day the incident opened in UTC.
@@ -32,7 +50,7 @@ The inbox starts with open incidents. Clear filters to include closed tickets. S
 
 The development server stores the workspace in the ignored `.incidents.json` in this app directory. Set `INCIDENT_FILE` to use another file. Use one server per file. This unauthenticated example accepts loopback requests and is intended for synthetic data. The static Pages build stores changes in the current browser and has no worker API.
 
-Read `GET /api/incidents` for the revision, rules, recent observations and tickets. Send a change with that revision to `POST /api/incidents`. A stale write returns HTTP 409. Fetch the latest state and review it before retrying. Open views refresh every five seconds. An open editor keeps its draft if a save conflicts.
+Read `GET /api/incidents` for the revision, rules, recent matching context, retained samples and tickets. Send a change with that revision to `POST /api/incidents`. A stale write returns HTTP 409. Fetch the latest state and review it before retrying. Open views refresh every five seconds. An open editor keeps its draft if a save conflicts.
 
 For example, run this with Node, substituting the URL printed by Vite. It claims the first open assignment for Diagnostics Agent that has yet to enter investigation.
 
@@ -72,4 +90,4 @@ A worker can close an assignment with `patch: { resolution: "Fixed" }`. To send 
 }
 ```
 
-See [changes.ts](changes.ts) for the request schema and [domain.ts](domain.ts) for the matching and triage logic. The app captures triggering observations and notes. Full log search, live collectors and automated investigations are outside this example.
+See [changes.ts](changes.ts) for the request schema and [domain.ts](domain.ts) for the matching and triage logic. Live collectors and automated investigations are outside this example.

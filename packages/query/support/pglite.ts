@@ -1,4 +1,4 @@
-import type { Compiler } from "effect/sql/Statement";
+import * as Statement from "effect/sql/Statement";
 import { messages, PGlite } from "@electric-sql/pglite";
 import { Effect, Option, Semaphore, Stream } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
@@ -6,7 +6,19 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type { Connection } from "effect/sql/SqlConnection";
 import { SqlError, UnknownError } from "effect/sql/SqlError";
 
-export const makePGliteDatabase = (compiler: Compiler) =>
+// The query planner supplies complete SQL to SqlClient. The default compiler supports no SQL template extensions.
+const unsupportedSegment = (): never => {
+  throw new Error("Unsupported SQL template segment");
+};
+const defaultCompiler = Statement.makeCompiler({
+  dialect: "pg",
+  placeholder: (index) => "$" + index,
+  onIdentifier: Statement.defaultEscape('"'),
+  onRecordUpdate: unsupportedSegment,
+  onCustom: unsupportedSegment,
+});
+
+export const makePGliteDatabase = (compiler = defaultCompiler) =>
   Effect.gen(function* () {
     const db = yield* Effect.acquireRelease(
       Effect.promise(() => PGlite.create()),

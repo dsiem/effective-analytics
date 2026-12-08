@@ -1,0 +1,171 @@
+.tc-card {
+  --tc-metric: light-dark(#3875cf, #78b2ff);
+  --tc-log: light-dark(#168879, #48c8b6);
+  container: timeline / inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.tc-card .wb-segments {
+  flex-wrap: wrap;
+}
+.tc-card .wb-segment[aria-pressed="true"] {
+  border-color: var(--wb-border);
+  background: var(--wb-surface);
+  color: var(--wb-foreground);
+  box-shadow: var(--wb-shadow);
+}
+.tc-body,
+.tc-empty {
+  padding: 0 1.25rem 1rem;
+  color: var(--wb-muted);
+  font-size: 0.75rem;
+}
+.tc-legend,
+.tc-legend span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.tc-legend {
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+}
+.tc-legend i {
+  width: 0.68rem;
+  height: 0.68rem;
+  border-radius: 0.2rem;
+}
+.tc-opened::before {
+  content: "";
+  height: 1rem;
+  border-left: 2px dashed var(--wb-danger);
+}
+.tc-hint {
+  margin-left: auto;
+}
+.tc-plot,
+.tc-times {
+  display: flex;
+  margin-left: 3.25rem;
+  margin-right: 0.25rem;
+}
+.tc-plot {
+  position: relative;
+  height: 8rem;
+  margin-top: 1.4rem;
+}
+.tc-grid {
+  position: absolute;
+  width: 100%;
+  border-top: 1px solid var(--wb-row-border);
+  pointer-events: none;
+}
+.tc-grid span {
+  position: absolute;
+  right: calc(100% + 0.6rem);
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+.tc-times {
+  justify-content: space-between;
+  margin-top: 0.6rem;
+}
+.tc-target {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.tc-card .tc-target {
+  cursor: default;
+}
+.tc-card .tc-target[aria-disabled="false"] {
+  cursor: zoom-in;
+}
+.tc-gap,
+.tc-bin {
+  flex: 1;
+  min-width: 0;
+}
+.tc-bin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+}
+.tc-bin:is(:hover, :focus-visible) {
+  background: var(--wb-surface-hover);
+}
+.tc-log,
+.tc-metric {
+  width: 85%;
+  min-height: 2px;
+}
+.tc-bin > :first-child {
+  border-radius: 3px 3px 0 0;
+}
+.tc-log {
+  background: var(--tc-log);
+}
+.tc-metric {
+  background: var(--tc-metric);
+}
+.tc-point {
+  z-index: 1;
+  position: absolute;
+  transform: translate(-50%, 50%);
+  height: 1.375rem;
+  width: 1.375rem;
+  display: grid;
+  place-items: center;
+}
+.tc-point::before {
+  content: "";
+  border-radius: 50%;
+  background: currentColor;
+  width: 0.62rem;
+  height: 0.62rem;
+  box-shadow: 0 0 0 1px var(--wb-surface);
+}
+.tc-point:is(:hover, :focus-visible)::before {
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 20%, transparent);
+}
+.tc-marker {
+  position: absolute;
+  inset-block: -0.35rem 0;
+  border-left: 2px dashed var(--wb-danger);
+  pointer-events: none;
+}
+.tc-target:is(:hover, :focus-visible) {
+  z-index: 2;
+}
+.tc-tip {
+  display: none;
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: max-content;
+  max-width: min(15rem, 42cqi);
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.45rem;
+  background: var(--wb-foreground);
+  color: var(--wb-surface);
+  text-align: left;
+  font-size: 0.75rem;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.tc-right .tc-tip {
+  left: auto;
+  right: 0;
+}
+.tc-target:is(:hover, :focus-visible) .tc-tip {
+  display: block;
+}
+@container timeline (width < 32rem) {
+  .tc-times span:nth-child(even) {
+    display: none;
+  }
+  .tc-hint {
+    margin-left: 0;
+  }
+}

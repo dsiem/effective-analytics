@@ -154,6 +154,18 @@ export function ticketDialog(
       }),
       h.div.class("iw-form").children(
         one && evidence(h, one, m),
+        one &&
+          !changed &&
+          !m.saving &&
+          h.a
+            .class("wb-btn wb-btn-outline wb-btn-default")
+            .attr(
+              "href",
+              "#telemetry?" +
+                new URLSearchParams({ incident: one.id, device: one.device }),
+            )
+            .on("click", close)
+            .children("Investigate telemetry"),
         h.div.class("iw-pair iw-three").children(
           field(
             h,
@@ -249,7 +261,21 @@ export function ticketDialog(
             one.history.map((item) =>
               h.div.children(
                 h.time.children(date(item.at)),
-                h.p.children(item.text),
+                h.p.children(
+                  item.text
+                    .split("\n")
+                    .map((line, index) =>
+                      h.span.children(
+                        index > 0 ? "\n" : "",
+                        line.startsWith("#telemetry?") && !changed && !m.saving
+                          ? h.a
+                              .attr("href", line)
+                              .on("click", close)
+                              .children("Reopen telemetry window")
+                          : line,
+                      ),
+                    ),
+                ),
               ),
             ),
           ),
