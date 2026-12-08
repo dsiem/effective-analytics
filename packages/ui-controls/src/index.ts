@@ -13,5 +13,5 @@ export {
 } from "./date-range-field.js";
 export { field } from "./field.js";
 export { icon, type IconName } from "./icons.js";
-export { selectField } from "./select-field.js";
+export { selectField, selectOptions } from "./select-field.js";
 export type { Child, H } from "./view.js";

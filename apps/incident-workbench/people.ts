@@ -4,7 +4,7 @@ import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Combobox } from "effect/ui/kit";
-import { owners, type Incident } from "./domain";
+import { owners, responders, type Incident } from "./domain";
 import { ownerBadge } from "./ui";
 
 const Menu = UiSchema.TaggedEnum({
@@ -14,10 +14,11 @@ const Menu = UiSchema.TaggedEnum({
 const Events = UiSchema.TaggedEnum({ Changed: { value: Schema.String } });
 
 const Picker = Html.component({
-  name: "AssigneePicker",
+  name: "PersonPicker",
   restore: false,
   props: Schema.Struct({
     label: Schema.String,
+    role: Schema.Literals(["assignees", "responders"]),
     value: Schema.String,
     disabled: Schema.Boolean,
     items: Schema.Array(
@@ -34,7 +35,7 @@ const Picker = Html.component({
     Pick: ($, { value }) => $.set(null).emit(Events.Changed({ value })),
   },
   view: (h, query) => {
-    const { label, value, items, disabled } = h.props;
+    const { label, value, items, disabled, role } = h.props;
     const current = items.find((item) => item.value === value)?.label;
     return Combobox(h, {
       props: {
@@ -72,8 +73,8 @@ const Picker = Html.component({
         );
         const search = box.input(
           h.input.class("wb-input").attrs({
-            "aria-label": "Search assignees",
-            placeholder: "Search assignees…",
+            "aria-label": "Search " + role,
+            placeholder: "Search " + role + "…",
             autocomplete: "off",
           }),
         );
@@ -97,17 +98,29 @@ const Picker = Html.component({
           .popup(
             h.div
               .class("wb-action-menu wb-select-options iw-people")
-              .attr("aria-label", "Choose an assignee"),
+              .attr(
+                "aria-label",
+                role === "assignees"
+                  ? "Choose an assignee"
+                  : "Choose a responder",
+              ),
           )
           .children(
             search,
             box
               .empty(h.div.class("iw-no-people"))
-              .children("No matching assignees"),
-            box.list(h.div.attr("aria-label", "Assignees")).children(results),
+              .children("No matching " + role),
+            box
+              .list(
+                h.div.attr(
+                  "aria-label",
+                  role === "assignees" ? "Assignees" : "Responders",
+                ),
+              )
+              .children(results),
           );
         return h.div
-          .class("wb-select iw-assignee-picker")
+          .class("wb-select iw-person-picker")
           .children(
             trigger.children(box.value(h.span), icon(h, "chevron-down")),
             box.positioner(h.div.class("wb-select-positioner")).children(popup),
@@ -143,7 +156,25 @@ export function assignee<M>(
   ];
   return Picker(h, {
     key: label,
-    props: { label, value, items, disabled },
+    props: { label, value, items, disabled, role: "assignees" },
+    onEmit: { Changed: ({ value }) => change(value) },
+  });
+}
+
+export function responder<M>(
+  h: H<M>,
+  value: string,
+  change: (value: string) => M,
+) {
+  return Picker(h, {
+    key: "responder",
+    props: {
+      label: "Demo responder",
+      role: "responders",
+      value,
+      disabled: false,
+      items: responders.map((name) => ({ value: name, label: name })),
+    },
     onEmit: { Changed: ({ value }) => change(value) },
   });
 }

@@ -111,7 +111,7 @@
   }
 }
 
-.iw-rule-editor :is(input, textarea, select, button) {
+.iw-rule-editor :is(input, textarea, button) {
   scroll-margin-top: calc(var(--wb-workspace-header-height) + 9rem);
 }
 

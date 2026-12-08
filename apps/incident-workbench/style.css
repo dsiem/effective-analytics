@@ -2,7 +2,6 @@
   box-sizing: border-box;
 }
 button:not(:disabled),
-select,
 input[type="checkbox"] {
   cursor: pointer;
 }
@@ -140,8 +139,7 @@ input[type="checkbox"] {
 .iw-spacer {
   flex: 1;
 }
-.iw-form :is(input:not([type="checkbox"]), textarea, select),
-.iw-tools select,
+.iw-form :is(input:not([type="checkbox"]), textarea),
 .iw-search {
   background: var(--wb-surface);
   color: var(--wb-foreground);
@@ -155,10 +153,6 @@ input[type="checkbox"] {
 }
 .iw-form textarea {
   resize: vertical;
-}
-.iw-tools select {
-  font-size: 0.81rem;
-  max-width: min(100%, 14rem);
 }
 .iw-search {
   flex: 1 1 16rem;
@@ -662,19 +656,8 @@ input[type="checkbox"] {
   margin: -0.55rem;
   cursor: pointer;
 }
-@media (forced-colors: none) {
-  .iw-form select,
-  .iw-tools select {
-    appearance: none;
-    padding-right: 1.9rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23748190' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    background-size: 1rem;
-    background-position: right 0.5rem center;
-    background-repeat: no-repeat;
-  }
-}
 @media (max-width: 740px) {
-  .iw-form :is(select, input:not([type="checkbox"])),
+  .iw-form input:not([type="checkbox"]),
   .iw-dialog .wb-btn {
     min-height: 2.75rem;
   }
@@ -734,7 +717,7 @@ input[type="checkbox"] {
   .iw-review .iw-three {
     grid-template-columns: minmax(0, 1fr);
   }
-  .iw-field :is(input, textarea, select),
+  .iw-field :is(input, textarea),
   .iw-search input {
     font-size: 1rem;
   }
@@ -906,14 +889,14 @@ input[type="checkbox"] {
   .iw-search {
     flex-basis: 100%;
   }
-  .iw-tools :is(select, .wb-select, .iw-sort) {
+  .iw-tools :is(.wb-select, .iw-sort) {
     flex: 1 1 30%;
     max-width: 100%;
   }
   .iw-filters > .wb-select {
     flex-basis: 45%;
   }
-  .iw-tools :is(select, button.wb-input, .wb-btn, .iw-search),
+  .iw-tools :is(button.wb-input, .wb-btn, .iw-search),
   .iw-tab {
     min-height: 2.6rem;
   }
@@ -991,7 +974,7 @@ input[type="checkbox"] {
 }
 .iw-tools .wb-select button.wb-input,
 .iw-form .wb-select button.wb-input,
-.iw-assignee-picker button.wb-input {
+.iw-person-picker button.wb-input {
   height: var(--wb-control-height);
 }
 .wb-select-positioner .iw-people {
@@ -1048,11 +1031,15 @@ input[type="checkbox"] {
   border-radius: var(--wb-radius);
   background: var(--wb-surface-soft);
 }
-.iw-mention-tools label {
+.iw-mention-tools .wb-field {
   min-width: 0;
 }
-.iw-mention-tools label:last-child {
+.iw-mention-tools .wb-field:last-child {
   flex: 1 1 16rem;
+}
+.iw-mention-tools .wb-select {
+  width: 100%;
+  min-width: 12rem;
 }
 .iw-mention-list {
   border: 1px solid var(--wb-border);

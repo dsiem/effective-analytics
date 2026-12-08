@@ -171,7 +171,8 @@ function fleetActions(
                 }
               : null,
           }),
-      ).disabled(disabled),
+        { disabled },
+      ),
     ),
     dirty &&
       h.p
@@ -250,7 +251,8 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
             ...m.snapshot.workspace.rules.map((r) => [r.id, r.name] as const),
           ],
           (id) => M.StartDefinition({ id }),
-        ).disabled(m.saving),
+          { disabled: m.saving },
+        ),
       ),
     ),
     h.p.children(

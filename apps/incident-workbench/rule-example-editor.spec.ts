@@ -1,3 +1,4 @@
+import { choose } from "./picker-test";
 import { expect, test } from "@playwright/test";
 import type { Change, Snapshot } from "./changes";
 
@@ -66,7 +67,8 @@ test("turn an investigation into a rule with frozen openings and sequence contex
     .filter({ hasText: "Investigation conclusion" })
     .click();
   await page.getByText("Quote an incident comment").click();
-  await page.getByLabel("Choose a comment").selectOption({ index: 1 });
+  await page.getByLabel("Choose a comment").click();
+  await page.getByRole("option", { name: /device clock/ }).click();
   await page.getByRole("button", { name: "Add to open questions" }).click();
   await expect(page.getByLabel("Open questions")).toHaveValue(
     /device clock[\s\S]*comment=\d+/,
@@ -89,8 +91,8 @@ test("turn an investigation into a rule with frozen openings and sequence contex
     .getByLabel("Reference SQL", { exact: true })
     .fill("SELECT id FROM observations WHERE line = 'app restarted'");
   await page.getByLabel("Example name").fill("Restart after configuration");
-  await page.getByLabel("Expected opening for row 1").selectOption("true");
-  await page.getByLabel("Expected opening for row 2").selectOption("false");
+  await choose(page, "Expected opening for row 1", "Should match");
+  await choose(page, "Expected opening for row 2", "Should not match");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(
     page.getByRole("heading", { name: "Investigation examples" }),
@@ -125,7 +127,7 @@ test("turn an investigation into a rule with frozen openings and sequence contex
 
   await page.goto("/#telemetry?incident=" + incident + "&lens=evidence");
   await page.getByText("Draft a detection rule", { exact: true }).click();
-  await page.getByLabel("Add to existing rule").selectOption(device);
+  await choose(page, "Add to existing rule", device);
   await expect(page.getByLabel("Reference SQL", { exact: true })).toHaveValue(
     /app restarted/,
   );

@@ -1,5 +1,5 @@
 import { title, type H } from "@dsiem/workbench-ui";
-import { assignee } from "./assignee";
+import { assignee } from "./people";
 import { icon, selectField } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { compareIncidents } from "./inbox-order";

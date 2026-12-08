@@ -152,7 +152,7 @@ test("publish a reference, report an external implementation and keep detection 
   await expect(d).toHaveCount(0);
   const sample = async () => {
     await page.getByRole("button", { name: "Submit telemetry" }).click();
-    await d.getByLabel("Signal").selectOption("Log");
+    await choose(page, "Signal", "Log");
     await d.getByLabel("Log line").fill("session_expired on node 5");
   };
   await page.getByRole("link", { name: "All rules", exact: true }).click();
@@ -276,7 +276,7 @@ test("late context reclassifies one restart, reopens it and preserves the resolu
   async function send(line: string) {
     await page.getByRole("button", { name: "Submit telemetry" }).click();
     await d.getByLabel("Device").fill("edge-correlation");
-    await d.getByLabel("Signal").selectOption("Log");
+    await choose(page, "Signal", "Log");
     await d.getByLabel("Log line").fill(line);
     await d.getByRole("button", { name: "Submit telemetry" }).click();
     await expect(d).toHaveCount(0);
@@ -314,7 +314,9 @@ test("author a nested rule and combine a restart, configuration change and CPU r
   await page.goto("/#rule/restart-config");
   await page.getByRole("link", { name: "Add subrule" }).click();
   const d = page.locator(".iw-rule-editor");
-  await expect(d.getByLabel("Parent rule")).toHaveValue("restart-config");
+  await expect(d.getByLabel("Parent rule")).toHaveText(
+    "Restart after configuration change",
+  );
   await d.getByLabel("Rule name").fill("Busy during rollout");
   await d
     .getByLabel("Description")
@@ -328,8 +330,8 @@ test("author a nested rule and combine a restart, configuration change and CPU r
       AND EXISTS (SELECT 1 FROM observations m WHERE m.device = r.device
         AND abs(m.at_ms - r.at_ms) <= 600000 AND m.metric = 'CPU' AND m.value > 90)`);
 
-  await d.getByLabel("Severity").selectOption("High");
-  await d.getByLabel("Automatic resolution").selectOption("Other");
+  await choose(page, "Severity", "High");
+  await choose(page, "Automatic resolution", "Other");
   await d.getByRole("button", { name: "Save draft" }).click();
   await expect(d).toHaveCount(0);
   await page.getByRole("link", { name: "Review", exact: true }).click();
@@ -338,7 +340,7 @@ test("author a nested rule and combine a restart, configuration change and CPU r
   await page.goto("/#rules");
   await page.getByRole("button", { name: "Submit telemetry" }).click();
   await dialog.getByLabel("Device").fill("edge-rollout");
-  await dialog.getByLabel("Signal").selectOption("Log");
+  await choose(page, "Signal", "Log");
   await dialog
     .getByLabel("Log line")
     .fill("configuration changed and app restarted");
@@ -358,7 +360,7 @@ test("author a nested rule and combine a restart, configuration change and CPU r
   await expect(
     d.getByText("Parent rule · Restart after configuration change"),
   ).toBeVisible();
-  await expect(d.getByLabel("Automatic resolution")).toHaveValue("Other");
+  await expect(d.getByLabel("Automatic resolution")).toHaveText("Other");
 });
 
 test("hover keeps the preview stripe visible in the wide inbox", async ({

@@ -1,3 +1,4 @@
+import { choose } from "./picker-test";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import type { Change, Snapshot } from "./changes";
 
@@ -46,8 +47,7 @@ test("a resolved incident keeps its resolution while responders discuss it and f
     thread.getByRole("button", { name: "Resolve thread" }),
   ).toBeVisible();
   const discuss = opening.getByRole("link", { name: "Discuss on rule" });
-  await link.focus();
-  await page.keyboard.press("Shift+Tab");
+  await discuss.focus();
   await expect(discuss).toBeFocused();
   await expect(discuss).toHaveCSS("opacity", "1");
   await page.keyboard.press("Enter");
@@ -71,6 +71,33 @@ test("a resolved incident keeps its resolution while responders discuss it and f
     resolution: incident.resolution,
     owner: incident.owner,
   });
+});
+
+test("Mentions searches responders, cancels without switching and remembers a selection", async ({
+  page,
+}) => {
+  await page.goto("/#mentions");
+  const person = page.getByRole("combobox", { name: "Demo responder" });
+  await person.click();
+  const search = page.getByRole("combobox", { name: "Search responders" });
+  await expect(search).toBeFocused();
+  await search.fill("Agent");
+  await expect(page.getByText("No matching responders")).toBeVisible();
+  await search.press("Escape");
+  await expect(person).toBeFocused();
+  await expect(person).toHaveText("Maya Chen");
+  await person.click();
+  await expect(search).toHaveValue("");
+  await search.fill("RIV");
+  await search.press("Enter");
+  await expect(person).toHaveText("Alex Rivera");
+  await choose(page, "Show comments", "Unread mentions");
+  await expect(page).toHaveURL(/scope=unread/);
+  await page.reload();
+  await expect(person).toHaveText("Alex Rivera");
+  await expect(
+    page.getByRole("combobox", { name: "Show comments" }),
+  ).toHaveText("Unread mentions");
 });
 
 test("a remote comment on an earlier version preserves the displayed comparison and its review evidence", async ({
@@ -113,11 +140,11 @@ test("a remote comment on an earlier version preserves the displayed comparison 
 
   const other = await browser.newPage();
   await other.goto(new URL("/#mentions", page.url()).href);
-  await other.getByLabel("Demo responder").selectOption("Alex Rivera");
+  await choose(other, "Demo responder", "Alex Rivera");
   await other.goto(
     new URL("/#rule/" + id + "?view=discussion", page.url()).href,
   );
-  await other.getByLabel("Comment on", { exact: true }).selectOption("1");
+  await choose(other, "Comment on", "Version 1");
   const note = "Version one missed the severity of this restart in " + id + ".";
   const composer = other.getByLabel("Comment", { exact: true });
   await composer.fill(note + " @May");
@@ -242,10 +269,10 @@ test("a manual incident offers a rule picker only when starting a discussion", a
   await page.getByLabel("Comment", { exact: true }).fill(text);
   await page.getByRole("button", { name: "Post comment" }).click();
   const comment = page.getByRole("article").filter({ hasText: text });
-  const choose = comment.getByRole("combobox", { name: "Discussion rule" });
-  await expect(choose).toBeHidden();
+  const picker = comment.getByRole("combobox", { name: "Discussion rule" });
+  await expect(picker).toBeHidden();
   await comment.getByRole("button", { name: "Discuss on rule" }).click();
-  await choose.selectOption(rule.id);
+  await choose(page, "Discussion rule", rule.name);
   await comment.getByRole("link", { name: "Open draft" }).click();
   await expect(page).toHaveURL(
     new RegExp("#rule/" + rule.id + "[?]view=discussion&fromComment="),

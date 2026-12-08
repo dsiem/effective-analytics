@@ -24,7 +24,7 @@ import {
   type Rule,
   type Workspace,
 } from "./domain";
-import { field, select as dropdown } from "./ui";
+import { field, menuField, select as dropdown } from "./ui";
 import { exampleEditor } from "./rule-example-editor";
 
 const signals = [...metrics, "Log"] as const;
@@ -168,7 +168,7 @@ export function editor<M>(
     change: (value: T) => M,
     display: (value: T) => string = (value) => value,
   ) {
-    return field(
+    return menuField(
       h,
       label,
       dropdown(
@@ -253,7 +253,7 @@ export function editor<M>(
         ...workspace.rules.map((rule) => [rule.id, rule.name] as const),
       ],
       (id) => actions.change({ ...draft, parentId: id || null }),
-    ).disabled(!!draft.id);
+    );
     const { example, ...withoutExample } = draft;
     const problem =
       example && !example.input.name.trim()
@@ -337,7 +337,7 @@ export function editor<M>(
                 ? "Parent rule · " + parents.at(-1)?.name
                 : "Root rule",
             )
-        : field(h, parentLabel, parent),
+        : menuField(h, parentLabel, parent),
     ]);
     const reference = section("Reference SQL (optional)", [
       example &&

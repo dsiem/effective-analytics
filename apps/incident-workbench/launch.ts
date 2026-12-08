@@ -11,7 +11,7 @@ import {
 } from "./model";
 import { recording } from "./recording";
 import { minute, stamp, clock } from "./study";
-import { field, select, options } from "./ui";
+import { field, menuField, select, options } from "./ui";
 import "./launch.css";
 
 const iso = (at: number) =>
@@ -158,7 +158,7 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
               h.small.children(
                 "Defaults to the hour ending at the latest submission. Times are UTC and the end is exclusive.",
               ),
-              field(
+              menuField(
                 h,
                 "Device (optional)",
                 select(

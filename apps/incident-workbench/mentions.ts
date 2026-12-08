@@ -1,10 +1,11 @@
 import { icon } from "@dsiem/ui-controls";
 import type { H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
-import { responders, type Workspace } from "./domain";
+import { responder } from "./people";
+import type { Workspace } from "./domain";
 import { commentHref } from "./discussion-navigation";
 import { M, type Model, type Msg } from "./model";
-import { date, field, options, ownerBadge, select } from "./ui";
+import { date, field, menuField, ownerBadge, select } from "./ui";
 
 const mentionPattern = (responder: string) =>
   new RegExp(`(?<![\\w@])(@${responder})(?!\\w)`, "i");
@@ -55,18 +56,12 @@ export function mentionInbox(h: H<Msg>, m: Model) {
       "Use @ followed by a responder’s full name in an incident or rule comment. Mentions appear here in this workspace.",
     ),
     h.div.class("iw-mention-tools").children(
-      field(
+      menuField(
         h,
         "Demo responder",
-        select<Msg>(
-          h,
-          "Demo responder",
-          m.responder,
-          options(responders),
-          (name) => M.Responder({ name }),
-        ),
+        responder(h, m.responder, (name) => M.Responder({ name })),
       ),
-      field(
+      menuField(
         h,
         "Show",
         select<Msg>(

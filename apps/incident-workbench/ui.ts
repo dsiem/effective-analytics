@@ -35,22 +35,11 @@ export function ownerBadge<M>(h: H<M>, value: string) {
     value || "Unassigned",
   );
 }
-export function select<M>(
-  h: H<M>,
-  label: string,
-  value: string,
-  choices: readonly (readonly [string, string])[],
-  change: (v: string) => M,
-) {
-  return h.select
-    .class("wb-input")
-    .attr("aria-label", label)
-    .value(value)
-    .on("change", (e) => change(e.value))
-    .children(
-      choices.map(([id, text]) => h.option.attr("value", id).children(text)),
-    );
-}
+export { selectOptions as select } from "@dsiem/ui-controls";
+export const menuField = <M>(h: H<M>, label: string, control: Child<M>) =>
+  h.div
+    .class("wb-field")
+    .children(h.span.class("wb-field-label").children(label), control);
 export const options = (values: readonly string[]) =>
   values.map((v) => [v, v] as const);
 export const field = <M>(h: H<M>, label: string, control: Child<M>) =>

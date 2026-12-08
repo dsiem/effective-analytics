@@ -1,3 +1,4 @@
+import { choose } from "./picker-test";
 import { expect, test } from "@playwright/test";
 import type { Snapshot } from "./changes";
 
@@ -13,7 +14,7 @@ test("follow a spike, compare peers, inspect the grouped plan and save evidence"
   await page.getByText("Data sources", { exact: true }).click();
   await page.getByRole("link", { name: "Submitted observations" }).click();
   await page.getByRole("button", { name: "Clear zoom" }).click();
-  await page.getByLabel("Device", { exact: true }).selectOption("edge-fra-02");
+  await choose(page, "Device", "edge-fra-02");
   const table = page.getByRole("table", { name: "Telemetry events" });
   await expect(table).toBeVisible({ timeout: 15000 });
   await expect(

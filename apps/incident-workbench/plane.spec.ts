@@ -99,9 +99,9 @@ test("drag updates the focus, undo restores it and signal search works in a narr
   await page.mouse.move(box.x + box.width * 0.65, box.y + 30, { steps: 5 });
   await page.mouse.up();
   await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await expect(page.getByLabel("Focus interval")).toHaveValue("custom");
+  await expect(page.getByLabel("Focus interval")).toHaveText("Custom interval");
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByLabel("Focus interval")).toHaveValue("spike");
+  await expect(page.getByLabel("Focus interval")).toHaveText("Spike");
   await page.setViewportSize({ width: 720, height: 844 });
   await page.getByRole("button", { name: /Choose signals/ }).click();
   await page.getByLabel("Search signals").fill("db.client.pool.max");
@@ -117,9 +117,9 @@ test("drag updates the focus, undo restores it and signal search works in a narr
   await page.getByLabel("Find device series").fill("edge-fra-02");
   await page.getByRole("button", { name: "Focus device", exact: true }).click();
   await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await expect(
-    page.getByRole("combobox", { name: "Device scope" }),
-  ).toHaveValue("d/edge-fra-02");
+  await expect(page.getByRole("combobox", { name: "Device scope" })).toHaveText(
+    "edge-fra-02",
+  );
   await expectNoHorizontalOverflow(page);
 });
 
@@ -129,7 +129,7 @@ test("field filters narrow the timeline and the investigation URL restores them"
   await page.goto("/#telemetry?incident=INC-1113");
   await page.getByRole("button", { name: "Look 2 min earlier" }).click();
   await page.getByText("Filter by field", { exact: true }).click();
-  await page.getByLabel("Filter field").selectOption("limit");
+  await choose(page, "Filter field", "limit");
   await page
     .getByRole("button", { name: "Include limit 8", exact: true })
     .click();
@@ -207,7 +207,11 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
   ).toBeVisible();
   await page.getByRole("button", { name: "Pin readings" }).click();
   await page.getByRole("button", { name: /Evidence · 1/ }).click();
-  await page.getByLabel("Add to existing incident").selectOption("INC-1113");
+  await choose(
+    page,
+    "Add to existing incident",
+    "INC-1113 · Request latency spike",
+  );
   await expect(page.getByLabel("Activity note")).toHaveValue(/#telemetry\?/);
   await page.getByRole("button", { name: "Discard draft" }).click();
   await page.getByRole("button", { name: "Discard changes" }).click();
@@ -233,8 +237,8 @@ test("Fleet explorer offers a default window and accepts an optional device", as
 }) => {
   await page.goto("/#telemetry");
 
-  await expect(page.getByLabel("Device (optional)")).toHaveValue("");
-  await page.getByLabel("Device (optional)").selectOption("edge-fra-02");
+  await expect(page.getByLabel("Device (optional)")).toHaveText("All devices");
+  await choose(page, "Device (optional)", "edge-fra-02");
   await page.getByRole("link", { name: "Explore submissions" }).click();
   await expect(page.getByLabel("Investigation scope")).toContainText(
     "edge-fra-02",
@@ -297,17 +301,19 @@ test("fields and actions follow the same workbench control height across screens
   );
   await report.click();
   await check(
-    ".iw-dialog input,.iw-dialog button.wb-input,.iw-dialog select,.iw-dialog .iw-actions button",
+    ".iw-dialog input,.iw-dialog button.wb-input,.iw-dialog .iw-actions button",
   );
   await page.getByRole("button", { name: "Close draft", exact: true }).click();
   await page.goto("/#telemetry");
   await expect(
     page.getByRole("heading", { name: "Fleet explorer" }),
   ).toBeVisible();
-  await check(".il input,.il select,.il .wb-btn");
+  await check(".il input,.il button.wb-input,.il .wb-btn");
   await page.goto("/#telemetry?incident=INC-1113");
   await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await check(".ip-controls select,.ip-controls .wb-btn,.tr-tools .wb-btn");
+  await check(
+    ".ip-controls button.wb-input,.ip-controls .wb-btn,.tr-tools .wb-btn",
+  );
 });
 
 test("queue counts preserve search and a comparison survives a round trip", async ({
@@ -444,8 +450,8 @@ test("a log incident starts with the opening message and allows a metric referen
   );
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   const reference = page.getByLabel("Starting symptom");
-  await expect(reference).toHaveValue("");
-  await reference.selectOption("CPU");
+  await expect(reference).toHaveText("Incident opening");
+  await choose(page, "Starting symptom", "CPU");
   await page.getByRole("button", { name: "Timeline", exact: true }).click();
   await expect(page.getByText(/CPU has no baseline readings/)).toBeVisible();
   await expect(

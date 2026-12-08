@@ -8,7 +8,7 @@ import {
   type Model,
   type Msg,
 } from "./model";
-import { field, options, select, severityBadge } from "./ui";
+import { field, menuField, options, select, severityBadge } from "./ui";
 import { assignmentControl, claim } from "./assignment";
 import { incidentBrief } from "./incident-brief";
 import { conclusionPanel } from "./conclusion-panel";
@@ -528,7 +528,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
         ),
         m.scopeOpen &&
           h.div.class("ip-scope-fields").children(
-            field(
+            menuField(
               h,
               "Starting symptom",
               select(
@@ -549,7 +549,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                   }),
               ),
             ),
-            field(
+            menuField(
               h,
               "Device scope",
               select(
@@ -574,7 +574,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                   ),
               ),
             ),
-            field(
+            menuField(
               h,
               "Version",
               select(
@@ -585,7 +585,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                 (version) => set({ version }),
               ),
             ),
-            field(
+            menuField(
               h,
               "Focus interval",
               select(
@@ -607,7 +607,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                 },
               ),
             ),
-            field(
+            menuField(
               h,
               "Preceding context",
               select(

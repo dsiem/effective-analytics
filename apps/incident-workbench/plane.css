@@ -178,8 +178,8 @@
   padding: 1rem;
   border-radius: 0.45rem;
 }
-.ip-row > select,
-.pl-levels > select {
+.ip-row > .wb-select,
+.pl-levels > .wb-select {
   width: auto;
   max-width: 100%;
 }
@@ -273,7 +273,7 @@
   padding: 1rem;
   border-top: 1px solid var(--wb-row-border);
 }
-.ip-scope-fields select {
+.ip-scope-fields .wb-select {
   width: 100%;
   font-weight: 400;
   text-overflow: ellipsis;
@@ -303,7 +303,7 @@
     z-index: 4;
   }
   .ip [id^="study-"],
-  .ip-panel :is(button, input, select, summary) {
+  .ip-panel :is(button, input, summary) {
     scroll-margin-block-start: calc(var(--wb-workspace-header-height) + 4.5rem);
   }
 }
@@ -483,7 +483,7 @@
     overflow: auto;
   }
 }
-.ip-head-actions .iw-assignee-picker {
+.ip-head-actions .iw-person-picker {
   max-width: 16rem;
 }
 .ip-comparison {

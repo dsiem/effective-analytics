@@ -4,7 +4,7 @@ import { button } from "@dsiem/workbench-ui/workspace-frame";
 import type { Comment, Thread, ThreadTarget } from "./discussion";
 import { responders, versions, type Incident } from "./domain";
 import { investigationLink, M, type Model, type Msg } from "./model";
-import { date, field, ownerBadge, select } from "./ui";
+import { date, menuField, ownerBadge, select } from "./ui";
 import { commentHref } from "./discussion-navigation";
 
 function linkLabel(hash: string) {
@@ -122,6 +122,7 @@ function composer(
                   : text,
               );
             },
+            { key: "pins:" + key },
           ),
         h.small.children("Type @ to mention a responder."),
         button(h, {
@@ -192,6 +193,7 @@ function discussAction(
             ...rules.map((r) => [r.id, r.name] as const),
           ],
           (value) => draft(key, value),
+          { key },
         ),
         id &&
           h.a
@@ -447,7 +449,7 @@ export function ruleDiscussion(h: H<Msg>, m: Model, id: string) {
       m,
       { kind: "rule", id, version },
       {
-        context: field(
+        context: menuField(
           h,
           "Comment on",
           select(

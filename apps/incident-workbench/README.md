@@ -30,14 +30,16 @@ The timeline starts with the metric that triggered the ticket when available. Ot
 
 ![Activity showing an open discussion, two earlier replies and a resolved thread](../../.github/assets/incident-discussion.png)
 
-Open **Activity** in an incident or its inbox preview. Post a comment, reply in a thread, or switch between **Comments** and **Updates**. You can discuss a resolved incident without reopening it. Resolving a thread closes replies until someone reopens the thread. In longer threads, expand the earlier replies between the opening comment and the latest response. Hover over a comment or tab to its chain icon to get a direct link. Opening the link reveals and highlights the message. The icon stays visible on devices without hover.
+Open **Activity** in an incident or its inbox preview. Post a comment, reply in a thread, or switch between **Comments** and **Updates**. You can discuss a resolved incident without reopening it. Resolving a thread closes replies until someone reopens the thread. In longer threads, expand the earlier replies between the opening comment and the latest response. Hover over a comment or tab to its chain icon to get a direct link. Opening the link reveals and highlights the message.
 
 - Choose **Reference pinned evidence** when the incident has pins. You can also paste a workbench link starting with `#`.
 - Under **Investigation conclusion**, choose **Quote an incident comment** to cite a message in a specific field.
 - Hover over a comment or focus its actions and choose **Discuss on rule** beside the chain icon. In the inbox preview, use the speech bubble. If the incident has no linked rule, choose one and select **Open draft**. Review the quoted comment and its link before posting. To carry comments into a test case, choose **Evidence → Draft a detection rule → Include incident comments**. Select the observations to label separately.
 - In **Detection rules → Discussion**, choose the entire rule or a specific family version. Comments stay visible across versions. A comment leaves publication, review decisions and the current comparison unchanged.
 
-Type `@` and choose a responder. **Mentions** shows messages addressed to the selected demo responder. Mark them read or unread, switch responder, or select **All comments** to search across incidents and rules. Changing responder also changes the name used for new activity and the personal queues and views you see.
+![Searchable responder picker in Mentions](../../.github/assets/incident-mentions.png)
+
+Type `@` and choose a responder. **Mentions** shows messages addressed to the selected demo responder. Open **Demo responder** and type part of a name to switch responders. Press Enter to choose the highlighted person or Escape to cancel. Mark mentions read or unread, or select **All comments** to search across incidents and rules. Changing responder also changes the name used for new activity and the personal queues and views you see.
 
 Mentions stay inside the workbench. The local server shares comments with other browsers using the same workspace. On static Pages, links and mentions work within the browser profile that holds the data. Demo names have no authentication. Post a draft before reloading the page.
 

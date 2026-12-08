@@ -2,7 +2,7 @@ import type { H } from "@dsiem/workbench-ui";
 import type { Incident } from "./domain";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { M, type Msg, type Model } from "./model";
-import { assignee } from "./assignee";
+import { assignee } from "./people";
 
 export function assignmentControl(h: H<Msg>, m: Model, incident: Incident) {
   return assignee(

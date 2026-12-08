@@ -12,7 +12,7 @@
 .it-page .iw-tools {
   padding: 1rem;
 }
-.it-page .it-filters select {
+.it-page .it-filters .wb-select {
   flex: 1 1 9rem;
   max-width: none;
 }
@@ -136,7 +136,7 @@
   .it-filters .iw-search {
     flex-basis: 100%;
   }
-  .it-page .it-filters select {
+  .it-page .it-filters .wb-select {
     flex-basis: 40%;
   }
   .it-results .iw-scroll table,

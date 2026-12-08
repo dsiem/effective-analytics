@@ -1,8 +1,8 @@
-import { assignee } from "./assignee";
+import { assignee } from "./people";
 import { claim } from "./assignment";
 import { activity, linkedText } from "./discussion-view";
-import type { Child, H } from "@dsiem/workbench-ui";
-import { icon, selectField } from "@dsiem/ui-controls";
+import type { H } from "@dsiem/workbench-ui";
+import { icon } from "@dsiem/ui-controls";
 import {
   button,
   dialog,
@@ -20,7 +20,15 @@ import {
 import { investigationSummary } from "./summary";
 import { ticketDraftKey, ticketBaseline, hasTicketEdits } from "./drafts";
 import { incidentLink, M, type Model, type Msg, type Modal } from "./model";
-import { date, field, options, severityBadge, ownerBadge } from "./ui";
+import {
+  date,
+  field,
+  menuField,
+  select,
+  options,
+  severityBadge,
+  ownerBadge,
+} from "./ui";
 
 export const newReport = M.Open({
   modal: {
@@ -97,20 +105,12 @@ export function ticketDialog(
             .value(value)
             .on("input", (e) => change(e.value)),
     );
-  const menuField = (label: string, control: Child<Msg>) =>
-    h.div
-      .class("wb-field")
-      .children(h.span.class("wb-field-label").children(label), control);
   const menu = (
     label: string,
     value: string,
     choices: readonly (readonly [string, string])[],
     change: (value: string) => Msg,
-  ) =>
-    menuField(
-      label,
-      selectField(h, label, value, Object.fromEntries(choices), change),
-    );
+  ) => menuField(h, label, select(h, label, value, choices, change));
   const savedDraft = m.ticketDrafts[ticketDraftKey(d)];
   const stale =
     savedDraft && savedDraft.baseline !== ticketBaseline(d, m.snapshot);
@@ -225,6 +225,7 @@ export function ticketDialog(
               set({ severity: severities.find((s) => s === v) ?? "Unrated" }),
             ),
             menuField(
+              h,
               "Assignee",
               assignee(
                 h,
@@ -334,6 +335,7 @@ export function ticketDialog(
               },
             ),
             menuField(
+              h,
               "Assignee",
               assignee(
                 h,
