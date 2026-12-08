@@ -155,7 +155,7 @@ export function ticketDialog(
         onClose: close,
       }),
       h.div.class("iw-form").children(
-        one && evidence(h, one, m),
+        one && evidence(h, one, m, !changed && !m.saving),
         one &&
           !(m.path === "telemetry" && m.filters.incident === one.id) &&
           !changed &&
@@ -285,7 +285,7 @@ export function ticketDialog(
     ],
   });
 }
-function evidence(h: H<Msg>, i: Incident, m: Model) {
+function evidence(h: H<Msg>, i: Incident, m: Model, canNavigate: boolean) {
   const path = i.ruleId ? lineage(m.snapshot.workspace.rules, i.ruleId) : [];
   return h.section.class("iw-evidence").children(
     h.div
@@ -299,7 +299,7 @@ function evidence(h: H<Msg>, i: Incident, m: Model) {
           .map((line, index) =>
             h.span.children(
               index ? "\n" : "",
-              line.startsWith("#telemetry?")
+              canNavigate && line.startsWith("#telemetry?")
                 ? h.a
                     .attr("href", line)
                     .on("click", close)
@@ -322,7 +322,9 @@ function evidence(h: H<Msg>, i: Incident, m: Model) {
             ? path.map((rule, index) =>
                 h.span.children(
                   index > 0 && " › ",
-                  h.a.attr("href", "#rule/" + rule.id).children(rule.name),
+                  canNavigate
+                    ? h.a.attr("href", "#rule/" + rule.id).children(rule.name)
+                    : rule.name,
                 ),
               )
             : "Human report",

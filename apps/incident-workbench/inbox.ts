@@ -11,7 +11,7 @@ import {
   lineage,
   type Incident,
 } from "./domain";
-import { M, type Model, type Msg } from "./model";
+import { incidentLink, M, type Model, type Msg } from "./model";
 import { newReport, openTickets } from "./tickets";
 import { age, date, options, ownerBadge, select, severityBadge } from "./ui";
 
@@ -101,13 +101,6 @@ export function inbox(h: H<Msg>, m: Model) {
       (value || filters.status === "Resolved")
     )
       delete filters.status;
-    if (
-      key === "status" &&
-      value !== undefined &&
-      filters.resolution !== undefined &&
-      (value === "Resolved") !== Boolean(filters.resolution)
-    )
-      delete filters.resolution;
     if (value === undefined) delete filters[key];
     else filters[key] = value;
     return M.Filter({ filters });
@@ -158,7 +151,7 @@ export function inbox(h: H<Msg>, m: Model) {
             .children(
               i.id,
               " · ",
-              i.ruleId ? i.device || "Unknown device" : "Human report",
+              i.device || (i.ruleId ? "Unknown device" : "Human report"),
               i.version ? " · " + i.version : "",
             ),
         ),
@@ -171,19 +164,26 @@ export function inbox(h: H<Msg>, m: Model) {
         h.td.children(
           h.time.attr("title", date(i.created)).children(age(i.created, now)),
         ),
+        h.td.children(
+          h.a
+            .class("iw-investigate")
+            .attrs({
+              href: incidentLink(i.id, f),
+              "aria-label": "Investigate " + i.id,
+            })
+            .children("Investigate", icon(h, "chevron-right")),
+        ),
       );
   };
-  const clear = M.Filter({
-    filters: {
-      ...(f.sort ? { sort: f.sort } : {}),
-      ...(f.group ? { group: f.group } : {}),
-    },
-  });
+  const ordering = {
+    ...(f.sort ? { sort: f.sort } : {}),
+    ...(f.group ? { group: f.group } : {}),
+  };
   return h.div.class("iw-inbox").children(
     title(
       h,
       "Incident inbox",
-      "Review reports, assign owners and track investigations.",
+      "Select a title to triage, or investigate the signals around an incident.",
       [
         button(h, {
           label: h.span
@@ -194,36 +194,32 @@ export function inbox(h: H<Msg>, m: Model) {
         }),
       ],
     ),
-    h.div.class("iw-counts").children(
-      ["Open", "New", "Investigating", "Resolved"].map((s) => {
-        const count = incidents.filter((i) => inStatus(i, s)).length;
-        const label =
-          s === "Open" ? "Open incidents" : s === "New" ? "Needs triage" : s;
-        const detail =
-          s === "Open"
-            ? incidents.filter(
-                (i) => inStatus(i, s) && i.severity === "Critical",
-              ).length + " critical"
-            : s === "Resolved"
-              ? "Closed incidents"
-              : incidents.filter((i) => inStatus(i, s) && !i.owner).length +
-                " unassigned";
-        return h.button
-          .class("wb-card", "iw-count", "iw-" + s)
-          .on("click", M.Filter({ filters: { status: s } }))
-          .attr("aria-pressed", f.status === s ? "true" : "false")
-          .attr("title", "Show all " + s.toLowerCase() + " incidents")
-          .children(
-            h.span.class("iw-status").children(label),
-            h.strong.children(String(count)),
-            h.span.children(detail),
-          );
-      }),
-    ),
     h.section
       .class("wb-card iw-queue")
       .attr("aria-label", "Incident queue")
       .children(
+        h.nav
+          .class("iw-queues")
+          .attr("aria-label", "Incident status")
+          .children(
+            ["Open", ...statuses, ""].map((status) =>
+              h.button
+                .class("iw-queue-tab", status && "iw-" + status)
+                .attr(
+                  "aria-pressed",
+                  (f.status ?? "") === status ? "true" : "false",
+                )
+                .on("click", update("status", status || undefined))
+                .children(
+                  h.span.class(status && "iw-status").children(status || "All"),
+                  h.span
+                    .class("iw-total")
+                    .children(
+                      String(base.filter((i) => inStatus(i, status)).length),
+                    ),
+                ),
+            ),
+          ),
         h.div.class("iw-tools").children(
           h.label.class("iw-search").children(
             icon(h, "search"),
@@ -235,7 +231,6 @@ export function inbox(h: H<Msg>, m: Model) {
               .value(f.q ?? "")
               .on("input", (e) => update("q", e.value || undefined)),
           ),
-          filter("status", "All statuses", options(["Open", ...statuses])),
           filterToggle(h, m.scopeOpen),
           viewBar(h, m, "inbox", f),
         ),
@@ -320,21 +315,30 @@ export function inbox(h: H<Msg>, m: Model) {
           ),
           f.owner === undefined &&
             button(h, {
-              label: "Unassigned",
+              label: "Unassigned · " + rows.filter((i) => !i.owner).length,
               variant: "ghost",
               onClick: update("owner", ""),
             }),
           !f.severity &&
             button(h, {
-              label: "Critical",
+              label:
+                "Critical · " +
+                rows.filter((i) => i.severity === "Critical").length,
               variant: "ghost",
               onClick: update("severity", "Critical"),
             }),
-          Object.keys(f).some((k) => !["sort", "group"].includes(k)) &&
+          Object.keys(f).some(
+            (k) => !["sort", "group", "status"].includes(k),
+          ) &&
             button(h, {
               label: "Clear filters",
               variant: "ghost",
-              onClick: clear,
+              onClick: M.Filter({
+                filters: {
+                  ...ordering,
+                  ...(f.status ? { status: f.status } : {}),
+                },
+              }),
             }),
           h.div.class("iw-spacer"),
           select(
@@ -394,6 +398,7 @@ export function inbox(h: H<Msg>, m: Model) {
                       "Status",
                       "Assignee",
                       "Reported",
+                      "Investigation",
                     ].map((label) => h.th.children(label)),
                   ),
                 ),
@@ -402,7 +407,7 @@ export function inbox(h: H<Msg>, m: Model) {
                     name &&
                       h.tr.children(
                         h.th
-                          .attr("colspan", "6")
+                          .attr("colspan", "7")
                           .attr("scope", "rowgroup")
                           .children(name + " · " + items.length),
                       ),
@@ -411,12 +416,13 @@ export function inbox(h: H<Msg>, m: Model) {
                 ),
               ),
             )
-          : h.div
-              .class("iw-empty")
-              .children(
-                h.h2.children("No matching incidents"),
-                button(h, { label: "Show all incidents", onClick: clear }),
-              ),
+          : h.div.class("iw-empty").children(
+              h.h2.children("No matching incidents"),
+              button(h, {
+                label: "Show all incidents",
+                onClick: M.Filter({ filters: ordering }),
+              }),
+            ),
       ),
   );
 }

@@ -15,7 +15,7 @@ import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { analytics } from "./analytics";
 import { plane } from "./plane";
 import { capture, study } from "./study";
-import { check, hypotheses } from "./hypotheses";
+import { check, checkKey, hypotheses } from "./hypotheses";
 import { investigation } from "./investigation";
 import { context, investigationSubscriptions } from "./investigation-source";
 import { inbox } from "./inbox";
@@ -57,8 +57,15 @@ const remember = RememberFilters.toLayer(
       if (destination)
         requestAnimationFrame(() => {
           const target = document.getElementById("study-" + destination);
-          target?.focus({ preventScroll: true });
-          target?.scrollIntoView({ block: "start" });
+          if (!target) return;
+          target.focus({ preventScroll: true });
+          const top = target.getBoundingClientRect().top;
+          if (
+            destination !== "panel" ||
+            top < parseFloat(getComputedStyle(target).scrollMarginTop) ||
+            top > window.innerHeight / 2
+          )
+            target.scrollIntoView({ block: "start" });
         });
     }),
   ),
@@ -152,10 +159,19 @@ function view(h: Html.H<Msg>, m: Model) {
         h.p.class("iw-error").attr("role", "alert").children(m.error),
       m.notice &&
         h.div
-          .class("iw-notice")
+          .class("iw-notice", m.notice.evidence && "iw-pin-notice")
           .attr("role", "status")
           .children(
-            m.notice.text,
+            h.span.children(m.notice.text),
+            m.notice.evidence &&
+              button(h, {
+                label: "Review evidence",
+                onClick: M.Study({
+                  filters: { ...m.filters, lens: "evidence" },
+                  replace: false,
+                  destination: "panel",
+                }),
+              }),
             m.notice.ids.map((id) =>
               button(h, {
                 label:
@@ -320,7 +336,7 @@ const App = Html.component({
           );
           return $.evolve({
             filters,
-            checks: { ...m.checks, [msg.id]: finding },
+            checks: { ...m.checks, [checkKey(s, msg.id)]: finding },
           }).run(RememberFilters.make({ path: "telemetry", filters }));
         }
         case "DraftNote":
@@ -424,7 +440,14 @@ const App = Html.component({
             viewName: change.kind === "saveView" ? "" : m.viewName,
             snapshot,
             now: Date.now(),
-            notice: { text, ids },
+            notice: {
+              text,
+              ids,
+              evidence:
+                change.kind === "pin" &&
+                m.path === "telemetry" &&
+                (m.filters.incident ?? "") === change.finding.incident,
+            },
             modal: null,
             saving: false,
             error: "",

@@ -10,6 +10,7 @@ test("follow a spike, compare peers, inspect the grouped plan and save evidence"
     .first()
     .click();
   await page.getByRole("link", { name: "Investigate telemetry" }).click();
+  await page.getByText("Data sources", { exact: true }).click();
   await page.getByRole("link", { name: "Submitted observations" }).click();
   await page.getByRole("button", { name: "Clear zoom" }).click();
   await page.getByLabel("Device", { exact: true }).selectOption("edge-fra-02");

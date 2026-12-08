@@ -1,5 +1,5 @@
 import type { H } from "@dsiem/workbench-ui";
-import { button } from "@dsiem/workbench-ui/workspace-frame";
+import { button, icon } from "@dsiem/workbench-ui/workspace-frame";
 import type { Msg } from "./model";
 import type { Study, Actions } from "./study";
 import { logFilters } from "./log-filters";
@@ -210,6 +210,52 @@ const tabs = [
   ["peers", "Cohorts"],
   ["query", "Query"],
 ] as const;
+export function leadPreview(h: H<Msg>, s: Study, a: Actions) {
+  const { visible } = rankPatterns(s);
+  return h.section.class("wb-card", "ip-panel", "ip-stack").children(
+    h.div.class("ip-row").children(
+      h.h2.children("Log changes"),
+      h.div.class("iw-spacer"),
+      s.contextFrom === s.from &&
+        s.from > s.start &&
+        button(h, {
+          label: "Look 2 min earlier",
+          onClick: a.set({ lens: "changes", lookback: "2" }, "panel"),
+        }),
+      button(h, {
+        label: "Browse patterns",
+        onClick: a.set({ lens: "changes" }, "panel"),
+      }),
+    ),
+    visible.length
+      ? visible.slice(0, 3).map((p) =>
+          h.button
+            .class("ip-lead")
+            .on(
+              "click",
+              a.set(
+                {
+                  lens: "changes",
+                  pattern: p.name,
+                  detail: "",
+                  samplePage: "",
+                  patternPage: "",
+                },
+                "inspector",
+              ),
+            )
+            .children(
+              h.strong.children(p.name),
+              h.small.children(p.reason),
+              h.span.children(fmt(p.count) + " in focus"),
+              icon(h, "chevron-right"),
+            ),
+        )
+      : h.p.children(
+          "No matching changes. Browse patterns to adjust log filters or include steady activity.",
+        ),
+  );
+}
 export function changes(h: H<Msg>, s: Study, actions: Actions) {
   const f = s.filters;
   const filters = logFilters(f);
@@ -499,6 +545,31 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
           ),
         ),
         h.h3.children(p.name),
+        h.div.class("pl-row").children(
+          btn(
+            "Locate on timeline",
+            actions.set(
+              { lens: "timeline", zoom: "0", cursor: String(p.first.at) },
+              "panel",
+            ),
+          ),
+          related &&
+            btn(
+              "Add " + related,
+              actions.set(
+                {
+                  tracks: [...s.tracks, related].join(","),
+                  lens: "timeline",
+                  zoom: "0",
+                  cursor: String(p.first.at),
+                },
+                "panel",
+              ),
+              s.tracks.length >= 10,
+            ),
+          earlier,
+        ),
+
         h.div.children(summary),
         h.div.class("wb-segments", "pl-tabs").children(
           tabs.map(([id, label]) =>
@@ -516,17 +587,6 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
             : detail === "query"
               ? query
               : messageList,
-        h.div
-          .class("pl-row")
-          .children(
-            related &&
-              btn(
-                "Add " + related,
-                actions.set({ tracks: [...s.tracks, related].join(",") }),
-                s.tracks.length >= 10,
-              ),
-            earlier,
-          ),
       );
   };
   return h.section.class("pl").children(
@@ -568,7 +628,9 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
           .class("pl-head pl-columns")
           .children(
             "Pattern · " + fmt(visible.length),
-            h.span.children("First seen vs " + s.anchor),
+            h.span.children(
+              s.anchor ? "First seen vs " + s.anchor : "First seen",
+            ),
             h.span.children("Focus / baseline"),
           ),
         !visible.length &&

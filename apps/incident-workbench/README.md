@@ -1,6 +1,6 @@
 # Incident Workbench
 
-Use the same Effect UI workspace, theme, dialogs and charts as NYC Taxi Workbench to triage incidents across a fictional device fleet.
+Triage incidents across a fictional device fleet, compare telemetry, and turn pinned findings into a handoff.
 
 From the repository root, install the workspace dependencies with `corepack pnpm install`, then run `corepack pnpm dev:incidents`. Open the local URL printed by Vite.
 
@@ -8,7 +8,9 @@ From the repository root, install the workspace dependencies with `corepack pnpm
 
 ![Choose an incident or explore fleet telemetry](../../.github/assets/incident-investigations.png)
 
-**From an incident** opens a window around the ticket’s creation time. The device or affected group is already selected. Changing filters keeps evidence with that ticket. Use **All investigations** to choose a different incident, or **Explore this window separately** to keep the selection and start pinning to the fleet trail.
+In the inbox, select a title to triage a ticket or choose **Investigate** on its row. **Back to inbox** restores your queue. You can also start from **Telemetry**.
+
+**From an incident** opens a window around the ticket’s creation time. The device or affected group is already selected. Changing filters keeps evidence with that ticket. Use **All investigations** to choose a different incident, or **Data sources → Explore this window separately** to keep the selection and start pinning to the fleet trail.
 
 **Explore without an incident** opens the sample fleet recording or a window of submitted telemetry. The device is optional. Submissions default to the latest hour of available data. The first half supplies a baseline for the second half. Adjust either interval in the timeline. Fleet pins can populate a new incident report or a handoff for an existing ticket. Review and save the draft to change the inbox.
 
@@ -16,22 +18,22 @@ From the repository root, install the workspace dependencies with `corepack pnpm
 
 ## Investigate a latency spike
 
-![Shared tracks, peer comparison and the earlier configuration change](../../.github/assets/incident-telemetry.png)
+![Latency against baseline and aligned signal tracks](../../.github/assets/incident-telemetry.png)
 
-Open **Telemetry → From an incident → Request latency spike**, or choose **Investigate telemetry** on that ticket in the inbox. The sample case follows a collector rollout across 120 devices. Eight canaries show the symptom.
+Choose **Investigate** beside **Request latency spike** in the inbox. The example follows a collector rollout across 120 devices. Eight canaries show the symptom. The four views share the same devices, time intervals and selected signals.
 
-1. Drag across the timeline to change the focus, or use **Edit focus and baseline**. The slider reads all tracks at the same time. **Undo** restores the previous selection and leaves saved evidence intact.
-2. In **Changes**, switch to **Most events** to see how routine traffic dominates. Return to **Investigative leads** and choose **Look 2 min earlier**. The focus stays fixed. Select **Connection pool configuration** to see eight earlier INFO events and the change from 32 to 8 connections.
-3. Choose **Add Pool limit** and **Compare peers**. The dashed control line stays at 32. Inspect **Pool settings → Fields** to find the changed value within a recurring message.
-4. In **Signal finder**, search for waiters, retries or upstream latency. Choose up to ten tracks. **Browse device series** lets you narrow the whole investigation to one device. The temperature track includes a sampling gap.
-5. In **Test hypotheses**, run the three checks. Change to **Inspect unaffected** and rerun. The controls lack the latency spike, so the checks return insufficient evidence. The checks use deterministic comparisons. Timing alone cannot establish cause.
-6. Pin readings, patterns, individual messages or check results. In **Evidence**, save an interpretation and draft an incident handoff. Pins keep the original values and filters across reloads. **Revisit** opens the same selection against current data. The ticket changes only when you save the handoff.
+1. **Timeline** shows the mean latency in focus and its change from baseline. Drag to narrow the focus or edit the intervals. Move the slider to inspect all signals at one time. **Choose signals** lets you search up to 10,320 device series and plot up to ten signals. **Undo** restores the previous selection and keeps pins.
+2. **Log changes** ranks patterns around the symptom. Try **Most events** to see how routine traffic dominates. Return to **Investigative leads** and choose **Look 2 min earlier**. The focus stays fixed. Open **Connection pool configuration** to see eight earlier INFO events and the change from 32 to 8 connections. **Locate on timeline** moves the cursor to the first example. **Add Pool limit** also plots that signal. Enable **Compare peers** to see the dashed control line stay at 32.
+3. **Compare & test** shows baseline and focus means, relative change and readings from other devices. A missing or nonpositive baseline has no percentage change. Pin the comparison or run a check when its signals are available. Choose **Inspect unaffected** and rerun. The controls lack the latency spike, so the checks return insufficient evidence. Timing alone cannot establish cause.
+4. **Evidence** keeps readings, patterns, individual messages, comparisons and check results. Save an interpretation, then choose **Draft incident handoff**. Review the note and update the ticket when ready. **Revisit** opens the original selection against current data. The pin retains the original values and filters across reloads.
+
+On narrow screens, **Logs** and **Compare** open the same views. Expand **Filters** for saved views, reset and interval details.
 
 ### Narrow an investigation
 
 **Filters** changes the investigation, including the timeline and comparison group. Remove a chip to widen the scope. Hover over the chart to preview a sample. Select it to change the readings you can pin.
 
-In **Changes**, choose one or more levels or open **Filter by field**. Include several values of one field to match any of them. Add another field to require both conditions. Exclude a value to hide it. Select a field on an example message to filter directly. Counts cover the baseline, focus and preceding context. The picker ignores its own field when counting alternatives.
+In **Log changes**, choose one or more levels or open **Filter by field**. Include several values of one field to match any of them. Add another field to require both conditions. Exclude a value to hide it. Select a field on an example message to filter directly. Counts cover the baseline, focus and preceding context. The picker ignores its own field when counting alternatives.
 
 Try `level:info "pool configuration" -restored` after looking two minutes earlier. Search also supports `device:`, `version:` and `pattern:`. The **Matching logs** track follows the filters alongside total volume. Pattern rates count matching records, weighted by the number of events each represents. **Surrounding** deliberately shows nearby messages regardless of filters.
 
@@ -43,7 +45,7 @@ The [recording](recording.ts) augments the seeded rollout with 86 metric familie
 
 Device, version and time selections apply across views. Log filters leave metric readings and hypothesis checks unchanged. The inspector explains the ranking, compares per-device rates and distinguishes generated examples from retained submissions. Suggestions use the scenario’s known subsystems. The example runs locally without a live agent or telemetry service.
 
-**Submitted observations** opens the individual records behind rule matching. It carries the time range, version and any single-device filter. Generated cohorts and aggregates stay in the investigation. **Inspect query** shows the bindings, parameters and PostgreSQL for this separate view. The [query worker](telemetry.worker.ts) runs three Effect plans against one workspace snapshot in embedded PostgreSQL.
+**Data sources → Submitted observations** opens the individual records behind rule matching. It carries the time range, version and any single-device filter. Generated cohorts and aggregates stay in the investigation. **Inspect query** shows the bindings, parameters and PostgreSQL for this separate view. The [query worker](telemetry.worker.ts) runs three Effect plans against one workspace snapshot in embedded PostgreSQL.
 
 The workspace retains up to 2,000 observations, including signals that match no rule. Rule matching still uses its own short window. Existing workspaces keep their tickets and start with whatever recent observations remain. To try the full sample without overwriting local work, start the dev server with a new file, for example `INCIDENT_FILE=.incidents-rollout.json corepack pnpm dev:incidents`. For the static demo, use a fresh browser profile.
 
@@ -67,7 +69,7 @@ Metric rules compare CPU or memory percentages and latency in milliseconds. Rela
 
 ## Triage and handoff
 
-The inbox starts with open incidents. Try `owner:unassigned -severity:low` or `owner:"Sam Patel"`. **Filters** adds source, severity, assignee, time, resolution, device and version controls. Clear filters to include closed tickets. Search report text, device IDs, versions, rule names and activity notes. Use the checkboxes to assign or update several tickets together. Choose **Resolved** to record why work ended. Reopening clears the current resolution and keeps the history. Select a resolution, device or version in a report to see the underlying tickets.
+The inbox starts with open incidents. Try `owner:unassigned -severity:low` or `owner:"Sam Patel"`. **Filters** adds source, severity, assignee, time, resolution, device and version controls. Status counts follow your search and filters. Choose **All** to include closed tickets. Search report text, device IDs, versions, rule names and activity notes. Use the checkboxes to assign or update several tickets together. Choose **Resolved** to record why work ended. Reopening clears the current resolution and keeps the history. Select a resolution, device or version in a report to see the underlying tickets.
 
 **Report incident** accepts free text. Leave the title blank to use the first line. Open a ticket to read the triggering evidence, assign a person or agent, and record a handoff. The example uses a sample roster. Assigning an agent puts work in its queue. An external worker must read and act on it.
 

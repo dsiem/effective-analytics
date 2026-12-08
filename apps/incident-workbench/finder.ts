@@ -66,7 +66,15 @@ export function finder(h: H<Msg>, s: Investigation, a: Actions) {
     });
   const patch = (p: Record<string, string>) => a.set({ signalPage: "0", ...p });
   return h.section.class("ip-stack").children(
-    h.h2.children("Find the next useful signal"),
+    h.div.class("ip-row").children(
+      h.h2.children("Choose timeline signals"),
+      h.div.class("iw-spacer"),
+      button(h, {
+        label: "View timeline · " + s.tracks.length + " signals",
+        variant: "primary",
+        onClick: a.set({ lens: "timeline" }, "panel"),
+      }),
+    ),
     h.p.children(
       s.signals.length +
         " metric families · " +

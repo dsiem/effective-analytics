@@ -9,7 +9,7 @@ import { Draft } from "./rule-editor";
 export const Filters = S.Record(S.String, S.String);
 export type Filters = typeof Filters.Type;
 export const Destination = S.Literals([
-  "timeline",
+  "panel",
   "finder",
   "inspector",
   "leads",
@@ -60,7 +60,13 @@ export const Model = S.Struct({
   modal: S.NullOr(Modal),
   saving: S.Boolean,
   error: S.String,
-  notice: S.NullOr(S.Struct({ text: S.String, ids: S.Array(S.String) })),
+  notice: S.NullOr(
+    S.Struct({
+      text: S.String,
+      ids: S.Array(S.String),
+      evidence: S.Boolean,
+    }),
+  ),
   offline: S.Boolean,
 });
 export type Model = typeof Model.Type;

@@ -2,9 +2,9 @@ import type { H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { M, type Model, type Msg } from "./model";
 import type { Finding } from "./domain";
-import { scopeText, stamp, type Investigation } from "./study";
+import { studyFilters, stamp, type Investigation } from "./study";
 import { select } from "./ui";
-import { hypotheses } from "./hypotheses";
+import { checkKey, hypotheses } from "./hypotheses";
 
 export const pinsFor = (m: Model, s: Investigation) =>
   (m.snapshot.workspace.pins ?? []).filter(
@@ -12,31 +12,58 @@ export const pinsFor = (m: Model, s: Investigation) =>
   );
 const original = (p: Finding & { id?: number }) =>
   p.id === undefined ? p.filters : { ...p.filters, pin: String(p.id) };
-const revisit = (p: Finding & { id?: number }) =>
-  M.Study({ filters: original(p), replace: false });
+const revisit = (p: Finding & { id?: number }, s: Investigation) =>
+  M.Study({
+    filters: {
+      ...original(p),
+      ...(s.filters.inbox !== undefined ? { inbox: s.filters.inbox } : {}),
+    },
+    replace: false,
+    destination: "panel",
+  });
 const link = (p: Finding & { id: number }) =>
   "#telemetry?" + new URLSearchParams(original(p));
 export function checks(h: H<Msg>, m: Model, s: Investigation) {
+  const available = hypotheses.filter((test) =>
+    test.metrics.every((name) =>
+      s.signals.some((signal) => signal.name === name),
+    ),
+  );
+  if (!available.length)
+    return h.p.children(
+      "No automated latency check has all its required signals in this window. Compare the available readings or inspect log changes.",
+    );
+  const current: Model["filters"] = studyFilters(s);
   return h.section.class("ip-stack").children(
-    h.h2.children("Test explanations against the evidence"),
-    h.p.children(
-      "These deterministic checks compare ten-second means. They search from the end of the baseline through the focus, including earlier activity. A rise exceeds both the baseline peak and 125% of its mean. Timing is approximate.",
+    h.h2.children("Test hypotheses"),
+    h.details.children(
+      h.summary.children("How the latency checks work"),
+      h.p.children(
+        "Checks compare ten-second means from the end of the baseline through focus. A rise exceeds the baseline peak and 125% of its mean. Timing alone cannot establish cause. Log filters do not affect these checks.",
+      ),
     ),
     h.div.class("ip-checks").children(
-      hypotheses.map((test) => {
+      available.map((test) => {
         const pinned = pinsFor(m, s).find(
           (p) => String(p.id) === s.filters.pin && p.filters.check === test.id,
         );
-        const saved = pinned ?? m.checks[test.id];
+        const saved = pinned ?? m.checks[checkKey(s, test.id)];
         const stale =
           saved &&
-          (saved.scope !== scopeText(s) ||
-            saved.incident !== (s.ticket?.id ?? "") ||
-            saved.filters.version !== s.filters.version);
+          [
+            "scope",
+            "device",
+            "version",
+            "from",
+            "to",
+            "baselineFrom",
+            "baselineTo",
+          ].some((key) => (saved.filters[key] ?? "") !== (current[key] ?? ""));
         const sourceFilters = {
           ...saved?.filters,
+          ...(s.filters.inbox !== undefined ? { inbox: s.filters.inbox } : {}),
           tracks: test.metrics.join(","),
-          lens: "checks",
+          lens: "timeline",
           zoom: "0",
         };
         return h.article.class("ip-stack").children(
@@ -60,6 +87,7 @@ export function checks(h: H<Msg>, m: Model, s: Investigation) {
                   label: "Show source tracks",
                   onClick: M.Study({
                     filters: sourceFilters,
+                    destination: "panel",
                     replace: false,
                   }),
                 }),
@@ -79,7 +107,7 @@ export function checks(h: H<Msg>, m: Model, s: Investigation) {
                 stale &&
                   button(h, {
                     label: "Restore selection",
-                    onClick: revisit(saved),
+                    onClick: revisit(saved, s),
                   }),
               ),
             ),
@@ -90,6 +118,9 @@ export function checks(h: H<Msg>, m: Model, s: Investigation) {
 }
 export function trail(h: H<Msg>, m: Model, s: Investigation) {
   const pins = pinsFor(m, s);
+  const dirty = pins.some(
+    (p) => m.drafts[p.id] !== undefined && m.drafts[p.id] !== p.note,
+  );
   const note = pins
     .toReversed()
     .map((p) =>
@@ -104,9 +135,7 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
         pins.length > 0 &&
         button(h, {
           label: "Draft incident handoff",
-          disabled: pins.some(
-            (p) => m.drafts[p.id] !== undefined && m.drafts[p.id] !== p.note,
-          ),
+          disabled: dirty,
           variant: "primary",
           onClick: M.Open({
             modal: { kind: "triage", ids: [s.ticket.id], patch: {}, note },
@@ -121,12 +150,39 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
         : "Fleet pins are shared across explorations. Draft a report or handoff from an individual pin. Nothing is sent to an incident until you save.",
       " Revisit opens the original selection against current data.",
     ),
+    dirty &&
+      s.ticket &&
+      h.p
+        .class("ip-warning")
+        .attr("role", "status")
+        .children(
+          "Save your edited interpretations to include them in the handoff.",
+        ),
     !pins.length &&
       h.p
         .class("ip-hint")
         .children(
           "Pin a reading, a log pattern or a hypothesis check to keep it here as you explore.",
         ),
+    !pins.length &&
+      h.div.class("ip-row").children(
+        button(h, {
+          label: "Inspect timeline",
+          onClick: M.Study({
+            filters: { ...m.filters, lens: "timeline" },
+            replace: false,
+            destination: "panel",
+          }),
+        }),
+        button(h, {
+          label: "Explore log changes",
+          onClick: M.Study({
+            filters: { ...m.filters, lens: "changes" },
+            replace: false,
+            destination: "panel",
+          }),
+        }),
+      ),
     pins.map((p) => {
       const id = String(p.id),
         draft = m.drafts[id] ?? p.note,
@@ -142,7 +198,7 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
             h.div.class("iw-spacer"),
             button(h, {
               label: "Revisit",
-              onClick: revisit(p),
+              onClick: revisit(p, s),
             }),
           ),
           h.small.children(

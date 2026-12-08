@@ -49,7 +49,7 @@ test("report in free text, hand off to an agent, and resolve via the API", async
   await expect(dialog.getByLabel("Status")).toHaveValue("Resolved");
   await save.click();
   await expect(dialog).toHaveCount(0);
-  await page.getByLabel("All statuses").selectOption("Resolved");
+  await page.getByRole("button", { name: /^Resolved/ }).click();
   await page.getByLabel("Search incidents").fill("night shift");
   await expect(page).toHaveURL(/q=night\+shift/);
   await page.reload();

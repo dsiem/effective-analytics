@@ -13,6 +13,7 @@ test("follow the early change, compare signals, pin and reopen evidence in a han
   );
   await button("Add Pool limit").click();
   await page.getByLabel("Compare peers").check();
+  await button("Log changes").click();
   await button("Pin evidence").click();
   await button(/Evidence · 1/).click();
   await page
@@ -22,11 +23,14 @@ test("follow the early change, compare signals, pin and reopen evidence in a han
   await expect(page.getByText("Interpretation saved.")).toBeVisible();
   await page.reload();
   await button("Revisit").click();
+  await expect(page.getByLabel("Evidence inspector")).toBeVisible();
+  await button(/^Timeline$/).click();
   await expect(page.getByLabel("Compare peers")).toBeChecked();
+  await button("Log changes").click();
   await expect(page.getByLabel("Evidence inspector")).toContainText(
     "previous=32 limit=8",
   );
-  await button("Test hypotheses").click();
+  await button("Compare & test").click();
   await button("Run check").first().click();
   await expect(page.getByText("Supports the pool hypothesis")).toBeVisible();
   await button(/Inspect unaffected/).click();
@@ -79,7 +83,7 @@ test("drag updates the focus, undo restores it and signal search works on mobile
   await page.getByLabel("Search signals").fill("db.client.pool.max");
   await page.getByRole("button", { name: "Add Pool limit" }).click();
   await expect(
-    page.getByRole("button", { name: /Choose signals · 5/ }),
+    page.getByRole("button", { name: /View timeline · 5/ }),
   ).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Search signals")).toHaveValue(
@@ -109,7 +113,9 @@ test("field filters narrow the timeline and a saved view restores them", async (
   await page
     .getByRole("button", { name: "Include limit 8", exact: true })
     .click();
+  await page.getByRole("button", { name: "Timeline", exact: true }).click();
   await expect(page.getByText("Matching logs", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Log changes" }).click();
   await expect(
     page.getByRole("button", { name: /Connection pool configuration/ }),
   ).toBeVisible();
@@ -121,6 +127,7 @@ test("field filters narrow the timeline and a saved view restores them", async (
   await page.reload();
   await page.getByRole("link", { name: "Pool changes" }).click();
   await page.getByRole("button", { name: "Remove limit = 8" }).click();
+  await page.getByRole("button", { name: "Timeline", exact: true }).click();
   await expect(page.getByText("Matching logs", { exact: true })).toHaveCount(0);
 });
 
@@ -186,6 +193,7 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
   await expect(
     page.getByRole("button", { name: "Remove Affected canaries" }),
   ).toBeVisible();
+  await page.getByText("Data sources", { exact: true }).click();
   await page
     .getByRole("link", { name: "Explore this window separately" })
     .click();
@@ -292,4 +300,88 @@ test("fields and actions follow the same workbench control height across screens
   await check(".ip-controls select,.ip-controls .wb-btn,.tr-tools .wb-btn");
   await page.getByText("Saved views", { exact: true }).click();
   await check(".iw-view-panel input,.iw-view-panel .wb-btn");
+});
+
+test("queue counts preserve search and a comparison survives a round trip", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#inbox?status=Open&q=INC-1113&sort=severity");
+  await page.getByRole("button", { name: /^All\s*1$/ }).click();
+  await page.getByRole("link", { name: "Investigate INC-1113" }).click();
+  await page.getByRole("button", { name: "Compare & test" }).click();
+  const table = page.getByRole("table", { name: "Signal comparison" });
+  await expect(table.getByRole("row", { name: /Latency/ })).toContainText(
+    "205 ms",
+  );
+  await expect(table.getByRole("row", { name: /Retries/ })).toContainText("—");
+  await page.getByRole("button", { name: "Pin comparison" }).click();
+  await expect(page.getByText("Saved to the evidence trail.")).toBeVisible();
+  await page.getByRole("button", { name: "Review evidence" }).click();
+  await page.goto("/#inbox?q=INC-1113&sort=oldest");
+  await page.getByRole("link", { name: "Investigate INC-1113" }).click();
+  await page.getByRole("button", { name: /Evidence ·/ }).click();
+  await page.reload();
+  const pin = page
+    .getByRole("article")
+    .filter({ hasText: "Signal comparison · ten-second means" })
+    .first();
+  await expect(pin).toContainText("Other devices in focus");
+  await pin.getByRole("button", { name: "Revisit" }).click();
+  await expect(table).toBeVisible();
+  await page.getByRole("link", { name: "Back to inbox" }).click();
+  await expect(page.getByLabel("Search incidents")).toHaveValue("INC-1113");
+  await expect(page.getByLabel("Sort by")).toHaveValue("oldest");
+  await expect(page.getByRole("button", { name: /^All\s*1$/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("a ticket check does not follow the investigator into a separate fleet window", async ({
+  page,
+}) => {
+  await page.goto("/#telemetry?incident=INC-1113&lens=checks");
+  await page.getByRole("button", { name: "Run check" }).first().click();
+  await expect(page.getByRole("button", { name: "Pin check" })).toBeVisible();
+  await page.getByText("Data sources", { exact: true }).click();
+  await page
+    .getByRole("link", { name: "Explore this window separately" })
+    .click();
+  await expect(page.getByLabel("Investigation context")).toContainText(
+    "No linked incident",
+  );
+  await expect(page.getByRole("button", { name: "Run check" })).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Pin check" })).toHaveCount(0);
+});
+
+test("an empty device selection explains the gap and can be widened in place", async ({
+  page,
+}) => {
+  await page.goto("/#telemetry?incident=INC-1113&scope=device&device=unknown");
+  await expect(page.getByText("No telemetry for this selection")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Show all devices and versions" })
+    .click();
+  await expect(page.getByLabel("Shared timeline")).toBeVisible();
+  await expect(page.getByLabel("Investigation context")).toContainText(
+    "INC-1113",
+  );
+});
+
+test("a log lead locates its first sample without changing focus", async ({
+  page,
+}) => {
+  await page.goto("/#telemetry?incident=INC-1113&lookback=2");
+  const focus = page.locator(".ip-range strong");
+  const interval = await focus.innerText();
+  await page
+    .getByRole("button", { name: /Connection pool configuration/ })
+    .click();
+  await page.getByRole("button", { name: "Locate on timeline" }).click();
+  await expect(focus).toHaveText(interval);
+  await expect(page.getByLabel("Shared timeline")).toContainText(
+    "Connection pool configuration",
+  );
+  await expect(page).toHaveURL(/cursor=\d+/);
 });

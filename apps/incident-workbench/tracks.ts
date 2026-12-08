@@ -5,6 +5,7 @@ import { button, icon } from "@dsiem/workbench-ui/workspace-frame";
 import type { Msg } from "./model";
 import type { Study, Actions } from "./study";
 import { logFilters } from "./log-filters";
+import { symptom } from "./comparison";
 import "./tracks.css";
 
 const percent = (n: number) => n * 100 + "%";
@@ -327,7 +328,8 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
     })
     .children(
       h.div.class("tr-tools").children(
-        h.h2.children("Signal timeline"),
+        symptom(h, s),
+        h.div.class("iw-spacer"),
         button(h, {
           label: h.span
             .class("ip-action")
@@ -337,7 +339,6 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
             ),
           onClick: a.set({ lens: "signals" }, "finder"),
         }),
-        h.div.class("iw-spacer"),
         s.peers.length > 0 &&
           h.label.class("wb-btn", "wb-btn-ghost").children(
             h.input

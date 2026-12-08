@@ -141,3 +141,6 @@ export function check(s: Investigation, h: Hypothesis) {
         metric + " rose before latency. Check for a shared upstream cause.",
       );
 }
+
+export const checkKey = (s: Investigation, id: Hypothesis["id"]) =>
+  JSON.stringify([s.ticket?.id, s.synthetic, s.start, s.end, id]);

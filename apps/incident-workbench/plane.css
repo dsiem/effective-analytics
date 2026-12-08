@@ -52,12 +52,14 @@
   display: flex;
   flex-wrap: wrap;
   border-bottom: 1px solid var(--wb-border);
-  padding: 0.3rem 0.6rem;
-  gap: 0.25rem;
+  padding: 0;
+  gap: 0.35rem;
 }
 .ip-tabs button[aria-pressed="true"] {
   color: var(--wb-accent);
-  background: var(--wb-accent-soft);
+  background: transparent;
+  box-shadow: inset 0 -2px var(--wb-accent);
+  border-radius: 0;
 }
 .ip-panel {
   padding: 1rem;
@@ -143,14 +145,8 @@
   border: 1px solid var(--wb-border);
   padding: 0.12rem 0.52rem;
 }
-.ip .ip-skip {
-  display: none;
-}
 .ip-range {
   gap: 0.4rem 0.8rem;
-}
-.ip-tabs .ip-return {
-  margin-left: auto;
 }
 .ip [id^="study-"] {
   scroll-margin-block-start: calc(var(--wb-workspace-header-height) + 1rem);
@@ -168,17 +164,11 @@
   flex: 1 1 19rem;
 }
 @container plane (width < 61rem) {
-  .ip .ip-skip {
-    display: inline-flex;
-  }
   .ip-head > div:first-child {
     width: 100%;
   }
 }
 @container plane (width < 39rem) {
-  .ip-tabs {
-    padding: 0 0.25rem;
-  }
   .ip-tabs button .wb-icon {
     display: none;
   }
@@ -280,32 +270,27 @@
 }
 
 @media (min-height: 42rem) {
-  @container plane (width >= 40rem) {
-    .ip-tabs {
-      position: sticky;
-      top: var(--wb-workspace-header-height);
-      z-index: 4;
-    }
-    .ip-panel :is(button, input, select, summary, [id^="study-"]) {
-      scroll-margin-block-start: calc(var(--wb-workspace-header-height) + 4rem);
-    }
+  .ip-tabs {
+    position: sticky;
+    top: var(--wb-workspace-header-height);
+    z-index: 4;
+  }
+  .ip [id^="study-"],
+  .ip-panel :is(button, input, select, summary) {
+    scroll-margin-block-start: calc(
+      var(--wb-workspace-header-height) + 3.25rem
+    );
   }
 }
 @container plane (width < 39rem) {
   .ip-toolbar > .wb-btn:disabled {
     display: none;
   }
-  .ip-toolbar .ip-summary {
-    order: 1;
-  }
   .ip-toolbar > .iw-views {
     order: 2;
   }
   .ip-head-actions {
     gap: 0.4rem;
-  }
-  .ip-tabs .ip-return {
-    margin-left: 0;
   }
 }
 .ip-path {
@@ -321,6 +306,170 @@
 .ip-path a:hover {
   text-decoration: underline;
 }
-.ip-path a:last-child {
+.ip-sources {
+  position: relative;
+}
+.ip-sources > div {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 8;
+  width: min(17rem, 85vw);
+  padding: 0.8rem;
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-border);
+  border-radius: 0.6rem;
+  box-shadow: 0 6px 24px #0002;
+}
+.ip-sources a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  justify-content: center;
+  text-align: center;
+}
+.ip-meta {
+  font-size: 0.8125rem;
+}
+.ip-short {
+  display: none;
+}
+.ip-tabs button:last-child {
   margin-left: auto;
+}
+.ip-symptom {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 0.7rem;
+}
+.ip-symptom small {
+  grid-column: 1;
+}
+.ip-symptom strong {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--wb-accent);
+  background: var(--wb-accent-soft);
+  padding: 0.1rem 0.42rem;
+  border-radius: 0.32rem;
+  font-size: 0.8125rem;
+}
+.ip-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: left;
+  padding: 0.65rem 0.25rem;
+  border: 0;
+  border-top: 1px solid var(--wb-row-border);
+  background: none;
+  color: inherit;
+}
+.ip-lead:hover {
+  background: var(--wb-surface-soft);
+}
+.ip-lead .wb-icon {
+  color: var(--wb-accent);
+}
+.ip-comparison {
+  padding-bottom: 1.2rem;
+  border-bottom: 1px solid var(--wb-border);
+  margin-bottom: 0.4rem;
+}
+.ip-table-wrap {
+  overflow: auto;
+}
+.ip-comparison table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: 0.8125rem;
+}
+.ip-comparison th,
+.ip-comparison td {
+  padding: 0.6rem;
+  border-bottom: 1px solid var(--wb-row-border);
+  white-space: nowrap;
+}
+.ip-comparison th:first-child {
+  text-align: left;
+}
+.ip-comparison thead {
+  background: var(--wb-surface-soft);
+  color: var(--wb-secondary);
+}
+@container plane (width < 39rem) {
+  .ip-tabs {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .ip-tabs .wb-btn {
+    padding-inline: 0.36rem;
+  }
+  .ip-tabs button:last-child {
+    margin: 0;
+  }
+  .ip-short {
+    display: inline;
+  }
+  .ip-long,
+  .ip-window,
+  .ip-summary {
+    display: none;
+  }
+  .ip-toolbar:has(> [aria-expanded="false"]) :is(.ip-reset, .iw-views),
+  .ip-controls:not(:has(.ip-scope-fields)) .ip-volume {
+    display: none;
+  }
+  .ip-range {
+    padding: 0.4rem 0.7rem;
+  }
+  .ip-head {
+    gap: 0.4rem;
+  }
+  .ip-meta {
+    gap: 0.25rem 0.55rem;
+  }
+  .ip-comparison tbody,
+  .ip-comparison table {
+    display: block;
+  }
+  .ip-comparison thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ip-comparison tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    text-align: left;
+  }
+  .ip-comparison th {
+    grid-column: 1/-1;
+    background: var(--wb-surface-soft);
+  }
+  .ip-comparison td {
+    white-space: normal;
+  }
+  .ip-comparison td:before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    color: var(--wb-muted);
+  }
+  .ip-lead {
+    grid-template-columns: 1fr auto auto;
+  }
+  .ip-lead small {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .ip-sources > div {
+    position: static;
+    margin-top: 0.4rem;
+  }
 }
