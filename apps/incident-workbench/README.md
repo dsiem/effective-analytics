@@ -16,6 +16,8 @@ In the inbox, select a title to triage a ticket or choose **Investigate** on its
 
 **Saved views** and **Reopen pinned evidence** on the Telemetry page return to earlier work.
 
+The timeline starts with the metric that triggered the ticket when available. Other tickets use the opening time as a reference. Open the matching log or read the report, then choose a metric under **Filters → Starting symptom** if one would help. When there are too few baseline readings, inspect individual submissions for gaps.
+
 ## Investigate a latency spike
 
 ![Latency against baseline and aligned signal tracks](../../.github/assets/incident-telemetry.png)
@@ -25,9 +27,15 @@ Choose **Investigate** beside **Request latency spike** in the inbox. The exampl
 1. **Timeline** shows the mean latency in focus and its change from baseline. Drag to narrow the focus or edit the intervals. Move the slider to inspect all signals at one time. **Choose signals** lets you search up to 10,320 device series and plot up to ten signals. **Undo** restores the previous selection and keeps pins.
 2. **Log changes** ranks patterns around the symptom. Try **Most events** to see how routine traffic dominates. Return to **Investigative leads** and choose **Look 2 min earlier**. The focus stays fixed. Open **Connection pool configuration** to see eight earlier INFO events and the change from 32 to 8 connections. **Locate on timeline** moves the cursor to the first example. **Add Pool limit** also plots that signal. Enable **Compare peers** to see the dashed control line stay at 32.
 3. **Compare & test** shows baseline and focus means, relative change and readings from other devices. A missing or nonpositive baseline has no percentage change. Pin the comparison or run a check when its signals are available. Choose **Inspect unaffected** and rerun. The controls lack the latency spike, so the checks return insufficient evidence. Timing alone cannot establish cause.
-4. **Evidence** keeps readings, patterns, individual messages, comparisons and check results. Save an interpretation, then choose **Draft incident handoff**. Review the note and update the ticket when ready. **Revisit** opens the original selection against current data. The pin retains the original values and filters across reloads.
+4. **Evidence** keeps readings, patterns, individual messages, comparisons and check results. Save interpretations and check **Include** on the pins you want to share. Reloading selects all pins again. **Draft incident handoff** puts your findings first and the supporting observations and links below them. Review the note and update the ticket when ready. **Revisit** opens the original selection against current data. The pin retains the original values and filters across reloads.
 
 On narrow screens, **Logs** and **Compare** open the same views. Expand **Filters** for saved views, reset and interval details.
+
+### Reconstruct the order of events
+
+Open **View sequence** above the chart. The sequence includes the focus and up to two minutes of earlier activity, or more if you selected a longer lookback. It shows the first matches for up to twelve log patterns missing from the filtered baseline, the opening time when in range, and rises in the selected signals and reference metric. Select a log to read the messages. Select a rise or the ticket opening to move the chart cursor. **Pin sequence** saves the displayed chronology.
+
+A rise requires two or more sampled ten-second intervals in a baseline that ends before or at the start of focus. The first subsequent mean above both the baseline peak and 125% of the baseline mean marks the rise. Missing observations can hide earlier changes. Events in the same interval may have happened in either order.
 
 ### Narrow an investigation
 

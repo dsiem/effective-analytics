@@ -64,6 +64,7 @@ export function checks(h: H<Msg>, m: Model, s: Investigation) {
           ...(s.filters.inbox !== undefined ? { inbox: s.filters.inbox } : {}),
           tracks: test.metrics.join(","),
           lens: "timeline",
+          sequence: "0",
           zoom: "0",
         };
         return h.article.class("ip-stack").children(
@@ -118,15 +119,24 @@ export function checks(h: H<Msg>, m: Model, s: Investigation) {
 }
 export function trail(h: H<Msg>, m: Model, s: Investigation) {
   const pins = pinsFor(m, s);
-  const dirty = pins.some(
+  const included = pins
+    .filter((p) => !m.omittedPins.includes(p.id))
+    .toReversed();
+  const dirty = included.some(
     (p) => m.drafts[p.id] !== undefined && m.drafts[p.id] !== p.note,
   );
-  const note = pins
-    .toReversed()
-    .map((p) =>
-      [p.title, p.body, p.scope, p.note, link(p)].filter(Boolean).join("\n"),
-    )
-    .join("\n\n");
+  const interpretations = included
+    .filter((p) => p.note.trim())
+    .map((p) => p.title + " · " + p.note);
+  const sources = included.map((p) =>
+    [p.title, p.body, p.scope, link(p)].join("\n"),
+  );
+  const note = [
+    ...(interpretations.length
+      ? ["Findings", interpretations.join("\n"), "Supporting evidence"]
+      : []),
+    ...sources,
+  ].join("\n\n");
   return h.section.class("ip-stack").children(
     h.div.class("ip-row").children(
       h.h2.children("Evidence trail"),
@@ -135,7 +145,7 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
         pins.length > 0 &&
         button(h, {
           label: "Draft incident handoff",
-          disabled: dirty,
+          disabled: dirty || !included.length || m.saving,
           variant: "primary",
           onClick: M.Open({
             modal: { kind: "triage", ids: [s.ticket.id], patch: {}, note },
@@ -146,7 +156,13 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
       s.ticket
         ? "These pins belong to " +
             s.ticket.id +
-            ". Save interpretations before drafting a handoff."
+            (pins.length
+              ? ". " +
+                included.length +
+                " of " +
+                pins.length +
+                " selected for this handoff. Excluded pins stay in the trail. Reloading selects all pins."
+              : ".")
         : "Fleet pins are shared across explorations. Draft a report or handoff from an individual pin. Nothing is sent to an incident until you save.",
       " Revisit opens the original selection against current data.",
     ),
@@ -194,6 +210,15 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
         .class("ip-pin", "ip-stack")
         .children(
           h.div.class("ip-row").children(
+            s.ticket &&
+              h.label.class("ip-include").children(
+                h.input
+                  .attr("type", "checkbox")
+                  .attr("aria-label", "Include " + p.title + " in handoff")
+                  .checked(!m.omittedPins.includes(p.id))
+                  .on("change", M.ToggleHandoffPin({ id: p.id })),
+                "Include",
+              ),
             h.h3.children(p.title),
             h.div.class("iw-spacer"),
             button(h, {

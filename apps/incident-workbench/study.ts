@@ -88,10 +88,11 @@ export function stats(
 export function rise(
   rows: readonly Reading[],
   metric: string,
-  s: Pick<Study, "baselineFrom" | "baselineTo" | "start" | "to">,
+  s: Pick<Study, "baselineFrom" | "baselineTo" | "start" | "from" | "to">,
 ) {
+  if (!metric || s.baselineTo > s.from) return undefined;
   const base = stats(rows, metric, s.baselineFrom, s.baselineTo);
-  if (!base) return undefined;
+  if (!base || base.points.length < 2) return undefined;
   const threshold = Math.max(base.max, base.mean * 1.25);
   return stats(
     rows,
@@ -212,13 +213,17 @@ function source(w: Workspace, selection: ReturnType<typeof sourceSelection>) {
   const trigger = actual.find(
     (e) => e.at === opened && ticket && e.incidentIds.includes(ticket.id),
   )?.observation.signal;
+  const defaultMetric = demo
+    ? "Latency"
+    : trigger?.kind === "metric"
+      ? trigger.metric
+      : ticket
+        ? ""
+        : (names[0] ?? "");
   const anchor =
-    names.find((n) => n === symptom) ??
-    (demo
-      ? "Latency"
-      : trigger?.kind === "metric"
-        ? trigger.metric
-        : (names[0] ?? ""));
+    symptom === "" || (symptom && names.includes(symptom))
+      ? symptom
+      : defaultMetric;
   const defaults = demo
     ? ["Latency", "CPU", "Memory", "Retries"]
     : names.slice(0, 4);
@@ -339,6 +344,7 @@ export function study(w: Workspace, f: Filters) {
     right - 1,
   );
   const onset = rise(src.readings, src.anchor, {
+    from,
     start,
     to,
     baselineFrom,
@@ -370,9 +376,13 @@ export const scopeText = (s: Investigation) =>
     stamp(s.from) + " – " + stamp(s.to) + " UTC",
     "Baseline " + clock(s.baselineFrom) + "–" + clock(s.baselineTo),
     s.contextFrom < s.from
-      ? "Context from " + clock(s.contextFrom)
-      : "No lookback",
-    "Symptom " + (s.anchor || "unselected"),
+      ? "Log changes from " + clock(s.contextFrom)
+      : "Log changes start at focus",
+    s.anchor
+      ? "Symptom " + s.anchor
+      : s.ticket
+        ? "Reference · incident opening"
+        : "No reference metric",
     s.synthetic
       ? "Synthetic recording · 10 s aggregates"
       : "Retained submissions",

@@ -1,3 +1,4 @@
+import { eventSequence } from "./sequence";
 import { logFilters } from "./log-filters";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -190,4 +191,48 @@ test("the fleet recording works without a ticket or device, and a submissions wi
       (r) => !r.synthetic && r.at >= submitted.start && r.at < submitted.end,
     ),
   );
+});
+
+test("sequence respects log filters and distinguishes simultaneous events from earlier ones", () => {
+  const incident = "INC-1113";
+  const s = study(w, { incident });
+  const result = eventSequence(s);
+  const latency = result.events.find((e) => e.name === "Latency")!;
+  assert.equal(latency.at, s.onset);
+  assert.equal(
+    result.events.find((e) => e.name === "Upload retried")?.at,
+    latency.at,
+  );
+  assert.equal(
+    result.events.filter((e) => e.kind === "log" && e.at < latency.at).length,
+    3,
+  );
+  assert.equal(
+    result.events.find((e) => e.name === "Connection pool configuration")?.at,
+    latency.at - 20000,
+  );
+  assert.deepEqual(
+    result.events.map((e) => e.at),
+    result.events.map((e) => e.at).sort((a, b) => a - b),
+  );
+  const filtered = eventSequence(
+    study(w, { incident, logSearch: "nonexistent" }),
+  );
+  assert.deepEqual(
+    filtered.events,
+    result.events.filter((e) => e.kind !== "log"),
+  );
+});
+
+test("a single baseline interval or overlapping windows cannot establish a rise", () => {
+  const sparse = study(w, { incident: "INC-1112" });
+  assert.equal(sparse.onset, undefined);
+  assert.equal(eventSequence(sparse).sparse, true);
+  const s = study(w, { incident: "INC-1113" });
+  const overlap = study(w, {
+    incident: "INC-1113",
+    baselineTo: String(s.from + 1000),
+  });
+  assert.equal(overlap.onset, undefined);
+  assert.ok(eventSequence(overlap).events.every((e) => e.kind !== "rise"));
 });

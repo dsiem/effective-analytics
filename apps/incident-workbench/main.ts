@@ -250,6 +250,7 @@ const App = Html.component({
         back: [],
         checks: {},
         drafts: {},
+        omittedPins: [],
         scopeOpen: false,
         scopeSearch: "",
         viewName: "",
@@ -339,6 +340,12 @@ const App = Html.component({
             checks: { ...m.checks, [checkKey(s, msg.id)]: finding },
           }).run(RememberFilters.make({ path: "telemetry", filters }));
         }
+        case "ToggleHandoffPin":
+          return $.evolve({
+            omittedPins: m.omittedPins.includes(msg.id)
+              ? m.omittedPins.filter((id) => id !== msg.id)
+              : [...m.omittedPins, msg.id],
+          });
         case "DraftNote":
           return $.evolve({ drafts: { ...m.drafts, [msg.id]: msg.note } });
         case "Period":

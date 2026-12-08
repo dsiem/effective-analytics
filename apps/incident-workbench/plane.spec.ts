@@ -47,6 +47,16 @@ test("follow the early change, compare signals, pin and reopen evidence in a han
     page.getByText("Insufficient evidence", { exact: true }),
   ).toBeVisible();
   await button(/Evidence · 2/).click();
+  const includeCheck = page.getByRole("checkbox", {
+    name: "Include Insufficient evidence in handoff",
+  });
+  await includeCheck.uncheck();
+  await button("Draft incident handoff").click();
+  await expect(page.getByLabel("Handoff note")).not.toHaveValue(
+    /Insufficient evidence/,
+  );
+  await button("Cancel").click();
+  await includeCheck.check();
   await button("Draft incident handoff").click();
   await expect(page.getByLabel("Handoff note")).toHaveValue(
     /Compare the rollback[\s\S]*Insufficient evidence/,
@@ -384,4 +394,59 @@ test("a log lead locates its first sample without changing focus", async ({
     "Connection pool configuration",
   );
   await expect(page).toHaveURL(/cursor=\d+/);
+});
+
+test("the sequence connects an earlier log to the chart and survives pinning", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#telemetry?incident=INC-1113");
+  const sequence = page.getByRole("region", { name: "Event sequence" });
+  await expect(sequence).toContainText("before the rise in Latency");
+  await sequence.getByRole("button", { name: "View sequence" }).click();
+  const focus = await page.locator(".ip-range strong").innerText();
+  await sequence
+    .getByRole("button", { name: /Connection pool configuration/ })
+    .click();
+  await expect(page.getByLabel("Evidence inspector")).toContainText(
+    "previous=32 limit=8",
+  );
+  await expect(page.locator(".ip-range strong")).toHaveText(focus);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await sequence.getByRole("button", { name: "Pin sequence" }).click();
+  await page.getByRole("button", { name: "Review evidence" }).click();
+  const pin = page
+    .getByRole("article")
+    .filter({ hasText: "Event sequence" })
+    .first();
+  await expect(pin).toContainText("Latency rose above baseline");
+  await pin.getByRole("button", { name: "Revisit" }).click();
+  await page.reload();
+  await sequence
+    .getByRole("button", { name: /CPU rose above baseline/ })
+    .click();
+  await expect(page.getByLabel("Shared timeline")).toBeVisible();
+  await expect(page).toHaveURL(/cursor=\d+/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+});
+
+test("a log incident starts with the opening message and allows a metric reference", async ({
+  page,
+}) => {
+  await page.goto("/#telemetry?incident=INC-1110");
+  await page.getByRole("button", { name: "Inspect opening log" }).click();
+  await expect(page.getByLabel("Evidence inspector")).toContainText(
+    "certificate expired",
+  );
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const reference = page.getByLabel("Starting symptom");
+  await expect(reference).toHaveValue("");
+  await reference.selectOption("CPU");
+  await page.getByRole("button", { name: "Timeline", exact: true }).click();
+  await expect(page.getByText(/CPU has no baseline readings/)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Inspect submissions" }),
+  ).toBeVisible();
 });

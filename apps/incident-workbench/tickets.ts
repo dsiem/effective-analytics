@@ -51,7 +51,10 @@ export function ticketDialog(
       multi
         ? h.textarea
             .class("wb-input")
-            .attr("rows", "4")
+            .attr(
+              "rows",
+              label === "Handoff note" && value.includes("\n") ? "10" : "4",
+            )
             .attr("placeholder", placeholder)
             .value(value)
             .on("input", (e) => change(e.value))

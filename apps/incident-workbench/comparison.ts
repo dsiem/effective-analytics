@@ -31,7 +31,7 @@ export function compareMetric(s: Study, name: string) {
 }
 
 export function symptom(h: H<Msg>, s: Study) {
-  if (!s.anchor) return h.h2.children("Log activity");
+  if (!s.anchor) return h.h2.children("Signal timeline");
   const metric = compareMetric(s, s.anchor);
   return h.div
     .class("ip-symptom")

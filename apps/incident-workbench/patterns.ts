@@ -16,6 +16,8 @@ type Scope = Pick<
   | "baselineFrom"
   | "baselineTo"
   | "onset"
+  | "opened"
+  | "anchor"
   | "filters"
   | "synthetic"
 >;
@@ -40,7 +42,9 @@ const relative = (at: number, onset: number | undefined) => {
     : fmt(Math.abs(delta)) + "s " + (delta < 0 ? "before" : "after");
 };
 
+const referenceTime = (s: Scope) => (s.anchor ? s.onset : s.opened);
 export function rankPatterns(s: Scope) {
+  const reference = referenceTime(s);
   const { order = "leads", background } = s.filters;
   const filters = logFilters(s.filters);
   const baselineCovered =
@@ -106,8 +110,8 @@ export function rankPatterns(s: Scope) {
         ? 0
         : !before &&
             seen !== undefined &&
-            s.onset !== undefined &&
-            seen < s.onset
+            reference !== undefined &&
+            seen < reference
           ? 1
           : !before && count
             ? 2
@@ -216,12 +220,6 @@ export function leadPreview(h: H<Msg>, s: Study, a: Actions) {
     h.div.class("ip-row").children(
       h.h2.children("Log changes"),
       h.div.class("iw-spacer"),
-      s.contextFrom === s.from &&
-        s.from > s.start &&
-        button(h, {
-          label: "Look 2 min earlier",
-          onClick: a.set({ lens: "changes", lookback: "2" }, "panel"),
-        }),
       button(h, {
         label: "Browse patterns",
         onClick: a.set({ lens: "changes" }, "panel"),
@@ -261,7 +259,14 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
   const filters = logFilters(f);
   const { visible, muted, show } = rankPatterns(s);
   const selected = visible.find((p) => p.name === s.pattern);
-  const page = pageOf(visible, f.patternPage, 6);
+  const page = pageOf(
+    visible,
+    f.patternPage ||
+      (selected
+        ? String(Math.floor(visible.indexOf(selected) / 6))
+        : undefined),
+    6,
+  );
   const detail = tabs.find(([id]) => id === f.detail)?.[0] ?? "examples";
   const small = (text: string) => h.span.class("pl-muted").children(text);
   const btn = (label: string, onClick: Msg, disabled = false) =>
@@ -549,7 +554,12 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
           btn(
             "Locate on timeline",
             actions.set(
-              { lens: "timeline", zoom: "0", cursor: String(p.first.at) },
+              {
+                lens: "timeline",
+                sequence: "0",
+                zoom: "0",
+                cursor: String(p.first.at),
+              },
               "panel",
             ),
           ),
@@ -560,6 +570,7 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
                 {
                   tracks: [...s.tracks, related].join(","),
                   lens: "timeline",
+                  sequence: "0",
                   zoom: "0",
                   cursor: String(p.first.at),
                 },
@@ -629,7 +640,11 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
           .children(
             "Pattern · " + fmt(visible.length),
             h.span.children(
-              s.anchor ? "First seen vs " + s.anchor : "First seen",
+              s.anchor
+                ? "First seen vs " + s.anchor
+                : s.opened !== undefined
+                  ? "First seen vs opening"
+                  : "First seen",
             ),
             h.span.children("Focus / baseline"),
           ),
@@ -671,7 +686,7 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
                 h.span.children(
                   p.seen === undefined
                     ? "Baseline only"
-                    : relative(p.seen, s.onset),
+                    : relative(p.seen, referenceTime(s)),
                   p.seen !== undefined && small(clock(p.seen) + " UTC"),
                 ),
                 h.span.children(

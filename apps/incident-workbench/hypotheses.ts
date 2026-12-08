@@ -114,9 +114,9 @@ export function check(s: Investigation, h: Hypothesis) {
   }
   const metric = h.id === "cpu" ? "CPU" : "Upstream latency";
   const first = rise(s.readings, metric, s);
-  if (!base(metric) || !focus(metric))
+  if ((base(metric)?.points.length ?? 0) < 2 || !focus(metric))
     return insufficient(
-      "The comparison metric lacks baseline or focus readings.",
+      "The comparison needs at least two sampled baseline intervals and a focus reading.",
     );
   if (first === undefined)
     return result(

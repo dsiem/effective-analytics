@@ -24,6 +24,7 @@ import { filterToggle, viewBar } from "./views";
 import { launch } from "./launch";
 import { tracks } from "./tracks";
 import { changes, leadPreview } from "./patterns";
+import { sequence } from "./sequence";
 import { finder } from "./finder";
 import { checks, trail, pinsFor } from "./trail";
 import { comparisons } from "./comparison";
@@ -206,7 +207,8 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
         "deviceSearch",
         "facetSearch",
       ].some((k) => k in patch) &&
-        !("from" in patch)) ||
+        !("from" in patch) &&
+        !("lens" in patch)) ||
         (destination === "finder" && f.lens === "signals"),
       destination,
     );
@@ -290,7 +292,20 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
   function panel() {
     if (lens === "timeline") {
       if (s.deviceCount)
-        return [tracks(h, s, actions), leadPreview(h, s, actions)];
+        return [
+          sequence(
+            h,
+            s,
+            actions,
+            url("observations", {
+              ...raw,
+              from: String(Math.min(s.baselineFrom, s.contextFrom)),
+              to: String(Math.max(s.baselineTo, s.to) - 1),
+            }),
+          ),
+          tracks(h, s, actions),
+          leadPreview(h, s, actions),
+        ];
       return h.section.class("wb-card", "ip-panel", "ip-stack").children(
         h.h2.children("No telemetry for this selection"),
         h.p.children(
@@ -477,13 +492,17 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                 h,
                 "Starting symptom",
                 s.anchor,
-                options(s.signals.map((x) => x.name)),
+                [
+                  ["", s.ticket ? "Incident opening" : "No reference metric"],
+                  ...options(s.signals.map((x) => x.name)),
+                ],
                 (anchor) =>
                   set({
                     anchor,
-                    tracks: s.tracks.includes(anchor)
-                      ? s.tracks.join(",")
-                      : [anchor, ...s.tracks].slice(0, 10).join(","),
+                    tracks:
+                      !anchor || s.tracks.includes(anchor)
+                        ? s.tracks.join(",")
+                        : [anchor, ...s.tracks].slice(0, 10).join(","),
                   }),
               ),
             ),
