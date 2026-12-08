@@ -190,13 +190,26 @@
   text-underline-offset: 0.18em;
 }
 .dc-comment .dc-link {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
   margin-inline-start: auto;
+  border-radius: 0.25rem;
   color: var(--wb-muted);
-  font-size: 0.75rem;
-  padding-block: 0.2rem;
+}
+.dc-link .wb-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+@media (hover: hover) {
+  .dc-comment:not(:hover, :focus-within, .dc-selected) .dc-link {
+    opacity: 0;
+  }
 }
 .dc-comment .dc-link:is(:hover, :focus-visible) {
   color: var(--wb-accent);
+  background: var(--wb-accent-soft);
 }
 .dc-earlier summary {
   margin: 0 var(--dc-inset) 0.5rem;

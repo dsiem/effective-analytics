@@ -146,52 +146,34 @@ function incidentActions(
   m: Model,
   incident: Incident,
   comment: Comment,
-  href: string,
 ) {
-  const key = incident.id;
-  const note = m.handoffNotes[key] ?? "";
-  const included = note.split("\n").includes(href);
   const ruleKey = "destination:" + comment.id;
   const rules = m.snapshot.workspace.rules;
   const source = rules.find((rule) => rule.id === incident.ruleId);
   const ruleId = source?.id ?? m.commentDrafts[ruleKey];
-  return h.div.class("dc-row", "dc-actions").children(
-    button(h, {
-      label: included ? "Added to handoff" : "Add to handoff",
-      size: "small",
-      variant: "ghost",
-      disabled: included,
-      onClick: M.HandoffNote({
-        key,
-        note: append(
-          note,
-          comment.actor +
-            " · " +
-            date(comment.at) +
-            "\n" +
-            comment.text +
-            "\n" +
-            href,
+  return h.div
+    .class("dc-row", "dc-actions")
+    .children(
+      !source &&
+        rules.length > 0 &&
+        select(
+          h,
+          "Discussion rule",
+          ruleId ?? "",
+          [
+            ["", "Choose a rule…"],
+            ...rules.map((r) => [r.id, r.name] as const),
+          ],
+          (value) => draft(ruleKey, value),
         ),
-      }),
-    }),
-    !source &&
-      rules.length > 0 &&
-      select(
-        h,
-        "Discussion rule",
-        ruleId ?? "",
-        [["", "Choose a rule…"], ...rules.map((r) => [r.id, r.name] as const)],
-        (value) => draft(ruleKey, value),
-      ),
-    ruleId &&
-      h.a
-        .attr(
-          "href",
-          "#rule/" + ruleId + "?view=discussion&fromComment=" + comment.id,
-        )
-        .children("Start discussion on rule"),
-  );
+      ruleId &&
+        h.a
+          .attr(
+            "href",
+            "#rule/" + ruleId + "?view=discussion&fromComment=" + comment.id,
+          )
+          .children("Start discussion on rule"),
+    );
 }
 
 function conversation(
@@ -235,10 +217,12 @@ function conversation(
               h.a
                 .class("dc-link")
                 .attr("href", href)
-                .children("Link to comment"),
+                .attr("aria-label", "Link to comment")
+                .attr("title", "Link to comment")
+                .children(icon(h, "link")),
           ),
         h.p.children(linkedText(h, comment.text, !readOnly)),
-        !readOnly && incident && incidentActions(h, m, incident, comment, href),
+        !readOnly && incident && incidentActions(h, m, incident, comment),
       );
   });
   const earlier = t.comments.slice(1, -1);

@@ -11,14 +11,23 @@ export function assignmentControl(h: H<Msg>, m: Model, incident: Incident) {
     "Assign " + incident.id,
     incident.owner,
     (owner) =>
-      M.Save({
-        change: {
-          kind: "triage",
-          ids: [incident.id],
-          patch: { owner },
-          note: "",
-        },
-      }),
+      owner && owner !== m.responder && owner !== incident.owner
+        ? M.Open({
+            modal: {
+              kind: "triage",
+              ids: [incident.id],
+              patch: { owner },
+              note: "",
+            },
+          })
+        : M.Save({
+            change: {
+              kind: "triage",
+              ids: [incident.id],
+              patch: { owner },
+              note: "",
+            },
+          }),
     { disabled: m.saving },
   );
 }

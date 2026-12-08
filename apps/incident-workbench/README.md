@@ -1,6 +1,6 @@
 # Incident Workbench
 
-Triage incidents across a fictional device fleet, compare telemetry, and turn pinned findings into a handoff.
+Triage incidents across a fictional device fleet, compare telemetry, and share findings when assigning work.
 
 Incident Workbench supports desktop browsers only.
 
@@ -16,13 +16,13 @@ The app opens on **Reports**. Select a chart or count to inspect the matching in
 
 **Needs attention** sorts open incidents by severity, then puts unassigned and new incidents first within each severity. Click a row to investigate. The panel icon previews the report and related incidents without leaving the queue. Use **Triage incident** to assign someone or stage several changes together. With the preview hidden, the pencil opens triage directly. Select a group heading to collapse or expand its rows. Collapsed groups retain checked incidents and show how many remain selected. The preview arrows skip collapsed rows.
 
-The incident workspace keeps the owner picker in its header. Changing the owner there saves immediately. **Back to inbox** restores the queue. The opening reading stays fixed as you change the selected devices, metric and focus interval. **Activity** shows saved updates. **Update incident** opens the triage form.
+The incident workspace keeps the owner picker in its header. Claiming or clearing an incident there saves immediately. Choosing another responder or agent opens triage for review. **Back to inbox** restores the queue. The opening reading stays fixed as you change the selected devices, metric and focus interval. **Activity** shows saved updates. **Update incident** opens the triage form.
 
 **Related incidents** lists up to five matches and explains each one. An incident qualifies if it shares a device or rule, or if it has the same software version and opened within an hour. Follow a match and use **Back to inbox** to return to the original queue.
 
-**Investigation conclusion** records the likely cause, supporting and contradictory observations, recovery and open questions. An unfinished draft stays in the current tab. **Save conclusion** updates the shared incident and its activity. New handoffs include the saved conclusion, even without pinned evidence. If someone else changes it, review their version before keeping or discarding your draft.
+**Investigation conclusion** records the likely cause, supporting and contradictory observations, recovery and open questions. An unfinished draft stays in the current tab. **Save conclusion** updates the shared incident and its activity. An assignment summary includes the saved conclusion, even without pinned evidence. If someone else changes it, review their version before keeping or discarding your draft.
 
-**Fleet explorer** starts a separate investigation from a recording or submitted telemetry. From an incident, **Data sources → Explore this window separately** carries the current selection into fleet exploration. Fleet pins can populate a new incident report or a handoff for an existing ticket. Select the sources together and review the draft before saving.
+**Fleet explorer** starts a separate investigation from a recording or submitted telemetry. From an incident, **Data sources → Explore this window separately** carries the current selection into fleet exploration. Fleet pins can populate a new incident report or an activity note on an existing ticket. Select the sources together and review the draft before saving.
 
 The timeline starts with the metric that triggered the ticket when available. Other tickets use the opening time as a reference. Open the matching log or read the report, then choose a metric under **Filters → Starting symptom** if one would help. When there are too few baseline readings, inspect individual submissions for gaps.
 
@@ -30,10 +30,10 @@ The timeline starts with the metric that triggered the ticket when available. Ot
 
 ![Activity showing an open discussion, two earlier replies and a resolved thread](../../.github/assets/incident-discussion.png)
 
-Open **Activity** in an incident or its inbox preview. Post a comment, reply in a thread, or switch between **Comments** and **Updates**. You can discuss a resolved incident without reopening it. Resolving a thread closes replies until someone reopens the thread. In longer threads, expand the earlier replies between the opening comment and the latest response. **Link to comment** reveals and highlights the message.
+Open **Activity** in an incident or its inbox preview. Post a comment, reply in a thread, or switch between **Comments** and **Updates**. You can discuss a resolved incident without reopening it. Resolving a thread closes replies until someone reopens the thread. In longer threads, expand the earlier replies between the opening comment and the latest response. Hover over a comment or tab to its chain icon to get a direct link. Opening the link reveals and highlights the message. The icon stays visible on devices without hover.
 
 - Choose **Reference pinned evidence** when the incident has pins. You can also paste a workbench link starting with `#`.
-- **Add to handoff** copies a comment and its link into the editable handoff draft. Under **Investigation conclusion**, choose **Quote an incident comment** to cite a message in a specific field.
+- Under **Investigation conclusion**, choose **Quote an incident comment** to cite a message in a specific field.
 - **Start discussion on rule** prepares a draft with a link back to the incident comment. Review it before posting. To carry comments into a test case, choose **Evidence → Draft a detection rule → Include incident comments**. Select the observations to label separately.
 - In **Detection rules → Discussion**, choose the entire rule or a specific family version. Comments stay visible across versions. A comment leaves publication, review decisions and the current comparison unchanged.
 
@@ -51,7 +51,7 @@ Open **Request latency spike** in the inbox. The example follows a collector rol
 2. **Log changes** ranks patterns around the symptom. Try **Most events** to see how routine traffic dominates. Return to **Investigative leads** and choose **Look 2 min earlier**. The focus stays fixed. Open **Connection pool configuration** to see eight earlier INFO events and the change from 32 to 8 connections. **Locate on timeline** moves the cursor to the first example. **Add Pool limit** also plots that signal. Enable **Compare peers** to see the dashed control line stay at 32.
 3. **Compare & test** shows baseline and focus means, relative change and readings from other devices. A missing or nonpositive baseline has no percentage change. Pin the comparison or run a check when its signals are available. Choose **Inspect unaffected** and rerun. The controls lack the latency spike, so the checks return insufficient evidence. Timing alone cannot establish cause.
 4. **Evidence** keeps readings, patterns, individual messages, comparisons and check results. **Revisit** opens the original selection against current data. The pin retains its original values and filters.
-5. Open **Handoff** from any investigation view to select sources and write the next steps. **Draft incident handoff** opens the note for review. Drafts, unsaved interpretations and excluded pins survive reloads and navigation in the same browser tab. Save the handoff to add it to the incident activity.
+5. In **Evidence**, select the pins you want to share. Choose another assignee and select **Include investigation summary** to append the opening report, saved conclusion and selected pins to your activity note. Edit the text or add next steps. **Save changes** records the assignment and note together. You can also assign without a summary.
 
 ### Reconstruct the order of events
 
@@ -107,7 +107,7 @@ Manual status or severity changes protect work in progress from automatic closur
 
 Metric rules compare CPU or memory percentages and latency in milliseconds. Relative changes compare the current value with the supplied previous reading. A zero baseline cannot establish a relative change. Log matching searches for literal text without regard to case.
 
-## Triage and handoff
+## Triage and assignment
 
 The inbox starts with open incidents. Choose **All** to include closed tickets. Status counts follow your search and filters. The sidebar shortcuts always start a fresh queue across the fleet. Search report text, device IDs, versions, rule names and activity notes.
 
@@ -115,9 +115,11 @@ Click a row to open its incident workspace. Use the preview button to inspect ev
 
 For new metric incidents, the preview compares the opening reading with the previous reading. Expand **Recorded evidence** for the original text. Older tickets without structured readings show the text directly.
 
+Reopen **Update incident** to resume a draft. Drafts, unsaved interpretations and pin selections survive reloads in the same tab. If you have notes from the previous handoff panel, look for **Insert previous draft notes** in triage or the report form.
+
 Use the checkboxes to assign or update several tickets together. Review the selected incidents and pending changes before saving. Choose **Resolved** to record why work ended. Reopening clears the current resolution and keeps the history. Select a resolution, device or version in a report to see the underlying tickets.
 
-**Report incident** accepts free text. Leave the title blank to use the first line. Open a ticket to read the triggering evidence, assign a person or agent, and record a handoff. The example uses a sample roster. Assigning an agent puts work in its queue. An external worker must read and act on it.
+**Report incident** accepts free text. Leave the title blank to use the first line. Open a ticket to read the triggering evidence, assign a person or agent, and add an activity note. The example uses a sample roster. Assigning an agent puts work in its queue. An external worker must read and act on it.
 
 ## Connect a local worker
 

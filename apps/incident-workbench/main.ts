@@ -55,8 +55,9 @@ import {
   ticketDraftKey,
   ticketBaseline,
   hasTicketEdits,
-  resolveHandoff,
-} from "./handoff-drafts";
+  resolveEvidence,
+  openTicket,
+} from "./drafts";
 import { navigation, readResponder } from "./navigation";
 import "./style.css";
 import "./discussion.css";
@@ -90,7 +91,7 @@ const persist = (m: DraftState) =>
       conclusionDrafts: m.conclusionDrafts,
       draftBases: m.draftBases,
       omittedPins: m.omittedPins,
-      handoffNotes: m.handoffNotes,
+      recoveredNotes: m.recoveredNotes,
       ticketDrafts: m.ticketDrafts,
     },
   });
@@ -460,7 +461,6 @@ const App = Html.component({
         selected: [],
         preview: null,
         split: true,
-        handoffOpen: null,
         collapsedGroups: [],
         filtering: false,
         layout: Layout.restore(Layout.init(), prefs),
@@ -693,8 +693,6 @@ const App = Html.component({
             }),
           );
         }
-        case "ToggleHandoff":
-          return $.evolve({ handoffOpen: msg.open });
         case "EditConclusion": {
           if (m.saving) return m;
           const conclusionDrafts = { ...m.conclusionDrafts };
@@ -720,7 +718,7 @@ const App = Html.component({
             checks: { ...m.checks, [checkKey(s, msg.id)]: finding },
           }).run(RememberFilters.make({ path: "telemetry", filters }));
         }
-        case "ToggleHandoffPin": {
+        case "TogglePin": {
           const next = {
             ...m,
             omittedPins: m.omittedPins.includes(msg.id)
@@ -751,35 +749,17 @@ const App = Html.component({
           const next = { ...m, drafts, draftBases };
           return $.evolve(next).run(persist(next));
         }
-        case "HandoffNote": {
-          const next = {
-            ...m,
-            handoffNotes: { ...m.handoffNotes, [msg.key]: msg.note },
-          };
-          return $.evolve(next).run(persist(next));
-        }
-        case "DiscardHandoff": {
-          const handoffNotes = { ...m.handoffNotes };
-          delete handoffNotes[msg.key];
-          const ticketDrafts = Object.fromEntries(
-            Object.entries(m.ticketDrafts).filter(
-              ([, draft]) => draft.modal.source !== msg.key,
-            ),
-          );
-          const next = {
-            ...m,
-            handoffNotes,
-            ticketDrafts,
-            omittedPins: m.omittedPins.filter((id) => !msg.ids.includes(id)),
-          };
-          return $.evolve(next).run(persist(next));
-        }
         case "EditTicket": {
           if (m.saving) return m;
           const next = hasTicketEdits(msg.modal)
             ? editTicket(m, msg.modal, m.snapshot)
             : clearTicket(m, msg.modal);
-          return $.evolve({ ...next, modal: msg.modal }).run(persist(next));
+          const recoveredNotes = { ...m.recoveredNotes };
+          if (msg.recovered !== undefined) delete recoveredNotes[msg.recovered];
+          const updated = { ...next, recoveredNotes };
+          return $.evolve({ ...updated, modal: msg.modal }).run(
+            persist(updated),
+          );
         }
         case "DiscardTicket": {
           if (m.saving || !m.modal || m.modal.kind === "editor") return m;
@@ -790,9 +770,9 @@ const App = Html.component({
             confirmingDiscard: false,
           }).run(persist(next));
         }
-        case "ResolveHandoff": {
+        case "ResolveEvidence": {
           if (m.saving || !m.modal || m.modal.kind === "editor") return m;
-          const modal = resolveHandoff(m.modal, msg.regenerate);
+          const modal = resolveEvidence(m.modal, msg.regenerate);
           const next = editTicket(m, modal, m.snapshot);
           return $.evolve({ ...next, modal }).run(persist(next));
         }
@@ -860,15 +840,7 @@ const App = Html.component({
               confirmingDiscard: false,
               error: "",
             });
-          const incoming = msg.modal;
-          const existing = m.ticketDrafts[ticketDraftKey(incoming)];
-          const modal =
-            existing &&
-            incoming.source !== undefined &&
-            incoming.generated !== undefined &&
-            existing.modal.generated !== incoming.generated
-              ? { ...existing.modal, regeneration: incoming.generated }
-              : (existing?.modal ?? incoming);
+          const modal = openTicket(m, msg.modal);
           const next = hasTicketEdits(modal)
             ? editTicket(m, modal, m.snapshot)
             : clearTicket(m, modal);
@@ -1057,22 +1029,7 @@ const App = Html.component({
             m.modal &&
             m.modal.kind !== "editor"
           ) {
-            const source = m.modal.source;
             draftState = clearTicket(draftState, m.modal);
-            if (source !== undefined) {
-              const handoffNotes = { ...draftState.handoffNotes };
-              delete handoffNotes[source];
-              const ids = (m.snapshot.workspace.pins ?? [])
-                .filter((p) => p.incident === source)
-                .map((p) => p.id);
-              draftState = {
-                ...draftState,
-                handoffNotes,
-                omittedPins: draftState.omittedPins.filter(
-                  (id) => !ids.includes(id),
-                ),
-              };
-            }
           }
           const step = $.evolve({
             ...draftState,

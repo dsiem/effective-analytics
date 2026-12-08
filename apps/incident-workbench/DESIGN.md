@@ -2,7 +2,7 @@
 
 ## Desktop workspace
 
-The inbox owns queue selection. Each incident has a linkable workspace with its opening evidence, live selection, event sequence, activity and handoff. Fleet exploration has a separate entry point. Existing investigation links still open their saved scope.
+The inbox owns queue selection. Each incident has a linkable workspace with its opening evidence, live selection, event sequence and activity. When assigning an incident, a responder can add the saved investigation and selected evidence to the same activity note. Fleet exploration has a separate entry point. Existing investigation links still open their saved scope.
 
 Incident Workbench supports desktop browsers only. Container queries adapt the queue and charts when desktop panels shrink. The earlier prototypes below document how the design evolved.
 
@@ -18,11 +18,11 @@ Saved conclusions belong to the incident. Each edit records the revision it star
 
 We tried three discussion layouts with the same incident, rule and mentions. The independent reviewer and the implementer chose the compact timeline. It keeps recent operational updates visible and puts the rule version beside the author as they write. Narrow previews drop the timeline markers to leave more room for text.
 
-The thread list contributed explicit thread status in Mentions and a way to fold earlier replies. Sorting open questions first pushed recent operational updates down, so Activity orders threads by their latest message alongside dated updates. In long threads we kept the opening and latest reply visible. A direct link expands any hidden reply. The third layout gave each message more space and used a visible **Link to comment** label. We kept that label to make sharing easier to discover.
+The thread list contributed explicit thread status in Mentions and a way to fold earlier replies. Sorting open questions first pushed recent operational updates down, so Activity orders threads by their latest message alongside dated updates. In long threads we kept the opening and latest reply visible. A direct link expands any hidden reply. The third layout repeated **Link to comment** on every message. A chain icon now appears on hover or keyboard focus and remains visible on the linked message and on devices without hover. The link keeps its accessible name.
 
 We checked all three builds with the same desktop browser fixture. The selected layout also passed a dark WebKit check for posting, reloading and opening a folded reply. These comparisons reflect design judgment without a user study.
 
-An incident or rule owns each thread. A rule thread can also name a family version. Replies inherit the original target. Resolving a discussion leaves incident status and rule approval unchanged. A permalink identifies an individual message by its workspace revision at creation. Quotes in handoffs, conclusions and examples copy the text and retain the link.
+An incident or rule owns each thread. A rule thread can also name a family version. Replies inherit the original target. Resolving a discussion leaves incident status and rule approval unchanged. A permalink identifies an individual message by its workspace revision at creation. Quotes in conclusions and examples copy the text and retain the link.
 
 All writes still use the workspace revision for conflict detection. A discussion write carries forward the revision used to evaluate rule checks. This lets a reviewer keep a comparison open while another responder comments. The next change outside discussion expires that comparison.
 
@@ -41,7 +41,7 @@ The implementation follows the judge’s choice of A as the starting point in ea
 ## What carried over
 
 - **Inbox.** All three proposals paired the queue with evidence. A left the most room for incidents. B contributed compact filters and C made ownership explicit. The preview can be switched off for column comparisons.
-- **Handoff.** A kept evidence beside one staged edit. B made the saved activity easy to distinguish from the draft. C showed pending changes and named the affected tickets. A single save keeps assignment and notes together. A two-reading comparison uses the actual opening observation. A continuous metric chart would require history the app lacks.
+- **Handoff.** A kept evidence beside one staged edit. B made the saved activity easy to distinguish from the draft. C showed pending changes and named the affected tickets. We later folded this into triage. A single save keeps assignment and notes together. A two-reading comparison uses the actual opening observation. A continuous metric chart would require history the app lacks.
 - **Reports and rules.** A kept the period and parent totals consistent across drilldowns. C contributed daily bars, device and version rankings, and clearer inherited conditions. Taxi inspired the grouped metric strip and filter surface. Search matches rule names, conditions, severity and automatic resolution, including ancestors.
 
 ## Verification

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { commit, readSnapshot } from "./changes";
 import { emptyConclusion } from "./conclusion";
-import { emptyDrafts, readDrafts } from "./handoff-drafts";
+import { emptyDrafts, readDrafts } from "./drafts";
 import { seed } from "./seed";
 
 test("a conclusion follows the incident and rejects stale edits independently of other updates", () => {
@@ -51,11 +51,11 @@ test("a conclusion follows the incident and rejects stale edits independently of
   assert.throws(() => commit(cleared, change, 5), /conclusion changed/);
 });
 
-test("adding conclusions preserves existing session handoff drafts", () => {
+test("adding conclusions preserves existing session notes", () => {
   const { conclusionDrafts, ...old } = {
     ...emptyDrafts(),
     omittedPins: [4],
-    handoffNotes: { incident: "Check logs" },
+    recoveredNotes: { incident: "Check logs" },
   };
   const restored = readDrafts({ getItem: () => JSON.stringify(old) });
   assert.deepEqual(restored, { ...old, conclusionDrafts });

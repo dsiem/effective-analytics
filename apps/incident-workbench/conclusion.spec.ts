@@ -1,6 +1,7 @@
+import { choose } from "./picker-test";
 import { expect, test } from "@playwright/test";
 
-test("a conclusion draft survives reload and its saved version follows the incident into handoff", async ({
+test("a conclusion draft survives reload and its saved version can be included in an assignment", async ({
   page,
   context,
 }) => {
@@ -32,8 +33,11 @@ test("a conclusion draft survives reload and its saved version follows the incid
   await expect(
     reader.locator("summary").filter({ hasText: "Investigation conclusion" }),
   ).toContainText("A new collector");
-  await reader.getByRole("button", { name: "Draft incident handoff" }).click();
-  const note = reader.getByRole("dialog").getByLabel("Handoff note");
+  await choose(reader, "Assign INC-1112", "Alex Rivera");
+  await reader
+    .getByRole("button", { name: "Include investigation summary" })
+    .click();
+  const note = reader.getByRole("dialog").getByLabel("Activity note");
   await expect(note).toHaveValue(
     /Contradictory observations\nOne spike predates the rollout/,
   );

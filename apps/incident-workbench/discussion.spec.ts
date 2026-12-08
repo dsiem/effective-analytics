@@ -45,20 +45,6 @@ test("a resolved incident keeps its resolution while responders discuss it and f
   await expect(
     thread.getByRole("button", { name: "Resolve thread" }),
   ).toBeVisible();
-  await opening.getByRole("button", { name: "Add to handoff" }).click();
-  await expect(
-    opening.getByRole("button", { name: "Added to handoff" }),
-  ).toBeDisabled();
-  await page.getByRole("button", { name: "Handoff", exact: true }).click();
-  await page.getByRole("button", { name: "Draft incident handoff" }).click();
-  const dialog = page.getByRole("dialog");
-  const handoff = await dialog.getByLabel("Handoff note").inputValue();
-  expect(handoff).toContain(question);
-  expect(handoff).toContain(permalink);
-  expect(handoff).not.toContain(reply);
-  await dialog
-    .getByRole("button", { name: "Close draft", exact: true })
-    .click();
   await opening.getByRole("link", { name: "Start discussion on rule" }).click();
   await expect(page).toHaveURL(new RegExp("#rule/" + incident.ruleId + "\\?"));
   const body = page.getByLabel("Comment", { exact: true });
@@ -220,7 +206,19 @@ test("a link to an earlier reply opens it in a long rule discussion", async ({
     .filter({ has: earlier })
     .getByText("2 earlier replies", { exact: true })
     .click();
-  await earlier.getByRole("link", { name: "Link to comment" }).click();
+  const link = earlier.getByRole("link", { name: "Link to comment" });
+  await expect(link).toHaveAttribute("title", "Link to comment");
+  await expect(link.locator("svg")).toBeVisible();
+  await page.mouse.move(0, 0);
+  if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) {
+    await expect(link).toHaveCSS("opacity", "0");
+    await link.focus();
+    await expect(link).toHaveCSS("opacity", "1");
+    await link.blur();
+    await earlier.hover();
+  }
+  await expect(link).toHaveCSS("opacity", "1");
+  await link.click();
   await expect(page).toHaveURL(new RegExp("comment=" + first + "$"));
   await page.reload();
   await expect(earlier).toBeVisible();

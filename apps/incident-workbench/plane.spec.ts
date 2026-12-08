@@ -1,3 +1,4 @@
+import { choose } from "./picker-test";
 import { expect, type Page, test } from "@playwright/test";
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -8,7 +9,7 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 }
 
-test("follow the early change, compare signals, pin and reopen evidence in a handoff", async ({
+test("follow the early change, compare signals, pin evidence and reopen it from an assignment", async ({
   page,
 }) => {
   await page.goto("/#telemetry?incident=INC-1113");
@@ -56,27 +57,31 @@ test("follow the early change, compare signals, pin and reopen evidence in a han
   ).toBeVisible();
   await button(/Evidence · 2/).click();
   const includeCheck = page.getByRole("checkbox", {
-    name: "Include Insufficient evidence in handoff",
+    name: "Include Insufficient evidence",
   });
   await includeCheck.uncheck();
-  await button("Draft incident handoff").click();
-  await expect(page.getByLabel("Handoff note")).not.toHaveValue(
+  await choose(page, "Assign INC-1113", "Alex Rivera");
+  await button("Include investigation summary").click();
+  await expect(page.getByLabel("Activity note")).not.toHaveValue(
     /Insufficient evidence/,
   );
   await button("Discard draft").click();
   await button("Discard changes").click();
   await includeCheck.check();
-  await button("Draft incident handoff").click();
-  await expect(page.getByLabel("Handoff note")).toHaveValue(
-    /Compare the rollback[\s\S]*Insufficient evidence/,
-  );
+  await choose(page, "Assign INC-1113", "Alex Rivera");
+  await button("Include investigation summary").click();
+  const note = await page.getByLabel("Activity note").inputValue();
+  expect(note).toContain("Insufficient evidence");
+  const original = note.match(
+    /Compare the rollback[\s\S]*?(#telemetry\?\S+)/,
+  )?.[1];
+  expect(original).toBeTruthy();
   await button("Save changes").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await choose(page, "Assign INC-1113", "Unassigned");
+  await expect(page.getByLabel("Assign INC-1113")).toHaveText("Unassigned");
   await button("Update incident").click();
-  await page
-    .getByRole("link", { name: "Reopen telemetry window" })
-    .first()
-    .click();
+  await page.getByRole("dialog").locator(`a[href="${original}"]`).click();
   await expect(page.getByLabel("Evidence inspector")).toContainText(
     "previous=32 limit=8",
   );
@@ -202,10 +207,8 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
   ).toBeVisible();
   await page.getByRole("button", { name: "Pin readings" }).click();
   await page.getByRole("button", { name: /Evidence · 1/ }).click();
-  await page
-    .getByLabel("Draft handoff for an existing incident")
-    .selectOption("INC-1113");
-  await expect(page.getByLabel("Handoff note")).toHaveValue(/#telemetry\?/);
+  await page.getByLabel("Add to existing incident").selectOption("INC-1113");
+  await expect(page.getByLabel("Activity note")).toHaveValue(/#telemetry\?/);
   await page.getByRole("button", { name: "Discard draft" }).click();
   await page.getByRole("button", { name: "Discard changes" }).click();
   await page.getByRole("button", { name: "Draft new incident" }).click();
@@ -450,7 +453,7 @@ test("a log incident starts with the opening message and allows a metric referen
   ).toBeVisible();
 });
 
-test("the incident keeps its opening reading while the cohort and handoff change", async ({
+test("the incident keeps its opening reading while the cohort and view change", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -470,12 +473,9 @@ test("the incident keeps its opening reading while the cohort and handoff change
   await page.getByRole("button", { name: "Remove Affected canaries" }).click();
   await expect(brief).toContainText("743 ms");
   await expect(brief).toContainText(total + " selected devices");
-  await page.getByRole("button", { name: "Handoff", exact: true }).click();
-  await expect(page.getByLabel("Handoff draft", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Shared timeline")).toBeVisible();
   await page.getByRole("button", { name: "Activity", exact: true }).click();
   await expect(page.getByText(/Opened by Request latency spike/)).toBeVisible();
-  await expect(page.getByLabel("Handoff draft", { exact: true })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 

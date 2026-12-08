@@ -31,7 +31,7 @@ import { tracks } from "./tracks";
 import { changes, leadPreview } from "./patterns";
 import { sequence } from "./sequence";
 import { finder } from "./finder";
-import { checks, trail, pinsFor, handoffPanel } from "./trail";
+import { checks, trail, pinsFor } from "./trail";
 import { comparisons } from "./comparison";
 import "./patterns.css";
 import "./plane.css";
@@ -298,12 +298,6 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
     ? devices.filter((d) => d.toLowerCase().includes(scopeQuery))
     : [];
   const showSequence = lens === "timeline" && s.deviceCount > 0;
-  const showHandoff =
-    m.handoffOpen ??
-    (lens === "evidence" &&
-      (pins.length > 0 ||
-        !!s.ticket?.conclusion ||
-        !!m.handoffNotes[s.ticket?.id ?? ""]));
   const events = () =>
     sequence(
       h,
@@ -694,52 +688,33 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
       .class("ip-tabs")
       .attr("aria-label", "Investigation views")
       .children(
-        h.div.class("ip-views").children(
-          availableTabs.map(([id, label]) => {
-            const count = id === "evidence" ? pins.length : null;
-            return h.button
-              .key(id)
-              .class("ip-view")
-              .attrs({
-                type: "button",
-                "aria-label": count === null ? label : label + " · " + count,
-                "aria-pressed":
-                  id === lens || (id === "timeline" && lens === "signals")
-                    ? "true"
-                    : "false",
-              })
-              .on("click", set({ lens: id }, "panel"))
-              .children(
-                label,
-                count !== null &&
-                  h.span.class("ip-count").children(String(count)),
-              );
-          }),
-        ),
-        button(h, {
-          className: "ip-handoff",
-          label: h.span
-            .class("ip-action")
-            .children(icon(h, "panel-right"), "Handoff"),
-          onClick: M.ToggleHandoff({ open: !showHandoff }),
-        })
-          .attr("aria-expanded", showHandoff ? "true" : "false")
-          .attr("aria-controls", showHandoff ? "handoff-panel" : undefined),
+        availableTabs.map(([id, label]) => {
+          const count = id === "evidence" ? pins.length : null;
+          return h.button
+            .key(id)
+            .class("ip-view")
+            .attrs({
+              type: "button",
+              "aria-label": count === null ? label : label + " · " + count,
+              "aria-pressed":
+                id === lens || (id === "timeline" && lens === "signals")
+                  ? "true"
+                  : "false",
+            })
+            .on("click", set({ lens: id }, "panel"))
+            .children(
+              label,
+              count !== null &&
+                h.span.class("ip-count").children(String(count)),
+            );
+        }),
       ),
     h.div
-      .class("ib-work", (showHandoff || showSequence) && "ib-split")
+      .class("ib-work", showSequence && "ib-split")
       .attrs({ id: "study-panel", tabindex: "-1" })
       .children(
         h.div.class("ip-stack").children(panel()),
-        (showHandoff || showSequence) &&
-          h.aside.class("ib-side", "ip-stack").children(
-            showHandoff &&
-              h.div
-                .class("wb-card", "ip-panel")
-                .id("handoff-panel")
-                .children(handoffPanel(h, m, s)),
-            showSequence && events(),
-          ),
+        showSequence && h.aside.class("ib-side", "ip-stack").children(events()),
       ),
     h.small.children(
       fmt(total(allLogs, s.start, s.end)) +

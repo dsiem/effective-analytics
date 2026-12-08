@@ -49,6 +49,15 @@ test("claim records the existing responder in activity", async ({
     await owner.press("a");
     await expect(owner).toHaveText("Unassigned");
     await choose(page, "Assign INC-1113", "Alex Rivera");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByLabel("Assignee", { exact: true })).toHaveText(
+      "Alex Rivera",
+    );
+    await expect(
+      dialog.getByRole("button", { name: "Include investigation summary" }),
+    ).toBeVisible();
+    await expect(dialog.getByLabel("Activity note")).toHaveValue("");
+    await dialog.getByRole("button", { name: "Save changes" }).click();
     await expect(owner).toHaveText("Alex Rivera");
     await page.reload();
     await expect(owner).toHaveText("Alex Rivera");
@@ -160,14 +169,13 @@ test("collapsing a group preserves selection and skips hidden previews", async (
   );
 });
 
-test("Evidence keeps the view controls aligned and shares one handoff panel", async ({
+test("Evidence and Activity keep the investigation controls aligned", async ({
   page,
 }) => {
   await page.goto("/#telemetry?incident=INC-1113");
   const nav = page.getByRole("navigation", { name: "Investigation views" });
   const evidence = nav.getByRole("button", { name: /^Evidence/ });
-  const handoff = nav.getByRole("button", { name: "Handoff", exact: true });
-  const draft = page.getByRole("region", { name: "Handoff draft" });
+  await expect(nav.getByRole("button", { name: "Handoff" })).toHaveCount(0);
   for (const width of [1440, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     await nav.getByRole("button", { name: "Timeline" }).click();
@@ -182,17 +190,11 @@ test("Evidence keeps the view controls aligned and shares one handoff panel", as
     await evidence.click();
     await expect(evidence).toHaveAttribute("aria-pressed", "true");
     expect(await positions()).toEqual(before);
-    await expect(handoff).toBeVisible();
-    if ((await handoff.getAttribute("aria-expanded")) === "false")
-      await handoff.click();
-    await expect(draft).toHaveCount(1);
-    await expect(draft).toBeVisible();
     await nav.getByRole("button", { name: "Activity" }).click();
-    await expect(handoff).toBeVisible();
-    await evidence.click();
-    await handoff.click();
-    await expect(draft).toHaveCount(0);
-    await expect(handoff).toHaveAttribute("aria-expanded", "false");
+    expect(await positions()).toEqual(before);
+    await expect(
+      page.getByRole("button", { name: "Update incident" }),
+    ).toBeVisible();
   }
 });
 

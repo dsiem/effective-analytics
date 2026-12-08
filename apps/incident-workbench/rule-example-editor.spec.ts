@@ -72,7 +72,7 @@ test("turn an investigation into a rule with frozen openings and sequence contex
     /device clock[\s\S]*comment=\d+/,
   );
   await page.getByRole("button", { name: "Discard conclusion draft" }).click();
-  await page.getByLabel("Include Omit this finding in handoff").uncheck();
+  await page.getByLabel("Include Omit this finding").uncheck();
   await page.getByText("Draft a detection rule", { exact: true }).click();
   await page.getByText("Include incident comments").click();
   await page

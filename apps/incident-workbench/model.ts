@@ -6,7 +6,7 @@ import { Change, Snapshot } from "./changes";
 import { Finding, Rule, Release, responders } from "./domain";
 import { Outcome } from "./rule-results";
 import { Draft } from "./rule-editor";
-import { DraftState, TicketDraft } from "./handoff-drafts";
+import { DraftState, TicketDraft } from "./drafts";
 import { ConclusionEdit } from "./conclusion";
 
 export const Filters = S.Record(S.String, S.String);
@@ -79,7 +79,6 @@ export const Model = S.Struct({
   selected: S.Array(S.String),
   preview: S.NullOr(S.String),
   split: S.Boolean,
-  handoffOpen: S.NullOr(S.Boolean),
   collapsedGroups: S.Array(S.String),
   filtering: S.Boolean,
   modal: S.NullOr(Modal),
@@ -111,20 +110,17 @@ export const M = UiSchema.TaggedEnum({
     destination: S.optionalKey(Destination),
   },
   ToggleScope: {},
-  ToggleHandoff: { open: S.Boolean },
   EditConclusion: { id: S.String, draft: S.NullOr(ConclusionEdit) },
   ScopeSearch: { text: S.String },
   Undo: {},
   RunCheck: { id: S.Literals(["pool", "cpu", "upstream"]) },
-  ToggleHandoffPin: { id: S.Int },
+  TogglePin: { id: S.Int },
   DraftNote: { id: S.String, note: S.String },
   DiscardPinNote: { id: S.String },
-  HandoffNote: { key: S.String, note: S.String },
-  DiscardHandoff: { key: S.String, ids: S.Array(S.Int) },
-  EditTicket: { modal: TicketDraft },
+  EditTicket: { modal: TicketDraft, recovered: S.optionalKey(S.String) },
   DiscardTicket: {},
   RebaseTicket: {},
-  ResolveHandoff: { regenerate: S.Boolean },
+  ResolveEvidence: { regenerate: S.Boolean },
   DraftStorageFailed: {},
   DraftStored: {},
   Filter: { filters: Filters, keepSelection: S.optionalKey(S.Boolean) },

@@ -146,7 +146,7 @@ export function conclusionPanel(h: H<Msg>, m: Model, ticket: Incident) {
                 onClick: M.EditConclusion({ id, draft: null }),
               }),
             h.small.children(
-              "Saving updates this incident, records the conclusion in Activity and includes it in new handoffs.",
+              "Saving records the conclusion in Activity and includes it in the assignment summary.",
             ),
           ),
         ),

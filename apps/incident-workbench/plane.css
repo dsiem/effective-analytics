@@ -51,9 +51,8 @@
 .ip-tabs {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  gap: 0.25rem;
   padding: 0.6rem 1rem;
   background: var(--wb-surface);
   border: 1px solid var(--wb-border);
@@ -70,12 +69,6 @@
   border-top-left-radius: 0;
   border-top-right-radius: 0;
   box-shadow: 0 1px 2px color-mix(in srgb, var(--wb-foreground) 6%, transparent);
-}
-.ip-views {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.25rem;
 }
 .ip-view {
   display: inline-flex;
@@ -114,16 +107,9 @@
   background: var(--wb-surface);
   color: inherit;
 }
-.ip-handoff[aria-expanded="true"] {
-  background: var(--wb-subtle);
-  border-color: var(--wb-secondary);
-}
 @container plane (width < 55rem) {
   .ip-view {
     padding-inline: 0.65rem;
-  }
-  .ib-side:has(#handoff-panel) {
-    grid-row: 1;
   }
 }
 .ip-panel {
@@ -677,8 +663,4 @@
   height: auto;
   margin-top: 0.3rem;
   resize: vertical;
-}
-.ib-side .ip-stack select {
-  min-width: 0;
-  max-width: 100%;
 }

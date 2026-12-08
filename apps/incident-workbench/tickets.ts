@@ -17,7 +17,8 @@ import {
   versions,
   type Incident,
 } from "./domain";
-import { ticketDraftKey, ticketBaseline } from "./handoff-drafts";
+import { investigationSummary } from "./summary";
+import { ticketDraftKey, ticketBaseline, hasTicketEdits } from "./drafts";
 import { incidentLink, M, type Model, type Msg, type Modal } from "./model";
 import { date, field, options, severityBadge, ownerBadge } from "./ui";
 
@@ -43,17 +44,33 @@ export function ticketDialog(
   m: Model,
   d: Exclude<Modal, { kind: "editor" }>,
 ) {
-  const changed =
-    d.kind === "triage"
-      ? Object.keys(d.patch).length > 0 || !!d.note.trim()
-      : !!(
-          d.fields.title ||
-          d.fields.description ||
-          d.fields.device ||
-          d.fields.version ||
-          d.fields.owner ||
-          d.fields.severity !== "Unrated"
-        );
+  const changed = hasTicketEdits(d);
+  const recoveryKey =
+    d.kind === "report" ? "" : d.ids.length === 1 ? d.ids[0] : undefined;
+  const previous =
+    recoveryKey === undefined ? undefined : m.recoveredNotes[recoveryKey];
+  const recover =
+    recoveryKey !== undefined &&
+    previous?.trim() &&
+    button(h, {
+      label: "Insert previous draft notes",
+      disabled: m.saving,
+      onClick: M.EditTicket({
+        recovered: recoveryKey,
+        modal:
+          d.kind === "report"
+            ? {
+                ...d,
+                fields: {
+                  ...d.fields,
+                  description: [d.fields.description, previous]
+                    .filter(Boolean)
+                    .join("\n\n"),
+                },
+              }
+            : { ...d, note: [d.note, previous].filter(Boolean).join("\n\n") },
+      }),
+    });
   const discard = M.DiscardTicket();
   const close = M.Open({ modal: null });
   const input = (
@@ -70,7 +87,7 @@ export function ticketDialog(
         ? h.textarea
             .attr(
               "rows",
-              label === "Handoff note" && value.includes("\n") ? "10" : "4",
+              label === "Activity note" && value.includes("\n") ? "10" : "4",
             )
             .attr("placeholder", placeholder)
             .value(value)
@@ -118,17 +135,17 @@ export function ticketDialog(
           .class("ip-warning")
           .attr("role", "alert")
           .children(
-            "The conclusion, evidence or next steps changed. This draft may contain older findings or excluded evidence. Choose which version to use before saving.",
+            "The selected evidence changed. This draft may contain older findings or excluded evidence. Choose which version to use before saving.",
           ),
       changedEvidence &&
         button(h, {
           label: "Rebuild from selected evidence",
-          onClick: M.ResolveHandoff({ regenerate: true }),
+          onClick: M.ResolveEvidence({ regenerate: true }),
         }),
       changedEvidence &&
         button(h, {
           label: "Keep edited draft as written",
-          onClick: M.ResolveHandoff({ regenerate: false }),
+          onClick: M.ResolveEvidence({ regenerate: false }),
         }),
     );
 
@@ -193,6 +210,7 @@ export function ticketDialog(
             "What happened? Include any symptoms or impact.",
             true,
           ),
+          recover,
           h.div.class("iw-pair").children(
             input("Device", f.device, (v) => set({ device: v }), "Optional"),
             input(
@@ -235,6 +253,23 @@ export function ticketDialog(
   const patch = d.patch;
   const set = (p: typeof patch) => M.EditTicket({ modal: { ...d, patch: p } });
   const { status, severity, owner } = patch;
+  const assigning = one && owner && owner !== one.owner;
+  const pins = one
+    ? (m.snapshot.workspace.pins ?? []).filter(
+        (p) => p.incident === one.id && !m.omittedPins.includes(p.id),
+      )
+    : [];
+  const summary =
+    one && (assigning || d.includedSummary)
+      ? investigationSummary(one, pins)
+      : "";
+  const unsaved =
+    one &&
+    (m.conclusionDrafts[one.id] ||
+      pins.some(
+        (p) => m.drafts[p.id] !== undefined && m.drafts[p.id] !== p.note,
+      ));
+  const included = !!d.includedSummary && !!d.note.trim();
   return dialog(h, {
     id: "triage",
     className: "wb-dialog-panel iw-dialog iw-detail",
@@ -254,7 +289,7 @@ export function ticketDialog(
           : h.section.class("iw-inspect iw-batch").children(
               h.h2.children("Selected incidents"),
               h.p.children(
-                "Changes and the handoff note apply to every incident below.",
+                "Changes and the activity note apply to every incident below.",
               ),
               m.snapshot.workspace.incidents
                 .filter((i) => d.ids.includes(i.id))
@@ -273,7 +308,7 @@ export function ticketDialog(
                 ),
             ),
         h.div.class("iw-form").children(
-          h.h2.children("Triage and handoff"),
+          h.h2.children("Triage incident"),
           h.div.class("iw-pair iw-three").children(
             menu(
               "Status",
@@ -333,11 +368,55 @@ export function ticketDialog(
                 return set(next);
               },
             ),
+          assigning &&
+            h.div.class("ip-stack").children(
+              button(h, {
+                label: "Include investigation summary",
+                disabled: m.saving || included,
+                onClick: M.EditTicket({
+                  modal: {
+                    ...d,
+                    includedSummary: summary,
+                    note: [d.note, summary].filter(Boolean).join("\n\n"),
+                  },
+                }),
+              }),
+              h.small
+                .class("wb-caption")
+                .children(
+                  included
+                    ? "Review or edit the summary in the activity note below."
+                    : "Adds the opening report, any saved conclusion and " +
+                        pins.length +
+                        " selected " +
+                        (pins.length === 1 ? "pin" : "pins") +
+                        " to the note.",
+                ),
+              unsaved &&
+                !included &&
+                h.small
+                  .class("ip-warning")
+                  .children(
+                    "Unsaved changes to the conclusion or pin notes will be left out.",
+                  ),
+            ),
+          included &&
+            d.includedSummary !== summary &&
+            h.p
+              .class("ip-warning")
+              .children(
+                "The saved investigation or selected evidence changed. Review the copied summary before saving.",
+              ),
+          recover,
           input(
-            "Handoff note",
+            "Activity note",
             d.note,
-            (note) => M.EditTicket({ modal: { ...d, note } }),
-            "Record findings or next steps for the assignee",
+            (note) => {
+              const modal = { ...d, note };
+              if (!note.trim()) delete modal.includedSummary;
+              return M.EditTicket({ modal });
+            },
+            "Optional findings or next steps",
             true,
           ),
           (owner ?? one?.owner)?.endsWith("Agent") &&
@@ -358,7 +437,7 @@ export function ticketDialog(
                   value || "Unassigned",
                 ),
               ),
-              d.note.trim() && h.div.children("Add handoff note"),
+              d.note.trim() && h.div.children("Add activity note"),
             ),
         ),
       ),

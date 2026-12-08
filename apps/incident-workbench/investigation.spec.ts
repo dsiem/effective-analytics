@@ -40,9 +40,9 @@ test("follow a spike, compare peers, inspect the grouped plan and save evidence"
     .filter({ hasText: "restored route" })
     .getByRole("checkbox")
     .check();
-  await page.getByRole("button", { name: "Add to handoff (2)" }).click();
+  await page.getByRole("button", { name: "Add activity note (2)" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Handoff note")).toHaveValue(
+  await expect(dialog.getByLabel("Activity note")).toHaveValue(
     /restored route[\s\S]*743 ms/,
   );
   await dialog.getByRole("button", { name: "Save changes" }).click();
@@ -111,7 +111,7 @@ test("retry after a failed PostgreSQL download without losing the search", async
   await expect(page.getByLabel("Search telemetry")).toHaveValue("collector");
 });
 
-test("a conflicting update keeps the handoff draft and clears snapshot-relative selections", async ({
+test("a conflicting update keeps the activity note and clears snapshot-relative selections", async ({
   page,
   request,
 }) => {
@@ -126,9 +126,9 @@ test("a conflicting update keeps the handoff draft and clears snapshot-relative 
   );
   const check = page.getByRole("checkbox").first();
   await check.check();
-  await page.getByRole("button", { name: "Add to handoff (1)" }).click();
+  await page.getByRole("button", { name: "Add activity note (1)" }).click();
   const dialog = page.getByRole("dialog");
-  const note = dialog.getByLabel("Handoff note");
+  const note = dialog.getByLabel("Activity note");
   const draft = await note.inputValue();
   const response = await request.post("/api/incidents", {
     data: {

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  openTicket,
   emptyDrafts,
   editTicket,
   clearTicket,
@@ -9,7 +10,7 @@ import {
   ticketDraftKey,
   ticketBaseline,
   type TicketDraft,
-} from "./handoff-drafts";
+} from "./drafts";
 import { seed } from "./seed";
 
 const snapshot = { revision: 0, workspace: seed(1_800_000_000_000) };
@@ -39,7 +40,7 @@ test("reload retains exclusions, pin interpretation drafts, and next steps", () 
     omittedPins: [7],
     drafts: { "9": "Need a rollback comparison" },
     draftBases: { "9": "Original" },
-    handoffNotes: { "INC-1113": "Compare unaffected devices" },
+    recoveredNotes: { "INC-1113": "Compare unaffected devices" },
   };
   writeDrafts(storage, draft);
   assert.deepEqual(readDrafts(storage), draft);
@@ -91,7 +92,7 @@ test("editing a restored draft does not acknowledge incident changes on the user
   );
 });
 
-test("report drafts from fleet handoffs do not replace manual report drafts", () => {
+test("report drafts from fleet evidence do not replace manual report drafts", () => {
   const fields = {
     title: "Fleet regression",
     description: "Two pins",
@@ -122,42 +123,87 @@ test("malformed stored drafts cannot enter the model", () => {
   assert.deepEqual(readDrafts(storage), emptyDrafts());
 });
 
-test("a plain triage draft and an evidence handoff for that incident stay independent", () => {
+test("a plain triage draft and an evidence draft for that incident stay independent", () => {
   const plain = triage("INC-1113", "Assign to an investigator");
-  const handoff = { ...plain, source: "INC-1113", note: "Two supporting pins" };
+  const evidence = { ...plain, source: "", note: "Two supporting pins" };
   const state = editTicket(
     editTicket(emptyDrafts(), plain, snapshot),
-    handoff,
+    evidence,
     snapshot,
   );
   assert.equal(Object.keys(state.ticketDrafts).length, 2);
   assert.deepEqual(
-    clearTicket(state, handoff).ticketDrafts[ticketDraftKey(plain)]?.modal,
+    clearTicket(state, evidence).ticketDrafts[ticketDraftKey(plain)]?.modal,
     plain,
   );
 });
 
-test("regenerating a stale handoff replaces its evidence while preserving assignment edits", async () => {
-  const { resolveHandoff, hasTicketEdits } = await import("./handoff-drafts");
+test("regenerating a stale draft replaces its evidence while preserving assignment edits", async () => {
+  const { resolveEvidence, hasTicketEdits } = await import("./drafts");
   const draft: TicketDraft = {
     kind: "triage",
     ids: ["INC-1113"],
     patch: { owner: "Diagnostics Agent" },
     note: "Old edited evidence",
-    source: "INC-1113",
+    source: "",
     generated: "Old evidence",
     regeneration: "Selected evidence",
   };
-  assert.deepEqual(resolveHandoff(draft, true), {
+  assert.deepEqual(resolveEvidence(draft, true), {
     kind: "triage",
     ids: ["INC-1113"],
     patch: { owner: "Diagnostics Agent" },
     note: "Selected evidence",
-    source: "INC-1113",
+    source: "",
     generated: "Selected evidence",
   });
-  const kept = resolveHandoff(draft, false);
+  const kept = resolveEvidence(draft, false);
   assert.equal(kept.kind === "triage" && kept.note, "Old edited evidence");
   assert.equal(kept.regeneration, undefined);
   assert.equal(hasTicketEdits(triage("INC-1113", "")), false);
+});
+
+test("choosing an assignee preserves the current note and severity", () => {
+  const draft = {
+    ...triage("INC-1113", "Compare devices"),
+    patch: { severity: "High" as const },
+  };
+  const state = editTicket(emptyDrafts(), draft, snapshot);
+  const owner = "Diagnostics Agent";
+  assert.deepEqual(
+    openTicket(state, { ...triage("INC-1113", ""), patch: { owner } }),
+    { ...draft, patch: { ...draft.patch, owner } },
+  );
+});
+test("old assignment drafts retain their edits without overwriting separate triage notes", () => {
+  const id = "INC-1113";
+  const plain = triage(id, "Existing triage note");
+  const old = {
+    ...triage(id, "Edited summary"),
+    patch: { owner: "Diagnostics Agent" },
+    source: id,
+  };
+  const legacy = {
+    ...emptyDrafts(),
+    handoffNotes: { [id]: "Check recovery" },
+    ticketDrafts: { old: { modal: old, baseline: "original" } },
+  };
+  const restore = (value: unknown) =>
+    readDrafts({ getItem: () => JSON.stringify(value) });
+  const key = ticketDraftKey(plain);
+  const note = "Edited summary\n\nCheck recovery";
+  assert.deepEqual(restore(legacy).ticketDrafts[key], {
+    modal: { ...plain, note, patch: old.patch },
+    baseline: "original",
+  });
+  const both = restore({
+    ...legacy,
+    ticketDrafts: {
+      ...legacy.ticketDrafts,
+      [key]: { modal: plain, baseline: "later" },
+    },
+  });
+  assert.deepEqual(openTicket(both, plain), plain);
+  assert.equal(both.recoveredNotes[id], note);
+  assert.deepEqual(restore(both), both);
 });

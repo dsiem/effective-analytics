@@ -133,7 +133,7 @@ test("one log opens a distinct incident per enabled match and captures the origi
   );
 });
 
-test("manual reports, bulk agent handoff, resolution and reopening retain context and notes", () => {
+test("manual reports, bulk agent assignment, resolution and reopening retain context and notes", () => {
   const fields = {
     title: "Service offline",
     description: "A note\nwith two lines",

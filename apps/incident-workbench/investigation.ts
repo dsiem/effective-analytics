@@ -214,11 +214,11 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
           }),
       ].join("\n")
     : "";
-  const handoff =
+  const activityNote =
     ticket &&
     picked.length > 0 &&
     button(h, {
-      label: "Add to handoff (" + picked.length + ")",
+      label: "Add activity note (" + picked.length + ")",
       variant: "primary",
       onClick: M.Open({
         modal: {
@@ -313,15 +313,17 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
               (ids.size === 1 ? "" : "s"),
           ),
         h.div.class("iw-spacer"),
-        handoff,
+        activityNote,
       ),
       ticket &&
         tab === "Events" &&
         rows.length > 0 &&
-        !handoff &&
+        !activityNote &&
         h.p
           .class("it-help")
-          .children("Select observations to add them to the incident handoff."),
+          .children(
+            "Select observations to include in an incident activity note.",
+          ),
       inspect,
       !rows.length
         ? h.div.class("iw-empty").children(

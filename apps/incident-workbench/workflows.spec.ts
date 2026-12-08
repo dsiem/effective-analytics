@@ -13,7 +13,7 @@ async function publish(page: Page) {
   ).toBeVisible();
 }
 
-test("report in free text, hand off to an agent, and resolve via the API", async ({
+test("report in free text, assign to an agent, and resolve via the API", async ({
   page,
   request,
 }) => {
@@ -42,7 +42,7 @@ test("report in free text, hand off to an agent, and resolve via the API", async
   await expect(dialog.getByLabel("Assignee", { exact: true })).toHaveText(
     "Diagnostics Agent",
   );
-  await dialog.getByLabel("Handoff note").fill("Confirmed on two devices");
+  await dialog.getByLabel("Activity note").fill("Confirmed on two devices");
   const url = "/api/incidents";
   const { workspace, revision }: Snapshot = await (
     await request.get(url)
@@ -118,7 +118,10 @@ test("group and rank the backlog, then bulk assign and investigate", async ({
   );
   await d.getByLabel("Assignee", { exact: true }).click();
   await page.getByRole("option", { name: "Sam Patel" }).click();
-  await d.getByLabel("Handoff note").fill("Batch review 804");
+  await expect(
+    d.getByRole("button", { name: "Include investigation summary" }),
+  ).toHaveCount(0);
+  await d.getByLabel("Activity note").fill("Batch review 804");
   await d.getByRole("button", { name: "Save changes" }).click();
   await expect(d).toHaveCount(0);
   await page.reload();
@@ -436,7 +439,9 @@ test("inspect the queue, narrow it without losing search, and return to the tabl
     .getByRole("button", { name: /^Triage INC-/ })
     .first()
     .click();
-  await expect(page.getByRole("dialog")).toContainText("Triage and handoff");
+  await expect(
+    page.getByRole("dialog").getByLabel("Activity note"),
+  ).toBeVisible();
 });
 
 test("a narrow window supports quick triage and keeps its save action reachable", async ({
@@ -459,15 +464,15 @@ test("a narrow window supports quick triage and keeps its save action reachable"
   ).toBeGreaterThan(
     await reported.evaluate((el) => el.getBoundingClientRect().bottom),
   );
-  await dialog.getByLabel("Handoff note").fill("Check the rollout");
+  await dialog.getByLabel("Activity note").fill("Check the rollout");
   await expect(
     dialog.getByRole("button", { name: "Save changes" }),
   ).toBeInViewport();
-  await expect(dialog).toContainText("Add handoff note");
+  await expect(dialog).toContainText("Add activity note");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await page.getByRole("row").nth(1).getByRole("button").click();
-  await expect(dialog.getByLabel("Handoff note")).toHaveValue(
+  await expect(dialog.getByLabel("Activity note")).toHaveValue(
     "Check the rollout",
   );
   await dialog.getByRole("button", { name: "Discard draft" }).click();
