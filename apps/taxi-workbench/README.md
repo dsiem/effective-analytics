@@ -71,6 +71,8 @@ workspace resources. [Run the checks](DEPLOYMENT.md#verify-the-app) as you go.
 | If you need to…                                            | Start with                                                |
 | ---------------------------------------------------------- | --------------------------------------------------------- |
 | Query a SQL warehouse and decode JSON or Arrow results     | [SQL Warehouse](../../packages/sql-warehouse/README.md)   |
+| Add an interactive table to an Effect UI app               | [Table](../../packages/table/README.md)                   |
+| Add calendars, selects, and fields to an Effect UI app     | [UI controls](../../packages/ui-controls/README.md)       |
 | Share filters across queries, store comments, or run a job | [Workbench core](../../packages/workbench-core/README.md) |
 | Build a report, record browser, or workspace in Effect UI  | [Workbench UI](../../packages/workbench-ui/README.md)     |
 | Ask Genie questions from a Node server                     | [Genie client](../../packages/genie-client/README.md)     |

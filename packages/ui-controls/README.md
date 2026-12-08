@@ -5,6 +5,23 @@ to an Effect UI app. Import `@dsiem/ui-controls/styles.css` and put
 `data-analytics-ui` on the containing element. The `light` and `dark` attribute
 values select a palette. Table and Workbench styles already include these controls.
 
+## Install the controls
+
+Inside this workspace, declare `@dsiem/ui-controls` as a `workspace:*`
+dependency and install `effect@4.2.0`. For a separate app, build the archive
+from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @dsiem/ui-controls pack --out "$PWD/ui-controls.tgz"
+```
+
+Copy `ui-controls.tgz` to your app and install it alongside Effect.
+
+```sh
+pnpm add effect@4.2.0 ./ui-controls.tgz
+```
+
 ## Add a date field
 
 Import `dateField` and `CalendarRange` from `@dsiem/ui-controls` for
