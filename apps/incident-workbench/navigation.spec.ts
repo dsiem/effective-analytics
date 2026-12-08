@@ -157,6 +157,24 @@ test("collapsing a group preserves selection and skips hidden previews", async (
   await expect(
     preview.getByRole("heading", { name: "Request latency spike" }),
   ).toHaveCount(0);
+  const collapse = page.getByRole("button", {
+    name: "Collapse all",
+    exact: true,
+  });
+  const expand = page.getByRole("button", { name: "Expand all", exact: true });
+  await expect(expand).toBeEnabled();
+  await collapse.click();
+  await expect(collapse).toBeDisabled();
+  await expect(preview).toBeHidden();
+  await expect(group).toContainText("1 selected");
+  await choose(page, "Group by", "Group by rule");
+  await expect(selected).toBeChecked();
+  await choose(page, "Group by", "Group by status");
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await expand.click();
+  await expect(expand).toBeDisabled();
+  await expect(selected).toBeChecked();
+  await group.click();
   await group.press("Space");
   await expect(group).toHaveAttribute("aria-expanded", "true");
   await expect(selected).toBeChecked();
@@ -196,6 +214,86 @@ test("Evidence and Activity keep the investigation controls aligned", async ({
       page.getByRole("button", { name: "Update incident" }),
     ).toBeVisible();
   }
+});
+
+test("inbox filters overlay the queue and dismiss one level at a time", async ({
+  page,
+}) => {
+  await page.goto("/#inbox");
+  const trigger = page.getByRole("button", { name: "Filters", exact: true });
+  const queue = page.getByRole("region", { name: "Incident queue" });
+  await expect(queue).toBeVisible();
+  const top = (await queue.boundingBox())!.y;
+  await trigger.press("Enter");
+  const panel = page.getByRole("dialog", { name: "Inbox filters" });
+  await expect(panel).toBeVisible();
+  expect((await queue.boundingBox())!.y).toBe(top);
+  await panel.getByRole("combobox", { name: "All sources" }).click();
+  await page.getByRole("combobox", { name: "Search rules" }).press("Escape");
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.getByRole("heading", { name: "Incident inbox" }).click();
+  await expect(panel).toBeHidden();
+  await trigger.click();
+  await panel.getByRole("button", { name: "Close filters" }).click();
+  await expect(panel).toBeHidden();
+});
+
+test("filter counts update in place and Reset preserves the queue search", async ({
+  page,
+}) => {
+  await page.goto("/#inbox");
+  const search = page.getByRole("searchbox", { name: "Search incidents" });
+  await search.fill("INC-1113");
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Inbox filters" });
+  const reset = panel.getByRole("button", { name: "Reset" });
+  await expect(reset).toBeDisabled();
+  await expect(panel.getByRole("status")).toHaveText("1 matching incident");
+  await choose(page, "All severities", "Medium");
+  await expect(panel.getByRole("status")).toHaveText("0 matching incidents");
+  await choose(page, "All sources", "Human report");
+  await reset.click();
+  await expect(reset).toBeDisabled();
+  await expect(panel.getByRole("status")).toHaveText("1 matching incident");
+  await expect(search).toHaveValue("INC-1113");
+});
+
+test("the preview separates readable evidence from Activity and keeps severity bars evenly spaced", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#inbox");
+  await page
+    .getByRole("button", { name: "Preview INC-1110", exact: true })
+    .click();
+  const preview = page.getByRole("complementary", { name: "Incident preview" });
+  const evidence = preview
+    .getByText(/ERROR uplink TLS handshake failed/)
+    .first();
+  await expect(evidence).toBeVisible();
+  expect(
+    await evidence.evaluate((e) => getComputedStyle(e).fontFamily),
+  ).toEqual(await preview.evaluate((e) => getComputedStyle(e).fontFamily));
+  const filters = preview.getByRole("navigation", { name: "Activity filters" });
+  const box = (await evidence.boundingBox())!;
+  expect((await filters.boundingBox())!.y - box.y - box.height).toBeGreaterThan(
+    16,
+  );
+  const bars = await preview.locator(".iw-bars > span").evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { x, width } = node.getBoundingClientRect();
+      return { x, width };
+    }),
+  );
+  expect(bars).toHaveLength(4);
+  const offsets = bars.map(({ x }) => x - bars[0]!.x);
+  expect(offsets.every(Number.isInteger)).toBe(true);
+  expect(new Set(bars.map((b) => b.width)).size).toBe(1);
+  expect(Number.isInteger(bars[0]!.width)).toBe(true);
 });
 
 test("the inbox source picker finds a rule by ID and can clear the filter", async ({

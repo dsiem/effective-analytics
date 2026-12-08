@@ -490,12 +490,14 @@ const App = Html.component({
         }
         case "NameView":
           return m.saving ? m : $.evolve({ pinName: msg.name, error: "" });
-        case "ToggleGroup":
-          return $.evolve({
-            collapsedGroups: m.collapsedGroups.includes(msg.group)
-              ? m.collapsedGroups.filter((group) => group !== msg.group)
-              : [...m.collapsedGroups, msg.group],
-          });
+        case "SetGroupsCollapsed": {
+          const collapsed = new Set(m.collapsedGroups);
+          for (const group of msg.groups) {
+            if (msg.collapsed) collapsed.add(group);
+            else collapsed.delete(group);
+          }
+          return $.evolve({ collapsedGroups: [...collapsed] });
+        }
         case "Layout": {
           const next = Layout.update(m.layout, msg.message);
           return $.evolve({ layout: next.model }).run(...(next.commands ?? []));
@@ -822,8 +824,8 @@ const App = Html.component({
           );
         case "TogglePreview":
           return $.evolve({ split: !m.split });
-        case "ToggleFilters":
-          return $.evolve({ filtering: !m.filtering });
+        case "ShowFilters":
+          return $.evolve({ filtering: msg.open });
         case "Select":
           return $.evolve({ selected: msg.ids });
         case "ConfirmDiscard":

@@ -1,4 +1,5 @@
-import { title, type H } from "@dsiem/workbench-ui";
+import { Popover } from "effect/ui/kit";
+import { title, type Child, type H } from "@dsiem/workbench-ui";
 import { searchSelect } from "./search-picker";
 import { assignee } from "./people";
 import { icon, selectField } from "@dsiem/ui-controls";
@@ -15,12 +16,72 @@ import {
 } from "./domain";
 import { incidentLink, M, type Model, type Msg } from "./model";
 import { openTickets, inspection } from "./tickets";
-import { age, date, options, ownerBadge, severityBadge } from "./ui";
+import { age, date, menuField, options, ownerBadge, severityBadge } from "./ui";
 
 const inStatus = (i: Incident, status: string | undefined) =>
   !status ||
   (status === "Open" ? i.status !== "Resolved" : i.status === status);
 const source = (i: Incident) => i.ruleId ?? "manual";
+
+function filterPopover(
+  h: H<Msg>,
+  open: boolean,
+  count: number,
+  fields: () => Child<Msg>[],
+) {
+  return Popover(h, {
+    key: "inbox-filters",
+    props: {
+      open,
+      align: "start",
+      sideOffset: 6,
+      collisionPadding: 10,
+      positionMethod: "fixed",
+    },
+    onEmit: {
+      RequestedOpen: () => M.ShowFilters({ open: true }),
+      RequestedClose: () => M.ShowFilters({ open: false }),
+      Settled: () => undefined,
+    },
+    view: (popup) =>
+      h.div.children(
+        popup
+          .trigger({
+            element: h.button.class("wb-btn wb-btn-outline wb-btn-default"),
+          })
+          .children(
+            icon(h, "filter"),
+            count ? "Filters (" + count + ")" : "Filters",
+          ),
+        popup
+          .portal(h.div)
+          ?.children(
+            popup
+              .positioner(h.div)
+              .children(
+                popup
+                  .popup(h.div.class("wb-action-menu iw-filters"))
+                  .children(
+                    h.div
+                      .class("iw-filter-heading")
+                      .children(
+                        popup.title(h.h2).children("Inbox filters"),
+                        popup
+                          .close(
+                            h.button
+                              .class("wb-btn wb-btn-ghost wb-btn-icon")
+                              .attr("aria-label", "Close filters"),
+                          )
+                          .children(icon(h, "x")),
+                      ),
+                    ...fields(),
+                  ),
+              ),
+          ),
+      ),
+  });
+}
+
 export function inbox(h: H<Msg>, m: Model) {
   const { filters: f, selected, now } = m;
   const { incidents, rules } = m.snapshot.workspace;
@@ -115,6 +176,67 @@ export function inbox(h: H<Msg>, m: Model) {
       Object.fromEntries([["*", label], ...choices]),
       (v) => update(key, v === "*" ? undefined : v),
     );
+  const panelKeys = ["severity", "owner", "rule", "resolution"];
+  const reset = { ...f };
+  for (const key of panelKeys) delete reset[key];
+  const filterFields = () => [
+    menuField(
+      h,
+      "Severity",
+      filter("severity", "All severities", options(severities)),
+    ),
+    menuField(
+      h,
+      "Assignee",
+      assignee(
+        h,
+        incidents,
+        "All assignees",
+        f.owner ?? "*",
+        (v) => update("owner", v === "*" ? undefined : v),
+        { fallback: "All assignees" },
+      ),
+    ),
+    menuField(
+      h,
+      "Source",
+      searchSelect(
+        h,
+        "All sources",
+        f.rule ?? "*",
+        [
+          ["*", "All sources"],
+          ["manual", "Human report"],
+          ...rules.map((r) => [r.id, names.get(r.id) ?? r.name] as const),
+        ],
+        (v) => update("rule", v === "*" ? undefined : v),
+        { search: "rules" },
+      ),
+    ),
+    menuField(
+      h,
+      "Resolution",
+      filter("resolution", "All resolutions", [
+        ["", "Unresolved"],
+        ...options(resolutions),
+      ]),
+    ),
+    h.div.class("iw-filter-footer").children(
+      h.span
+        .attr("role", "status")
+        .children(
+          rows.length +
+            (rows.length === 1 ? " matching incident" : " matching incidents"),
+        ),
+      button(h, {
+        label: "Reset",
+        variant: "ghost",
+        size: "small",
+        disabled: panelKeys.every((key) => f[key] === undefined),
+        onClick: M.Filter({ filters: reset }),
+      }).attr("title", "Reset severity, assignee, source and resolution"),
+    ),
+  ];
   const check = (label: string, checked: boolean, ids: readonly string[]) =>
     h.label
       .class("iw-check")
@@ -143,6 +265,17 @@ export function inbox(h: H<Msg>, m: Model) {
       collapsed: !!name && m.collapsedGroups.includes(key),
     };
   });
+  const groupKeys = sections
+    .filter((section) => section.name)
+    .map((section) => section.key);
+  const groupAction = (collapsed: boolean) =>
+    button(h, {
+      label: collapsed ? "Collapse all" : "Expand all",
+      variant: "ghost",
+      size: "small",
+      disabled: sections.every((section) => section.collapsed === collapsed),
+      onClick: M.SetGroupsCollapsed({ groups: groupKeys, collapsed }),
+    });
   const groupHeading = ({
     key,
     name,
@@ -160,7 +293,10 @@ export function inbox(h: H<Msg>, m: Model) {
           h.button
             .attr("type", "button")
             .attr("aria-expanded", collapsed ? "false" : "true")
-            .on("click", M.ToggleGroup({ group: key }))
+            .on(
+              "click",
+              M.SetGroupsCollapsed({ groups: [key], collapsed: !collapsed }),
+            )
             .children(
               icon(h, collapsed ? "chevron-right" : "chevron-down"),
               name + " · " + items.length,
@@ -297,6 +433,7 @@ export function inbox(h: H<Msg>, m: Model) {
         }),
       ),
     h.div.class("iw-tools iw-toolbar").children(
+      filterPopover(h, m.filtering, applied.length, filterFields),
       h.label.class("iw-search").children(
         icon(h, "search"),
         h.input
@@ -307,19 +444,6 @@ export function inbox(h: H<Msg>, m: Model) {
           .value(f.q ?? "")
           .on("input", (e) => update("q", e.value || undefined)),
       ),
-      button(h, {
-        label: h.span
-          .class("iw-line")
-          .children(
-            icon(h, "filter"),
-            "Filters",
-            applied.length ? " (" + applied.length + ")" : "",
-          ),
-        onClick: M.ToggleFilters(),
-      }).attrs({
-        "aria-expanded": m.filtering ? "true" : "false",
-        "aria-controls": "incident-filters",
-      }),
       selectField<Msg, Record<string, string>>(
         h,
         "Group by",
@@ -363,37 +487,6 @@ export function inbox(h: H<Msg>, m: Model) {
         title: m.split ? "Show full table" : "Show incident preview",
       }),
     ),
-    h.div
-      .id("incident-filters")
-      .class("iw-tools iw-filters")
-      .attr("hidden", m.filtering ? undefined : "")
-      .children(
-        filter("severity", "All severities", options(severities)),
-        assignee(
-          h,
-          incidents,
-          "All assignees",
-          f.owner ?? "*",
-          (v) => update("owner", v === "*" ? undefined : v),
-          { fallback: "All assignees" },
-        ),
-        searchSelect(
-          h,
-          "All sources",
-          f.rule ?? "*",
-          [
-            ["*", "All sources"],
-            ["manual", "Human report"],
-            ...rules.map((r) => [r.id, names.get(r.id) ?? r.name] as const),
-          ],
-          (v) => update("rule", v === "*" ? undefined : v),
-          { search: "rules" },
-        ),
-        filter("resolution", "All resolutions", [
-          ["", "Unresolved"],
-          ...options(resolutions),
-        ]),
-      ),
     (applied.length > 0 || f.q) &&
       h.div.class("iw-tools iw-chips").children(
         applied.map(([key, label]) =>
@@ -410,11 +503,22 @@ export function inbox(h: H<Msg>, m: Model) {
           onClick: clear,
         }),
       ),
-    h.div.class("iw-panes", rows.length > 0 && "iw-populated").children(
+    h.div.class("iw-panes", !!current && "iw-populated").children(
       h.section
         .class("wb-card iw-queue")
         .attr("aria-label", "Incident queue")
         .children(
+          groupKeys.length > 0 &&
+            h.div
+              .class("iw-group-actions")
+              .children(
+                h.span.children(
+                  groupKeys.length +
+                    (groupKeys.length === 1 ? " group" : " groups"),
+                ),
+                groupAction(false),
+                groupAction(true),
+              ),
           selected.length > 0 &&
             h.div.class("iw-tools iw-bulk").children(
               selected.length + " selected",

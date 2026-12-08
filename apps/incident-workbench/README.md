@@ -14,7 +14,7 @@ The app opens on **Reports**. Select a chart or count to inspect the matching in
 
 **Assigned to me** lists your open incidents. **Assign to me** claims an unassigned open incident from its preview or workspace. The demo uses Maya Chen unless this browser previously saved another responder. Activity records that name on reports, triage changes and conclusions.
 
-**Needs attention** sorts open incidents by severity, then puts unassigned and new incidents first within each severity. Click a row to investigate. The panel icon previews the report and related incidents without leaving the queue. Use **Triage incident** to assign someone or stage several changes together. With the preview hidden, the pencil opens triage directly. Select a group heading to collapse or expand its rows. Collapsed groups retain checked incidents and show how many remain selected. The preview arrows skip collapsed rows.
+**Needs attention** sorts open incidents by severity, then puts unassigned and new incidents first within each severity. Click a row to investigate. The panel icon previews the report and related incidents without leaving the queue. Use **Triage incident** to assign someone or stage several changes together. With the preview hidden, the pencil opens triage directly. Select a group heading to collapse or expand its rows. **Expand all** and **Collapse all** apply to every group in the current results. Collapsed groups retain checked incidents and show how many remain selected. The preview arrows skip collapsed rows.
 
 Open a long dropdown and type to narrow the list. In **Filters → Device scope**, search by device name. Rule pickers match names and IDs, including the inbox **All sources** filter. **Add to existing incident** matches incident titles and IDs. Use the arrow keys to highlight a result, Enter to select it or Escape to keep the current selection.
 
@@ -113,11 +113,11 @@ Metric rules compare CPU or memory percentages and latency in milliseconds. Rela
 
 ## Triage and assignment
 
-The inbox starts with open incidents. Choose **All** to include closed tickets. Status counts follow your search and filters. The sidebar shortcuts always start a fresh queue across the fleet. Search report text, device IDs, versions, rule names and activity notes.
+The inbox starts with open incidents. Choose **All** to include closed tickets. Open **Filters** beside search to narrow the queue by severity, assignee, source or resolution. The matching count updates as you choose. **Reset** clears those four fields and keeps your search. Press Escape to close an open picker and again to close Filters. Status counts follow your search and filters. The sidebar shortcuts always start a fresh queue across the fleet. Search report text, device IDs, versions, rule names and activity notes.
 
 Click a row to open its incident workspace. Use the preview button to inspect evidence and activity beside the queue. The arrows move through the results. **Triage incident** opens the editor. Hide the preview to see the full table.
 
-For new metric incidents, the preview compares the opening reading with the previous reading. Expand **Recorded evidence** for the original text. Older tickets without structured readings show the text directly.
+**Triggering evidence** keeps the original line breaks and links. The divider below it marks the start of **Activity**, where you can show all entries, comments or updates. For new metric incidents, the preview compares the opening reading with the previous reading. Expand **Recorded evidence** for the original text. Older tickets without structured readings show the text directly.
 
 Reopen **Update incident** to resume a draft. Drafts, unsaved interpretations and pin selections survive reloads in the same tab. If you have notes from the previous handoff panel, look for **Insert previous draft notes** in triage or the report form.
 

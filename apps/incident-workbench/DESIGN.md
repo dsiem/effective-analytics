@@ -14,6 +14,14 @@ The demo keeps the previously saved responder when available and otherwise uses 
 
 Saved conclusions belong to the incident. Each edit records the revision it started from. A newer shared conclusion requires the author to review it before replacing it. The original evidence and prior conclusions remain available through the evidence trail and activity history.
 
+### Inbox controls
+
+We compared four working desktop layouts with the same grouped queue and incident. All four used separate **Expand all** and **Collapse all** actions. Both are useful when only some groups are open. Checked incidents survive either action. Collapsing the last group hides the preview so its arrows always follow visible rows.
+
+The independent reviewer preferred A for its compact toolbar. We used D as the base because its field labels remain visible after selection, its group actions stay with the queue, and metric incidents keep the original report under **Recorded evidence**. We took A’s live count and reset action, B’s placement over the queue and C’s narrower panel. Putting **Filters** before search keeps the preview readable without wrapping the status tabs as B did.
+
+Rule reports previously inherited a monospace box even for ordinary sentences. They now use the reading font and retain line breaks. A divider separates Activity from evidence. The severity bars use two-pixel widths and gaps. Scaling the old bars produced unequal widths in screenshots. We checked equal widths in Chromium and WebKit at display scales of 100%, 125% and 200%.
+
 ### Dropdowns
 
 Lists that grow with the workspace share the inbox picker. Each open picker owns its search text and clears it on close. This keeps simultaneous comment and reply drafts independent. Device search lives inside **Device scope**. Rule pickers also match rule IDs, and incident labels include both ID and title. Short, fixed lists such as status and severity use the standard workbench select.

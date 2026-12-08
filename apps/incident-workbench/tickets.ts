@@ -602,9 +602,9 @@ export function inspection(
         (i.openingMetric
           ? h.details.children(
               h.summary.children("Recorded evidence"),
-              h.p.class("iw-signal").children(links(i.description)),
+              h.p.children(links(i.description)),
             )
-          : h.p.class(i.ruleId && "iw-signal").children(links(i.description))),
+          : h.p.children(links(i.description))),
     ),
     activity(h, m, i, readOnly, !editing),
   ];

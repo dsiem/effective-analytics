@@ -98,7 +98,7 @@ export type Model = typeof Model.Type;
 export const M = UiSchema.TaggedEnum({
   CommentDraft: { key: S.String, text: S.String },
   Responder: { name: S.String },
-  ToggleGroup: { group: S.String },
+  SetGroupsCollapsed: { groups: S.Array(S.String), collapsed: S.Boolean },
   NameView: { name: S.NullOr(S.String) },
   Layout: { message: Layout.Message },
   Theme: { message: Theme.Message },
@@ -150,7 +150,7 @@ export const M = UiSchema.TaggedEnum({
   Retry: {},
   Preview: { id: S.String },
   TogglePreview: {},
-  ToggleFilters: {},
+  ShowFilters: { open: S.Boolean },
   Select: { ids: S.Array(S.String) },
   ConfirmDiscard: { show: S.Boolean },
   Open: { modal: S.NullOr(Modal) },
