@@ -1,6 +1,11 @@
 .iw-scroll {
   overflow: auto;
-  border-radius: var(--wb-radius);
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+.iw-queue > :is(.iw-scroll, .iw-bulk):first-child {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
 }
 .iw-scroll table {
   border-collapse: collapse;
@@ -134,7 +139,6 @@
   top: var(--wb-workspace-header-height);
   z-index: 3;
   padding: 0.6rem 1rem;
-  border-radius: var(--wb-radius) var(--wb-radius) 0 0;
 }
 .iw-row {
   position: relative;
