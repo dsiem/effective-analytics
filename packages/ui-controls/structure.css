@@ -5,6 +5,14 @@
     *::after {
       box-sizing: border-box;
     }
+    /* Effect UI positions the popup with a native popover. Only the inner panel draws a frame. */
+    :where([popover][role="presentation"][data-side]) {
+      margin: 0;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      overflow: visible;
+    }
     .wb-contents {
       display: contents;
     }

@@ -106,12 +106,6 @@
     .wb-appearance-selector {
       flex-shrink: 0;
     }
-    .wb-appearance-selector > [popover] {
-      padding: 0;
-      border: 0;
-      background: transparent;
-      overflow: visible;
-    }
     .wb-sidebar {
       flex: none;
       width: clamp(13.25rem, 16vw, 16rem);

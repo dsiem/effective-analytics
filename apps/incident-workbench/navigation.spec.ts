@@ -216,6 +216,27 @@ test("Evidence and Activity keep the investigation controls aligned", async ({
   }
 });
 
+test("native menu wrappers leave the visible frame to the panel", async ({
+  page,
+}) => {
+  await page.goto("/#inbox");
+  const theme = page.getByRole("button", { name: /^Theme:/ });
+  await theme.press("Enter");
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitemradio").first()).toBeFocused();
+  await expect(menu.locator("..")).toHaveCSS("border-width", "0px");
+  await expect(menu.locator("..")).toHaveCSS("padding", "0px");
+  await expect(menu).toHaveCSS("border-style", "solid");
+  await page.keyboard.press("Escape");
+  await expect(theme).toBeFocused();
+
+  await page.getByRole("combobox", { name: "Group by" }).click();
+  const list = page.getByRole("listbox");
+  await expect(list.locator("..")).toHaveCSS("border-width", "0px");
+  await expect(list.locator("..")).toHaveCSS("padding", "0px");
+  await expect(list).toHaveCSS("border-style", "solid");
+});
+
 test("inbox filters overlay the queue and dismiss one level at a time", async ({
   page,
 }) => {
