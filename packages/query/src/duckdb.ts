@@ -6,7 +6,16 @@ import {
   type DuckDBValue,
   timestampValue,
 } from "@duckdb/node-api";
-import { Effect, Option, type Scope, Semaphore, Stream } from "effect";
+import {
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Option,
+  type Scope,
+  Semaphore,
+  Stream,
+} from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { Connection } from "effect/sql/SqlConnection";
@@ -48,20 +57,7 @@ function rowObjects(names: readonly string[], rows: readonly DuckDBValue[][]) {
   );
 }
 
-async function materialize<A>(
-  pending: Promise<DuckDBResult>,
-  read: (result: DuckDBResult) => Promise<A>,
-) {
-  const result = await pending;
-  try {
-    return await read(result);
-  } finally {
-    result.closeSync();
-  }
-}
-
-const readObjects = async (result: DuckDBResult) =>
-  rowObjects(result.columnNames(), await result.getRows());
+const closeResult = (result: DuckDBResult) => result.closeSync();
 
 function adapt(
   native: DuckDBConnection,
@@ -75,78 +71,109 @@ function adapt(
     run: () => Promise<A>,
     discard?: (value: A) => void,
   ) {
-    return lease.withPermit(
-      Effect.callback<A, SqlError>((resume, signal) => {
-        const completed = Promise.resolve()
-          .then(run)
-          .then(
-            (value) => {
-              if (signal.aborted) discard?.(value);
-              else resume(Effect.succeed(value));
-            },
-            (cause: unknown) => resume(Effect.fail(sqlError(cause, operation))),
-          );
-        return Effect.promise(async () => {
-          native.interrupt();
-          await completed;
+    const request = Effect.tryPromise({
+      try: run,
+      catch: (cause) => sqlError(cause, operation),
+    });
+    return Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
+        const pending = yield* Effect.forkChild(request, {
+          startImmediately: true,
+          uninterruptible: true,
         });
+        return yield* restore(Fiber.join(pending)).pipe(
+          Effect.onInterrupt(() =>
+            Effect.gen(function* () {
+              native.interrupt();
+              // DuckDB may still return a result after an interrupt.
+              const exit = yield* Fiber.await(pending);
+              if (Exit.isSuccess(exit)) discard?.(exit.value);
+            }),
+          ),
+        );
       }),
     );
   }
 
-  const run = (text: string, params: readonly unknown[]) =>
-    native.run(text, params.length ? params.map(parameter) : undefined);
-  // An open native stream blocks its connection. Reserved connections must
-  // remain usable by other statements, including the stream consumer itself.
-  const openStreamResult =
-    usage === "reserved"
-      ? run
-      : (text: string, params: readonly unknown[]) =>
-          native.stream(text, params.map(parameter));
+  const open = (
+    text: string,
+    params: readonly unknown[],
+    operation: "execute" | "stream",
+  ) =>
+    call(
+      operation,
+      () => {
+        const values = params.length ? params.map(parameter) : undefined;
+        // A live stream blocks its connection. Materialize on reserved connections
+        // so the consumer can issue other statements between chunks.
+        return operation === "stream" && usage === "statement"
+          ? native.stream(text, values)
+          : native.run(text, values);
+      },
+      closeResult,
+    );
+
+  const scopedResult = (
+    text: string,
+    params: readonly unknown[],
+    operation: "execute" | "stream",
+  ) =>
+    Effect.acquireRelease(
+      open(text, params, operation),
+      (result) => Effect.sync(() => closeResult(result)),
+      { interruptible: true },
+    );
+
+  const materialize = <A>(
+    text: string,
+    params: readonly unknown[],
+    read: (result: DuckDBResult) => Promise<A>,
+  ) =>
+    lease.withPermit(
+      Effect.scoped(
+        Effect.flatMap(scopedResult(text, params, "execute"), (result) =>
+          call("execute", () => read(result)),
+        ),
+      ),
+    );
+
   const execute: Connection["execute"] = (text, params, transform) =>
-    call("execute", async () => {
-      const rows = await materialize(run(text, params), readObjects);
+    materialize(text, params, async (result) => {
+      const rows = rowObjects(result.columnNames(), await result.getRows());
       return transform ? transform(rows) : rows;
     });
   const executeValues: Connection["executeValues"] = (text, params) =>
-    call("execute", () =>
-      materialize(run(text, params), (result) => result.getRows()),
-    );
+    materialize(text, params, (result) => result.getRows());
   return {
     execute,
     executeUnprepared: execute,
     executeValues,
     executeValuesUnprepared: executeValues,
     executeRaw: (text, params) =>
-      call(
-        "execute",
-        () => run(text, params),
-        (result) => result.closeSync(),
-      ),
+      lease.withPermit(open(text, params, "execute")),
     executeStream: (text, params, transform) =>
       Stream.unwrap(
         Effect.gen(function* () {
-          const result = yield* Effect.acquireRelease(
-            call(
-              "stream",
-              () => openStreamResult(text, params),
-              (result) => result.closeSync(),
-            ),
-            (result) => Effect.sync(() => result.closeSync()),
-            { interruptible: true },
+          const result = yield* lease.withPermit(
+            scopedResult(text, params, "stream"),
           );
-          const names = result.columnNames();
+          const names = yield* Effect.try({
+            try: () => result.columnNames(),
+            catch: (cause) => sqlError(cause, "stream"),
+          });
           return Stream.paginate(undefined, () =>
-            call("fetch", async () => {
-              const chunk = await result.fetchChunk();
-              if (!chunk || chunk.rowCount === 0)
-                return [[], Option.none()] as const;
-              const rows = rowObjects(names, chunk.getRows());
-              return [
-                transform ? transform(rows) : rows,
-                Option.some(undefined),
-              ] as const;
-            }),
+            lease.withPermit(
+              call("fetch", async () => {
+                const chunk = await result.fetchChunk();
+                if (!chunk || chunk.rowCount === 0)
+                  return [[], Option.none()] as const;
+                const rows = rowObjects(names, chunk.getRows());
+                return [
+                  transform ? transform(rows) : rows,
+                  Option.some(undefined),
+                ] as const;
+              }),
+            ),
           );
         }),
       ),
@@ -213,3 +240,6 @@ export const makeClient = (
       );
     return Object.assign(client, { withTransaction });
   }).pipe(Effect.provide(Reactivity.layer));
+
+export const layer = (path = ":memory:", options?: Record<string, string>) =>
+  Layer.effect(SqlClient.SqlClient, makeClient(path, options));

@@ -37,13 +37,8 @@ export function recordDetail<
         ...selectedRecord(select),
       }) as const,
     refresh: (row: Row) => refresh.make({ row }),
-    layer: DetailQuery.toLayer(
-      Effect.map(
-        Effect.context<R>(),
-        (context) =>
-          ({ row }) =>
-            options.inspect(row).pipe(Effect.provideContext(context)),
-      ),
+    layer: DetailQuery.toLayer(({ row }) =>
+      Effect.scoped(options.inspect(row)),
     ),
   };
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Clock, Effect, Redacted } from "effect";
+import { Effect, Redacted } from "effect";
+import * as TestClock from "effect/testing/TestClock";
 import { Credentials, DatabricksClient } from "../src/index.js";
 import { listen } from "./http.js";
 
@@ -32,26 +33,19 @@ test("OAuth M2M shares concurrent token refreshes and refreshes before expiry", 
     clientId: "app-id",
     clientSecret: Redacted.make("app-secret"),
   });
-  let now = 0;
   await Effect.runPromise(
     Effect.gen(function* () {
-      const clock = yield* Clock.Clock;
-      const testClock: Clock.Clock = Object.assign(Object.create(clock), {
-        currentTimeMillis: Effect.sync(() => now),
-      });
-      yield* Effect.gen(function* () {
-        const tokens = yield* Effect.all(
-          Array.from({ length: 8 }, () => provider),
-          { concurrency: "unbounded" },
-        );
-        assert.ok(tokens.every((token) => Redacted.value(token) === "token-1"));
-        assert.equal(requests.length, 1);
-        now = 3_500_000;
-        assert.equal(Redacted.value(yield* provider), "token-1");
-        now = 3_540_001;
-        assert.equal(Redacted.value(yield* provider), "token-2");
-      }).pipe(Effect.provideService(Clock.Clock, testClock));
-    }),
+      const tokens = yield* Effect.all(
+        Array.from({ length: 8 }, () => provider),
+        { concurrency: "unbounded" },
+      );
+      assert.ok(tokens.every((token) => Redacted.value(token) === "token-1"));
+      assert.equal(requests.length, 1);
+      yield* TestClock.adjust(3_500_000);
+      assert.equal(Redacted.value(yield* provider), "token-1");
+      yield* TestClock.adjust(40_000);
+      assert.equal(Redacted.value(yield* provider), "token-2");
+    }).pipe(Effect.provide(TestClock.layer())),
   );
   assert.equal(requests.length, 2);
   assert.ok(
@@ -166,4 +160,43 @@ test("invalid OAuth response JSON is a protocol failure", async () => {
   assert.equal(error.reason._tag, "UnknownError");
   assert.equal(error.isRetryable, false);
   assert.doesNotMatch(JSON.stringify(error), /secret/);
+});
+
+test("OAuth and SQL reject unsafe workspace origins before sending credentials", async () => {
+  let requests = 0;
+  const fetch = async () => {
+    requests++;
+    return new Response(null, { status: 401 });
+  };
+  for (const host of [
+    "https://secret@workspace.example",
+    "https://workspace.example/path",
+    "https://workspace.example/?secret",
+    "https://workspace.example/#secret",
+    "http://storage-proxy.databricks.com",
+  ]) {
+    const accessToken = Credentials.clientCredentials({
+      host,
+      clientId: "app",
+      clientSecret: Redacted.make("secret"),
+      fetch,
+    });
+    const sql = DatabricksClient.DatabricksClient.pipe(
+      Effect.provide(
+        DatabricksClient.layer({
+          host,
+          warehouseId: "warehouse",
+          accessToken,
+          fetch,
+          allowDatabricksStorageProxy: true,
+        }),
+      ),
+    );
+    const oauthError = await Effect.runPromise(Effect.flip(accessToken));
+    const sqlError = await Effect.runPromise(Effect.flip(sql));
+    assert.equal(oauthError.reason.operation, "authenticate");
+    assert.equal(sqlError.reason.operation, "configure");
+    assert.doesNotMatch(JSON.stringify([oauthError, sqlError]), /secret/);
+  }
+  assert.equal(requests, 0);
 });

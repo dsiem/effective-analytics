@@ -1,7 +1,8 @@
 import { Effect, Queue, Stream } from "effect";
 import { Mount } from "effect/ui";
 import type { H } from "@dsiem/workbench-ui";
-import { button, icon } from "@dsiem/workbench-ui/workspace-frame";
+import { icon } from "@dsiem/ui-controls";
+import { button } from "@dsiem/workbench-ui/workspace-frame";
 import type { Msg } from "./model";
 import type { Study, Actions } from "./study";
 import { logFilters } from "./log-filters";

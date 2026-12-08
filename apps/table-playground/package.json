@@ -9,7 +9,7 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
-    "@dsiem/workbench-ui": "workspace:*",
+    "@dsiem/table": "workspace:*",
     "effect": "4.2.0"
   },
   "devDependencies": {

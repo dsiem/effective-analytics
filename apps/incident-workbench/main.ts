@@ -2,13 +2,13 @@ import "@dsiem/workbench-ui/styles.css";
 import { Effect, Layer, Schema as S, Stream } from "effect";
 import { Command, Component, Subscription } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
+import { icon } from "@dsiem/ui-controls";
 import {
   FrameBrowser,
   frameCommands,
   frameSubscriptions,
   readFramePreferences,
   workspaceFrame,
-  icon,
   button,
 } from "@dsiem/workbench-ui/workspace-frame";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";

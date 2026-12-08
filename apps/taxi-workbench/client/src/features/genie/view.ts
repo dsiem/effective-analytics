@@ -3,9 +3,8 @@ import { composerRef, returnToOpener } from "./focus";
 import { Option } from "effect";
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import type { GenieContext, GenieMode } from "@dsiem/taxi-contracts/genie";
-import { tableSelect } from "@dsiem/workbench-ui";
+import { icon, selectField } from "@dsiem/ui-controls";
 import { compactDateLabel, dateLabel } from "../../lib/format";
-import { icon } from "../../ui/icons";
 import { alert, button, type Child } from "../../ui/primitives";
 import { history, turnProgress } from "./history-view";
 import { activeTurn, type Model, stoppableOperation } from "./model";
@@ -174,7 +173,7 @@ function composer(
             { preventDefault: true },
           ),
         h.div.class("genie-compose-actions").children(
-          tableSelect(
+          selectField(
             h,
             "Genie mode",
             model.genieMode,

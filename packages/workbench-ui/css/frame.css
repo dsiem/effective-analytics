@@ -1,10 +1,11 @@
 @layer components {
-  :where([data-workbench]) {
+  :where([data-analytics-ui]) {
     .wb-workspace {
       --wb-workspace-gutter: 0.5rem;
       --wb-workspace-height: calc(100dvh - 2 * var(--wb-workspace-gutter));
       --wb-workspace-radius: 0.75rem;
       --wb-workspace-header-height: 3.75rem;
+      --wb-table-header-offset: var(--wb-workspace-header-height);
       --wb-workspace-content-padding: clamp(1.25rem, 2vw, 2rem);
       --wb-workspace-content-top: var(--wb-workspace-content-padding);
       --wb-workspace-content-background: light-dark(

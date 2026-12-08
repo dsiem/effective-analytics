@@ -1,5 +1,5 @@
 import type { H, Child } from "@dsiem/workbench-ui";
-import { icon } from "@dsiem/workbench-ui/workspace-frame";
+import { icon } from "@dsiem/ui-controls";
 import { severities, type Severity } from "./domain";
 
 export function severityBadge<M>(h: H<M>, value: Severity) {

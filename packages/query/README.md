@@ -218,6 +218,8 @@ console.log(rows);
 
 For a file, use `makeClient("reports.duckdb")` and set `database` to the catalog name returned by `SELECT current_database()` (normally `reports` for this filename). To query a table, map its domain to that database and use the schema and table name in `Q.source`, such as `["main", "orders"]`. For read-only file access, pass `{ access_mode: "READ_ONLY" }` as the second argument to `makeClient`. The Effect scope closes the database and releases the file.
 
+To provide the SQL client to an Effect service, import `layer as duckdbLayer` from `@dsiem/query/duckdb` and use `Compute.layer(Reports, config).pipe(Layer.provide(duckdbLayer()))`. The layer accepts the same path and options as `makeClient` and owns the database scope.
+
 For an Effect service built with `Compute.layer`, use `Compute.Compute<"reports", "duckdb">` as its service type. Plans carry both the target ID and the dialect. DuckDB requires a binary database default collation for fixture keys and uses binary comparisons on physical text columns.
 
 DuckDB binds `Scalar.numeric` parameters and literals as `DECIMAL(28,9)`. Inputs must be finite and fit exactly within 19 integer and nine fractional digits. Numeric results decode to strings with the result column's scale. Decimal division returns nine fractional digits. Intermediate decimal calculations must fit DuckDB’s 38-digit precision limit. Physical `DECIMAL(p,s)` columns retain their declared scale, and inserts fail if a value would round. Integer division truncates toward zero.

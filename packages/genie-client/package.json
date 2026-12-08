@@ -12,12 +12,12 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "workbench-source": "./src/index.ts",
+      "analytics-source": "./src/index.ts",
       "import": "./dist/index.js"
     },
     "./report-assistant": {
       "types": "./dist/report-assistant.d.ts",
-      "workbench-source": "./src/report-assistant.ts",
+      "analytics-source": "./src/report-assistant.ts",
       "import": "./dist/report-assistant.js"
     }
   },
@@ -26,7 +26,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "effect-tsgo tsc --noEmit",
     "prepack": "pnpm run build",
     "test": "node --import tsx --test test/*.test.ts"
   },

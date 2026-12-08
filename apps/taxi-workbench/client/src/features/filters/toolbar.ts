@@ -14,7 +14,7 @@ import {
 } from "../../app/route";
 import { filterSummary } from "../../domain/filter-summary";
 
-import { icon } from "../../ui/icons";
+import { icon } from "@dsiem/ui-controls";
 import { button } from "../../ui/primitives";
 import { searchId } from "../saved-views/picker";
 import { AsyncResult } from "effect/reactivity";

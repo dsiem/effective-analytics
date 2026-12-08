@@ -1,5 +1,6 @@
 import { title, type Child, type H } from "@dsiem/workbench-ui";
-import { button, icon } from "@dsiem/workbench-ui/workspace-frame";
+import { icon } from "@dsiem/ui-controls";
+import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { metrics, sampleLimit, units, type Observation } from "./domain";
 import { M, type Model, type Msg } from "./model";
 import { openTickets } from "./tickets";

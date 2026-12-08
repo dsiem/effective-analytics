@@ -8,7 +8,7 @@ export type JobRunId = typeof JobRunId.Type;
 
 export const JobRunIdFromString = Schema.String.check(
   Schema.isPattern(/^[1-9]\d*$/),
-).pipe(Schema.decodeTo(Schema.NumberFromString), Schema.decodeTo(JobRunId));
+).pipe(Schema.decodeTo(Schema.FiniteFromString), Schema.decodeTo(JobRunId));
 
 export const JobRunReference = Schema.Struct({ id: JobRunId });
 

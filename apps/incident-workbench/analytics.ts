@@ -7,11 +7,8 @@ import {
   type H,
   type Child,
 } from "@dsiem/workbench-ui";
-import {
-  button,
-  icon,
-  type IconName,
-} from "@dsiem/workbench-ui/workspace-frame";
+import { icon, type IconName } from "@dsiem/ui-controls";
+import { button } from "@dsiem/workbench-ui/workspace-frame";
 import type { View } from "effect/ui";
 import {
   describe,

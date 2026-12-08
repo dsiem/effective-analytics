@@ -42,6 +42,40 @@ rows. Check `truncated` before presenting it as complete. Pass
 `answer.continuation` with the next question. If you get
 `ExpiredContinuation`, start a new conversation.
 
+### Provide the assistant as an Effect service
+
+Build `ReportAssistant.layer` once at server startup so requests share the
+signing key. The layer accepts a redacted token and fails with
+`InvalidWorkspaceOrigin` if the host is invalid. Supply an Effect HTTP client
+that rejects redirects and does not retry submissions.
+
+```ts
+import { Effect, Layer, Redacted } from "effect";
+import { FetchHttpClient } from "effect/http";
+import * as ReportAssistant from "@dsiem/genie-client/report-assistant";
+
+const live = ReportAssistant.layer(
+  { host, token: Redacted.make(token), spaceId },
+  {
+    table: "weather.daily",
+    filterInstructions: "Apply region to station_region.",
+  },
+).pipe(Layer.provide(FetchHttpClient.layer));
+
+const submit = Effect.gen(function* () {
+  const assistant = yield* ReportAssistant.Assistant;
+  return yield* assistant.submit({
+    question: "Which stations recorded frost?",
+    filters: { region: "North" },
+    context: {},
+    continuation: null,
+  });
+});
+```
+
+Provide `live` to the server program that runs `submit` and resumes receipts.
+Rebuilding the layer for each request invalidates earlier receipts.
+
 ### Recover an answer without submitting twice
 
 If readers might close the page, call `assistant.submit(input)` first. Save

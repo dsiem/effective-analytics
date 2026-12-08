@@ -1,0 +1,43 @@
+{
+  "name": "@dsiem/ui-controls",
+  "version": "0.1.0",
+  "description": "Shared date, form, icon and theme controls for Effect UI",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist",
+    "src",
+    "css",
+    "structure.css",
+    "styles.css",
+    "README.md",
+    "lucide-LICENSE.txt"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "analytics-source": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./structure.css": {
+      "style": "./structure.css",
+      "default": "./dist/structure.css"
+    },
+    "./styles.css": {
+      "style": "./styles.css",
+      "default": "./dist/styles.css"
+    }
+  },
+  "scripts": {
+    "build": "node build-styles.mjs && tsc -p tsconfig.build.json",
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "prepack": "pnpm run build"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.8"
+  }
+}

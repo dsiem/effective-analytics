@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { View } from "effect/ui";
-import { metricGrid, recordTable, seriesChart } from "../src/index.js";
+import { recordGrid } from "@dsiem/table";
+import { metricGrid, seriesChart } from "../src/index.js";
 import { render, elements } from "./view-fixture.js";
 const matching = (node: View.Content<never>, tag: string) =>
   elements(node)
@@ -42,16 +43,11 @@ test("a station report uses the same readings for a temperature chart and a thre
   );
 
   const table = render((h) =>
-    recordTable(h, readings, {
+    recordGrid(h, readings, {
       caption: "Freeze risk",
       key: (row) => row.sensor,
-      columns: [
-        { header: "Station", cell: (row) => row.sensor },
-        {
-          header: "Status",
-          cell: (row) => (row.celsius <= 0 ? "Freezing" : "Clear"),
-        },
-      ],
+      headers: ["Station", "Status"],
+      cells: (row) => [row.sensor, row.celsius <= 0 ? "Freezing" : "Clear"],
     }),
   );
   assert.deepEqual(matching(table, "caption"), ["Freeze risk"]);

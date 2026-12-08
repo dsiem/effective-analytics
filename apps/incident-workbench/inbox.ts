@@ -1,5 +1,6 @@
 import { title, type H } from "@dsiem/workbench-ui";
-import { button, icon } from "@dsiem/workbench-ui/workspace-frame";
+import { icon } from "@dsiem/ui-controls";
+import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { viewBar } from "./views";
 import { periodStart } from "./analytics";
 import {

@@ -594,7 +594,7 @@ test("Genie preserves SQL text and decimal filters after reload @webkit", async 
     .getByRole("menuitem", { name: "Include Version · 2", exact: true })
     .click();
   await expect(cells).toHaveText(["2", "2"]);
-  await panel.getByRole("button", { name: "Clear answer filters" }).click();
+  await panel.getByRole("button", { name: "Clear table filters" }).click();
   await cells.nth(3).click({ button: "right" });
   await panel
     .getByRole("menuitem", { name: "Include Amount · 2", exact: true })

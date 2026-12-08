@@ -1,5 +1,5 @@
 import type { H } from "@dsiem/workbench-ui";
-import { icon } from "@dsiem/workbench-ui/workspace-frame";
+import { icon } from "@dsiem/ui-controls";
 import type { Msg } from "./model";
 import type { Study } from "./study";
 import { select, options } from "./ui";

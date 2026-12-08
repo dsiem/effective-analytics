@@ -1,7 +1,7 @@
 # Table playground
 
 Explore four days of fictional solar readings with
-[`localTable`](../../packages/workbench-ui/README.md#interactive-result-tables).
+[`localTable`](../../packages/table/README.md).
 The example runs entirely in your browser.
 
 From the repository root, install dependencies, build the shared packages,
@@ -22,5 +22,4 @@ Use a string for each value and `null` for a missing reading. The column
 kind determines how the table compares those strings. For example, the
 energy column sorts 136 above 92 because its kind is `number`.
 
-The table implementation stays in
-[Workbench UI](../../packages/workbench-ui/src/local-table.ts).
+The playground imports the table and stylesheet from [`@dsiem/table`](../../packages/table/).

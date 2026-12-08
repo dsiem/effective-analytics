@@ -1,14 +1,37 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect } from "effect";
+import {
+  Cause,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Redacted,
+  Tracer,
+} from "effect";
+import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import * as ReportAssistant from "../src/report-assistant.js";
+
+const config = {
+  host: "https://workspace.example",
+  token: Redacted.make("fixture"),
+  spaceId: "space",
+};
+const dataset = { table: "repairs", filterInstructions: "" };
+const question = {
+  question: "Which repairs?",
+  filters: {},
+  context: {},
+  continuation: null,
+};
 
 test("a failed wait returns a serializable receipt and resuming never resubmits", async () => {
   const methods: string[] = [];
   let available = false;
   const assistant = ReportAssistant.make(
-    { host: "https://workspace.example", token: "fixture", spaceId: "space" },
-    { table: "repairs", filterInstructions: "" },
+    { ...config, token: "fixture" },
+    dataset,
     async (_url, init) => {
       methods.push(init!.method!);
       if (init?.method === "POST")
@@ -26,12 +49,6 @@ test("a failed wait returns a serializable receipt and resuming never resubmits"
         : new Response(null, { status: 503 });
     },
   );
-  const question = {
-    question: "Which repairs?",
-    filters: {},
-    context: {},
-    continuation: null,
-  };
   const accepted = await Effect.runPromise(assistant.submit(question));
   assert.deepEqual(methods, ["POST"]);
   const error = await Effect.runPromise(
@@ -59,4 +76,130 @@ test("a failed wait returns a serializable receipt and resuming never resubmits"
   const legacy = await Effect.runPromise(Effect.flip(assistant(question)));
   assert.equal(legacy._tag, "AnswerUnavailable");
   assert.equal(legacy.accepted.messageId, "m");
+});
+
+test("the assistant layer rejects invalid origins in the error channel", async () => {
+  const error = await Effect.runPromise(
+    Effect.service(ReportAssistant.Assistant).pipe(
+      Effect.provide(
+        ReportAssistant.layer(
+          { ...config, host: "http://insecure.example" },
+          dataset,
+        ).pipe(Layer.provide(FetchHttpClient.layer)),
+      ),
+      Effect.flip,
+    ),
+  );
+  assert.ok(error instanceof ReportAssistant.InvalidWorkspaceOrigin);
+});
+
+test("the assistant uses the supplied HTTP client and releases unread error bodies", async () => {
+  const signals: AbortSignal[] = [];
+  const http = HttpClient.make((request, url, signal) =>
+    Effect.sync(() => {
+      assert.equal(url.origin, config.host);
+      assert.equal(request.headers.authorization, "Bearer fixture");
+      signals.push(signal);
+      return HttpClientResponse.fromWeb(
+        request,
+        new Response("private error", { status: 503 }),
+      );
+    }),
+  );
+  const error = await Effect.runPromise(
+    Effect.gen(function* () {
+      const assistant = yield* ReportAssistant.Assistant;
+      return yield* Effect.flip(assistant.submit(question));
+    }).pipe(
+      Effect.provide(ReportAssistant.layer(config, dataset)),
+      Effect.provideService(HttpClient.HttpClient, http),
+    ),
+  );
+  assert.equal(error._tag, "SubmissionUnconfirmed");
+  assert.doesNotMatch(JSON.stringify(error), /private error|fixture/);
+  assert.deepEqual(
+    signals.map((signal) => signal.aborted),
+    [true],
+  );
+});
+
+test("interrupting a submission releases the request while reading its body", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const reading = yield* Deferred.make<AbortSignal>();
+      const assistant = ReportAssistant.make(
+        config,
+        dataset,
+        async (_url, init) => {
+          assert.equal(init?.redirect, "error");
+          const signal = init.signal;
+          assert.ok(signal);
+          return new Response(
+            new ReadableStream<Uint8Array>(
+              {
+                pull(controller) {
+                  Deferred.doneUnsafe(reading, Effect.succeed(signal));
+                  signal.addEventListener(
+                    "abort",
+                    () => controller.error(signal.reason),
+                    { once: true },
+                  );
+                },
+              },
+              { highWaterMark: 0 },
+            ),
+          );
+        },
+      );
+      const submission = yield* assistant
+        .submit(question)
+        .pipe(Effect.forkChild);
+      const signal = yield* Deferred.await(reading);
+      assert.equal(signal.aborted, false);
+      yield* Fiber.interrupt(submission);
+      assert.equal(signal.aborted, true);
+    }).pipe(Effect.timeout("5 seconds")),
+  );
+});
+
+test("Genie spans keep transport errors and malformed response bodies private", async () => {
+  const spans: Tracer.NativeSpan[] = [];
+  const tracer = Tracer.make({
+    span(options) {
+      const span = new Tracer.NativeSpan(options);
+      spans.push(span);
+      return span;
+    },
+  });
+  const rejected = ReportAssistant.make(config, dataset, async (_, init) => {
+    throw new Error(new Headers(init?.headers).get("authorization") ?? "");
+  });
+  const malformed = ReportAssistant.make(config, dataset, async (_, init) =>
+    init?.method === "POST"
+      ? Response.json({ conversation_id: "c", message: { message_id: "m" } })
+      : new Response("PRIVATE_BODY"),
+  );
+
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      yield* Effect.flip(rejected.submit(question));
+      const receipt = yield* malformed.submit(question);
+      yield* Effect.flip(malformed.resume(receipt));
+    }).pipe(Effect.withTracer(tracer)),
+  );
+
+  const failedSpans: string[] = [];
+  for (const { name, status } of spans) {
+    if (status._tag !== "Ended" || !Exit.isFailure(status.exit)) continue;
+    failedSpans.push(name);
+    const errors = Cause.prettyErrors(status.exit.cause, {
+      includeCauseInStack: true,
+    });
+    for (const error of errors)
+      assert.doesNotMatch(
+        error.stack ?? error.message,
+        /Bearer fixture|PRIVATE_BODY/,
+      );
+  }
+  assert.deepEqual(failedSpans, ["genie.submit", "genie.poll"]);
 });

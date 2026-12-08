@@ -1,12 +1,5 @@
 import { Command, Component, Query } from "effect/ui";
-import {
-  type Duration,
-  Effect,
-  Layer,
-  Option,
-  Schema,
-  type Scope,
-} from "effect";
+import { type Duration, Effect, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
 export type Phase<Details = unknown> =
@@ -74,8 +67,8 @@ export function make<
     ReportQuery.invalidate(visit).pipe(Effect.as(Component.noop)),
   );
   const layer = Layer.merge(
-    StatusQuery.toLayer(scopedRead(options.loadStatus)),
-    ReportQuery.toLayer(scopedRead(options.loadReport)),
+    StatusQuery.toLayer(({ id }) => Effect.scoped(options.loadStatus(id))),
+    ReportQuery.toLayer(({ id }) => Effect.scoped(options.loadReport(id))),
   );
   return {
     layer,
@@ -109,13 +102,4 @@ export function make<
         },
       }) as const,
   };
-}
-
-function scopedRead<Id, A, E, R>(read: (id: Id) => Effect.Effect<A, E, R>) {
-  return Effect.map(
-    Effect.context<Exclude<R, Scope.Scope>>(),
-    (context) =>
-      ({ id }: Visit<Id>) =>
-        read(id).pipe(Effect.scoped, Effect.provideContext(context)),
-  );
 }

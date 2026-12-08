@@ -1,9 +1,9 @@
 import type { H } from "@dsiem/workbench-ui";
+import { icon } from "@dsiem/ui-controls";
 import {
   button,
   dialog,
   dialogHeader,
-  icon,
 } from "@dsiem/workbench-ui/workspace-frame";
 import {
   units,

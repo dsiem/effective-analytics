@@ -238,7 +238,7 @@
     align-items: center;
     gap: 0.375rem;
   }
-  .genie-compose-actions .wb-tq-select button.wb-input {
+  .genie-compose-actions .wb-select button.wb-input {
     gap: 0.25rem;
     padding: 0 0.375rem;
     border: 0;
@@ -248,12 +248,12 @@
     font-size: 0.75rem;
   }
   .genie-compose-actions
-    .wb-tq-select
+    .wb-select
     button.wb-input:is(:hover, [aria-expanded="true"]) {
     background: var(--wb-subtle);
     color: var(--wb-foreground);
   }
-  .genie-compose-actions .wb-tq-select button.wb-input:focus-visible {
+  .genie-compose-actions .wb-select button.wb-input:focus-visible {
     box-shadow: var(--wb-focus-ring);
   }
   .markdown {

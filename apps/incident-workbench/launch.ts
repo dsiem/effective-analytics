@@ -1,5 +1,6 @@
 import type { H } from "@dsiem/workbench-ui";
-import { icon, button } from "@dsiem/workbench-ui/workspace-frame";
+import { icon } from "@dsiem/ui-controls";
+import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { telemetry } from "./domain";
 import {
   investigationLink,

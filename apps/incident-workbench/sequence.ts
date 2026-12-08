@@ -1,5 +1,6 @@
 import type { H } from "@dsiem/workbench-ui";
-import { button, icon } from "@dsiem/workbench-ui/workspace-frame";
+import { icon } from "@dsiem/ui-controls";
+import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { openTickets } from "./tickets";
 import type { Msg } from "./model";
 import { logFilters } from "./log-filters";

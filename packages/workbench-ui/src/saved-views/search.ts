@@ -28,17 +28,12 @@ export function makeSearch<F, E, R, const Name extends string>(
     error: options.error,
     staleTime: 0,
   });
-  const layer = Search.toLayer(
-    Effect.map(
-      Effect.context<R>(),
-      (environment) =>
-        ({ q }, cursor) =>
-          options
-            .list({
-              ...(q ? { q } : {}),
-              ...(Option.isSome(cursor) ? { cursor: cursor.value } : {}),
-            })
-            .pipe(Effect.provide(environment)),
+  const layer = Search.toLayer(({ q }, cursor) =>
+    Effect.scoped(
+      options.list({
+        ...(q ? { q } : {}),
+        ...(Option.isSome(cursor) ? { cursor: cursor.value } : {}),
+      }),
     ),
   );
   const refresh = Command.make(

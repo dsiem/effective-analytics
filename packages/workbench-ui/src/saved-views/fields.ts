@@ -2,7 +2,7 @@ import type {
   SavedViewVisibility,
   UserIdentity,
 } from "@dsiem/workbench-core/contracts";
-import { icon } from "../frame/icons.js";
+import { icon } from "@dsiem/ui-controls";
 import { segmentedControlClasses } from "../segmented-control.js";
 import type { H as HtmlBuilder } from "../primitives.js";
 import { maxTitleLength } from "./editor.js";

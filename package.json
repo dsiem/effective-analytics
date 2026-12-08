@@ -35,6 +35,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
+    "@effect/tsgo": "0.74.1",
     "@playwright/test": "1.65.1",
     "apache-arrow": "21.2.0",
     "oxfmt": "0.80.0",

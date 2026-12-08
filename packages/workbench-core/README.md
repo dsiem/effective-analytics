@@ -188,6 +188,10 @@ two arguments.
    `sqlJsonReport(sql, table, schema)` for a table with a BIGINT `run_id` and
    a JSON string `report_json`.
 
+The binding calls the transport when you run an operation. Running the same
+`list` Effect again fetches fresh history. If the job ID is `null`, operations
+fail with `ServiceUnavailable` before calling the transport.
+
 Reuse the request UUID when retrying `submit`. Use `list` for history rows
 and `get` for the selected run's inputs and failure details. Their schemas
 are `JobRunSummary` and `jobRunDetails(input)`. Call `result` after success.

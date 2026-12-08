@@ -9,12 +9,20 @@ class Inventory extends Context.Service<
   Inventory,
   { available: Effect.Effect<number, string> }
 >()("test/Inventory") {}
-test("a failed query shows its error and can retry with the same inventory service", async () => {
+test("each query releases its resources before the page shows an error or the retry result", async () => {
   let attempts = 0;
+  const released: number[] = [];
   const report = QueryPage.make({
     name: "Inventory",
     result: Schema.Natural,
-    load: Inventory.use((service) => service.available),
+    load: Effect.gen(function* () {
+      const attempt = yield* Effect.acquireRelease(
+        Effect.sync(() => ++attempts),
+        (id) => Effect.sync(() => released.push(id)),
+      );
+      if (attempt === 1) return yield* Effect.fail("Inventory offline");
+      return yield* Inventory.use((service) => service.available);
+    }),
     heading: (h) => [h.h1("Inventory")],
     content: (h, count) => [h.output(String(count))],
   });
@@ -24,18 +32,15 @@ test("a failed query shows its error and can retry with the same inventory servi
       yield* play
         .expect(HtmlLocator.role("alert"))
         .toHaveText("Inventory offline");
+      assert.deepEqual(released, [1]);
       yield* play.click("Try again");
       yield* play.expect(HtmlLocator.role("status")).toHaveText("7");
-      assert.equal(attempts, 2);
+      assert.deepEqual(released, [1, 2]);
     }).pipe(
       Effect.scoped,
       Effect.provide(TestHost.layer()),
       Effect.provideService(Inventory, {
-        available: Effect.suspend(() =>
-          ++attempts === 1
-            ? Effect.fail("Inventory offline")
-            : Effect.succeed(7),
-        ),
+        available: Effect.succeed(7),
       }),
     ),
   );

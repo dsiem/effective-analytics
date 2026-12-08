@@ -7,6 +7,7 @@ import {
   Effect,
   Fiber,
   Latch,
+  Layer,
   Redacted,
   Schema,
   Stream,
@@ -73,23 +74,19 @@ test("layerConfig supplies the same client under both SQL services", async () =>
     accessToken: Config.Redacted("token").pipe(Config.map(Effect.succeed)),
     fetch: Config.succeed(server.fetch),
   });
+  const config = ConfigProvider.layer(
+    ConfigProvider.fromUnknown({
+      host: "https://workspace.example",
+      warehouse: "warehouse",
+      token: "test-token",
+    }),
+  );
   const rows = await Effect.runPromise(
     Effect.gen(function* () {
       const sql: SqlClient = yield* DatabricksClient.DatabricksClient;
       assert.equal(sql, yield* SqlClient);
       return yield* sql`SELECT 1 AS id`;
-    }).pipe(
-      Effect.provide(client),
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromUnknown({
-            host: "https://workspace.example",
-            warehouse: "warehouse",
-            token: "test-token",
-          }),
-        ),
-      ),
-    ),
+    }).pipe(Effect.provide(Layer.provide(client, config))),
   );
   assert.deepEqual(rows, [{ id: "9007199254740993" }]);
 });
@@ -103,9 +100,12 @@ test("layerConfig distinguishes missing config from invalid client options", asy
   const errorWith = (values: Record<string, string>) =>
     Effect.runPromise(
       DatabricksClient.DatabricksClient.pipe(
-        Effect.provide(client),
         Effect.provide(
-          ConfigProvider.layer(ConfigProvider.fromUnknown(values)),
+          client.pipe(
+            Layer.provide(
+              ConfigProvider.layer(ConfigProvider.fromUnknown(values)),
+            ),
+          ),
         ),
         Effect.flip,
       ),
@@ -115,6 +115,32 @@ test("layerConfig distinguishes missing config from invalid client options", asy
   const invalidClient = await errorWith({ host: "invalid-host" });
   assert.ok(invalidClient instanceof SqlError);
   assert.equal(invalidClient.reason.operation, "configure");
+});
+
+test("invalid warehouse limits fail in the configuration channel", async () => {
+  for (const invalid of [
+    { warehouseId: "  " },
+    { byteLimit: Number.MAX_SAFE_INTEGER + 1 },
+    { byteLimit: 0 },
+    { pollInterval: -1 },
+    { queryTimeout: 0 },
+    { requestTimeout: Infinity },
+  ]) {
+    const layer = DatabricksClient.layer({
+      host: "https://workspace.example",
+      warehouseId: "warehouse",
+      accessToken: Effect.succeed(Redacted.make("token")),
+      ...invalid,
+    });
+    const error = await Effect.runPromise(
+      DatabricksClient.DatabricksClient.pipe(
+        Effect.provide(layer),
+        Effect.flip,
+      ),
+    );
+    assert.ok(error instanceof SqlError);
+    assert.equal(error.reason.operation, "configure");
+  }
 });
 
 test(
@@ -149,8 +175,9 @@ test(
         yield* TestClock.adjust("9 seconds");
         return { result: yield* Fiber.join(fiber), abortedAtDeadline };
       }).pipe(
-        Effect.provide(clientLayer(fetch)),
-        Effect.provide(TestClock.layer()),
+        Effect.provide(
+          clientLayer(fetch).pipe(Layer.provideMerge(TestClock.layer())),
+        ),
       ),
     );
     assert.equal(result._tag, "Failure");
@@ -250,8 +277,9 @@ for (const shape of [
         yield* TestClock.adjust("1 second");
         return yield* Fiber.join(fiber);
       }).pipe(
-        Effect.provide(clientLayer(server.fetch)),
-        Effect.provide(TestClock.layer()),
+        Effect.provide(
+          clientLayer(server.fetch).pipe(Layer.provideMerge(TestClock.layer())),
+        ),
       ),
     );
     assert.equal(result._tag, "Failure");

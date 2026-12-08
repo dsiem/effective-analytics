@@ -1,5 +1,6 @@
 import type { H } from "@dsiem/workbench-ui";
-import { button, icon } from "@dsiem/workbench-ui/workspace-frame";
+import { icon } from "@dsiem/ui-controls";
+import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { M, type Model, type Msg, type Filters } from "./model";
 
 export function viewBar(
