@@ -3,6 +3,7 @@ import {
   button,
   dialog,
   dialogHeader,
+  icon,
 } from "@dsiem/workbench-ui/workspace-frame";
 import {
   units,
@@ -381,6 +382,7 @@ export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
           i.resolution,
         ),
       h.h2.children(i.title),
+      h.time.children("Reported " + date(i.created)),
       investigate &&
         h.a
           .class("wb-btn wb-btn-outline wb-btn-default")
@@ -389,8 +391,7 @@ export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
             incidentLink(i.id, m.path === "inbox" ? m.filters : undefined),
           )
           .on("click", M.Open({ modal: null }))
-          .children("Investigate telemetry"),
-      h.time.children("Reported " + date(i.created)),
+          .children(icon(h, "activity"), "Investigate telemetry"),
       h.dl.children(
         h.div.children(
           h.dt.children("Assignee"),

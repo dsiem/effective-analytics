@@ -163,13 +163,6 @@ export function inbox(h: H<Msg>, m: Model) {
               .class("iw-quick-edit")
               .on("click", openTickets([i.id]))
               .children("Triage " + i.id),
-          h.a
-            .class("iw-investigate")
-            .attrs({
-              href: incidentLink(i.id, f),
-              "aria-label": "Investigate " + i.id,
-            })
-            .children("Investigate"),
           h.div
             .class("iw-meta")
             .children(
@@ -187,6 +180,16 @@ export function inbox(h: H<Msg>, m: Model) {
         h.td.children(ownerBadge(h, i.owner)),
         h.td.children(
           h.time.attr("title", date(i.created)).children(age(i.created, now)),
+        ),
+        h.td.children(
+          h.a
+            .class("wb-btn wb-btn-small iw-investigate")
+            .attrs({
+              href: incidentLink(i.id, f),
+              "aria-label": "Investigate " + i.id,
+              title: "Investigate " + i.id,
+            })
+            .children(icon(h, "activity"), h.span.children("Investigate")),
         ),
       );
   };
@@ -384,6 +387,7 @@ export function inbox(h: H<Msg>, m: Model) {
                         "Status",
                         "Assignee",
                         "Reported",
+                        "Telemetry",
                       ].map((label) =>
                         h.th.children(
                           label,
@@ -401,7 +405,7 @@ export function inbox(h: H<Msg>, m: Model) {
                       name &&
                         h.tr.children(
                           h.th
-                            .attr("colspan", "6")
+                            .attr("colspan", "7")
                             .attr("scope", "rowgroup")
                             .children(name + " · " + items.length),
                         ),

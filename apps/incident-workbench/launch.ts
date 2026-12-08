@@ -215,7 +215,10 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
                 )
               : "No matching incidents.",
           ),
-        h.a.attr("href", "#inbox").children("Open incident inbox"),
+        h.a
+          .class("wb-btn wb-btn-outline")
+          .attr("href", "#inbox")
+          .children("Open incident inbox", icon(h, "arrow-up-right")),
       ),
       h.section.class("wb-card", "ip-stack").children(
         h.h2.children(icon(h, "search"), "Explore without an incident"),

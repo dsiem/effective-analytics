@@ -265,6 +265,16 @@ test("phone opens a ticket directly and keeps its save action reachable", async 
   ).toBeHidden();
   await page.getByRole("row").nth(1).getByRole("button").click();
   const dialog = page.getByRole("dialog");
+  const investigate = dialog.getByRole("link", {
+    name: "Investigate telemetry",
+  });
+  await expect(investigate).toHaveCSS("text-decoration-line", "none");
+  const reported = dialog.getByText(/^Reported /);
+  expect(
+    await investigate.evaluate((el) => el.getBoundingClientRect().top),
+  ).toBeGreaterThan(
+    await reported.evaluate((el) => el.getBoundingClientRect().bottom),
+  );
   await dialog.getByLabel("Handoff note").fill("Check the rollout");
   await expect(
     dialog.getByRole("button", { name: "Save changes" }),

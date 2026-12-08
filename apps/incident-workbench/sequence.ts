@@ -165,7 +165,10 @@ export function sequence(
             onClick: openTickets([s.ticket.id]),
           }),
         sparse &&
-          h.a.attr("href", observations).children("Inspect submissions"),
+          h.a
+            .class("wb-btn wb-btn-outline")
+            .attr("href", observations)
+            .children("Inspect submissions"),
         extend &&
           !expanded &&
           !sparse &&

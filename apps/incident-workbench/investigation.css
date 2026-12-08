@@ -9,6 +9,21 @@
 .it-page .wb-page-title {
   margin-bottom: 0;
 }
+.it-page .iw-tools {
+  padding: 1rem;
+}
+.it-page .it-filters select {
+  flex: 1 1 9rem;
+  max-width: none;
+}
+.it-page .it-range {
+  padding-top: 0;
+  font-size: 0.8rem;
+}
+.it-results time,
+.it-results time + .iw-meta {
+  white-space: nowrap;
+}
 .it-anchor {
   display: flex;
   flex-wrap: wrap;
@@ -118,6 +133,18 @@
   margin: 0 1rem 0.7rem;
 }
 @container investigation (width < 44rem) {
+  .it-filters .iw-search {
+    flex-basis: 100%;
+  }
+  .it-page .it-filters select {
+    flex-basis: 40%;
+  }
+  .it-results .iw-scroll tr:hover td {
+    background: transparent;
+  }
+  .it-results tbody tr:hover {
+    background: var(--wb-surface-soft);
+  }
   .it-results .iw-scroll table,
   .it-results tbody {
     display: block;

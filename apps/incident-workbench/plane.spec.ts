@@ -299,7 +299,7 @@ test("fields and actions follow the same workbench control height across screens
     for (const { label, ...control } of controls)
       expect(control, label).toEqual(reference);
   };
-  await check(".iw-tools select,.iw-tools input,.iw-tools .wb-btn");
+  await check(".iw-tools select,.iw-tools .iw-search,.iw-tools .wb-btn");
   await report.click();
   await check(
     ".iw-dialog input,.iw-dialog select,.iw-dialog .iw-actions button",

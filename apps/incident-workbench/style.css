@@ -187,6 +187,7 @@ input[type="checkbox"] {
 }
 .iw-search {
   flex: 1 1 16rem;
+  padding-block: 0;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -204,6 +205,9 @@ input[type="checkbox"] {
   outline: none;
   border: 0;
   padding: 0;
+  box-shadow: none;
+  min-height: 0;
+  align-self: stretch;
 }
 .iw-scroll {
   overflow: auto;
@@ -268,7 +272,7 @@ input[type="checkbox"] {
   max-width: 36rem;
 }
 .iw-ticket:hover,
-.iw-evidence a {
+.iw-evidence a:not(.wb-btn) {
   color: var(--wb-accent);
   text-decoration: underline;
 }
@@ -466,8 +470,12 @@ input[type="checkbox"] {
   border-top: 1px solid var(--wb-border);
 }
 .iw-evidence time {
+  display: block;
   font-size: 0.8rem;
   color: var(--wb-muted);
+}
+.iw-evidence > .wb-btn {
+  margin-top: 0.75rem;
 }
 .iw-evidence dd {
   margin-top: 0.22rem;
@@ -799,8 +807,8 @@ input[type="checkbox"] {
   }
   .iw-scroll .iw-row {
     display: grid;
-    grid-template-columns: 1.1rem minmax(0, 1fr) 9rem 5.2rem;
-    grid-template-areas: "check title status severity" "check title owner age";
+    grid-template-columns: 1.1rem minmax(0, 1fr) 8rem auto auto;
+    grid-template-areas: "check title status severity action" "check title owner age action";
     gap: 0.28rem 0.85rem;
   }
   .iw-row td:first-child {
@@ -822,12 +830,23 @@ input[type="checkbox"] {
     color: var(--wb-secondary);
     font-size: 0.78rem;
   }
-  .iw-row td:last-child {
+  .iw-row td:nth-child(6) {
     grid-area: age;
+    justify-self: end;
+    color: var(--wb-muted);
     font-size: 0.77rem;
+  }
+  .iw-row td:last-child {
+    grid-area: action;
+    justify-self: end;
   }
   .iw-row .iw-meta {
     font-size: 0.76rem;
+  }
+}
+@container queue (31rem <= width < 49rem) {
+  .iw-investigate span {
+    display: none;
   }
 }
 @container queue (width < 29rem) {
@@ -880,7 +899,7 @@ input[type="checkbox"] {
 @container queue (width < 31rem) {
   .iw-scroll .iw-row {
     grid-template-columns: 1.1rem minmax(0, 1fr) auto;
-    grid-template-areas: "check title severity" "check owner age" "check status status";
+    grid-template-areas: "check title severity" "check owner age" "check status action";
     gap: 0.35rem 0.55rem;
   }
   .iw-row td:nth-child(3) {
@@ -937,10 +956,6 @@ input[type="checkbox"] {
 .iw-investigate {
   position: relative;
   z-index: 1;
-  color: var(--wb-accent);
-  display: inline-block;
-  margin-inline-end: 0.5rem;
-  font-size: 0.8125rem;
 }
 .iw-views,
 .iw-view-row {

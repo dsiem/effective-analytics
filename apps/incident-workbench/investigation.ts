@@ -49,12 +49,13 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
     "Search retained submissions and inspect their SQL. Generated recording samples appear in the investigation.",
     [
       h.a
+        .class("wb-btn wb-btn-outline")
         .attr(
           "href",
           "#telemetry?" +
             (f.returnTo ?? new URLSearchParams({ incident: ticket?.id ?? "" })),
         )
-        .children("Back to investigation"),
+        .children(icon(h, "chevron-left"), "Back to investigation"),
       button(h, {
         label: h.span
           .class("iw-line")
@@ -89,7 +90,7 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
         h.p
           .class("iw-error")
           .children("This incident is unavailable. Showing fleet telemetry."),
-      h.div.class("iw-tools").children(
+      h.div.class("iw-tools it-filters").children(
         h.label.class("iw-search").children(
           icon(h, "search"),
           h.input
@@ -146,7 +147,7 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
         ),
         button(h, { label: "Reset", variant: "ghost", onClick: reset }),
       ),
-      h.div.class("iw-tools iw-secondary it-range").children(
+      h.div.class("iw-tools it-range").children(
         events.length > 0 &&
           h.span.children(
             stamp(scope.start) + " – " + stamp(scope.end) + " UTC",
