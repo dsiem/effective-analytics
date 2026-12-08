@@ -915,18 +915,6 @@ input[type="checkbox"] {
 .iw-details-body .iw-evidence summary {
   padding-bottom: 0;
 }
-.iw-related-link {
-  font-size: 0.875rem;
-  display: block;
-  padding: 0.4rem 0;
-  color: var(--wb-accent);
-  text-decoration: none;
-}
-.iw-related-link:is(:hover, :focus-visible) {
-  text-decoration: underline;
-  text-underline-offset: 0.16em;
-}
-
 @container queue (width < 29rem) {
   .iw-scroll tr {
     gap: 0.5rem;

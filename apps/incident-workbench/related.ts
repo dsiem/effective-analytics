@@ -1,3 +1,4 @@
+import { icon } from "@dsiem/ui-controls";
 import type { H } from "@dsiem/workbench-ui";
 import type { Incident } from "./domain";
 import { relatedIncidents } from "./inbox-order";
@@ -33,17 +34,22 @@ export function relatedLinks(
       .class("iw-related-link")
       .attr("href", incidentLink(incident.id, inbox))
       .children(
-        incident.id + " · " + incident.title,
-        h.small.children(
-          [incident.device, incident.status].filter(Boolean).join(" · "),
+        h.span.children(
+          h.span
+            .class("iw-related-title")
+            .children(incident.id + " · " + incident.title),
+          h.small.children(
+            [incident.device, incident.status].filter(Boolean).join(" · "),
+          ),
+          h.small.children(
+            matches.join(" · "),
+            " · ",
+            h.time
+              .attr("title", date(incident.created))
+              .children(relativeOpening(incident.created - current.created)),
+          ),
         ),
-        h.small.children(
-          matches.join(" · "),
-          " · ",
-          h.time
-            .attr("title", date(incident.created))
-            .children(relativeOpening(incident.created - current.created)),
-        ),
+        icon(h, "chevron-right"),
       ),
   );
   const list = h.div

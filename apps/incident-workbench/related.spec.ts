@@ -15,6 +15,8 @@ test("follow a version match outside the filtered queue and return to it", async
   await expect(sidebarMatch).toBeHidden();
   await sidebarRelated.press("Enter");
   await expect(sidebarMatch).toBeVisible();
+  await sidebarMatch.hover();
+  await expect(sidebarMatch).toHaveCSS("text-decoration-line", "none");
   await sidebarRelated.press("Enter");
   await expect(sidebarMatch).toBeHidden();
   await page

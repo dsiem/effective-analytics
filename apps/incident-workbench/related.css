@@ -10,10 +10,36 @@
 .iw-related-menu .iw-related-list > small {
   grid-column: 1 / -1;
 }
-.iw-related-menu a.iw-related-link {
-  display: block;
-}
 .iw-related-list small {
   display: block;
   color: var(--wb-muted);
+}
+.iw-related-list > small {
+  margin-block-end: 0.35rem;
+}
+.iw-related-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.45rem;
+  color: var(--wb-foreground);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+.iw-related-title {
+  font-weight: 600;
+}
+.iw-related-link > .wb-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--wb-muted);
+}
+.iw-related-link:is(:hover, :focus-visible) {
+  background: var(--wb-subtle);
+}
+.iw-related-link:focus-visible {
+  outline: 2px solid var(--wb-secondary);
+  outline-offset: -2px;
 }
