@@ -7,12 +7,15 @@ A rule editor sends `M.EditDefinition({ draft })`. The message takes a `RuleDraf
 | When you change                 | Start here                                                                                                                                                              |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A route or the docked workspace | `workbench-view.ts` renders the current model. `main.ts` handles navigation and assembles the Effect UI component.                                                      |
+| Reports or rule navigation      | `reporting.ts` groups incidents by family. `incident-report.ts` renders charts. `rule-pages.ts` renders the rule list and tabs.                                         |
 | A message or a draft            | `model.ts` defines the message and state schemas. `rule-update.ts` and `draft-update.ts` handle edits.                                                                  |
 | What happens after a save       | `save-update.ts` applies the result to the current screen. `workbench-effects.ts` runs commands and subscriptions.                                                      |
 | What gets stored                | `snapshot.ts` upgrades stored data. `changes.ts` applies edits and advances the revision. `rule-changes.ts` owns rule publication and review.                           |
 | A query in the browser          | `worker-protocol.ts` defines the messages. `rule-run.ts` runs one check per worker. `investigation-source.ts` reuses PostgreSQL while the observations page stays open. |
 
 The queue, investigation and rule editor share one workspace revision. Keeping one component lets a save finish after navigation without losing drafts on other screens. The save command carries the submitted draft key. Its completion handler can clear that draft even if the user has since opened another rule.
+
+Rule links carry the list search, status and reporting period. A responder can open a rule, switch tabs, reload and return to the same filtered list.
 
 The desktop views share search fields, status filters and empty states. Each screen still owns its filter meanings and URL parameters. A docked panel can be narrow even on a large monitor, so its controls respond to the available panel width.
 

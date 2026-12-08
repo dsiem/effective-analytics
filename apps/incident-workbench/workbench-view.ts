@@ -1,11 +1,17 @@
 import type { Html } from "effect/ui/html";
 import { icon } from "@dsiem/ui-controls";
 import { workspaceFrame, button } from "@dsiem/workbench-ui/workspace-frame";
-import { pipelinePanel, currentFingerprint } from "./rule-pipeline";
-import { reviewPanel } from "./rule-review";
-import { ruleLocation, familyNumber, withCandidate } from "./rule-workspace";
+import {
+  ruleLocation,
+  familyNumber,
+  withCandidate,
+  currentRun,
+  ruleLink,
+} from "./rule-workspace";
 import { referenceResults } from "./rule-check-view";
-import { analytics } from "./analytics";
+import { rules, rulePage } from "./rule-pages";
+import { incidentReport } from "./incident-report";
+import { reportingDays } from "./reporting";
 import { plane } from "./plane";
 import { investigation } from "./investigation";
 import { inbox } from "./inbox";
@@ -22,9 +28,7 @@ import {
   openTickets,
   newReport,
 } from "./tickets";
-import { ruleDiscussion } from "./discussion-view";
 import { mentionInbox } from "./mentions";
-import { checkRevision } from "./changes";
 import { M, type Model, type Msg } from "./model";
 import { navigation } from "./navigation";
 import { layout, theme } from "./workbench-effects";
@@ -40,7 +44,7 @@ export function view(h: Html.H<Msg>, m: Model) {
         m.path === "dashboard"
       ? m.path
       : "inbox";
-  const days = m.filters.days === "7" ? 7 : 30;
+  const days = reportingDays(m.filters.days);
   const incident =
     page === "telemetry" && m.filters.incident
       ? w.incidents.find((i) => i.id === m.filters.incident)
@@ -60,11 +64,8 @@ export function view(h: Html.H<Msg>, m: Model) {
       ? w.incidents.find((i) => i.id === m.details?.id)
       : undefined;
   const location = ruleLocation(m);
-  const run =
-    m.referenceRun?.revision === checkRevision(m.snapshot)
-      ? m.referenceRun
-      : null;
   function author() {
+    const run = currentRun(m);
     const { id, parent, key } = location;
     const existing = w.rules.find((r) => r.id === id);
     if (id && !existing) return h.p.children("Rule unavailable.");
@@ -75,7 +76,7 @@ export function view(h: Html.H<Msg>, m: Model) {
     return h.div.children(
       h.a
         .class("ir-back ir-inline")
-        .attr("href", (back ? "#rule/" + back : "#rules") + "?days=" + days)
+        .attr("href", ruleLink(m.filters, back ? { id: back } : undefined))
         .children(icon(h, "chevron-left"), back ? "Back to rule" : "All rules"),
       ruleEditor(h, draft, w, {
         saving: m.saving,
@@ -85,7 +86,12 @@ export function view(h: Html.H<Msg>, m: Model) {
         save: (change) => M.Save({ change }),
         preview: (rule) => M.PreviewDefinition({ rule }),
         checking: run?.outcome === null,
-        results: referenceResults(h, withCandidate(w, run?.candidate), run),
+        results: referenceResults(
+          h,
+          withCandidate(w, run?.candidate),
+          run,
+          m.filters,
+        ),
       }),
     );
   }
@@ -101,30 +107,13 @@ export function view(h: Html.H<Msg>, m: Model) {
       case "observations":
         return investigation(h, m, edit(newObservation()));
       case "rules":
+        return location.editing
+          ? author()
+          : h.div.class("ir-report").children(rules(h, m));
       case "rule":
+        return location.editing ? author() : rulePage(h, m, location.id);
       case "dashboard":
-        if (location.editing) return author();
-        return analytics(h, w, page, m.path.slice(5), days, m.now, {
-          dismissResults: M.CloseChecks(),
-          run: (id) => M.RunReferences({ id, baseline: null }),
-          fingerprint: currentFingerprint(m),
-          pipelinePanel: (id) => pipelinePanel(h, m, id),
-          discussionPanel: (id) => ruleDiscussion(h, m, id),
-          reviewPanel: (id) => reviewPanel(h, m, id),
-          referenceRun: run,
-          section: m.filters.view ?? "definition",
-          scope: m.filters.scope ?? "all",
-          filterScope: (scope) =>
-            M.Filter({ filters: { ...m.filters, scope } }),
-          period: (days) =>
-            M.Filter({
-              filters: { ...m.filters, days: String(days) },
-            }),
-          query: m.filters.q ?? "",
-          search: (q) => M.Filter({ filters: { ...m.filters, q } }),
-          observe: edit(newObservation()),
-          toggle: (id) => M.Save({ change: { kind: "toggleRule", id } }),
-        });
+        return h.div.class("ir-report").children(incidentReport(h, m));
     }
   }
   const nav = navigation(h, m, active, days);

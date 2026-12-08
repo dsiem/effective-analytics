@@ -1,7 +1,7 @@
 import { Workbench } from "./workbench";
 import { ExportRules, RememberFilters, RevealRow } from "./workbench-effects";
 import { checkRevision } from "./changes";
-import { familyNumber, ruleLocation } from "./rule-workspace";
+import { familyNumber, ruleLocation, ruleListFilters } from "./rule-workspace";
 import { study } from "./study";
 import { prepareExample } from "./rule-example-editor";
 import { newRule } from "./editor-drafts";
@@ -69,7 +69,7 @@ export const ruleUpdates = {
     delete edits[key];
     const target = {
       path: id || parent ? "rule/" + (id || parent) : "rules",
-      filters: { days: m.filters.days ?? "30" },
+      filters: ruleListFilters(m.filters),
     };
     return $.evolve({
       ...target,

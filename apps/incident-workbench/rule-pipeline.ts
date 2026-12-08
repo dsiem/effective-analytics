@@ -1,3 +1,4 @@
+import { ruleLink } from "./rule-workspace";
 import { Effect, Stream } from "effect";
 import { Subscription } from "effect/ui";
 import { exportFingerprint } from "./pipeline-export";
@@ -188,7 +189,7 @@ function checkHistory(
                 h.a
                   .attr(
                     "href",
-                    "#rule/" + encodeURIComponent(r.id) + "?view=pipeline",
+                    ruleLink(m.filters, { id: r.id, view: "pipeline" }),
                   )
                   .children(r.id),
                 ` · ${r.familyId} v${r.familyVersion} · ${comparisonLabel(r)}`,

@@ -1,3 +1,4 @@
+import { ruleLink } from "./rule-workspace";
 import type { H } from "@dsiem/workbench-ui";
 import {
   button,
@@ -134,7 +135,7 @@ export function navigation(h: H<Msg>, m: Model, active: string, days: number) {
       id: "rules",
       label: "Detection rules",
       icon: "layers",
-      href: "#rules" + period,
+      href: active === "rules" ? ruleLink(m.filters) : "#rules" + period,
       current: active === "rules",
     },
     ...views.map((v, index): FrameLink => ({

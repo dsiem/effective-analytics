@@ -193,3 +193,31 @@ test("clearing an empty rule search keeps the selected status and reporting peri
     page.getByRole("link", { name: /High CPU utilization/ }),
   ).toBeVisible();
 });
+
+test("returning from a rule restores the filtered list across tabs, editing and reload", async ({
+  page,
+}) => {
+  await page.goto("/#rules?days=7");
+  const pending = page.getByRole("button", { name: /^Awaiting report/ });
+  await pending.click();
+  const search = page.getByRole("searchbox", { name: "Search rules" });
+  await search.fill("CPU above");
+  await page.getByRole("link", { name: /High CPU utilization/ }).click();
+  await page
+    .getByRole("navigation", { name: "Rule views" })
+    .getByRole("link", { name: "Discussion" })
+    .click();
+  await page.reload();
+  await page.getByRole("link", { name: "Edit rule", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("link", { name: "All rules", exact: true }).click();
+  await expect(search).toHaveValue("CPU above");
+  await expect(pending).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(
+    page.getByRole("link", { name: /High CPU utilization/ }),
+  ).toBeVisible();
+});

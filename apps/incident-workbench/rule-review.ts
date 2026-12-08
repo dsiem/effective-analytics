@@ -1,4 +1,4 @@
-import { checkRevision } from "./changes";
+import { currentRun } from "./rule-workspace";
 import { card, panelHeader, type H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import {
@@ -49,15 +49,9 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
   const live = history.findLast((v) => v.published);
   const root = latest.rules.find((r) => r.parentId === null)!;
   const action = latest.reviews.at(-1)?.action;
-  const run =
-    m.referenceRun?.revision === checkRevision(m.snapshot) &&
-    m.referenceRun.id === id &&
-    !m.referenceRun.candidate
-      ? m.referenceRun
-      : null;
-  const busy =
-    m.referenceRun?.revision === checkRevision(m.snapshot) &&
-    m.referenceRun.outcome === null;
+  const current = currentRun(m);
+  const run = current?.id === id && !current.candidate ? current : null;
+  const busy = current?.outcome === null;
   const decide = (action: "submit" | "changes" | "publish") =>
     M.Save({
       change: {
@@ -245,7 +239,7 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
       ],
       "ir-review-card",
     ),
-    run && referenceResults(h, m.snapshot.workspace, run),
+    run && referenceResults(h, m.snapshot.workspace, run, m.filters),
     baseline &&
       card(
         h,
@@ -335,6 +329,7 @@ function savedEvidence(
         h,
         check.samples ? { ...workspace, samples: check.samples } : workspace,
         { ...check, id },
+        m.filters,
         version,
       ),
   );

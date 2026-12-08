@@ -322,8 +322,12 @@ export function lineage(rules: readonly Rule[], id: string): readonly Rule[] {
 }
 
 export function versions(w: Workspace, id: string): readonly FamilyVersion[] {
+  return ruleHistory(w, id)?.versions ?? [];
+}
+
+export function ruleHistory(w: Workspace, id: string) {
   const root = lineage(w.rules, id)[0];
-  if (!root) return [];
+  if (!root) return undefined;
   return familyVersions(
     w,
     root.id,
@@ -331,26 +335,23 @@ export function versions(w: Workspace, id: string): readonly FamilyVersion[] {
   );
 }
 
-function familyVersions(
+export function familyVersions(
   w: Workspace,
   rootId: string,
   rules: readonly Rule[],
-): readonly FamilyVersion[] {
+) {
   const history = w.ruleHistory?.find((h) => h.rootId === rootId);
-  // Existing workspaces ran their current definitions before review history existed.
-  if (!history)
-    return [{ number: 1, at: null, rules, reviews: [], published: true }];
-  const { past, at, reviews } = history;
-  return [
-    ...past,
-    {
-      number: past.length + 1,
-      at,
-      rules,
-      reviews,
-      published: reviews.at(-1)?.action === "publish",
-    },
-  ];
+  const past = history?.past ?? [];
+  const reviews = history?.reviews ?? [];
+  // Workspaces created before review history ran their current definitions.
+  const latest: FamilyVersion = {
+    number: past.length + 1,
+    at: history?.at ?? null,
+    rules,
+    reviews,
+    published: !history || reviews.at(-1)?.action === "publish",
+  };
+  return { latest, versions: [...past, latest] };
 }
 
 export function describe(condition: Condition): string {
@@ -448,7 +449,7 @@ function deployments(w: Workspace) {
   const history = new Map<string, readonly FamilyVersion[]>();
   for (const [rootId, rules] of families) {
     if (!rootId) continue;
-    const revisions = familyVersions(w, rootId, rules);
+    const { versions: revisions } = familyVersions(w, rootId, rules);
     history.set(rootId, revisions);
     const published = revisions.findLast((v) => v.published);
     if (published) active.set(rootId, published.number);

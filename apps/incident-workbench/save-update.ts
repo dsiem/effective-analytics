@@ -2,7 +2,7 @@ import { Record } from "effect";
 import type { DiscussionChange } from "./discussion";
 import { Workbench } from "./workbench";
 import { persist, Save, RememberFilters } from "./workbench-effects";
-import { ruleLocation } from "./rule-workspace";
+import { ruleLocation, ruleListFilters } from "./rule-workspace";
 import {
   affected,
   checkRevision,
@@ -217,7 +217,7 @@ export const saveUpdates = {
       const target = {
         path: "rule/" + change.rule.id,
         filters: {
-          days: m.filters.days ?? "30",
+          ...ruleListFilters(m.filters),
           ...(change.example ? { view: "review" } : {}),
         },
       };

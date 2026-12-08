@@ -1,3 +1,4 @@
+import { ruleLink } from "./rule-workspace";
 import { card, panelHeader, type H } from "@dsiem/workbench-ui";
 import {
   describe,
@@ -68,6 +69,7 @@ export function referenceResults<M>(
     NonNullable<Model["referenceRun"]>,
     "id" | "baseline" | "outcome" | "exampleId" | "candidate"
   > | null,
+  filters: Model["filters"],
   archivedVersion?: number,
 ) {
   if (!run) return null;
@@ -354,7 +356,7 @@ export function referenceResults<M>(
               ? h.strong.children(rule.name)
               : h.a
                   .class("ir-result-link")
-                  .attr("href", "#rule/" + rule.id)
+                  .attr("href", ruleLink(filters, { id: rule.id }))
                   .children(rule.name),
             previousRule && definitionChanges(h, previousRule, rule),
             before === null && h.p.children("New since v" + run.baseline),

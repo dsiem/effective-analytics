@@ -5,7 +5,7 @@ import { assignee } from "./people";
 import { icon, selectField } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { compareIncidents } from "./inbox-order";
-import { periodStart } from "./analytics";
+import { periodStart } from "./reporting";
 import {
   statuses,
   severities,
