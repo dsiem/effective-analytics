@@ -698,14 +698,7 @@ export function analytics<M>(
   return h.div.class("ir-report").children(
     rule
       ? header(rule)
-      : title(
-          h,
-          "Incident overview",
-          "Reports opened " +
-            range +
-            ", grouped by their current triage state.",
-          [picker],
-        ),
+      : title(h, "Incident overview", "Reports opened " + range, [picker]),
     rule &&
       h.div
         .class("ir-context")

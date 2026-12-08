@@ -462,7 +462,6 @@ export function inbox(h: H<Msg>, m: Model) {
                 related.length > 0 &&
                   h.section.class("iw-related").children(
                     h.h3.children("Related incidents"),
-                    h.p.children("Same device or source rule"),
                     related.map((related) =>
                       h.a
                         .class("iw-related-link")

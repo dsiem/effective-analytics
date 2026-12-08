@@ -312,19 +312,13 @@ function view(h: Html.H<Msg>, m: Model) {
           onClick: newReport,
         }),
     ],
-    footer: [
-      h.div
-        .class("wb-sidebar-label iw-local")
-        .children(
-          h.strong.children("Sample fleet"),
-          h.span.children(
-            import.meta.env.DEV ? "Local API" : "Browser storage",
-          ),
-          h.span
-            .attr("title", "Checks for changes every 5 seconds")
-            .children(m.offline ? "Offline" : "Auto-refresh on"),
-        ),
-    ],
+    workspaceProfile: {
+      name: "Sample fleet",
+      subtitle: import.meta.env.DEV ? "Local API" : "Browser storage",
+      detail: m.offline
+        ? "Offline. Showing the last saved data."
+        : "Checks for changes every 5 seconds.",
+    },
     content: [
       m.offline &&
         h.p

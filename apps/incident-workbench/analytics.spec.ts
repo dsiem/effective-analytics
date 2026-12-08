@@ -1,5 +1,46 @@
 import { expect, test } from "@playwright/test";
 
+test("the implementation form fits its card alongside the published rule", async ({
+  page,
+}) => {
+  await page.goto("/#rule/cpu?days=30&view=pipeline");
+  const form = page.locator(".wb-card").filter({
+    has: page.getByRole("heading", { name: "Record implementation" }),
+  });
+  await expect(form.getByLabel("Engineer name")).toBeVisible();
+  await page.getByText("How to compare results").click();
+  for (const width of [1309, 1024, 1600]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await form.evaluate((card) => {
+        const bounds = card.getBoundingClientRect();
+        return [...card.querySelectorAll("input, button")].every((control) => {
+          const box = control.getBoundingClientRect();
+          return box.left > bounds.left && box.right < bounds.right;
+        });
+      }),
+    ).toBe(true);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+});
+
+test("workspace details remain available in the collapsed sidebar", async ({
+  page,
+}) => {
+  await page.goto("/#rules");
+  const profile = page.getByRole("button", { name: "Sample fleet workspace" });
+  await expect(profile).toContainText("Local API");
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await profile.hover();
+  const details = page.getByRole("dialog", { name: "Sample fleet" });
+  await expect(details).toContainText("Local API");
+  await expect(details).toContainText("Checks for changes every 5 seconds.");
+});
+
 test("the keyboard chart accounts for every report in the selected period", async ({
   page,
 }) => {

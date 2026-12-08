@@ -117,7 +117,7 @@ export function pipelinePanel(h: H<Msg>, m: Model, id: string) {
           panelHeader(h, {
             title: "Test outside the workbench",
             description:
-              "A shared job can implement several rules. Run it on the exported observations and compare its opening IDs with each reference query.",
+              "Compare the opening IDs from your job with the reference queries.",
           }),
           h.div.class("ir-step").children(
             button(h, {
@@ -127,7 +127,7 @@ export function pipelinePanel(h: H<Msg>, m: Model, id: string) {
             h.p
               .class("wb-caption")
               .children(
-                "Includes retained telemetry and all published rules with SQL. Keep the file with your test results.",
+                "The snapshot includes retained telemetry and all published rules with reference SQL.",
               ),
             h.details.children(
               h.summary.children("How to compare results"),
@@ -187,10 +187,10 @@ export function pipelinePanel(h: H<Msg>, m: Model, id: string) {
         panelHeader(h, {
           title: showForm ? "Record implementation" : "Reported implementation",
           description: showForm
-            ? "Deploy through your usual engineering workflow. Record the release here once it includes this rule."
+            ? "Record the release that implements this rule."
             : "An engineer supplied this report. The workbench does not monitor the job.",
         }),
-        h.div.class("ir-decision-body ir-review").children(
+        h.div.class("ir-release").children(
           current?.release &&
             h.div
               .class("ir-current")
@@ -222,7 +222,7 @@ export function pipelinePanel(h: H<Msg>, m: Model, id: string) {
                   form: { ...form, pipeline: current?.release?.pipeline ?? "" },
                 }),
               })
-            : h.div.class("ir-review").children(
+            : h.div.class("ir-release-fields").children(
                 input("engineer", "Engineer name", "Your name"),
                 !!target &&
                   input("pipeline", "Pipeline or job", "Job name or URL"),

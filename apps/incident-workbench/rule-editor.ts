@@ -275,31 +275,16 @@ export function editor<M>(
       validRule?.referenceSql && !locked
         ? actions.preview?.(validRule)
         : undefined;
-    const section = (
-      number: number | null,
-      title: string,
-      explanation: string | null,
-      controls: View.Children<M, never>,
-    ) =>
+    const section = (title: string, controls: View.Children<M, never>) =>
       h.section
         .class("iw-rule-editor-card")
         .children(
           h.header
             .class("iw-rule-editor-card-heading")
-            .children(
-              number !== null &&
-                h.span
-                  .class("iw-rule-editor-step")
-                  .attr("aria-hidden", "true")
-                  .children(String(number)),
-              h.div.children(
-                h.h2.children(title),
-                explanation && h.p.class("wb-caption").children(explanation),
-              ),
-            ),
+            .children(h.h2.children(title)),
           h.div.class("iw-rule-editor-fields").children(controls),
         );
-    const definition = section(1, "Describe the event", null, [
+    const definition = section("Event", [
       field(
         h,
         "Description",
@@ -328,93 +313,63 @@ export function editor<M>(
             )
         : field(h, parentLabel, parent),
     ]);
-    const reference = section(
-      2,
-      "Define which observations count",
-      "Optional. Write one read-only PostgreSQL query that returns each opening observation id once. Include any inherited conditions.",
-      [
-        field(
-          h,
-          "Reference SQL",
-          h.textarea
-            .class("wb-input")
-            .attr("rows", "10")
-            .attr("spellcheck", "false")
-            .attr(
-              "placeholder",
-              "SELECT id FROM observations\nWHERE metric = 'CPU' AND value > 90",
-            )
-            .class("iw-rule-editor-sql")
-            .value(draft.referenceSql)
-            .on("input", (e) =>
-              actions.change({ ...draft, referenceSql: e.value }),
-            ),
+    const reference = section("Reference SQL (optional)", [
+      h.textarea
+        .class("wb-input")
+        .attr("aria-label", "Reference SQL")
+        .attr("rows", "10")
+        .attr("spellcheck", "false")
+        .attr(
+          "placeholder",
+          "SELECT id FROM observations\nWHERE metric = 'CPU' AND value > 90",
+        )
+        .class("iw-rule-editor-sql")
+        .value(draft.referenceSql)
+        .on("input", (e) =>
+          actions.change({ ...draft, referenceSql: e.value }),
         ),
-        h.p
-          .class("wb-caption")
-          .children(
-            h.code.children(
-              "observations(id, at_ms, device, version, metric, value, previous, line)",
-            ),
-            " contains retained submissions. Times are Unix milliseconds. IDs start at zero within each snapshot.",
+      stored?.condition &&
+        (referenceSql
+          ? h.details
+              .class("wb-caption")
+              .children(
+                h.summary.children("Fixed demo condition"),
+                h.p.children(describe(stored.condition)),
+              )
+          : h.p
+              .class("wb-caption")
+              .children(
+                "Saving without reference SQL removes the demo condition from this draft.",
+              )),
+      actions.results &&
+        h.section
+          .class("iw-rule-editor-result")
+          .attr("aria-label", "Draft check results")
+          .children(actions.results),
+    ]);
+    const policy = section("Incident policy", [
+      select("Severity", severities, draft.severity, (severity) =>
+        actions.change({ ...draft, severity }),
+      ),
+      select(
+        "Automatic resolution",
+        ["", ...resolutions] as const,
+        draft.autoResolve ?? "",
+        (value) => actions.change({ ...draft, autoResolve: value || null }),
+        (value) => value || "Leave open for triage",
+      ),
+      h.details
+        .class("wb-caption")
+        .children(
+          h.summary.children("Which rule sets severity and resolution?"),
+          h.p.children(
+            "A matching child takes precedence over its parent. Among matching leaves, the highest severity wins. Ties go to the deepest rule, then the first rule ID in ascending order.",
           ),
-        actions.results &&
-          h.section
-            .class("iw-rule-editor-result")
-            .attr("aria-label", "Draft check results")
-            .children(actions.results),
-      ],
-    );
-    const policy = section(
-      null,
-      "Incident policy",
-      "Set the severity and resolution for observations selected by this rule.",
-      [
-        select("Severity", severities, draft.severity, (severity) =>
-          actions.change({ ...draft, severity }),
-        ),
-        select(
-          "Automatic resolution",
-          ["", ...resolutions] as const,
-          draft.autoResolve ?? "",
-          (value) => actions.change({ ...draft, autoResolve: value || null }),
-          (value) => value || "Leave open for triage",
-        ),
-        h.details
-          .class("wb-caption")
-          .children(
-            h.summary.children("Which rule sets severity and resolution?"),
-            h.p.children(
-              "A matching child takes precedence over its parent. Among matching leaves, the highest severity wins. Ties go to the deepest rule, then the first rule ID in ascending order.",
-            ),
-            h.p.children(
-              "Later evidence preserves a manually chosen status. It can raise a manually chosen severity.",
-            ),
+          h.p.children(
+            "Later evidence preserves a manually chosen status. It can raise a manually chosen severity.",
           ),
-      ],
-    );
-    const handoff = h.aside
-      .class("iw-rule-editor-handoff")
-      .children(
-        h.h2.children("Engineering handoff"),
-        h.p.children(
-          "After publication, an engineer implements the rule in an external job. Open Pipeline to test the job against the reference SQL and record the deployed release.",
         ),
-        stored?.condition &&
-          h.div
-            .class("iw-rule-editor-demo-condition")
-            .children(
-              h.strong.children("Built-in demo condition"),
-              h.p.children(describe(stored.condition)),
-              h.p
-                .class("wb-caption")
-                .children(
-                  referenceSql
-                    ? "This condition stays fixed when you edit the SQL. Use Test draft to compare their matches."
-                    : "Saving without reference SQL removes this demo condition from the draft.",
-                ),
-            ),
-      );
+    ]);
     const liveContext = !published
       ? "No version has been published for this family."
       : !deployed
@@ -477,12 +432,8 @@ export function editor<M>(
           .class("iw-error", "iw-rule-editor-feedback")
           .attr("role", "alert")
           .children(actions.error),
-      h.div
-        .class("iw-rule-editor-grid")
-        .children(
-          h.div.class("iw-rule-editor-column").children(definition, reference),
-          h.div.class("iw-rule-editor-column").children(policy, handoff),
-        ),
+      h.div.class("iw-rule-editor-grid").children(definition, policy),
+      reference,
     );
   }
 

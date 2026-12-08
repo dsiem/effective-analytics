@@ -28,6 +28,11 @@ export type FrameNavigation = {
   readonly links: readonly FrameLink[];
   readonly current: string;
   readonly navigationLabel?: string;
+  readonly workspaceProfile?: {
+    readonly name: string;
+    readonly subtitle: string;
+    readonly detail: string;
+  };
   readonly user?: { readonly name: string; readonly email?: string | null };
 };
 
@@ -133,12 +138,26 @@ function sidebar<M, R = never>(
         }),
       ),
       options.controls ?? [],
-      h.div
-        .class("wb-sidebar-bottom")
-        .children(
-          options.footer ?? [],
-          user && Profile(h, { props: { ...user, collapsed } }),
-        ),
+      h.div.class("wb-sidebar-bottom").children(
+        options.footer ?? [],
+        user &&
+          Profile(h, {
+            props: {
+              name: user.name,
+              label: "Signed in as " + user.name,
+              subtitle: user.email,
+              collapsed,
+            },
+          }),
+        options.workspaceProfile &&
+          Profile(h, {
+            props: {
+              ...options.workspaceProfile,
+              label: options.workspaceProfile.name + " workspace",
+              collapsed,
+            },
+          }),
+      ),
     );
 }
 export function workspaceFrame<M, R = never>(

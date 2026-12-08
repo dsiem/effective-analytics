@@ -502,11 +502,33 @@
   cursor: pointer;
   font-weight: 550;
 }
-.ir-pipeline .ir-step > :first-child {
-  margin-top: 0;
+.ir-pipeline .wb-panel-header {
+  padding: 1.25rem 1.25rem 1rem;
 }
-.ir-pipeline .ir-step > :last-child {
-  margin-bottom: 0;
+.ir-pipeline .ir-step,
+.ir-release {
+  padding: 0 1.25rem 1.25rem;
+}
+.ir-pipeline .ir-step,
+.ir-release,
+.ir-release-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.85rem;
+}
+.ir-pipeline .ir-step > .wb-btn {
+  justify-self: start;
+}
+.ir-pipeline .ir-step :is(p, pre) {
+  margin: 0;
+}
+.ir-pipeline .ir-step details[open] > * + *,
+.ir-release details[open] > * + * {
+  margin-top: 0.75rem;
+}
+.ir-release :is(.wb-field, .wb-input) {
+  min-width: 0;
+  width: 100%;
 }
 .ir-current {
   background: var(--wb-subtle);

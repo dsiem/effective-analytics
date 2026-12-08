@@ -10,23 +10,12 @@ input[type="checkbox"] {
 .iw-dialog {
   overflow-wrap: anywhere;
 }
-.iw-local,
 .iw-meta,
 .iw-history time,
 .iw-line time,
 .iw-evidence dt {
   color: var(--wb-muted);
   font-size: 0.77rem;
-}
-.iw-local {
-  display: grid;
-  gap: 0.12rem;
-  padding: 0.75rem;
-}
-.iw-local strong {
-  color: var(--wb-foreground);
-  font-size: 0.875rem;
-  font-weight: 550;
 }
 .wb-collapsed .iw-queues {
   display: none;
@@ -76,6 +65,7 @@ input[type="checkbox"] {
   flex: none;
 }
 .iw-sev {
+  white-space: nowrap;
   color: var(--ink, var(--wb-muted));
   background: color-mix(in srgb, currentColor 9%, transparent);
   padding: 0.13rem 0.42rem;
@@ -475,7 +465,8 @@ input[type="checkbox"] {
   font-weight: 500;
 }
 .iw-evidence h3,
-.iw-history h3 {
+.iw-history h3,
+.iw-related h3 {
   font-size: 0.9rem;
   margin: 0 0 0.55rem;
 }
@@ -801,7 +792,7 @@ input[type="checkbox"] {
   }
   .iw-scroll .iw-row {
     display: grid;
-    grid-template-columns: 1.1rem 5rem minmax(0, 1fr) 8rem auto;
+    grid-template-columns: 1.1rem 5.75rem minmax(0, 1fr) 8.75rem auto;
     grid-template-areas: "check severity title status action" "check age title owner action";
     gap: 0.2rem 0.65rem;
   }
@@ -838,16 +829,26 @@ input[type="checkbox"] {
     font-size: 0.76rem;
   }
 }
+.iw-preview-body .iw-history,
 .iw-related {
-  padding: 1rem 1.15rem;
+  margin-top: 1.25rem;
+}
+.iw-history p {
+  margin: 0.25rem 0 0;
+}
+.iw-preview-body .iw-evidence summary {
+  padding-bottom: 0;
+}
+.iw-related {
+  padding-top: 1rem;
   border-top: 1px solid var(--wb-border);
 }
-.iw-related p,
 .iw-related small {
   display: block;
   color: var(--wb-muted);
 }
 .iw-related-link {
+  font-size: 0.875rem;
   display: block;
   padding: 0.4rem 0;
   color: var(--wb-accent);

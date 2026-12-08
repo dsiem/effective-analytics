@@ -10,7 +10,9 @@ export const Profile = Html.component({
   restore: false,
   props: Schema.Struct({
     name: Schema.String,
-    email: Schema.optional(Schema.NullOr(Schema.String)),
+    label: Schema.String,
+    detail: Schema.optional(Schema.String),
+    subtitle: Schema.optional(Schema.NullOr(Schema.String)),
     collapsed: Schema.Boolean,
   }),
   model: Schema.Boolean,
@@ -19,7 +21,7 @@ export const Profile = Html.component({
   init: () => false,
   update: { Opened: () => true, Closed: () => false },
   view: (h, open) => {
-    const { name, email, collapsed } = h.props;
+    const { name, label, subtitle, detail, collapsed } = h.props;
     const initials = name
       .split(/\s+/)
       .map((part) => part[0])
@@ -42,9 +44,7 @@ export const Profile = Html.component({
         h.div.children(
           popover
             .trigger({
-              element: h.button
-                .class("wb-profile")
-                .attr("aria-label", "Signed in as " + name),
+              element: h.button.class("wb-profile").attr("aria-label", label),
               openOnHover: true,
             })
             .children(
@@ -53,7 +53,7 @@ export const Profile = Html.component({
                 .class("wb-sidebar-label")
                 .children(
                   h.span.class("wb-profile-name").children(name),
-                  email && h.span.class("wb-caption").children(email),
+                  subtitle && h.span.class("wb-caption").children(subtitle),
                 ),
             ),
           popover
@@ -68,10 +68,11 @@ export const Profile = Html.component({
                       popover
                         .title(h.h2.class("wb-profile-name"))
                         .children(name),
-                      email &&
+                      subtitle &&
                         popover
                           .description(h.p.class("wb-caption"))
-                          .children(email),
+                          .children(subtitle),
+                      detail && h.p.class("wb-caption").children(detail),
                     ),
                 ),
             ),
