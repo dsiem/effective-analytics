@@ -486,15 +486,20 @@ input[type="checkbox"] {
 }
 .iw-details {
   container: incident-details / inline-size;
-  position: sticky;
-  top: calc(var(--wb-workspace-header-height) + 1rem);
-  max-height: calc(100dvh - var(--wb-workspace-header-height) - 2rem);
   min-width: 0;
   display: flex;
   flex-direction: column;
   font-size: var(--iw-body-size);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+.iw-inbox .iw-details {
+  scroll-margin-block-start: calc(var(--wb-workspace-header-height) + 1rem);
+}
+.iw-docked .iw-details {
+  position: sticky;
+  top: calc(var(--wb-workspace-header-height) + 1rem);
+  max-height: calc(100dvh - var(--wb-workspace-header-height) - 2rem);
 }
 .iw-details,
 .dc-activity {
@@ -523,6 +528,9 @@ input[type="checkbox"] {
 .iw-inspect {
   padding: 1.35rem;
   min-width: 0;
+}
+.iw-docked .iw-details-body,
+.iw-inspect {
   overflow: auto;
 }
 .iw-detail > .iw-actions {
@@ -684,7 +692,7 @@ input[type="checkbox"] {
   color: var(--wb-muted);
   opacity: 1;
 }
-.iw-details-body,
+.iw-docked .iw-details-body,
 .iw-review {
   overscroll-behavior: contain;
 }

@@ -472,6 +472,7 @@ export function ticketEditor(
       .id("incident-details")
       .class("wb-card iw-details")
       .attr("aria-label", "Incident details")
+      .attr("tabindex", m.path === "inbox" ? "-1" : undefined)
       .children(
         h.div.class("iw-details-nav").children(
           h.span.class("iw-id").children(one.id),

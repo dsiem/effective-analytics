@@ -90,11 +90,24 @@ export class RevealRow extends Command.Service<RevealRow>()("RevealRow", {
 const revealRow = RevealRow.toLayer(
   Effect.succeed(({ id }) =>
     Effect.sync(() => {
-      requestAnimationFrame(() =>
-        document.getElementById("row-" + id)?.scrollIntoView({
+      requestAnimationFrame(() => {
+        const row = document.getElementById("row-" + id);
+        row?.scrollIntoView({
           block: id === "reference-results" ? "start" : "nearest",
-        }),
-      );
+        });
+        const details = row
+          ?.closest(".iw-inbox")
+          ?.querySelector<HTMLElement>("#incident-details");
+        if (!details) return;
+        const { top } = details.getBoundingClientRect();
+        const margin = parseFloat(
+          getComputedStyle(details).scrollMarginBlockStart,
+        );
+        if (top < margin || top >= window.innerHeight) {
+          details.focus({ preventScroll: true });
+          details.scrollIntoView({ block: "start" });
+        }
+      });
     }),
   ),
 );

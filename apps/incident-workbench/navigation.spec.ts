@@ -20,6 +20,40 @@ test("the full inbox table fits at an intermediate desktop width", async ({
   expect(fits).toBe(true);
 });
 
+test("the inbox page scrolls to incident activity and reveals details for a lower row", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await page.goto("/#inbox");
+  const details = page.getByRole("complementary", { name: "Incident details" });
+  const activity = details.getByRole("heading", {
+    name: "Activity",
+    exact: true,
+  });
+  await expect(activity).toBeAttached();
+  await expect(activity).not.toBeInViewport();
+  const distance = await activity.evaluate(
+    (heading) => heading.getBoundingClientRect().top - window.innerHeight / 2,
+  );
+  await details.getByRole("combobox", { name: "Status", exact: true }).hover();
+  await page.mouse.wheel(0, distance);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(0);
+  await expect(activity).toBeInViewport();
+
+  const lastIncident = page
+    .getByRole("table", { name: "Incidents" })
+    .getByRole("row")
+    .last()
+    .getByRole("button");
+  const title = await lastIncident.innerText();
+  await lastIncident.click();
+  await expect(
+    details.getByRole("heading", { name: title, exact: true }),
+  ).toBeInViewport();
+});
+
 test("the active queue follows an incident and stays usable when collapsed", async ({
   page,
 }) => {
