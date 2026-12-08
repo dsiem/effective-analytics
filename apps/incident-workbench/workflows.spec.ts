@@ -157,7 +157,10 @@ test("publish a reference, report an external implementation and keep detection 
     await choose(page, "Signal", "Log");
     await d.getByLabel("Log line").fill("session_expired on node 5");
   };
-  await page.getByRole("link", { name: "All rules", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Detection rules", exact: true })
+    .click();
   await sample();
   await expect(d).toContainText("No enabled demo rules");
   await d.getByRole("button", { name: "Submit telemetry" }).click();
