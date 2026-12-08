@@ -205,7 +205,7 @@ function rules<M>(
     { key: "review", label: "In review", items: rows.filter((r) => r.review) },
     {
       key: "engineering",
-      label: "Awaiting implementation",
+      label: "Awaiting report",
       items: rows.filter((r) => r.delivery.pending),
     },
     {
@@ -284,7 +284,7 @@ function rules<M>(
             "Rule",
             "Severity",
             "Latest version",
-            "Pipeline report",
+            "Engineering report",
             "Daily trend",
             "Incidents",
             "",
@@ -343,12 +343,7 @@ function rules<M>(
                   (review ? "In review" : stage(latest)),
               ),
             h.div.children(
-              h.span
-                .class(
-                  "ir-state",
-                  !!delivery.current && !delivery.pending && "ir-enabled",
-                )
-                .children(delivery.label),
+              h.span.class("ir-state").children(delivery.label),
               delivery.pending &&
                 delivery.current &&
                 h.div
@@ -367,7 +362,9 @@ function rules<M>(
       }),
       h.p
         .class("ir-foot")
-        .children("Incident counts include subrules. Daily trends use UTC."),
+        .children(
+          "Engineering reports record a claimed deployment; they do not verify it. Demo controls affect only local detection. Incident counts include subrules. Daily trends use UTC.",
+        ),
     ]),
   );
 }

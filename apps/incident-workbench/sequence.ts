@@ -146,12 +146,62 @@ export function sequence(
           },
           "panel",
         );
+  const opening = s.opened;
+  const highlights = new Set([
+    events[0],
+    events.find((e) => e.kind === "rise" && e.name === s.anchor),
+    events.find((e) => e.kind === "incident"),
+    events.find(
+      (e) => e.kind === "log" && opening !== undefined && e.at > opening,
+    ),
+    events.at(-1),
+  ]);
+  const displayed = expanded ? events : events.filter((e) => highlights.has(e));
+  const relative = (at: number) => {
+    if (opening === undefined || expanded) return time(at);
+    const seconds = Math.round(Math.abs(at - opening) / 1000);
+    if (!seconds) return "0 s";
+    return (
+      (at < opening ? "−" : "+") +
+      (seconds >= 60 ? Math.floor(seconds / 60) + "m " : "") +
+      (seconds % 60) +
+      "s"
+    );
+  };
   return h.section
-    .class("ip-sequence")
+    .class("ip-sequence", "wb-card")
     .attr("aria-label", "Event sequence")
     .children(
+      h.h2.children("Event sequence"),
+      h.p.class("ip-guidance").children(summary),
+      !!displayed.length &&
+        h.small.children(
+          opening !== undefined && !expanded
+            ? "Highlights relative to opening"
+            : "Recorded times · UTC",
+        ),
+      !!displayed.length &&
+        h.ol.children(
+          displayed.map((e) =>
+            h.li.children(
+              h.button
+                .class("ip-event", "ip-event-" + e.kind)
+                .attr("title", stamp(e.at) + " UTC")
+                .on("click", inspect(e))
+                .children(
+                  h.time.children(relative(e.at)),
+                  h.span.children(
+                    title(e),
+                    expanded &&
+                      e.at < s.from &&
+                      h.small.children(" (before focus)"),
+                  ),
+                  icon(h, "chevron-right"),
+                ),
+            ),
+          ),
+        ),
       h.div.class("ip-row").children(
-        h.span.class("ip-guidance").children(summary),
         !s.anchor &&
           openingLog &&
           button(h, {
@@ -180,7 +230,7 @@ export function sequence(
             onClick: a.set({ lens: "changes", lookback: "2" }, "panel"),
           }),
         button(h, {
-          label: expanded ? "Hide sequence" : "View sequence",
+          label: expanded ? "Show highlights" : "View sequence",
           onClick: a.set({ sequence: expanded ? "0" : "1" }),
         }).attr("aria-expanded", expanded ? "true" : "false"),
       ),
@@ -190,36 +240,10 @@ export function sequence(
             range,
             extend ? " · Includes up to two minutes before focus." : "",
           ),
-          events.length
-            ? h.ol.children(
-                events.map((e) =>
-                  h.li.children(
-                    h.button
-                      .class("ip-event")
-                      .on("click", inspect(e))
-                      .children(
-                        h.time.children(time(e.at)),
-                        h.span
-                          .class("ip-event-kind", "ip-event-" + e.kind)
-                          .children(
-                            e.kind === "log"
-                              ? "Log"
-                              : e.kind === "rise"
-                                ? "Signal"
-                                : "Ticket",
-                          ),
-                        h.span.children(
-                          title(e),
-                          e.at < s.from && h.small.children(" (before focus)"),
-                        ),
-                        icon(h, "chevron-right"),
-                      ),
-                  ),
-                ),
-              )
-            : h.p.children(
-                "No events meet these criteria. Inspect log changes or adjust the time window.",
-              ),
+          !events.length &&
+            h.p.children(
+              "No events meet these criteria. Inspect log changes or adjust the time window.",
+            ),
           h.small.children(method, " ", more),
           h.div.class("ip-row").children(
             button(h, {

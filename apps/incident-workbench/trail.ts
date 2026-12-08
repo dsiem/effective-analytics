@@ -117,8 +117,10 @@ export function checks(h: H<Msg>, m: Model, s: Investigation) {
     ),
   );
 }
-export function trail(h: H<Msg>, m: Model, s: Investigation) {
+const handoffKey = (s: Investigation) => s.ticket?.id ?? "";
+export function handoffPanel(h: H<Msg>, m: Model, s: Investigation) {
   const pins = pinsFor(m, s);
+  const key = handoffKey(s);
   const included = pins
     .filter((p) => !m.omittedPins.includes(p.id))
     .toReversed();
@@ -129,51 +131,159 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
     .filter((p) => p.note.trim())
     .map((p) => p.title + " · " + p.note);
   const sources = included.map((p) =>
-    [p.title, p.body, p.scope, link(p)].join("\n"),
+    [
+      p.title,
+      p.body,
+      p.scope,
+      "Saved " + stamp(p.at) + " UTC · Source revision " + p.revision,
+      link(p),
+    ].join("\n"),
   );
+  const nextSteps = m.handoffNotes[key] ?? "";
   const note = [
-    ...(interpretations.length
-      ? ["Findings", interpretations.join("\n"), "Supporting evidence"]
-      : []),
+    ...(nextSteps.trim() ? ["Next steps", nextSteps] : []),
+    ...(interpretations.length ? ["Findings", interpretations.join("\n")] : []),
+    "Supporting evidence",
     ...sources,
   ].join("\n\n");
-  return h.section.class("ip-stack").children(
-    h.div.class("ip-row").children(
-      h.h2.children("Evidence trail"),
-      h.div.class("iw-spacer"),
-      s.ticket &&
-        pins.length > 0 &&
-        button(h, {
-          label: "Draft incident handoff",
-          disabled: dirty || !included.length || m.saving,
-          variant: "primary",
-          onClick: M.Open({
-            modal: { kind: "triage", ids: [s.ticket.id], patch: {}, note },
+  const disabled = dirty || !included.length || m.saving;
+  return h.section
+    .class("ip-stack")
+    .attr("aria-label", "Handoff draft")
+    .children(
+      h.h3.children("Handoff draft"),
+      h.small.children(
+        "Saved in this tab · " +
+          included.length +
+          " of " +
+          pins.length +
+          " pins included",
+      ),
+      !pins.length &&
+        h.p.children(
+          "Pin a reading, log change or comparison to include it in your handoff.",
+        ),
+      pins.map((p) =>
+        h.label.class("ip-include").children(
+          h.input
+            .attr("type", "checkbox")
+            .attr("aria-label", "Include " + p.title + " in handoff")
+            .checked(!m.omittedPins.includes(p.id))
+            .disabled(m.saving)
+            .on("change", M.ToggleHandoffPin({ id: p.id })),
+          p.title,
+        ),
+      ),
+      h.label.class("ip-stack").children(
+        "Interpretation and next steps",
+        h.textarea
+          .class("wb-input")
+          .attr("rows", "4")
+          .attr("placeholder", "What should the next investigator do?")
+          .value(nextSteps)
+          .disabled(m.saving)
+          .on("input", (e) => M.HandoffNote({ key, note: e.value })),
+      ),
+      dirty &&
+        h.p
+          .class("ip-warning")
+          .children(
+            "Save your edited pin interpretations before reviewing the handoff.",
+          ),
+      s.ticket
+        ? button(h, {
+            label: "Draft incident handoff",
+            disabled,
+            variant: "primary",
+            onClick: M.Open({
+              modal: {
+                kind: "triage",
+                ids: [s.ticket.id],
+                patch: {},
+                note,
+                source: key,
+                generated: note,
+              },
+            }),
+          })
+        : h.div.class("ip-stack").children(
+            button(h, {
+              label: "Draft new incident",
+              disabled,
+              variant: "primary",
+              onClick: M.Open({
+                modal: {
+                  kind: "report",
+                  source: key,
+                  generated: note,
+                  fields: {
+                    title: included[0]?.title ?? "",
+                    description: note,
+                    device:
+                      s.filters.scope === "device"
+                        ? (s.filters.device ?? "")
+                        : "",
+                    version: s.filters.version ?? "",
+                    severity: "Unrated",
+                    owner: "",
+                  },
+                },
+              }),
+            }),
+            !disabled &&
+              select<Msg>(
+                h,
+                "Draft handoff for an existing incident",
+                "",
+                [
+                  ["", "Draft handoff for…"],
+                  ...m.snapshot.workspace.incidents.map(
+                    (i) => [i.id, i.id + " · " + i.title] as const,
+                  ),
+                ],
+                (id) =>
+                  M.Open({
+                    modal: id
+                      ? {
+                          kind: "triage",
+                          ids: [id],
+                          patch: {},
+                          note,
+                          source: key,
+                          generated: note,
+                        }
+                      : null,
+                  }),
+              ),
+          ),
+      (nextSteps.length > 0 ||
+        included.length !== pins.length ||
+        Object.values(m.ticketDrafts).some((d) => d.modal.source === key)) &&
+        h.details.children(
+          h.summary.children("Discard handoff draft"),
+          h.p.children(
+            "This clears next steps and unsaved handoffs for this evidence trail, and selects all pins again. Pin notes stay intact.",
+          ),
+          button(h, {
+            label: "Discard handoff",
+            variant: "destructive",
+            disabled: m.saving,
+            onClick: M.DiscardHandoff({ key, ids: pins.map((p) => p.id) }),
           }),
-        }),
-    ),
+        ),
+    );
+}
+export function trail(h: H<Msg>, m: Model, s: Investigation) {
+  const pins = pinsFor(m, s);
+  return h.section.class("ip-stack").children(
+    h.h2.children("Evidence trail"),
+    handoffPanel(h, m, s),
     h.p.children(
       s.ticket
-        ? "These pins belong to " +
-            s.ticket.id +
-            (pins.length
-              ? ". " +
-                included.length +
-                " of " +
-                pins.length +
-                " selected for this handoff. Excluded pins stay in the trail. Reloading selects all pins."
-              : ".")
-        : "Fleet pins are shared across explorations. Draft a report or handoff from an individual pin. Nothing is sent to an incident until you save.",
+        ? "These pins belong to " + s.ticket.id + "."
+        : "Fleet pins are shared across explorations.",
       " Revisit opens the original selection against current data.",
     ),
-    dirty &&
-      s.ticket &&
-      h.p
-        .class("ip-warning")
-        .attr("role", "status")
-        .children(
-          "Save your edited interpretations to include them in the handoff.",
-        ),
     !pins.length &&
       h.p
         .class("ip-hint")
@@ -201,24 +311,12 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
       ),
     pins.map((p) => {
       const id = String(p.id),
-        draft = m.drafts[id] ?? p.note,
-        description = [p.title, p.body, p.scope, draft, link(p)]
-          .filter(Boolean)
-          .join("\n");
+        draft = m.drafts[id] ?? p.note;
       return h.article
         .key(id)
         .class("ip-pin", "ip-stack")
         .children(
           h.div.class("ip-row").children(
-            s.ticket &&
-              h.label.class("ip-include").children(
-                h.input
-                  .attr("type", "checkbox")
-                  .attr("aria-label", "Include " + p.title + " in handoff")
-                  .checked(!m.omittedPins.includes(p.id))
-                  .on("change", M.ToggleHandoffPin({ id: p.id })),
-                "Include",
-              ),
             h.h3.children(p.title),
             h.div.class("iw-spacer"),
             button(h, {
@@ -248,50 +346,14 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
               .value(draft)
               .on("input", (e) => M.DraftNote({ id, note: e.value })),
           ),
-          !s.ticket &&
-            h.div.class("ip-row").children(
-              button(h, {
-                label: "Draft new incident",
-                onClick: M.Open({
-                  modal: {
-                    kind: "report",
-                    fields: {
-                      title: p.title,
-                      description,
-                      device:
-                        p.filters.scope === "device"
-                          ? (p.filters.device ?? "")
-                          : "",
-                      version: p.filters.version ?? "",
-                      severity: "Unrated",
-                      owner: "",
-                    },
-                  },
-                }),
-              }),
-              select<Msg>(
-                h,
-                "Draft handoff for an existing incident",
-                "",
-                [
-                  ["", "Draft handoff for…"],
-                  ...m.snapshot.workspace.incidents.map(
-                    (i) => [i.id, i.id + " · " + i.title] as const,
-                  ),
-                ],
-                (id) =>
-                  M.Open({
-                    modal: id
-                      ? {
-                          kind: "triage",
-                          ids: [id],
-                          patch: {},
-                          note: description,
-                        }
-                      : null,
-                  }),
+          m.draftBases[id] !== undefined &&
+            m.draftBases[id] !== p.note &&
+            h.p
+              .class("ip-warning")
+              .children(
+                "The saved interpretation changed. Saving will replace it. Current: " +
+                  p.note,
               ),
-            ),
           h.div.class("ip-row").children(
             button(h, {
               label: "Save interpretation",
@@ -299,6 +361,11 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
               onClick: M.Save({
                 change: { kind: "annotate", id: p.id, note: draft },
               }),
+            }),
+            button(h, {
+              label: "Discard interpretation draft",
+              disabled: m.saving || m.drafts[id] === undefined,
+              onClick: M.DiscardPinNote({ id }),
             }),
             h.details.children(
               h.summary.children("Remove pin"),

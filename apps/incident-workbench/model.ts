@@ -2,10 +2,11 @@ import { Schema as S } from "effect";
 import { UiSchema } from "effect/ui";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
-import { Change, Report, Patch, Snapshot } from "./changes";
+import { Change, Snapshot } from "./changes";
 import { Finding, Rule, Release } from "./domain";
 import { Outcome } from "./rule-results";
 import { Draft } from "./rule-editor";
+import { DraftState, TicketDraft } from "./handoff-drafts";
 
 export const Filters = S.Record(S.String, S.String);
 export type Filters = typeof Filters.Type;
@@ -17,13 +18,7 @@ export const Destination = S.Literals([
 ]);
 const Modal = S.Union([
   S.Struct({ kind: S.Literal("editor"), draft: Draft }),
-  S.Struct({ kind: S.Literal("report"), fields: Report }),
-  S.Struct({
-    kind: S.Literal("triage"),
-    ids: S.Array(S.String),
-    patch: Patch,
-    note: S.String,
-  }),
+  TicketDraft,
 ]);
 export type Modal = typeof Modal.Type;
 const group = S.Struct({ name: S.String, count: S.Int });
@@ -67,17 +62,16 @@ export const Model = S.Struct({
   ),
   back: S.Array(Filters),
   checks: S.Record(S.String, Finding),
-  drafts: Filters,
-  omittedPins: S.Array(S.Int),
+  ...DraftState.fields,
   scopeOpen: S.Boolean,
   scopeSearch: S.String,
-  viewName: S.String,
   visibleEvents: S.Int,
   attempt: S.Int,
   filters: Filters,
   selected: S.Array(S.String),
   preview: S.NullOr(S.String),
   split: S.Boolean,
+  handoffOpen: S.Boolean,
   filtering: S.Boolean,
   modal: S.NullOr(Modal),
   saving: S.Boolean,
@@ -104,12 +98,21 @@ export const M = UiSchema.TaggedEnum({
     destination: S.optionalKey(Destination),
   },
   ToggleScope: {},
+  ToggleHandoff: {},
   ScopeSearch: { text: S.String },
-  ViewName: { name: S.String },
   Undo: {},
   RunCheck: { id: S.Literals(["pool", "cpu", "upstream"]) },
   ToggleHandoffPin: { id: S.Int },
   DraftNote: { id: S.String, note: S.String },
+  DiscardPinNote: { id: S.String },
+  HandoffNote: { key: S.String, note: S.String },
+  DiscardHandoff: { key: S.String, ids: S.Array(S.Int) },
+  EditTicket: { modal: TicketDraft },
+  DiscardTicket: {},
+  RebaseTicket: {},
+  ResolveHandoff: { regenerate: S.Boolean },
+  DraftStorageFailed: {},
+  DraftStored: {},
   Filter: { filters: Filters, keepSelection: S.optionalKey(S.Boolean) },
   Investigated: { answer },
   ReleaseInput: { form: S.NullOr(ReleaseForm) },

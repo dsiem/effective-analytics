@@ -12,35 +12,6 @@
 .il-grid > section {
   padding: 1.25rem;
 }
-.il h2,
-.il-list a {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-.il-list {
-  max-height: 34rem;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.il-list a {
-  border-top: 1px solid var(--wb-row-border);
-  padding: 0.8rem 0.35rem;
-  color: inherit;
-  text-decoration: none;
-}
-.il-list a:hover {
-  background: var(--wb-surface-soft);
-}
-.il-list a > div {
-  flex: 1;
-}
-.il-list small {
-  display: block;
-}
-.il-list a:focus-visible {
-  outline-offset: -2px;
-}
 .il-recording {
   padding: 1rem;
   border: 1px solid var(--wb-border);
@@ -70,12 +41,6 @@
 .il-dates input {
   width: 100%;
 }
-.il-saved a {
-  padding: 0.32rem 0.55rem;
-  background: var(--wb-accent-soft);
-  border-radius: 0.4rem;
-  text-decoration: none;
-}
 @container plane (width < 49rem) {
   .il-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -83,9 +48,6 @@
   .il-grid > section {
     padding: 1rem;
   }
-}
-.il-list a:hover strong {
-  color: var(--wb-accent);
 }
 .il-chart-title {
   display: flex;
@@ -110,22 +72,4 @@
 }
 .il-recent a:hover {
   text-decoration: underline;
-}
-.il-switch {
-  display: none;
-}
-@container plane (width < 49rem) {
-  .il-switch {
-    display: flex;
-  }
-  .il-switch button {
-    flex: 1;
-  }
-  .il-grid.il-fleet > section:first-child,
-  .il-grid:not(.il-fleet) > section:last-child {
-    display: none;
-  }
-  .il-list {
-    max-height: 55dvh;
-  }
 }

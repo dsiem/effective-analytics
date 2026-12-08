@@ -7,10 +7,16 @@ import {
   type Rule,
   type Workspace,
 } from "./domain";
+import { classificationImpact } from "./rule-impact";
 import type { Model } from "./model";
 import { delta, pipelineIds, type RuleRun } from "./rule-results";
 
-function definitionChanges<M>(h: H<M>, before: Rule, after: Rule) {
+export function definitionChanges<M>(
+  h: H<M>,
+  before: Rule,
+  after: Rule,
+  expanded = false,
+) {
   const fields = (r: Rule) =>
     [
       ["Name", r.name],
@@ -43,10 +49,12 @@ function definitionChanges<M>(h: H<M>, before: Rule, after: Rule) {
         ];
   });
   return changes.length
-    ? h.details.children(
-        h.summary.children("Definition changes (" + changes.length + ")"),
-        changes,
-      )
+    ? h.details
+        .attr("open", expanded ? "" : undefined)
+        .children(
+          h.summary.children("Definition changes (" + changes.length + ")"),
+          changes,
+        )
     : h.p.children(
         "This definition is unchanged. Inherited conditions can still affect its matches.",
       );
@@ -182,9 +190,115 @@ export function referenceResults<M>(
   const history = run.id ? versions(w, run.id) : [];
   const latest = history.at(-1)?.number;
   const baseline = history.find((v) => v.number === run.baseline);
+  const family = history.at(-1)?.rules;
+  const impact =
+    baseline && family
+      ? classificationImpact(baseline.rules, family, run.outcome)
+      : null;
+  const counts = (outcomes: ReadonlyMap<number, Rule>) => {
+    const rules = [...outcomes.values()];
+    return [
+      rules.length,
+      rules.filter((r) => r.severity === "Critical").length,
+      rules.filter((r) => r.autoResolve).length,
+      new Set(
+        [...outcomes.keys()]
+          .map((id) => samples[id]?.observation.device)
+          .filter(Boolean),
+      ).size,
+    ];
+  };
+  const totals = (before: number[], after: number[]) =>
+    h.table
+      .class("ir-impact-table")
+      .attr("aria-label", "Projected classification totals")
+      .children(
+        h.thead.children(
+          h.tr.children(
+            ["Retained sample", "Earlier", "Latest", "Change"].map((label) =>
+              h.th.children(label),
+            ),
+          ),
+        ),
+        h.tbody.children(
+          [
+            "Matching openings",
+            "Critical",
+            "Automatic resolutions",
+            "Distinct known devices",
+          ].map((label, i) => {
+            const change = after[i]! - before[i]!;
+            return h.tr.children(
+              h.td.children(label),
+              h.td.children(String(before[i])),
+              h.td.children(String(after[i])),
+              h.td.children((change > 0 ? "+" : "") + change),
+            );
+          }),
+        ),
+      );
+  const policy = (rule: Rule | null) =>
+    rule
+      ? `${rule.name} · ${rule.severity} · ${rule.autoResolve ? "Resolve: " + rule.autoResolve : "Open for triage"}`
+      : "No matching rule";
   return card(
     h,
     [
+      baseline &&
+        h.section
+          .class("ir-impact")
+          .children(
+            h.h3.children("Classification impact · reference preview"),
+            h.p
+              .class("wb-caption")
+              .children(
+                "Reference SQL estimates outcomes on retained observations, including paused rules. Actual deployments, manual overrides and later evidence can differ.",
+              ),
+            impact === null
+              ? h.p.children(
+                  "Impact unavailable. Every rule in both versions needs a successful reference check.",
+                )
+              : h.div.children(
+                  totals(counts(impact.previous), counts(impact.latest)),
+                  h.strong.children(
+                    `Changed classifications · ${impact.changes.length}`,
+                  ),
+                  !run.outcome.some(
+                    (result) =>
+                      result.matches.length || result.previous?.matches.length,
+                  ) &&
+                    h.p.children(
+                      "No matching observations in either version. This sample provides no positive evidence.",
+                    ),
+                  impact.changes.length > 0 &&
+                    h.div
+                      .class("ir-impact-scroll")
+                      .children(
+                        h.table
+                          .class("ir-impact-table")
+                          .children(
+                            h.thead.children(
+                              h.tr.children(
+                                h.th.children("Observation"),
+                                h.th.children("Earlier policy"),
+                                h.th.children("Latest policy"),
+                              ),
+                            ),
+                            h.tbody.children(
+                              impact.changes.map((row) =>
+                                h.tr.children(
+                                  h.td.children(
+                                    `#${row.id} · ${samples[row.id]?.observation.device ?? "Unknown device"}`,
+                                  ),
+                                  h.td.children(policy(row.before)),
+                                  h.td.children(policy(row.after)),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ),
+                ),
+          ),
       panelHeader(h, {
         title: run.baseline
           ? `Family v${run.baseline} → v${latest}`

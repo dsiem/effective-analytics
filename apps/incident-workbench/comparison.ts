@@ -8,7 +8,9 @@ const number = new Intl.NumberFormat("en", { maximumSignificantDigits: 4 });
 export function compareMetric(s: Study, name: string) {
   const unit = s.signals.find((signal) => signal.name === name)?.unit ?? "";
   const baseline = stats(s.readings, name, s.baselineFrom, s.baselineTo)?.mean;
-  const focus = stats(s.readings, name, s.from, s.to)?.mean;
+  const samples = stats(s.readings, name, s.from, s.to);
+  const focus = samples?.mean;
+  const last = samples?.points.at(-1);
   const value = (n: number | undefined) =>
     n === undefined
       ? "No samples"
@@ -25,6 +27,7 @@ export function compareMetric(s: Study, name: string) {
     name,
     baseline: value(baseline),
     focus: value(focus),
+    latest: last && { at: last.at, value: value(last.value) },
     change,
     peers: value(stats(s.peers, name, s.from, s.to)?.mean),
     sampled: baseline !== undefined || focus !== undefined,

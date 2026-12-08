@@ -25,7 +25,7 @@
   color: var(--wb-secondary);
   font-size: 0.75rem;
 }
-.ip-range {
+.ip-range-details {
   border-top: 1px solid var(--wb-row-border);
   background: var(--wb-surface-soft);
   padding: 0.55rem 1rem;
@@ -145,7 +145,7 @@
   border: 1px solid var(--wb-border);
   padding: 0.12rem 0.52rem;
 }
-.ip-range {
+.ip-range-details {
   gap: 0.4rem 0.8rem;
 }
 .ip [id^="study-"] {
@@ -200,27 +200,6 @@
 }
 .ip-head-actions {
   gap: 0.65rem;
-}
-@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
-  .ip {
-    gap: 0.5rem;
-  }
-  .ip-meta {
-    margin-top: 0.1rem;
-  }
-  .ip-head-actions {
-    gap: 0.5rem;
-  }
-  .ip .tr-card {
-    padding: 0.5rem 0.75rem;
-  }
-  .tr-card .tr-legend {
-    margin: 0.35rem 0;
-  }
-  .wb-workspace:has(.ip) {
-    --wb-workspace-content-top: 0.55rem;
-    --wb-workspace-header-height: 2.75rem;
-  }
 }
 .ip-controls {
   overflow: hidden;
@@ -285,9 +264,6 @@
 @container plane (width < 39rem) {
   .ip-toolbar > .wb-btn:disabled {
     display: none;
-  }
-  .ip-toolbar > .iw-views {
-    order: 2;
   }
   .ip-head-actions {
     gap: 0.4rem;
@@ -374,16 +350,12 @@
   color: var(--wb-accent);
 }
 .ip-sequence {
-  padding: 0.55rem 0.85rem;
-  background: color-mix(in srgb, var(--wb-accent-soft) 55%, var(--wb-surface));
-  border-left: 3px solid var(--wb-accent);
-  border-radius: 0.3rem;
+  padding: 1rem;
+  display: grid;
+  gap: 0.65rem;
 }
 .ip-guidance {
-  flex: 1 1 19rem;
-}
-.ip-sequence > .ip-stack {
-  margin-top: 0.7rem;
+  color: var(--wb-secondary);
 }
 .ip-sequence ol {
   list-style: none;
@@ -392,30 +364,84 @@
 }
 .ip-event {
   display: grid;
-  grid-template-columns: auto 4rem 1fr auto;
-  align-items: center;
-  gap: 0.65rem;
+  grid-template-columns: 4.7rem 1fr auto;
+  align-items: baseline;
+  gap: 0.5rem;
   width: 100%;
-  padding: 0.55rem 0.45rem;
+  padding: 0.55rem 0.15rem;
   border: 0;
-  border-bottom: 1px solid var(--wb-row-border);
+  border-top: 1px solid var(--wb-row-border);
   text-align: left;
   color: inherit;
-  background: var(--wb-surface);
+  background: transparent;
 }
 .ip-event:hover {
   background: var(--wb-surface-soft);
 }
-.ip-event-kind {
-  font-weight: 600;
+.ip-event time {
+  color: var(--wb-secondary);
   font-size: 0.75rem;
 }
-.ip-event-rise {
+.ip-event .wb-icon {
+  align-self: center;
+  color: var(--wb-muted);
+}
+.ip-event-incident {
+  font-weight: 600;
   color: var(--wb-accent);
 }
-.ip-event time {
-  font-variant-numeric: tabular-nums;
-  color: var(--wb-secondary);
+.ib-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  border-block: 1px solid var(--wb-border);
+  padding-block: 0.8rem;
+}
+.ib-summary > div {
+  padding-inline: 1rem;
+  border-left: 1px solid var(--wb-border);
+}
+.ib-summary > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.ib-value {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  font-weight: 600;
+  font-size: 1.28rem;
+  letter-spacing: -0.025em;
+}
+.ib-value span {
+  font-size: 0.8rem;
+  color: var(--wb-accent);
+  letter-spacing: normal;
+}
+.ib-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.ib-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+@container plane (width >= 55rem) {
+  .ib-split {
+    grid-template-columns: minmax(0, 1fr) clamp(18rem, 28cqi, 24rem);
+  }
+  .ib-side {
+    position: sticky;
+    top: calc(var(--wb-workspace-header-height) + 3.6rem);
+    max-height: calc(100dvh - var(--wb-workspace-header-height) - 5rem);
+    overflow: auto;
+  }
+}
+.ip-head-actions select {
+  width: auto;
 }
 .ip-comparison {
   padding-bottom: 1.2rem;
@@ -463,11 +489,11 @@
   .ip-summary {
     display: none;
   }
-  .ip-toolbar:has(> [aria-expanded="false"]) :is(.ip-reset, .iw-views),
+  .ip-toolbar:has(> [aria-expanded="false"]) .ip-reset,
   .ip-controls:not(:has(.ip-scope-fields)) .ip-volume {
     display: none;
   }
-  .ip-range {
+  .ip-range-details {
     padding: 0.4rem 0.7rem;
   }
   .ip-head {
@@ -549,4 +575,28 @@
   accent-color: var(--wb-accent);
   width: 1rem;
   height: 1rem;
+}
+
+.ip-range {
+  font-size: 0.8rem;
+  color: var(--wb-secondary);
+}
+.ib-header .ip-path {
+  margin-bottom: 0.25rem;
+}
+.ib-header .ip-head {
+  align-items: center;
+}
+.ip .ip-toolbar {
+  padding: 0.45rem 0.65rem;
+}
+.ib-summary {
+  padding-block: 0.6rem;
+}
+.ib-summary small {
+  color: var(--wb-secondary);
+}
+.ib-side .ip-stack select {
+  min-width: 0;
+  max-width: 100%;
 }

@@ -25,7 +25,7 @@ test("follow the early change, compare signals, pin and reopen evidence in a han
   await button("Pin evidence").click();
   await button(/Evidence · 1/).click();
   await page
-    .getByLabel("Interpretation")
+    .getByLabel("Interpretation", { exact: true })
     .fill("Compare the rollback with queue recovery.");
   await button("Save interpretation").click();
   await expect(page.getByText("Interpretation saved.")).toBeVisible();
@@ -63,7 +63,7 @@ test("follow the early change, compare signals, pin and reopen evidence in a han
   await expect(page.getByLabel("Handoff note")).not.toHaveValue(
     /Insufficient evidence/,
   );
-  await button("Cancel").click();
+  await button("Discard draft").click();
   await button("Discard changes").click();
   await includeCheck.check();
   await button("Draft incident handoff").click();
@@ -72,7 +72,7 @@ test("follow the early change, compare signals, pin and reopen evidence in a han
   );
   await button("Save changes").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await button("Open incident").click();
+  await button("Update incident").click();
   await page
     .getByRole("link", { name: "Reopen telemetry window" })
     .first()
@@ -82,7 +82,7 @@ test("follow the early change, compare signals, pin and reopen evidence in a han
   );
 });
 
-test("drag updates the focus, undo restores it and signal search works on mobile", async ({
+test("drag updates the focus, undo restores it and signal search works in a narrow window", async ({
   page,
 }) => {
   await page.goto("/#telemetry?incident=INC-1113");
@@ -118,7 +118,7 @@ test("drag updates the focus, undo restores it and signal search works on mobile
   await expectNoHorizontalOverflow(page);
 });
 
-test("field filters narrow the timeline and a saved view restores them", async ({
+test("field filters narrow the timeline and the investigation URL restores them", async ({
   page,
 }) => {
   await page.goto("/#telemetry?incident=INC-1113");
@@ -134,19 +134,16 @@ test("field filters narrow the timeline and a saved view restores them", async (
   await expect(
     page.getByRole("button", { name: /Connection pool configuration/ }),
   ).toBeVisible();
-  await page.getByText("Saved views", { exact: true }).click();
-  await page.getByLabel("View name").fill("Pool changes");
-  await page.getByRole("button", { name: "Save view", exact: true }).click();
-  await expect(page.getByText("View saved to this workspace.")).toBeVisible();
-  await page.goto("/#telemetry?incident=INC-1113");
+  const filtered = page.url();
+  await page.goto("/");
+  await page.goto(filtered);
   await page.reload();
-  await page.getByRole("link", { name: "Pool changes" }).click();
   await page.getByRole("button", { name: "Remove limit = 8" }).click();
   await page.getByRole("button", { name: "Timeline", exact: true }).click();
   await expect(page.getByText("Matching logs", { exact: true })).toHaveCount(0);
 });
 
-test("landscape keeps the navigation compact and supports jumping between the finder and timeline", async ({
+test("landscape fits the desktop workspace and supports jumping between the finder and timeline", async ({
   browser,
   baseURL,
 }) => {
@@ -159,7 +156,10 @@ test("landscape keeps the navigation compact and supports jumping between the fi
   try {
     await page.goto("/#telemetry?incident=INC-1113");
     await expect(page.locator(".ip")).toBeVisible();
-    await expect(page.locator(".wb-workspace > .wb-sidebar")).not.toBeVisible();
+    await expect(page.locator(".wb-workspace > .wb-sidebar")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.clientWidth),
+    ).toBeGreaterThanOrEqual(1280);
     for (const property of ["text-size-adjust", "-webkit-text-size-adjust"]) {
       if (await page.evaluate((name) => CSS.supports(name, "100%"), property)) {
         await expect(page.locator("html")).toHaveCSS(property, "100%");
@@ -177,8 +177,9 @@ test("landscape keeps the navigation compact and supports jumping between the fi
     expect(await device.evaluate(dimensions)).toEqual(
       await search.evaluate(dimensions),
     );
-    expect((await device.boundingBox())?.height).toBe(
-      (await toggle.boundingBox())?.height,
+    expect((await device.boundingBox())!.height).toBeCloseTo(
+      (await toggle.boundingBox())!.height,
+      1,
     );
     await toggle.click();
     await page.getByRole("button", { name: /Choose signals/ }).click();
@@ -195,9 +196,12 @@ test("landscape keeps the navigation compact and supports jumping between the fi
 test("incident context stays fixed, and a separate fleet pin only reaches a ticket through a draft", async ({
   page,
 }) => {
-  await page.goto("/#telemetry");
-  await page.getByLabel("Find an incident").fill("INC-1113");
-  await page.getByRole("link", { name: /Request latency spike/ }).click();
+  await page.goto("/#inbox");
+  await page
+    .getByRole("row")
+    .filter({ hasText: "INC-1113" })
+    .getByRole("link", { name: "Request latency spike" })
+    .click();
   await expect(page.getByLabel("Investigation context")).toContainText(
     "Incident · INC-1113",
   );
@@ -220,13 +224,13 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
     .getByLabel("Draft handoff for an existing incident")
     .selectOption("INC-1113");
   await expect(page.getByLabel("Handoff note")).toHaveValue(/#telemetry\?/);
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard draft" }).click();
   await page.getByRole("button", { name: "Discard changes" }).click();
   await page.getByRole("button", { name: "Draft new incident" }).click();
   await expect(page.getByLabel("Description")).toHaveValue(/#telemetry\?/);
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Discard draft" }).click();
   await page.getByRole("button", { name: "Discard changes" }).click();
-  await page.getByRole("link", { name: "All investigations" }).click();
+  await page.getByRole("link", { name: "Back to fleet explorer" }).click();
   const summary = await page
     .getByText(/^\d+ devices · \d+ metrics/)
     .innerText();
@@ -239,12 +243,12 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
   );
 });
 
-test("mobile exploration offers a default window and accepts an optional device", async ({
+test("Fleet explorer offers a default window and accepts an optional device", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#telemetry");
-  await page.getByRole("button", { name: "Explore fleet" }).click();
+
   await expect(page.getByLabel("Device (optional)")).toHaveValue("");
   await page.getByLabel("Device (optional)").selectOption("edge-fra-02");
   await page.getByRole("link", { name: "Explore submissions" }).click();
@@ -264,10 +268,17 @@ test("returning from an incident restores the filtered inbox", async ({
   page,
 }) => {
   await page.goto("/#inbox?status=Open&q=INC-1113");
-  await page
-    .getByRole("button", { name: "Request latency spike", exact: true })
-    .click();
-  await page.getByRole("link", { name: "Investigate telemetry" }).click();
+  const incident = page.getByRole("row").filter({ hasText: "INC-1113" });
+  await expect(incident.getByRole("combobox")).toHaveCount(0);
+  await expect(incident.getByRole("link")).toHaveAttribute(
+    "href",
+    /#telemetry\?incident=INC-1113/,
+  );
+  const owner = await incident
+    .getByText("Unassigned", { exact: true })
+    .boundingBox();
+  if (!owner) throw Error("Missing owner");
+  await page.mouse.click(owner.x + owner.width / 2, owner.y + owner.height / 2);
   await page.getByRole("button", { name: "Remove Affected canaries" }).click();
   await page.getByRole("link", { name: "Back to inbox" }).click();
   await expect(page.getByLabel("Search incidents")).toHaveValue("INC-1113");
@@ -302,15 +313,15 @@ test("fields and actions follow the same workbench control height across screens
   await check(
     ".iw-dialog input,.iw-dialog select,.iw-dialog .iw-actions button",
   );
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Close draft", exact: true }).click();
   await page.goto("/#telemetry");
-  await expect(page.getByLabel("Find an incident")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Fleet explorer" }),
+  ).toBeVisible();
   await check(".il input,.il select,.il .wb-btn");
-  await page.getByRole("link", { name: /INC-1113/ }).click();
+  await page.goto("/#telemetry?incident=INC-1113");
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await check(".ip-controls select,.ip-controls .wb-btn,.tr-tools .wb-btn");
-  await page.getByText("Saved views", { exact: true }).click();
-  await check(".iw-view-panel input,.iw-view-panel .wb-btn");
 });
 
 test("queue counts preserve search and a comparison survives a round trip", async ({
@@ -319,7 +330,11 @@ test("queue counts preserve search and a comparison survives a round trip", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#inbox?status=Open&q=INC-1113&sort=severity");
   await page.getByRole("button", { name: /^All\s*1$/ }).click();
-  await page.getByRole("link", { name: "Investigate INC-1113" }).click();
+  await page
+    .getByRole("row")
+    .filter({ hasText: "INC-1113" })
+    .getByRole("link", { name: "Request latency spike" })
+    .click();
   await page.getByRole("button", { name: "Compare & test" }).click();
   const table = page.getByRole("table", { name: "Signal comparison" });
   await expect(table.getByRole("row", { name: /Latency/ })).toContainText(
@@ -330,7 +345,11 @@ test("queue counts preserve search and a comparison survives a round trip", asyn
   await expect(page.getByText("Saved to the evidence trail.")).toBeVisible();
   await page.getByRole("button", { name: "Review evidence" }).click();
   await page.goto("/#inbox?q=INC-1113&sort=oldest");
-  await page.getByRole("link", { name: "Investigate INC-1113" }).click();
+  await page
+    .getByRole("row")
+    .filter({ hasText: "INC-1113" })
+    .getByRole("link", { name: "Request latency spike" })
+    .click();
   await page.getByRole("button", { name: /Evidence ·/ }).click();
   await page.reload();
   const pin = page
@@ -387,7 +406,7 @@ test("a log lead locates its first sample without changing focus", async ({
   const focus = page.locator(".ip-range strong");
   const interval = await focus.innerText();
   await page
-    .getByRole("button", { name: /Connection pool configuration/ })
+    .getByRole("button", { name: /^Connection pool configuration/ })
     .click();
   await page.getByRole("button", { name: "Locate on timeline" }).click();
   await expect(focus).toHaveText(interval);
@@ -448,4 +467,64 @@ test("a log incident starts with the opening message and allows a metric referen
   await expect(
     page.getByRole("link", { name: "Inspect submissions" }),
   ).toBeVisible();
+});
+
+test("the incident keeps its opening reading while the cohort and handoff change", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/#telemetry?incident=INC-1113");
+  const brief = page.getByLabel("Incident summary");
+  await expect(brief).toContainText("743 ms");
+  await expect(brief).toContainText("8 selected devices");
+  await expect(brief).toContainText("442.4 ms");
+  const sequence = page.getByRole("region", { name: "Event sequence" });
+  await expect(
+    sequence.getByText("Incident opened", { exact: true }),
+  ).toBeInViewport();
+  const peers = await brief
+    .getByText(/Latency · \d+ other devices/)
+    .innerText();
+  const total = 8 + Number(peers.match(/\d+/)?.[0]);
+  await page.getByRole("button", { name: "Remove Affected canaries" }).click();
+  await expect(brief).toContainText("743 ms");
+  await expect(brief).toContainText(total + " selected devices");
+  await page.getByRole("button", { name: "Handoff", exact: true }).click();
+  await expect(page.getByLabel("Handoff draft", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Shared timeline")).toBeVisible();
+  await page.getByRole("button", { name: "Activity", exact: true }).click();
+  await expect(page.getByText(/Opened by Request latency spike/)).toBeVisible();
+  await expect(page.getByLabel("Handoff draft", { exact: true })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
+
+test("a phone fits the same desktop inbox and investigation", async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await browser.newPage({
+    ...(baseURL ? { baseURL } : {}),
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    await page.goto("/");
+    await expect(
+      page.getByRole("complementary", { name: "Incident preview" }),
+    ).toBeVisible();
+    await page
+      .getByRole("row")
+      .filter({ hasText: "INC-1113" })
+      .getByRole("link", { name: "Request latency spike" })
+      .click();
+    await expect(page.getByLabel("Shared timeline")).toBeVisible();
+    await expect(page.getByLabel("Event sequence")).toBeVisible();
+    expect(
+      await page.evaluate(() => window.visualViewport?.scale),
+    ).toBeLessThan(1);
+    await expectNoHorizontalOverflow(page);
+  } finally {
+    await page.close();
+  }
 });

@@ -6,10 +6,10 @@ test("follow a spike, compare peers, inspect the grouped plan and save evidence"
 }) => {
   await page.goto("/");
   await page
-    .getByRole("button", { name: "Request latency spike", exact: true })
-    .first()
+    .getByRole("row")
+    .filter({ hasText: "INC-1113" })
+    .getByRole("link", { name: "Request latency spike" })
     .click();
-  await page.getByRole("link", { name: "Investigate telemetry" }).click();
   await page.getByText("Data sources", { exact: true }).click();
   await page.getByRole("link", { name: "Submitted observations" }).click();
   await page.getByRole("button", { name: "Clear zoom" }).click();
@@ -148,7 +148,9 @@ test("a conflicting update keeps the handoff draft and clears snapshot-relative 
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(dialog.getByRole("alert")).toContainText("workspace changed");
   await expect(note).toHaveValue(draft);
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog
+    .getByRole("button", { name: "Close draft", exact: true })
+    .click();
   await expect(check).toBeVisible();
   await expect(check).not.toBeChecked();
 });

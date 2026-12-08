@@ -411,12 +411,15 @@ export function liveRules(w: Workspace): readonly Rule[] {
 type Match = { rule: Task; event: Event };
 type Branch = readonly [Match, ...Match[]];
 
-function stronger(a: Branch, b: Branch) {
-  const left = a[0].rule;
-  const right = b[0].rule;
+export function compareClassification(
+  left: Rule,
+  leftDepth: number,
+  right: Rule,
+  rightDepth: number,
+) {
   return (
     severities.indexOf(left.severity) - severities.indexOf(right.severity) ||
-    b.length - a.length ||
+    rightDepth - leftDepth ||
     (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
   );
 }
@@ -449,7 +452,11 @@ function classify(
       );
       if (event) children.push(visit([{ rule, event }, ...branch]));
     }
-    return children.sort(stronger)[0] ?? branch;
+    return (
+      children.sort((a, b) =>
+        compareClassification(a[0].rule, a.length, b[0].rule, b.length),
+      )[0] ?? branch
+    );
   }
   return visit([root]);
 }

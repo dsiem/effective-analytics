@@ -6,15 +6,15 @@ From the repository root, install the workspace dependencies with `corepack pnpm
 
 ## Start an investigation
 
-![Choose an incident or explore fleet telemetry](../../.github/assets/incident-investigations.png)
+![Incident inbox with the priority queue and selected incident](../../.github/assets/incident-investigations.png)
 
-In the inbox, select a title to triage a ticket or choose **Investigate** on its row. **Back to inbox** restores your queue. You can also start from **Investigation**.
+**Needs attention** sorts open incidents by severity, then puts unassigned and new incidents first within each severity. Click a row to investigate. The panel icon previews the report and related incidents without leaving the queue. Use **Triage incident** to assign someone or stage several changes together. With the preview hidden, the pencil opens triage directly. Sorting and grouping keep your bulk selection.
 
-**From an incident** opens a window around the ticket’s creation time. The device or affected group is already selected. Changing filters keeps evidence with that ticket. Use **All investigations** to choose a different incident, or **Data sources → Explore this window separately** to keep the selection and start pinning to the fleet trail.
+The incident workspace keeps the owner picker in its header. Changing the owner there saves immediately. **Back to inbox** restores the queue. The opening reading stays fixed as you change the selected devices, metric and focus interval. **Activity** shows saved updates. **Update incident** opens the triage form.
 
-**Explore without an incident** opens the sample fleet recording or a window of submitted telemetry. The device is optional. Submissions default to the latest hour of available data. The first half supplies a baseline for the second half. Adjust either interval in the timeline. Fleet pins can populate a new incident report or a handoff for an existing ticket. Review and save the draft to change the inbox.
+**Fleet explorer** starts a separate investigation from a recording or submitted telemetry. From an incident, **Data sources → Explore this window separately** carries the current selection into fleet exploration. Fleet pins can populate a new incident report or a handoff for an existing ticket. Select the sources together and review the draft before saving.
 
-**Saved views** and **Reopen pinned evidence** on the Telemetry page return to earlier work.
+Phones open a scaled desktop workspace. Pinch to inspect details. Narrow desktop windows still adapt to the available space.
 
 The timeline starts with the metric that triggered the ticket when available. Other tickets use the opening time as a reference. Open the matching log or read the report, then choose a metric under **Filters → Starting symptom** if one would help. When there are too few baseline readings, inspect individual submissions for gaps.
 
@@ -22,18 +22,17 @@ The timeline starts with the metric that triggered the ticket when available. Ot
 
 ![Latency against baseline and aligned signal tracks](../../.github/assets/incident-telemetry.png)
 
-Choose **Investigate** beside **Request latency spike** in the inbox. The example follows a collector rollout across 120 devices. Eight canaries show the symptom. The four views share the same devices, time intervals and selected signals.
+Open **Request latency spike** in the inbox. The example follows a collector rollout across 120 devices. Eight canaries show the symptom. The investigation views share the same devices, time intervals and selected signals.
 
-1. **Timeline** shows the mean latency in focus and its change from baseline. Drag to narrow the focus or edit the intervals. Move the slider to inspect all signals at one time. **Choose signals** lets you search up to 10,320 device series and plot up to ten signals. **Undo** restores the previous selection and keeps pins.
+1. **Timeline** shows the mean latency in focus and its change from baseline. Drag to narrow the focus or open **Filters** to edit the intervals. Move the slider to inspect all signals at one time. **Choose signals** lets you search up to 10,320 device series and plot up to ten signals. **Undo** restores the previous selection and keeps pins.
 2. **Log changes** ranks patterns around the symptom. Try **Most events** to see how routine traffic dominates. Return to **Investigative leads** and choose **Look 2 min earlier**. The focus stays fixed. Open **Connection pool configuration** to see eight earlier INFO events and the change from 32 to 8 connections. **Locate on timeline** moves the cursor to the first example. **Add Pool limit** also plots that signal. Enable **Compare peers** to see the dashed control line stay at 32.
 3. **Compare & test** shows baseline and focus means, relative change and readings from other devices. A missing or nonpositive baseline has no percentage change. Pin the comparison or run a check when its signals are available. Choose **Inspect unaffected** and rerun. The controls lack the latency spike, so the checks return insufficient evidence. Timing alone cannot establish cause.
-4. **Evidence** keeps readings, patterns, individual messages, comparisons and check results. Save interpretations and check **Include** on the pins you want to share. Reloading selects all pins again. **Draft incident handoff** puts your findings first and the supporting observations and links below them. Review the note and update the ticket when ready. **Revisit** opens the original selection against current data. The pin retains the original values and filters across reloads.
-
-On narrow screens, **Logs** and **Compare** open the same views. Expand **Filters** for saved views, reset and interval details.
+4. **Evidence** keeps readings, patterns, individual messages, comparisons and check results. **Revisit** opens the original selection against current data. The pin retains its original values and filters.
+5. Open **Handoff** beside the timeline to select sources and write the next steps. **Draft incident handoff** opens the note for review. Drafts, unsaved interpretations and excluded pins survive reloads and navigation in the same browser tab. Save the handoff to add it to the incident activity.
 
 ### Reconstruct the order of events
 
-Open **View sequence** above the chart. The sequence includes the focus and up to two minutes of earlier activity, or more if you selected a longer lookback. It shows the first matches for up to twelve log patterns missing from the filtered baseline, the opening time when in range, and rises in the selected signals and reference metric. Select a log to read the messages. Select a rise or the ticket opening to move the chart cursor. **Pin sequence** saves the displayed chronology.
+The event sequence beside the chart highlights changes relative to opening. Choose **View sequence** for recorded UTC times and the full list. The sequence includes the focus and up to two minutes of earlier activity, or more if you selected a longer lookback. It shows the first matches for up to twelve log patterns missing from the filtered baseline, the opening time when in range, and rises in the selected signals and reference metric. Select a log to read the messages. Select a rise or the ticket opening to move the chart cursor. **Pin sequence** saves the displayed chronology.
 
 A rise requires two or more sampled ten-second intervals in a baseline that ends before or at the start of focus. The first subsequent mean above both the baseline peak and 125% of the baseline mean marks the rise. Missing observations can hide earlier changes. Events in the same interval may have happened in either order.
 
@@ -45,7 +44,7 @@ In **Log changes**, choose one or more levels or open **Filter by field**. Inclu
 
 Try `level:info "pool configuration" -restored` after looking two minutes earlier. Search also supports `device:`, `version:` and `pattern:`. The **Matching logs** track follows the filters alongside total volume. Pattern rates count matching records, weighted by the number of events each represents. **Surrounding** deliberately shows nearby messages regardless of filters.
 
-**Saved views** stores a named investigation or inbox queue in the workspace. Reopening runs the saved filters against current data. Investigation views retain the incident and absolute time window. Anyone sharing the local API can use or remove a view. Static Pages stores views in the current browser.
+Bookmark the URL to reopen a filtered queue or investigation against current data. Previously saved workspace views remain available in the sidebar.
 
 ### What the example measures
 
@@ -59,15 +58,15 @@ The workspace retains up to 2,000 observations, including signals that match no 
 
 ## Develop a detection rule
 
-In **Rules → New rule**, describe an event or sequence. Add reference SQL and use **Test draft** to find examples. Save a version and review the family. Publication makes the definition available to engineering.
+In **Detection rules → New rule**, describe an event or sequence. Add reference SQL and use **Test draft** to find examples. Save a version and review the family. Publication makes the definition available to engineering.
 
 In **Pipeline**, download the test snapshot, [check an external job](PIPELINE.md) and record which release implements the published version. The engineer owns the code and deployment. See [How rule versions work](RULES.md) for a sequence query, review history and replay limits.
 
 ## Follow one restart
 
-In **Rules → App restart → Incidents**, compare the total with **Subrule matches**. A parent includes every descendant. **This rule only** counts incidents that matched the parent without a more specific classification. The dashboard ranks root rules so a restart contributes once. Counts use the current classification and resolution, grouped by the day the incident opened in UTC.
+In **Detection rules → App restart → Incidents**, compare the total with **Subrule matches**. A parent includes every descendant. **This rule only** counts incidents that matched the parent without a more specific classification. The Reports page ranks root rules so a restart contributes once. Counts use the current classification and resolution, grouped by the day the incident opened in UTC.
 
-Try the following in **Rules → Submit telemetry**. Select **Log**, use the same device each time and submit these lines within ten minutes.
+Try the following in **Detection rules → Submit telemetry**. Select **Log**, use the same device each time and submit these lines within ten minutes.
 
 | Log line                | Effect on the incident                                                                |
 | ----------------------- | ------------------------------------------------------------------------------------- |

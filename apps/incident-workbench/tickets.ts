@@ -14,6 +14,7 @@ import {
   lineage,
   type Incident,
 } from "./domain";
+import { ticketDraftKey, ticketBaseline } from "./handoff-drafts";
 import { incidentLink, M, type Model, type Msg, type Modal } from "./model";
 import { date, field, options, select, severityBadge, ownerBadge } from "./ui";
 
@@ -50,8 +51,8 @@ export function ticketDialog(
           d.fields.owner ||
           d.fields.severity !== "Unrated"
         );
-  const discard = M.Open({ modal: null });
-  const close = changed ? M.ConfirmDiscard({ show: true }) : discard;
+  const discard = M.DiscardTicket();
+  const close = M.Open({ modal: null });
   const input = (
     label: string,
     value: string,
@@ -76,6 +77,45 @@ export function ticketDialog(
             .value(value)
             .on("input", (e) => change(e.value)),
     );
+  const savedDraft = m.ticketDrafts[ticketDraftKey(d)];
+  const stale =
+    savedDraft && savedDraft.baseline !== ticketBaseline(d, m.snapshot);
+  const changedEvidence = d.regeneration !== undefined;
+  const draftNotice = h.div.class("ip-stack").children(
+    h.small.children(
+      "Edits stay in this tab. Reopen this form to continue your draft.",
+    ),
+    stale &&
+      h.p
+        .class("ip-warning")
+        .attr("role", "alert")
+        .children(
+          "This incident changed while you were drafting. Review its current status and assignee before applying your draft.",
+        ),
+    stale &&
+      button(h, {
+        label: "Use draft with current incident",
+        onClick: M.RebaseTicket(),
+      }),
+    changedEvidence &&
+      h.p
+        .class("ip-warning")
+        .attr("role", "alert")
+        .children(
+          "Your evidence selection or next steps changed. This edited draft may contain excluded evidence. Choose which version to use before saving.",
+        ),
+    changedEvidence &&
+      button(h, {
+        label: "Rebuild from selected evidence",
+        onClick: M.ResolveHandoff({ regenerate: true }),
+      }),
+    changedEvidence &&
+      button(h, {
+        label: "Keep edited draft as written",
+        onClick: M.ResolveHandoff({ regenerate: false }),
+      }),
+  );
+
   const error =
     m.error && h.p.class("iw-error").attr("role", "alert").children(m.error);
   const actions = (label: string, save: Msg, disabled = false) =>
@@ -93,18 +133,27 @@ export function ticketDialog(
           }),
         )
       : h.div.class("iw-actions").children(
-          button(h, { label: "Cancel", onClick: close, disabled: m.saving }),
+          button(h, {
+            label: "Close draft",
+            onClick: close,
+            disabled: m.saving,
+          }),
+          button(h, {
+            label: "Discard draft",
+            onClick: M.ConfirmDiscard({ show: true }),
+            disabled: m.saving,
+          }),
           button(h, {
             label,
             variant: "primary",
             onClick: save,
-            disabled: disabled || m.saving,
+            disabled: disabled || m.saving || !!stale || changedEvidence,
           }),
         );
   if (d.kind === "report") {
     const f = d.fields;
     const set = (patch: Partial<typeof f>) =>
-      M.Open({ modal: { ...d, fields: { ...f, ...patch } } });
+      M.EditTicket({ modal: { ...d, fields: { ...f, ...patch } } });
     return dialog(h, {
       id: "report",
       className: "wb-dialog-panel iw-dialog",
@@ -153,6 +202,7 @@ export function ticketDialog(
               ),
             ),
           ),
+          draftNotice,
           error,
           actions(
             "Create incident",
@@ -168,7 +218,7 @@ export function ticketDialog(
       ? m.snapshot.workspace.incidents.find((i) => i.id === d.ids[0])
       : undefined;
   const patch = d.patch;
-  const set = (p: typeof patch) => M.Open({ modal: { ...d, patch: p } });
+  const set = (p: typeof patch) => M.EditTicket({ modal: { ...d, patch: p } });
   const { status, severity, owner } = patch;
   return dialog(h, {
     id: "triage",
@@ -286,7 +336,7 @@ export function ticketDialog(
           input(
             "Handoff note",
             d.note,
-            (note) => M.Open({ modal: { ...d, note } }),
+            (note) => M.EditTicket({ modal: { ...d, note } }),
             "Record findings or next steps for the assignee",
             true,
           ),
@@ -312,6 +362,7 @@ export function ticketDialog(
             ),
         ),
       ),
+      draftNotice,
       error,
       actions(
         "Save changes",
@@ -359,18 +410,7 @@ export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
     !editing &&
     !m.saving &&
     !(m.path === "telemetry" && m.filters.incident === i.id);
-  const links = (text: string) =>
-    text.split("\n").map((line, index) =>
-      h.span.children(
-        index ? "\n" : "",
-        !editing && !m.saving && /^#(?:telemetry|observations)\?/.test(line)
-          ? h.a
-              .attr("href", line)
-              .on("click", M.Open({ modal: null }))
-              .children("Reopen telemetry window")
-          : line,
-      ),
-    );
+  const links = (text: string) => linkedText(h, text, !editing && !m.saving);
   const path = i.ruleId ? lineage(m.snapshot.workspace.rules, i.ruleId) : [];
   return [
     h.section.class("iw-evidence").children(
@@ -381,9 +421,17 @@ export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
           h.span.class("iw-status", "iw-" + i.status).children(i.status),
           i.resolution,
         ),
-      h.h2.children(i.title),
+      h.h2.children(
+        investigate && !m.modal
+          ? h.a
+              .class("iw-preview-title")
+              .attr("href", incidentLink(i.id, m.filters))
+              .children(i.title)
+          : i.title,
+      ),
       h.time.children("Reported " + date(i.created)),
       investigate &&
+        !!m.modal &&
         h.a
           .class("wb-btn wb-btn-outline wb-btn-default")
           .attr(
@@ -445,14 +493,32 @@ export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
             )
           : h.p.class(i.ruleId && "iw-signal").children(links(i.description))),
     ),
-    h.section.class("iw-history").children(
-      h.h3.children("Activity"),
-      i.history.map((item) =>
-        h.div.children(
-          h.time.children(date(item.at)),
-          h.p.children(links(item.text)),
-        ),
+    activity(h, i, !editing && !m.saving),
+  ];
+}
+
+function linkedText(h: H<Msg>, text: string, enabled: boolean) {
+  return text.split("\n").map((line, index) =>
+    h.span.children(
+      index ? "\n" : "",
+      enabled && /^#(?:telemetry|observations)\?/.test(line)
+        ? h.a
+            .attr("href", line)
+            .on("click", M.Open({ modal: null }))
+            .children("Reopen telemetry window")
+        : line,
+    ),
+  );
+}
+
+export function activity(h: H<Msg>, i: Incident, enabled: boolean) {
+  return h.section.class("iw-history").children(
+    h.h3.children("Activity"),
+    i.history.map((item) =>
+      h.div.children(
+        h.time.children(date(item.at)),
+        h.p.children(linkedText(h, item.text, enabled)),
       ),
     ),
-  ];
+  );
 }

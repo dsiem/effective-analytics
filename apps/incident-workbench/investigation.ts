@@ -189,6 +189,31 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
   const ids = new Set(rows.flatMap((e) => e.incidentIds));
   const selected = new Set(m.selected);
   const picked = outcome.indices.filter((i) => selected.has(String(i)));
+  const evidenceNote = picked.length
+    ? [
+        "Telemetry evidence",
+        ...picked.map((i) => {
+          const { at, observation: o } = events[i]!;
+          return (
+            stamp(at) +
+            " UTC · " +
+            o.device +
+            " · " +
+            (o.version || "Unknown version") +
+            " · " +
+            reading(o.signal)
+          );
+        }),
+        "#telemetry?" +
+          new URLSearchParams({
+            ...f,
+            from: String(scope.start),
+            to: String(scope.end),
+            chart,
+            tab: "Events",
+          }),
+      ].join("\n")
+    : "";
   const handoff =
     ticket &&
     picked.length > 0 &&
@@ -200,29 +225,9 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
           kind: "triage",
           ids: [ticket.id],
           patch: {},
-          note: [
-            "Telemetry evidence",
-            ...picked.map((i) => {
-              const { at, observation: o } = events[i]!;
-              return (
-                stamp(at) +
-                " UTC · " +
-                o.device +
-                " · " +
-                (o.version || "Unknown version") +
-                " · " +
-                reading(o.signal)
-              );
-            }),
-            "#telemetry?" +
-              new URLSearchParams({
-                ...f,
-                from: String(scope.start),
-                to: String(scope.end),
-                chart,
-                tab: "Events",
-              }),
-          ].join("\n"),
+          source: "observations:" + ticket.id,
+          generated: evidenceNote,
+          note: evidenceNote,
         },
       }),
     });

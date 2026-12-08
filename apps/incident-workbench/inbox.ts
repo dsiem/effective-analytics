@@ -1,7 +1,7 @@
 import { title, type H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
-import { viewBar } from "./views";
+import { compareIncidents, relatedIncidents } from "./inbox-order";
 import { periodStart } from "./analytics";
 import {
   statuses,
@@ -75,13 +75,7 @@ export function inbox(h: H<Msg>, m: Model) {
         (filters.resolution === undefined ||
           (i.resolution ?? "") === filters.resolution),
     );
-  const rows = matching(f).sort(
-    (a, b) =>
-      (f.sort === "severity"
-        ? severities.indexOf(a.severity) - severities.indexOf(b.severity)
-        : 0) ||
-      (f.sort === "oldest" ? a.created - b.created : b.created - a.created),
-  );
+  const rows = matching(f).sort((a, b) => compareIncidents(a, b, f.sort));
   const changed = (key: string, value?: string) => {
     const filters = { ...f };
     if (key === "rule") delete filters.exactRule;
@@ -103,7 +97,10 @@ export function inbox(h: H<Msg>, m: Model) {
     return filters;
   };
   const update = (key: string, value?: string) =>
-    M.Filter({ filters: changed(key, value) });
+    M.Filter({
+      filters: changed(key, value),
+      keepSelection: key === "sort" || key === "group",
+    });
   const filter = (
     key: string,
     label: string,
@@ -148,22 +145,12 @@ export function inbox(h: H<Msg>, m: Model) {
             active ? selected.filter((id) => id !== i.id) : [...selected, i.id],
           ),
         ),
+        h.td.children(severityBadge(h, i.severity)),
         h.td.children(
-          h.button
-            .class("iw-ticket iw-preview-trigger")
-            .attr("aria-pressed", current === i ? "true" : "false")
-            .attr("aria-controls", m.split ? "incident-preview" : undefined)
-            .on("click", M.Preview({ id: i.id }))
+          h.a
+            .class("iw-ticket")
+            .attr("href", incidentLink(i.id, f))
             .children(i.title),
-          h.button
-            .class("iw-ticket iw-open-trigger")
-            .on("click", openTickets([i.id]))
-            .children(i.title),
-          current === i &&
-            h.button
-              .class("iw-quick-edit")
-              .on("click", openTickets([i.id]))
-              .children("Triage " + i.id),
           h.div
             .class("iw-meta")
             .children(
@@ -173,7 +160,6 @@ export function inbox(h: H<Msg>, m: Model) {
               i.version ? " · " + i.version : "",
             ),
         ),
-        h.td.children(severityBadge(h, i.severity)),
         h.td.children(
           h.span.class("iw-status", "iw-" + i.status).children(i.status),
           i.resolution && h.div.class("iw-meta").children(i.resolution),
@@ -183,17 +169,38 @@ export function inbox(h: H<Msg>, m: Model) {
           h.time.attr("title", date(i.created)).children(age(i.created, now)),
         ),
         h.td.children(
-          h.a
-            .class("wb-btn wb-btn-small iw-investigate")
-            .attrs({
-              href: incidentLink(i.id, f),
-              "aria-label": "Investigate " + i.id,
-              title: "Investigate " + i.id,
-            })
-            .children(icon(h, "activity"), h.span.children("Investigate")),
+          m.split &&
+            button(h, {
+              className: "iw-preview-trigger",
+              label: icon(h, "panel-right"),
+              size: "icon",
+              variant: "ghost",
+              onClick: M.Preview({ id: i.id }),
+            }).attrs({
+              "aria-label": "Preview " + i.id,
+              title: "Preview " + i.id,
+              "aria-controls": "incident-preview",
+              "aria-pressed": current === i ? "true" : "false",
+            }),
+          button(h, {
+            className: "iw-open-trigger",
+            label: icon(h, "pencil"),
+            size: "icon",
+            variant: "ghost",
+            onClick: openTickets([i.id]),
+          }).attrs({ "aria-label": "Triage " + i.id, title: "Triage " + i.id }),
         ),
       );
   };
+  const related = current
+    ? relatedIncidents(current, incidents)
+        .sort(
+          (a, b) =>
+            Number(a.status === "Resolved") - Number(b.status === "Resolved") ||
+            b.created - a.created,
+        )
+        .slice(0, 5)
+    : [];
   const clear = M.Filter({
     filters: {
       ...(f.sort && { sort: f.sort }),
@@ -255,7 +262,6 @@ export function inbox(h: H<Msg>, m: Model) {
         }),
       ),
     h.div.class("iw-tools iw-toolbar").children(
-      viewBar(h, m, "inbox", f),
       h.label.class("iw-search").children(
         icon(h, "search"),
         h.input
@@ -296,11 +302,15 @@ export function inbox(h: H<Msg>, m: Model) {
         "Sort by",
         f.sort ?? "",
         [
-          ["", "Newest first"],
+          ["", "Needs attention"],
+          ["newest", "Newest first"],
           ["oldest", "Oldest first"],
           ["severity", "Severity first"],
         ],
         (v) => update("sort", v || undefined),
+      ).attr(
+        "title",
+        "Needs attention ranks by severity, then unassigned, new and most recent.",
       ),
       button(h, {
         label: icon(h, "panel-right"),
@@ -383,12 +393,12 @@ export function inbox(h: H<Msg>, m: Model) {
                         ),
                       ),
                       [
-                        "Incident",
                         "Severity",
+                        "Incident",
                         "Status",
                         "Assignee",
                         "Reported",
-                        "Telemetry",
+                        "Actions",
                       ].map((label) =>
                         h.th.children(
                           label,
@@ -447,7 +457,33 @@ export function inbox(h: H<Msg>, m: Model) {
             h.div
               .key(current.id)
               .class("iw-preview-body")
-              .children(...inspection(h, current, m)),
+              .children(
+                ...inspection(h, current, m),
+                related.length > 0 &&
+                  h.section.class("iw-related").children(
+                    h.h3.children("Related incidents"),
+                    h.p.children("Same device or source rule"),
+                    related.map((related) =>
+                      h.a
+                        .class("iw-related-link")
+                        .attr("href", incidentLink(related.id, f))
+                        .children(
+                          related.id,
+                          " · ",
+                          related.title,
+                          h.small.children(
+                            (related.device === current.device && current.device
+                              ? "Same device"
+                              : "Same rule") +
+                              " · " +
+                              related.status +
+                              " · " +
+                              age(related.created, now),
+                          ),
+                        ),
+                    ),
+                  ),
+              ),
           ),
     ),
   );

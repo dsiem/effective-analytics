@@ -3,6 +3,8 @@ import type { Snapshot } from "./changes";
 
 async function publish(page: Page) {
   await page.getByRole("button", { name: "Submit for review" }).click();
+  await expect(page.getByLabel("Reviewer name")).toBeHidden();
+  await page.getByText("Review decision", { exact: true }).click();
   await page.getByLabel("Reviewer name").fill("Sam Patel");
   await page.getByRole("button", { name: "Approve and publish" }).click();
   await expect(
@@ -23,13 +25,17 @@ test("report in free text, hand off to an agent, and resolve via the API", async
     .fill("Screen freezes after login\nOnly on the night shift");
   await dialog.getByLabel("Assignee").selectOption("Diagnostics Agent");
   await dialog.getByRole("button", { name: "Create incident" }).click();
-  const ticket = page.getByRole("button", {
+  const ticket = page.getByRole("table").getByRole("link", {
     name: "Screen freezes after login",
     exact: true,
   });
   await expect(ticket).toBeVisible();
   await page.reload();
-  await ticket.click();
+  await page
+    .getByRole("row")
+    .filter({ hasText: "Screen freezes after login" })
+    .getByRole("button", { name: /^Preview INC-/ })
+    .click();
   await page.getByRole("button", { name: "Triage incident" }).click();
   await expect(dialog.getByLabel("Assignee")).toHaveValue("Diagnostics Agent");
   await dialog.getByLabel("Handoff note").fill("Confirmed on two devices");
@@ -56,7 +62,13 @@ test("report in free text, hand off to an agent, and resolve via the API", async
   expect((await request.post(url, { data })).status()).toBe(409);
   const save = dialog.getByRole("button", { name: "Save changes" });
   await save.click();
-  await expect(dialog.getByRole("alert")).toContainText("workspace changed");
+  await expect(
+    dialog.getByRole("alert").filter({ hasText: "workspace changed" }),
+  ).toBeVisible();
+  await expect(save).toBeDisabled();
+  await dialog
+    .getByRole("button", { name: "Use draft with current incident" })
+    .click();
   await expect(dialog.getByLabel("Status")).toHaveValue("Resolved");
   await save.click();
   await expect(dialog).toHaveCount(0);
@@ -64,7 +76,11 @@ test("report in free text, hand off to an agent, and resolve via the API", async
   await page.getByLabel("Search incidents").fill("night shift");
   await expect(page).toHaveURL(/q=night\+shift/);
   await page.reload();
-  await ticket.click();
+  await page
+    .getByRole("row")
+    .filter({ hasText: "Screen freezes after login" })
+    .getByRole("button", { name: /^Preview INC-/ })
+    .click();
   await page.getByRole("button", { name: "Triage incident" }).click();
   await expect(dialog).toContainText("Diagnostics Agent verified recovery");
   await expect(dialog).toContainText("Confirmed on two devices");
@@ -85,6 +101,10 @@ test("group and rank the backlog, then bulk assign and investigate", async ({
   const rows = page.locator("tbody tr");
   await expect(rows.first()).toContainText("Critical");
   for (const i of [0, 1]) await rows.nth(i).getByRole("checkbox").check();
+  await page.getByLabel("Sort by").selectOption("oldest");
+  await expect(page.locator(".iw-bulk")).toContainText("2 selected");
+  await page.getByLabel("Group by").selectOption("status");
+  await expect(page.locator(".iw-bulk")).toContainText("2 selected");
   await page.getByRole("button", { name: "Triage selected" }).click();
   const d = page.getByRole("dialog");
   await d.getByLabel("Status").selectOption("Investigating");
@@ -95,10 +115,13 @@ test("group and rank the backlog, then bulk assign and investigate", async ({
   await expect(d).toHaveCount(0);
   await page.reload();
   await page.getByLabel("Search incidents").fill("Batch review 804");
+  await page.getByLabel("Group by").selectOption("");
   await expect(rows).toHaveCount(2);
-  for (const i of [0, 1])
-    for (const text of ["Investigating", "High", "Sam Patel"])
+  for (const i of [0, 1]) {
+    for (const text of ["Investigating", "High"])
       await expect(rows.nth(i)).toContainText(text);
+    await expect(rows.nth(i)).toContainText("Sam Patel");
+  }
 });
 
 test("publish a reference, report an external implementation and keep detection separate", async ({
@@ -146,6 +169,7 @@ test("publish a reference, report an external implementation and keep detection 
   await expect(results).toContainText("session_expired on node 5");
   await page.goto("/#rule/lost-session?view=review");
   await page.getByRole("button", { name: "Submit for review" }).click();
+  await page.getByText("Review decision", { exact: true }).click();
   await page.getByLabel("Reviewer name").fill("Alex");
   await page.getByLabel("Review note").fill("Clarify the opening observation.");
   await page.getByRole("button", { name: "Request changes" }).click();
@@ -202,7 +226,7 @@ test("publish a reference, report an external implementation and keep detection 
   await page.getByRole("link", { name: "Review", exact: true }).click();
   await publish(page);
   await page.goto("/#rules");
-  await page.getByRole("button", { name: /Awaiting implementation/ }).click();
+  await page.getByRole("button", { name: /Awaiting report/ }).click();
   const row = page.getByRole("link", { name: /Lost session/ });
   await expect(row).toContainText("Reported v3");
   await expect(row).toContainText("v4 pending");
@@ -242,7 +266,7 @@ test("late context reclassifies one restart, reopens it and preserves the resolu
   await expect(d.getByLabel("Resolution", { exact: true })).toHaveValue(
     "Expected behavior",
   );
-  await d.getByRole("button", { name: "Cancel" }).click();
+  await d.getByRole("button", { name: "Close draft", exact: true }).click();
   await send("security alert");
   await expect(open).toContainText(id);
   await open.click();
@@ -325,14 +349,14 @@ test("inspect the queue, narrow it without losing search, and return to the tabl
   await page
     .getByRole("row")
     .filter({ hasText: "INC-1113" })
-    .getByRole("button", { name: "Request latency spike" })
+    .getByRole("button", { name: "Preview INC-1113" })
     .click();
   await expect(preview).toContainText("Request latency spike");
   await expect(preview).toContainText("743 ms");
   await page
     .getByRole("row")
     .filter({ hasText: "INC-1113" })
-    .getByRole("button", { name: "Request latency spike" })
+    .getByRole("link", { name: "Request latency spike" })
     .focus();
   // macOS WebKit uses Option-Tab to include buttons in keyboard navigation.
   await page.keyboard.press(
@@ -341,13 +365,17 @@ test("inspect the queue, narrow it without losing search, and return to the tabl
       : "Tab",
   );
   await expect(
-    page.getByRole("button", { name: "Triage INC-1113" }),
+    page.getByRole("button", { name: "Preview INC-1113" }),
   ).toBeFocused();
   await page.keyboard.press("Enter");
+  await preview.getByRole("button", { name: "Triage incident" }).click();
   await expect(page.getByRole("dialog")).toContainText("743 ms");
   await page.keyboard.press("Escape");
+  const queue = await page.locator("tbody .iw-id").allTextContents();
+  const next = queue[queue.indexOf("INC-1113") + 1];
+  if (!next) throw Error("Expected another incident in the queue");
   await preview.getByRole("button", { name: "Next incident" }).click();
-  await expect(preview).toContainText("High CPU utilization");
+  await expect(preview.getByText(next, { exact: true })).toBeVisible();
   await page.getByLabel("Search incidents").fill("edge-ber-04");
   await page.getByRole("button", { name: /^Investigating/ }).click();
   await expect(page.getByLabel("Search incidents")).toHaveValue("edge-ber-04");
@@ -360,13 +388,15 @@ test("inspect the queue, narrow it without losing search, and return to the tabl
   await page.getByRole("button", { name: "Incident preview" }).click();
   await expect(preview).toBeHidden();
   await page
-    .getByRole("button", { name: "High CPU utilization" })
+    .getByRole("row")
+    .filter({ hasText: "High CPU utilization" })
+    .getByRole("button", { name: /^Triage INC-/ })
     .first()
     .click();
   await expect(page.getByRole("dialog")).toContainText("Triage and handoff");
 });
 
-test("phone opens a ticket directly and keeps its save action reachable", async ({
+test("a narrow window supports quick triage and keeps its save action reachable", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 700 });
@@ -392,11 +422,12 @@ test("phone opens a ticket directly and keeps its save action reachable", async 
   ).toBeInViewport();
   await expect(dialog).toContainText("Add handoff note");
   await page.keyboard.press("Escape");
-  await dialog.getByRole("button", { name: "Keep editing" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("row").nth(1).getByRole("button").click();
   await expect(dialog.getByLabel("Handoff note")).toHaveValue(
     "Check the rollout",
   );
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByRole("button", { name: "Discard draft" }).click();
   await dialog.getByRole("button", { name: "Discard changes" }).click();
   await expect(dialog).toHaveCount(0);
   expect(

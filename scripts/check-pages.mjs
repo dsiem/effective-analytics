@@ -36,7 +36,7 @@ try {
           .getByLabel("Description")
           .fill("Static demo persistence check");
         await page.getByRole("button", { name: "Create incident" }).click();
-        const report = page.getByRole("button", {
+        const report = page.getByRole("table").getByRole("link", {
           name: "Static demo persistence check",
           exact: true,
         });
@@ -44,11 +44,9 @@ try {
         await page.reload();
         await expect(report).toBeVisible();
         await page
-          .getByRole("link", { name: "Investigation", exact: true })
-          .click();
-        await page
-          .getByRole("link", { name: /Request latency spike/ })
-          .first()
+          .getByRole("row")
+          .filter({ hasText: "INC-1113" })
+          .getByRole("link", { name: "Request latency spike" })
           .click();
         await expect(
           page.getByLabel("Shared timeline").locator("path.tr-line:visible"),

@@ -4,7 +4,6 @@ import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { telemetry } from "./domain";
 import {
   investigationLink,
-  incidentLink,
   M,
   type Model,
   type Msg,
@@ -12,7 +11,7 @@ import {
 } from "./model";
 import { recording } from "./recording";
 import { minute, stamp, clock } from "./study";
-import { field, select, options, severityBadge } from "./ui";
+import { field, select, options } from "./ui";
 import "./launch.css";
 
 const iso = (at: number) =>
@@ -26,16 +25,6 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
     samples = telemetry(w);
   const update = (patch: Filters) =>
     M.Filter({ filters: { ...f, start: "1", ...patch } });
-  const saved = (w.views ?? []).filter((v) => v.page === "telemetry");
-  const query = (f.find ?? "").toLowerCase().trim();
-  const incidents = w.incidents
-    .filter((i) =>
-      [i.id, i.title, i.device, i.owner, i.status]
-        .join(" ")
-        .toLowerCase()
-        .includes(query),
-    )
-    .sort((a, b) => b.created - a.created);
   const devices = [
     ...new Set(samples.map((e) => e.observation.device).filter(Boolean)),
   ].sort();
@@ -97,12 +86,7 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
       }
     const peak = Math.max(1, ...bars);
     return h.div.class("il-recording").children(
-      h.div
-        .class("ip-row")
-        .children(
-          h.strong.children("Collector rollout"),
-          h.span.class("ip-tag").children("Sample recording"),
-        ),
+      h.div.class("ip-row").children(h.strong.children("Collector rollout")),
       h.small.children(
         fleetDevices.size +
           " devices · " +
@@ -138,21 +122,14 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
       ),
     );
   };
-  const fleet = f.entry === "fleet";
+
   return h.div.class("ip", "il").children(
     h.header.children(
-      h.h1.children("Telemetry investigations"),
+      h.h1.children("Fleet explorer"),
       h.p.children(
-        "Start from an incident or explore a time window across the fleet.",
+        "Explore a recording or compare submitted telemetry across devices. For an incident investigation, start in the inbox.",
       ),
     ),
-    saved.length > 0 &&
-      h.div.class("ip-row", "il-saved").children(
-        h.strong.children("Saved views"),
-        saved.map((v) =>
-          h.a.attr("href", investigationLink(v.filters)).children(v.name),
-        ),
-      ),
     (w.pins ?? []).length > 0 &&
       h.details.class("il-recent").children(
         h.summary.children("Reopen pinned evidence · " + w.pins?.length),
@@ -169,65 +146,13 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
             .children((p.incident || "Fleet") + " · " + p.title),
         ),
       ),
-    h.div.class("wb-segments", "il-switch").children(
-      ["From incident", "Explore fleet"].map((label, i) =>
-        h.button
-          .class("wb-segment")
-          .attr("aria-pressed", fleet === (i === 1) ? "true" : "false")
-          .on("click", update({ entry: i ? "fleet" : "incident" }))
-          .children(label),
-      ),
-    ),
-    h.div.class("il-grid", fleet && "il-fleet").children(
+    h.div.class("il-grid").children(
+      anchor !== null &&
+        h.section
+          .class("wb-card", "ip-stack")
+          .children(h.h2.children("Sample recording"), preview()),
       h.section.class("wb-card", "ip-stack").children(
-        h.h2.children(icon(h, "activity"), "From an incident"),
-        h.p.children(
-          "Open the incident window with its device or affected group selected. Pinned evidence stays with that incident.",
-        ),
-        h.input
-          .class("wb-input", "ip-search")
-          .attrs({
-            type: "search",
-            "aria-label": "Find an incident",
-            placeholder: "Incident, device, owner or status",
-          })
-          .value(f.find ?? "")
-          .on("input", (e) => update({ find: e.value })),
-        h.div
-          .class("il-list")
-          .children(
-            incidents.length
-              ? incidents.map((i) =>
-                  h.a
-                    .attr("href", incidentLink(i.id))
-                    .children(
-                      h.div.children(
-                        h.strong.children(i.title),
-                        h.small.children(
-                          [i.id, i.device, i.status]
-                            .filter(Boolean)
-                            .join(" · "),
-                        ),
-                        h.small.children(stamp(i.created) + " UTC"),
-                      ),
-                      severityBadge(h, i.severity),
-                      icon(h, "chevron-right"),
-                    ),
-                )
-              : "No matching incidents.",
-          ),
-        h.a
-          .class("wb-btn wb-btn-outline")
-          .attr("href", "#inbox")
-          .children("Open incident inbox", icon(h, "arrow-up-right")),
-      ),
-      h.section.class("wb-card", "ip-stack").children(
-        h.h2.children(icon(h, "search"), "Explore without an incident"),
-        h.p.children(
-          "A device is optional. Compare the second half of a window with the first, then narrow the scope. Pins go to the fleet evidence trail.",
-        ),
-        preview(),
-        h.h3.children("Submitted telemetry"),
+        h.h2.children("Submitted telemetry"),
         samples.length
           ? h.div.class("ip-stack").children(
               h.small.children(

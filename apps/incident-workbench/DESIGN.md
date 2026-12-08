@@ -1,5 +1,13 @@
 # Incident workbench design review
 
+## Desktop workspace
+
+The inbox owns queue selection. Each incident has a linkable workspace with its opening evidence, live selection, event sequence, activity and handoff. Fleet exploration has a separate entry point. Existing investigation links still open their saved scope.
+
+Desktop density takes priority. Mobile browsers fit a 1280-pixel layout and allow zoom. Container queries still adapt the queue and charts when desktop panels shrink. The earlier prototypes below document how the design evolved.
+
+## Earlier prototypes
+
 Three Arena rounds produced eight browser prototypes. An independent judge scored each criterion from 1 to 5. The scores compare these proposals with one another. They are design judgments, without a user study or a measured comparison to commercial products.
 
 | Round             | Criteria in score order                                        | A                 | B                 | C                 |

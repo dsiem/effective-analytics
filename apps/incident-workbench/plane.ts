@@ -8,8 +8,10 @@ import {
   type Model,
   type Msg,
 } from "./model";
-import { field, options, ownerBadge, select, severityBadge } from "./ui";
-import { openTickets } from "./tickets";
+import { field, options, select, severityBadge } from "./ui";
+import { assignmentControl } from "./assignment";
+import { incidentBrief } from "./incident-brief";
+import { activity, openTickets } from "./tickets";
 import {
   study,
   capture,
@@ -21,13 +23,12 @@ import {
   type Actions,
   type Investigation,
 } from "./study";
-import { filterToggle, viewBar } from "./views";
 import { launch } from "./launch";
 import { tracks } from "./tracks";
 import { changes, leadPreview } from "./patterns";
 import { sequence } from "./sequence";
 import { finder } from "./finder";
-import { checks, trail, pinsFor } from "./trail";
+import { checks, trail, pinsFor, handoffPanel } from "./trail";
 import { comparisons } from "./comparison";
 import "./patterns.css";
 import "./plane.css";
@@ -39,6 +40,7 @@ const tabs = [
   ["timeline", "Timeline", "Timeline", "activity"],
   ["changes", "Log changes", "Logs", "table-2"],
   ["checks", "Compare & test", "Compare", "route"],
+  ["activity", "Activity", "Activity", "message-square"],
   ["evidence", "Evidence", "Evidence", "pin"],
 ] as const;
 function intervals(h: H<Msg>, s: Investigation, a: Actions) {
@@ -169,10 +171,11 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
         windowEnd: String(s.end),
       };
 
+  const availableTabs = tabs.filter(([id]) => id !== "activity" || s.ticket);
   const lens =
     f.lens === "signals"
       ? "signals"
-      : (tabs.find(([id]) => id === f.lens)?.[0] ??
+      : (availableTabs.find(([id]) => id === f.lens)?.[0] ??
         (f.pattern ? "changes" : "timeline"));
   const go = (
     filters: Record<string, string>,
@@ -290,23 +293,23 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
   const matches = scopeQuery
     ? devices.filter((d) => d.toLowerCase().includes(scopeQuery))
     : [];
+  const showSequence = lens === "timeline" && s.deviceCount > 0;
+  const showHandoff = m.handoffOpen && lens !== "evidence";
+  const events = () =>
+    sequence(
+      h,
+      s,
+      actions,
+      url("observations", {
+        ...raw,
+        from: String(Math.min(s.baselineFrom, s.contextFrom)),
+        to: String(Math.max(s.baselineTo, s.to) - 1),
+      }),
+    );
   function panel() {
     if (lens === "timeline") {
       if (s.deviceCount)
-        return [
-          sequence(
-            h,
-            s,
-            actions,
-            url("observations", {
-              ...raw,
-              from: String(Math.min(s.baselineFrom, s.contextFrom)),
-              to: String(Math.max(s.baselineTo, s.to) - 1),
-            }),
-          ),
-          tracks(h, s, actions),
-          leadPreview(h, s, actions),
-        ];
+        return [tracks(h, s, actions), leadPreview(h, s, actions)];
       return h.section.class("wb-card", "ip-panel", "ip-stack").children(
         h.h2.children("No telemetry for this selection"),
         h.p.children(
@@ -331,6 +334,8 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
     }
     const content = () => {
       switch (lens) {
+        case "activity":
+          return s.ticket && activity(h, s.ticket, !m.saving);
         case "signals":
           return finder(h, s, actions);
         case "checks":
@@ -349,116 +354,132 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
       );
   }
   return h.div.class("ip").children(
-    h.nav
-      .class("ip-row", "ip-path")
-      .attr("aria-label", "Investigation context")
-      .children(
-        s.ticket &&
-          f.inbox !== undefined &&
-          h.a
-            .attr("href", "#inbox?" + new URLSearchParams(f.inbox))
-            .children(icon(h, "chevron-left"), "Back to inbox"),
-        h.a.attr("href", "#telemetry").children("All investigations"),
-        h.span.children(
-          s.ticket
-            ? "Incident · " + s.ticket.id
-            : "Fleet exploration · No linked incident",
-        ),
-      ),
-    h.header.class("ip-head", "ip-row").children(
-      h.div.children(
-        h.h1.children(
-          s.ticket?.title ??
-            (s.synthetic ? "Fleet recording" : "Submitted telemetry"),
-        ),
-        h.div
-          .class("ip-meta")
-          .children(
-            s.ticket && severityBadge(h, s.ticket.severity),
-            s.ticket &&
-              h.span
-                .class("iw-status", "iw-" + s.ticket.status)
-                .children(s.ticket.status),
-            s.ticket && ownerBadge(h, s.ticket.owner),
-            h.small
-              .class("ip-window")
-              .children(
-                [
-                  s.ticket?.device,
-                  stamp(s.start) +
-                    " – " +
-                    (stamp(s.start).slice(0, 10) === stamp(s.end).slice(0, 10)
-                      ? clock(s.end)
-                      : stamp(s.end)) +
-                    " UTC",
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
-              ),
-            h.span
-              .class("ip-tag")
-              .children(
-                s.synthetic ? "Synthetic recording" : "Retained telemetry",
-              ),
-          ),
-      ),
-      h.div.class("ip-head-actions", "ip-row").children(
-        s.ticket &&
-          button(h, {
-            label: h.span
-              .class("ip-action")
-              .children("Open incident", icon(h, "arrow-up-right")),
-            onClick: openTickets([s.ticket.id]),
-          }),
-        h.details.class("ip-sources").children(
-          h.summary
-            .class("wb-btn", "wb-btn-outline")
-            .children("Data sources", icon(h, "chevron-down")),
-          h.div.class("ip-stack").children(
-            h.small.children(stamp(s.start) + " – " + stamp(s.end) + " UTC"),
+    h.header.class("ib-header").children(
+      h.nav
+        .class("ip-row", "ip-path")
+        .attr("aria-label", "Investigation context")
+        .children(
+          s.ticket &&
             h.a
-              .class("wb-btn", "wb-btn-ghost")
-              .attr("href", url("observations", raw))
               .attr(
-                "title",
-                "Search individual submissions in the focus and preceding context. Generated data and cohort filters are excluded.",
+                "href",
+                f.inbox !== undefined
+                  ? "#inbox?" + new URLSearchParams(f.inbox)
+                  : "#inbox",
               )
-              .children(icon(h, "table-2"), "Submitted observations"),
-            button(h, {
-              label: h.span
-                .class("ip-action")
-                .children(icon(h, "plus"), "Submit telemetry"),
-              onClick: observe,
-            }),
-            s.ticket &&
-              h.a
-                .attr(
-                  "href",
-                  investigationLink({
-                    ...studyFilters(s),
-                    incident: "",
-                    source: s.synthetic ? "recording" : "records",
-                    windowStart: String(s.start),
-                    windowEnd: String(s.end),
-                    pin: "",
-                  }),
-                )
+              .children(icon(h, "chevron-left"), "Back to inbox"),
+          !s.ticket &&
+            h.a.attr("href", "#telemetry").children("Back to fleet explorer"),
+          h.span.children(
+            s.ticket
+              ? "Incident · " + s.ticket.id
+              : "Fleet exploration · No linked incident",
+          ),
+        ),
+      h.div.class("ip-head", "ip-row").children(
+        h.div.children(
+          h.h1.children(
+            s.ticket?.title ??
+              (s.synthetic ? "Fleet recording" : "Submitted telemetry"),
+          ),
+          h.div
+            .class("ip-meta")
+            .children(
+              s.ticket && severityBadge(h, s.ticket.severity),
+              s.ticket &&
+                h.span
+                  .class("iw-status", "iw-" + s.ticket.status)
+                  .children(s.ticket.status),
+              s.ticket && s.ticket.resolution,
+              h.small
+                .class("ip-window")
                 .children(
-                  "Explore this window separately",
-                  icon(h, "arrow-up-right"),
+                  [
+                    !s.ticket?.openingMetric && s.ticket?.device,
+                    s.ticket
+                      ? "Opened " + stamp(s.ticket.created) + " UTC"
+                      : stamp(s.start) +
+                        " – " +
+                        (stamp(s.start).slice(0, 10) ===
+                        stamp(s.end).slice(0, 10)
+                          ? clock(s.end)
+                          : stamp(s.end)) +
+                        " UTC",
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
                 ),
+              h.span
+                .class("ip-tag")
+                .children(
+                  s.synthetic ? "Synthetic recording" : "Retained telemetry",
+                ),
+            ),
+        ),
+        h.div.class("ip-head-actions", "ip-row").children(
+          s.ticket && assignmentControl(h, s.ticket),
+          s.ticket &&
+            button(h, {
+              label: "Update incident",
+              variant: "primary",
+              onClick: openTickets([s.ticket.id]),
+            }),
+          h.details.class("ip-sources").children(
+            h.summary
+              .class("wb-btn", "wb-btn-outline")
+              .children("Data sources", icon(h, "chevron-down")),
+            h.div.class("ip-stack").children(
+              h.small.children(stamp(s.start) + " – " + stamp(s.end) + " UTC"),
+              h.a
+                .class("wb-btn", "wb-btn-ghost")
+                .attr("href", url("observations", raw))
+                .attr(
+                  "title",
+                  "Search individual submissions in the focus and preceding context. Generated data and cohort filters are excluded.",
+                )
+                .children(icon(h, "table-2"), "Submitted observations"),
+              button(h, {
+                label: h.span
+                  .class("ip-action")
+                  .children(icon(h, "plus"), "Submit telemetry"),
+                onClick: observe,
+              }),
+              s.ticket &&
+                h.a
+                  .attr(
+                    "href",
+                    investigationLink({
+                      ...studyFilters(s),
+                      incident: "",
+                      source: s.synthetic ? "recording" : "records",
+                      windowStart: String(s.start),
+                      windowEnd: String(s.end),
+                      pin: "",
+                    }),
+                  )
+                  .children(
+                    "Explore this window separately",
+                    icon(h, "arrow-up-right"),
+                  ),
+            ),
           ),
         ),
       ),
     ),
+    s.ticket && incidentBrief(h, s.ticket, s),
     h.section
       .class("wb-card", "ip-controls")
       .attr("aria-label", "Investigation scope")
       .children(
         h.div.class("ip-toolbar", "ip-row").children(
-          filterToggle(h, m.scopeOpen),
+          button(h, {
+            label: h.span
+              .class("iw-line")
+              .children(icon(h, "filter"), "Filters", icon(h, "chevron-down")),
+            onClick: M.ToggleScope(),
+          }).attr("aria-expanded", m.scopeOpen ? "true" : "false"),
           s.selected === "all"
-            ? h.span.children(cohort)
+            ? h.span.children(cohort + " · " + fmt(s.deviceCount) + " devices")
             : chip(cohort, { scope: "all", device: "" }),
           s.version && chip(s.version, { version: "" }),
           s.contextFrom < s.from &&
@@ -470,19 +491,25 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                 .filter(Boolean)
                 .join(" · "),
             ),
+          h.span
+            .class("ip-range")
+            .children(
+              h.strong.children(clock(s.from) + "–" + clock(s.to) + " UTC"),
+            ),
           h.div.class("iw-spacer"),
-          button(h, {
-            label: "Undo",
-            disabled: !m.back.length,
-            onClick: M.Undo(),
-          }),
-          button(h, {
-            className: "ip-reset",
-            label: "Reset",
-            variant: "ghost",
-            onClick: go(origin),
-          }),
-          viewBar(h, m, "telemetry", studyFilters(s)),
+          !!m.back.length &&
+            button(h, {
+              label: "Undo",
+              disabled: !m.back.length,
+              onClick: M.Undo(),
+            }),
+          m.scopeOpen &&
+            button(h, {
+              className: "ip-reset",
+              label: "Reset",
+              variant: "ghost",
+              onClick: go(origin),
+            }),
         ),
         m.scopeOpen &&
           h.div.class("ip-scope-fields").children(
@@ -605,27 +632,27 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                 ),
             ),
           ),
-        h.div
-          .class("ip-range", "ip-row")
-          .children(
-            h.strong.children(clock(s.from) + "–" + clock(s.to) + " UTC"),
-            h.span
-              .class("ip-volume")
-              .children(
-                fmt(s.deviceCount) +
-                  (s.deviceCount === 1 ? " device · " : " devices · ") +
-                  fmt(count) +
-                  " log events in focus",
-                " · Baseline " +
-                  clock(s.baselineFrom) +
-                  "–" +
-                  clock(s.baselineTo),
-                s.contextFrom < s.from &&
-                  " · Context from " + clock(s.contextFrom),
-              ),
-            h.div.class("iw-spacer"),
-            intervals(h, s, actions),
-          ),
+        m.scopeOpen &&
+          h.div
+            .class("ip-range-details", "ip-row")
+            .children(
+              h.span
+                .class("ip-volume")
+                .children(
+                  fmt(s.deviceCount) +
+                    (s.deviceCount === 1 ? " device · " : " devices · ") +
+                    fmt(count) +
+                    " log events in focus",
+                  " · Baseline " +
+                    clock(s.baselineFrom) +
+                    "–" +
+                    clock(s.baselineTo),
+                  s.contextFrom < s.from &&
+                    " · Context from " + clock(s.contextFrom),
+                ),
+              h.div.class("iw-spacer"),
+              intervals(h, s, actions),
+            ),
       ),
     saved &&
       h.details
@@ -646,7 +673,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
       .class("ip-tabs")
       .attr("aria-label", "Investigation views")
       .children(
-        tabs.map(([id, label, short, glyph]) => {
+        availableTabs.map(([id, label, short, glyph]) => {
           const suffix = id === "evidence" ? " · " + pinsFor(m, s).length : "";
           return h.button
             .class("wb-btn", "wb-btn-ghost")
@@ -664,11 +691,35 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
               h.span.class("ip-short").children(short + suffix),
             );
         }),
+        lens !== "evidence" &&
+          button(h, {
+            label: h.span
+              .class("ip-action")
+              .children(
+                icon(h, "message-square"),
+                showHandoff ? "Close handoff" : "Handoff",
+              ),
+            onClick: M.ToggleHandoff(),
+          }).attr("aria-expanded", showHandoff ? "true" : "false"),
       ),
     h.div
-      .class("ip-stack")
-      .attrs({ id: "study-panel", tabindex: "-1" })
-      .children(panel()),
+      .class("ib-work", (showHandoff || showSequence) && "ib-split")
+      .children(
+        h.div
+          .class("ip-stack")
+          .attrs({ id: "study-panel", tabindex: "-1" })
+          .children(panel()),
+        (showHandoff || showSequence) &&
+          h.aside
+            .class("ib-side", "ip-stack")
+            .children(
+              showHandoff &&
+                h.div
+                  .class("wb-card", "ip-panel")
+                  .children(handoffPanel(h, m, s)),
+              showSequence && events(),
+            ),
+      ),
     h.small.children(
       fmt(total(allLogs, s.start, s.end)) +
         " events · " +

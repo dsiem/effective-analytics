@@ -8,7 +8,7 @@ import {
   type Rule,
 } from "./domain";
 import { M, type Model, type Msg } from "./model";
-import { referenceResults } from "./rule-check-view";
+import { definitionChanges, referenceResults } from "./rule-check-view";
 import { date, field } from "./ui";
 import "./rule-review.css";
 
@@ -70,36 +70,156 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
   const problem = publicationProblem(latest.rules);
   const baseline =
     live && live.number !== latest.number ? live : history.at(-2);
-  return h.div.class("ir-review-layout").children(
-    h.div.class("ir-review-main").children(
-      card(
-        h,
-        [
-          panelHeader(h, {
-            title: baseline ? "Compare versions" : "Check this version",
-            description: baseline
-              ? "Run both versions on the same observations. Choose older comparisons in version history."
-              : "Check the saved rule against retained observations. Save a new version to compare changes.",
-            actions: [
-              button(h, {
-                label: baseline
-                  ? `Compare v${baseline.number} with v${latest.number}`
-                  : "Find instances",
-                disabled:
-                  busy ||
-                  (!baseline &&
-                    !latest.rules.find((r) => r.id === id)?.referenceSql),
-                onClick: M.RunReferences({
-                  id,
-                  baseline: baseline?.number ?? null,
-                }),
-              }),
-            ],
+  const evidence = !run
+    ? "Reference checks not run"
+    : run.outcome === null
+      ? "Checking observations…"
+      : typeof run.outcome === "string" ||
+          run.outcome.some((result) => result.error || result.previous?.error)
+        ? "Reference checks contain errors"
+        : "Reference checks completed on retained observations";
+  const decision =
+    !latest.published &&
+    h.section
+      .class("ir-decision")
+      .attr("aria-label", "Review actions")
+      .children(
+        h.div
+          .class("ir-decision-status")
+          .children(
+            h.strong.children(
+              "Family v" + latest.number + " · " + stage(latest),
+            ),
+            h.span.class("wb-caption").children(evidence),
+            action === "changes" &&
+              h.span.children("Save a revised draft to submit again."),
+          ),
+        !action &&
+          button(h, {
+            label: "Submit for review",
+            variant: "primary",
+            disabled: m.saving,
+            onClick: decide("submit"),
           }),
-        ],
-        "ir-review-card",
-      ),
-      run && referenceResults(h, m.snapshot.workspace, run),
+        action === "submit" &&
+          h.details
+            .key(id + "-" + latest.number)
+            .class("ir-decision-form")
+            .children(
+              h.summary
+                .class("wb-btn", "wb-btn-primary")
+                .children("Review decision"),
+              h.div.class("ir-review").children(
+                field(
+                  h,
+                  "Reviewer name",
+                  h.input
+                    .class("wb-input")
+                    .value(m.reviewer)
+                    .on("input", (e) =>
+                      M.ReviewInput({
+                        reviewer: e.value,
+                        reviewNote: m.reviewNote,
+                      }),
+                    ),
+                ),
+                field(
+                  h,
+                  "Review note",
+                  h.textarea
+                    .class("wb-input")
+                    .value(m.reviewNote)
+                    .on("input", (e) =>
+                      M.ReviewInput({
+                        reviewer: m.reviewer,
+                        reviewNote: e.value,
+                      }),
+                    ),
+                ),
+                problem && h.p.children(problem),
+                h.p
+                  .class("wb-caption")
+                  .children(
+                    "Publishing marks the definitions ready for engineering. You can publish with incomplete or conflicting checks.",
+                  ),
+                h.div.class("ir-decision-actions").children(
+                  button(h, {
+                    label: "Request changes",
+                    disabled:
+                      m.saving || !m.reviewer.trim() || !m.reviewNote.trim(),
+                    onClick: decide("changes"),
+                  }),
+                  button(h, {
+                    label: "Approve and publish",
+                    variant: "primary",
+                    disabled: m.saving || !!problem || !m.reviewer.trim(),
+                    onClick: decide("publish"),
+                  }),
+                ),
+              ),
+            ),
+      );
+  return h.div.class("ir-review-main").children(
+    decision,
+    card(
+      h,
+      [
+        panelHeader(h, {
+          title: baseline
+            ? `${latest.published ? "Published changes" : "Proposed changes"} · v${baseline.number} → v${latest.number}`
+            : "First family version",
+          description:
+            "Review the family before comparing outcomes on retained observations.",
+        }),
+        h.div.class("ir-definitions").children(
+          latest.rules.map((rule) => {
+            const previous = baseline?.rules.find(
+              (item) => item.id === rule.id,
+            );
+            if (!previous) return definition(h, rule).attr("open", "");
+            return h.section
+              .class("ir-definition")
+              .children(
+                h.h3.children(rule.name),
+                definitionChanges(h, previous, rule, true),
+              );
+          }),
+          baseline?.rules
+            .filter((rule) => !latest.rules.some((item) => item.id === rule.id))
+            .map((rule) => h.p.children("Removed · " + rule.name)),
+        ),
+      ],
+      "ir-review-card",
+    ),
+    card(
+      h,
+      [
+        panelHeader(h, {
+          title: baseline ? "Compare versions" : "Check this version",
+          description: baseline
+            ? "Run both versions on the same observations. Choose older comparisons in version history."
+            : "Check the saved rule against retained observations. Save a new version to compare changes.",
+          actions: [
+            button(h, {
+              label: baseline
+                ? `Compare v${baseline.number} with v${latest.number}`
+                : "Find instances",
+              disabled:
+                busy ||
+                (!baseline &&
+                  !latest.rules.find((r) => r.id === id)?.referenceSql),
+              onClick: M.RunReferences({
+                id,
+                baseline: baseline?.number ?? null,
+              }),
+            }),
+          ],
+        }),
+      ],
+      "ir-review-card",
+    ),
+    run && referenceResults(h, m.snapshot.workspace, run),
+    baseline &&
       card(
         h,
         [
@@ -113,129 +233,52 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
         ],
         "ir-review-card",
       ),
-      card(
-        h,
-        [
-          panelHeader(h, {
-            title: "Version history",
-            description: "Decisions are attached to a specific family version.",
-          }),
-          ...history.toReversed().map((v) =>
-            h.section.class("ir-history-entry").children(
-              h.div
-                .class("ir-history-heading")
-                .children(
-                  h.strong.children(`v${v.number} · ${stage(v)}`),
-                  h.span
-                    .class("wb-caption")
-                    .children(v.at === null ? "" : date(v.at)),
-                ),
-              v.reviews.map((review) =>
-                h.p.children(
-                  [
-                    decisions[review.action],
-                    review.reviewer,
-                    date(review.at),
-                    review.note,
-                  ]
-                    .filter(Boolean)
-                    .join(" · "),
-                ),
-              ),
-              v !== latest &&
-                h.div.class("ir-history-actions").children(
-                  h.details.children(
-                    h.summary.children("Saved definitions"),
-                    v.rules.map((r) => definition(h, r)),
-                  ),
-                  v.number !== baseline?.number &&
-                    button(h, {
-                      label: `Compare v${v.number} with v${latest.number}`,
-                      disabled: busy,
-                      onClick: M.RunReferences({ id, baseline: v.number }),
-                    }),
-                ),
-            ),
-          ),
-        ],
-        "ir-review-card",
-      ),
-    ),
     card(
       h,
       [
         panelHeader(h, {
-          title: "Review decision",
-          description: `Family v${latest.number} · ${stage(latest)}`,
+          title: "Version history",
+          description: "Decisions are attached to a specific family version.",
         }),
-        h.div.class("ir-decision-body").children(
-          h.p.children(
-            live
-              ? `Family v${live.number} is published. Open Pipeline for the engineering handoff.`
-              : "No version is published.",
-          ),
-          !latest.published &&
-            !action &&
-            button(h, {
-              label: "Submit for review",
-              variant: "primary",
-              disabled: m.saving,
-              onClick: decide("submit"),
-            }),
-          action === "changes" &&
-            h.p.children("Save a revised draft to submit it again."),
-          action === "submit" &&
-            h.div.class("ir-review").children(
-              field(
-                h,
-                "Reviewer name",
-                h.input
-                  .class("wb-input")
-                  .value(m.reviewer)
-                  .on("input", (e) =>
-                    M.ReviewInput({
-                      reviewer: e.value,
-                      reviewNote: m.reviewNote,
-                    }),
-                  ),
+        ...history.toReversed().map((v) =>
+          h.section.class("ir-history-entry").children(
+            h.div
+              .class("ir-history-heading")
+              .children(
+                h.strong.children(`v${v.number} · ${stage(v)}`),
+                h.span
+                  .class("wb-caption")
+                  .children(v.at === null ? "" : date(v.at)),
               ),
-              field(
-                h,
-                "Review note",
-                h.textarea
-                  .class("wb-input")
-                  .value(m.reviewNote)
-                  .on("input", (e) =>
-                    M.ReviewInput({
-                      reviewer: m.reviewer,
-                      reviewNote: e.value,
-                    }),
-                  ),
-              ),
-              problem && h.p.children(problem),
-              h.p
-                .class("wb-caption")
-                .children(
-                  "Publishing approves these definitions. It does not deploy an external pipeline. The workbench records your decision even if checks are missing or disagree.",
-                ),
-              h.div.class("ir-decision-actions").children(
-                button(h, {
-                  label: "Request changes",
-                  disabled:
-                    m.saving || !m.reviewer.trim() || !m.reviewNote.trim(),
-                  onClick: decide("changes"),
-                }),
-                button(h, {
-                  label: "Approve and publish",
-                  variant: "primary",
-                  disabled: m.saving || !!problem || !m.reviewer.trim(),
-                  onClick: decide("publish"),
-                }),
+            v.reviews.map((review) =>
+              h.p.children(
+                [
+                  decisions[review.action],
+                  review.reviewer,
+                  date(review.at),
+                  review.note,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
               ),
             ),
+            v !== latest &&
+              h.div.class("ir-history-actions").children(
+                h.details.children(
+                  h.summary.children("Saved definitions"),
+                  v.rules.map((r) => definition(h, r)),
+                ),
+                v.number !== baseline?.number &&
+                  button(h, {
+                    label: `Compare v${v.number} with v${latest.number}`,
+                    disabled: busy,
+                    onClick: M.RunReferences({ id, baseline: v.number }),
+                  }),
+              ),
+          ),
         ),
       ],
-      "ir-review-card ir-decision",
+      "ir-review-card",
     ),
   );
 }

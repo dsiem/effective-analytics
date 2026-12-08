@@ -31,6 +31,17 @@ import { ticketDialog, openTickets, newReport } from "./tickets";
 import { affected, Change, Snapshot } from "./changes";
 import { Destination, Filters, M, Model, route, type Msg } from "./model";
 import { read, write } from "./storage";
+import {
+  DraftState,
+  readDrafts,
+  writeDrafts,
+  editTicket,
+  clearTicket,
+  ticketDraftKey,
+  ticketBaseline,
+  hasTicketEdits,
+  resolveHandoff,
+} from "./handoff-drafts";
 import "./style.css";
 import "./rule-editor.css";
 
@@ -38,13 +49,39 @@ const themeStorageKey = "incident-workbench.theme";
 const layout = (message: Layout.Message) => M.Layout({ message });
 const theme = (message: Theme.Message) => M.Theme({ message });
 const links = [
-  { id: "dashboard", label: "Dashboard", icon: "layout-dashboard" },
   { id: "inbox", label: "Inbox", icon: "table-2" },
-  { id: "telemetry", label: "Investigation", icon: "search" },
-  { id: "rules", label: "Rules", icon: "layers" },
+  { id: "telemetry", label: "Fleet explorer", icon: "search" },
+  { id: "dashboard", label: "Reports", icon: "layout-dashboard" },
+  { id: "rules", label: "Detection rules", icon: "layers" },
 ] as const;
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : "Could not save changes.";
+class PersistDrafts extends Command.Service<PersistDrafts>()("PersistDrafts", {
+  args: { state: DraftState },
+  success: S.Union([M.cases.DraftStored, M.cases.DraftStorageFailed]),
+}) {}
+const persistDrafts = PersistDrafts.toLayer(
+  Effect.succeed(({ state }) =>
+    Effect.sync(() => {
+      try {
+        writeDrafts(sessionStorage, state);
+        return M.DraftStored();
+      } catch {
+        return M.DraftStorageFailed();
+      }
+    }),
+  ),
+);
+const persist = (m: DraftState) =>
+  PersistDrafts.make({
+    state: {
+      drafts: m.drafts,
+      draftBases: m.draftBases,
+      omittedPins: m.omittedPins,
+      handoffNotes: m.handoffNotes,
+      ticketDrafts: m.ticketDrafts,
+    },
+  });
 class RememberFilters extends Command.Service<RememberFilters>()(
   "RememberFilters",
   {
@@ -154,8 +191,17 @@ function view(h: Html.H<Msg>, m: Model) {
       ? m.path
       : "inbox";
   const days = m.filters.days === "7" ? 7 : 30;
-  const active =
-    page === "observations" ? "telemetry" : page === "rule" ? "rules" : page;
+  const incident =
+    page === "telemetry" && m.filters.incident
+      ? w.incidents.find((i) => i.id === m.filters.incident)
+      : undefined;
+  const active = incident
+    ? "inbox"
+    : page === "observations"
+      ? "telemetry"
+      : page === "rule"
+        ? "rules"
+        : page;
   const close = M.Open({ modal: null });
   const edit = (draft: ReturnType<typeof newRule>) =>
     M.Open({ modal: { kind: "editor", draft } });
@@ -225,7 +271,9 @@ function view(h: Html.H<Msg>, m: Model) {
           : ""),
       current: link.id === active,
     })),
-    current: links.find((link) => link.id === active)?.label ?? "Inbox",
+    current: incident
+      ? "Incident workspace"
+      : (links.find((link) => link.id === active)?.label ?? "Inbox"),
     layout: m.layout,
     onLayout: layout,
     theme: m.theme,
@@ -240,6 +288,19 @@ function view(h: Html.H<Msg>, m: Model) {
             .children(icon(h, symbol), label, h.span.children(String(count))),
         ),
       ),
+      !!w.views?.length &&
+        h.div.class("wb-sidebar-group", "iw-queues").children(
+          h.p.class("wb-sidebar-section-label").children("Saved views"),
+          w.views.map((v) =>
+            h.a
+              .class("wb-nav-link")
+              .attr("href", "#" + v.page + "?" + new URLSearchParams(v.filters))
+              .children(
+                icon(h, v.page === "inbox" ? "table-2" : "activity"),
+                v.name,
+              ),
+          ),
+        ),
     ],
     headerActions: [
       page === "inbox" &&
@@ -374,16 +435,15 @@ const App = Html.component({
         referenceRun: null,
         back: [],
         checks: {},
-        drafts: {},
-        omittedPins: [],
+        ...readDrafts(sessionStorage),
         scopeOpen: false,
         scopeSearch: "",
-        viewName: "",
         visibleEvents: 40,
         attempt: 0,
         selected: [],
         preview: null,
         split: true,
+        handoffOpen: false,
         filtering: false,
         layout: Layout.restore(Layout.init(), prefs),
         theme: restored.model,
@@ -411,8 +471,6 @@ const App = Html.component({
           return $.evolve({ scopeOpen: !m.scopeOpen, scopeSearch: "" });
         case "ScopeSearch":
           return $.evolve({ scopeSearch: msg.text });
-        case "ViewName":
-          return $.evolve({ viewName: msg.name });
         case "EditDefinition": {
           if (msg.draft.kind !== "rule" || m.saving) return m;
           const { key, id } = ruleLocation(m);
@@ -493,7 +551,6 @@ const App = Html.component({
             referenceRun: null,
             scopeOpen: false,
             scopeSearch: "",
-            viewName: "",
             back: [],
             visibleEvents: 40,
             confirmingDiscard: false,
@@ -531,6 +588,8 @@ const App = Html.component({
             }),
           );
         }
+        case "ToggleHandoff":
+          return $.evolve({ handoffOpen: !m.handoffOpen });
         case "RunCheck": {
           const filters = { ...m.filters };
           delete filters.pin;
@@ -548,14 +607,104 @@ const App = Html.component({
             checks: { ...m.checks, [checkKey(s, msg.id)]: finding },
           }).run(RememberFilters.make({ path: "telemetry", filters }));
         }
-        case "ToggleHandoffPin":
-          return $.evolve({
+        case "ToggleHandoffPin": {
+          const next = {
+            ...m,
             omittedPins: m.omittedPins.includes(msg.id)
               ? m.omittedPins.filter((id) => id !== msg.id)
               : [...m.omittedPins, msg.id],
+          };
+          return $.evolve(next).run(persist(next));
+        }
+        case "DraftNote": {
+          const pin = m.snapshot.workspace.pins?.find(
+            (p) => String(p.id) === msg.id,
+          );
+          const next = {
+            ...m,
+            drafts: { ...m.drafts, [msg.id]: msg.note },
+            draftBases: {
+              ...m.draftBases,
+              [msg.id]: m.draftBases[msg.id] ?? pin?.note ?? "",
+            },
+          };
+          return $.evolve(next).run(persist(next));
+        }
+        case "DiscardPinNote": {
+          const drafts = { ...m.drafts },
+            draftBases = { ...m.draftBases };
+          delete drafts[msg.id];
+          delete draftBases[msg.id];
+          const next = { ...m, drafts, draftBases };
+          return $.evolve(next).run(persist(next));
+        }
+        case "HandoffNote": {
+          const next = {
+            ...m,
+            handoffNotes: { ...m.handoffNotes, [msg.key]: msg.note },
+          };
+          return $.evolve(next).run(persist(next));
+        }
+        case "DiscardHandoff": {
+          const handoffNotes = { ...m.handoffNotes };
+          delete handoffNotes[msg.key];
+          const ticketDrafts = Object.fromEntries(
+            Object.entries(m.ticketDrafts).filter(
+              ([, draft]) => draft.modal.source !== msg.key,
+            ),
+          );
+          const next = {
+            ...m,
+            handoffNotes,
+            ticketDrafts,
+            omittedPins: m.omittedPins.filter((id) => !msg.ids.includes(id)),
+          };
+          return $.evolve(next).run(persist(next));
+        }
+        case "EditTicket": {
+          if (m.saving) return m;
+          const next = hasTicketEdits(msg.modal)
+            ? editTicket(m, msg.modal, m.snapshot)
+            : clearTicket(m, msg.modal);
+          return $.evolve({ ...next, modal: msg.modal }).run(persist(next));
+        }
+        case "DiscardTicket": {
+          if (m.saving || !m.modal || m.modal.kind === "editor") return m;
+          const next = clearTicket(m, m.modal);
+          return $.evolve({
+            ...next,
+            modal: null,
+            confirmingDiscard: false,
+          }).run(persist(next));
+        }
+        case "ResolveHandoff": {
+          if (m.saving || !m.modal || m.modal.kind === "editor") return m;
+          const modal = resolveHandoff(m.modal, msg.regenerate);
+          const next = editTicket(m, modal, m.snapshot);
+          return $.evolve({ ...next, modal }).run(persist(next));
+        }
+        case "RebaseTicket": {
+          if (!m.modal || m.modal.kind === "editor") return m;
+          const key = ticketDraftKey(m.modal);
+          const next = {
+            ...m,
+            ticketDrafts: {
+              ...m.ticketDrafts,
+              [key]: {
+                modal: m.modal,
+                baseline: ticketBaseline(m.modal, m.snapshot),
+              },
+            },
+          };
+          return $.evolve(next).run(persist(next));
+        }
+        case "DraftStored":
+          return m;
+        case "DraftStorageFailed":
+          return $.evolve({
+            error:
+              "Could not save your draft in this tab. Keep this page open until you save your changes.",
           });
-        case "DraftNote":
-          return $.evolve({ drafts: { ...m.drafts, [msg.id]: msg.note } });
         case "Investigated":
           return m.path === "observations" && msg.answer.key === context(m).key
             ? $.evolve({ investigation: msg.answer })
@@ -590,14 +739,33 @@ const App = Html.component({
           return $.evolve({ selected: msg.ids });
         case "ConfirmDiscard":
           return m.saving ? m : $.evolve({ confirmingDiscard: msg.show });
-        case "Open":
-          return m.saving
-            ? m
-            : $.evolve({
-                modal: msg.modal,
-                confirmingDiscard: false,
-                error: "",
-              });
+        case "Open": {
+          if (m.saving) return m;
+          if (!msg.modal || msg.modal.kind === "editor")
+            return $.evolve({
+              modal: msg.modal,
+              confirmingDiscard: false,
+              error: "",
+            });
+          const incoming = msg.modal;
+          const existing = m.ticketDrafts[ticketDraftKey(incoming)];
+          const modal =
+            existing &&
+            incoming.source !== undefined &&
+            incoming.generated !== undefined &&
+            existing.modal.generated !== incoming.generated
+              ? { ...existing.modal, regeneration: incoming.generated }
+              : (existing?.modal ?? incoming);
+          const next = hasTicketEdits(modal)
+            ? editTicket(m, modal, m.snapshot)
+            : clearTicket(m, modal);
+          return $.evolve({
+            ...next,
+            modal,
+            confirmingDiscard: false,
+            error: "",
+          }).run(persist(next));
+        }
         case "Dismiss":
           return $.evolve({ notice: null });
         case "Offline":
@@ -684,15 +852,49 @@ const App = Html.component({
                                     : "Matching incidents updated."
                                   : "Observation recorded. No incidents changed.";
           const showAll = change.kind === "report" && m.path === "inbox";
-          const drafts = { ...m.drafts };
-          if (change.kind === "annotate" || change.kind === "unpin")
+          let draftState: DraftState = m;
+          const drafts = { ...m.drafts },
+            draftBases = { ...m.draftBases };
+          if (
+            change.kind === "unpin" ||
+            (change.kind === "annotate" && drafts[change.id] === change.note)
+          ) {
             delete drafts[change.id];
+            delete draftBases[change.id];
+          } else if (
+            change.kind === "annotate" &&
+            drafts[change.id] !== undefined
+          ) {
+            draftBases[change.id] = change.note;
+          }
+          draftState = { ...draftState, drafts, draftBases };
+          if (
+            (change.kind === "triage" || change.kind === "report") &&
+            m.modal &&
+            m.modal.kind !== "editor"
+          ) {
+            const source = m.modal.source;
+            draftState = clearTicket(draftState, m.modal);
+            if (source !== undefined) {
+              const handoffNotes = { ...draftState.handoffNotes };
+              delete handoffNotes[source];
+              const ids = (m.snapshot.workspace.pins ?? [])
+                .filter((p) => p.incident === source)
+                .map((p) => p.id);
+              draftState = {
+                ...draftState,
+                handoffNotes,
+                omittedPins: draftState.omittedPins.filter(
+                  (id) => !ids.includes(id),
+                ),
+              };
+            }
+          }
           const step = $.evolve({
-            drafts,
+            ...draftState,
             releaseForm: null,
             reviewNote: "",
             reviewer: "",
-            viewName: change.kind === "saveView" ? "" : m.viewName,
             snapshot,
             now: Date.now(),
             notice: {
@@ -709,7 +911,7 @@ const App = Html.component({
             error: "",
             selected: [],
             ...(showAll ? { filters: {}, preview: ids[0] ?? null } : {}),
-          });
+          }).run(persist(draftState));
           if (change.kind === "rule") {
             const edits = { ...m.ruleEdits };
             if (m.savingRuleKey) delete edits[m.savingRuleKey];
@@ -766,7 +968,14 @@ const App = Html.component({
   })
   .pipe(
     Component.provide(
-      Layer.mergeAll(frameCommands, saves, remember, revealRow, download),
+      Layer.mergeAll(
+        frameCommands,
+        saves,
+        remember,
+        revealRow,
+        download,
+        persistDrafts,
+      ),
     ),
   );
 

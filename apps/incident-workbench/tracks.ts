@@ -334,7 +334,7 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
     })
     .children(
       h.div.class("tr-tools").children(
-        symptom(h, s),
+        s.opened === undefined ? symptom(h, s) : h.h2.children("Signals"),
         h.div.class("iw-spacer"),
         button(h, {
           label: h.span

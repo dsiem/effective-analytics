@@ -57,3 +57,11 @@ Each row has `device`, `version` (device software) and `at_ms` (Unix millisecond
 Checks use up to 2,000 retained submissions, including unmatched observations. The generated investigation recording and the ticket reporting period do not enter the comparison. A missing match is present only in SQL. An extra match is present only in the pipeline. Empty results provide no positive examples. A query error or absent implementation leaves that comparison unavailable.
 
 Agreement applies to these inputs and the current evaluator. It cannot establish equivalence for unseen inputs, verify the prose, or reconstruct a past deployment's binaries or input stream. Compare boundary cases and representative data before publishing. Publication is a reviewer decision. The app allows publication without a passing comparison. The local review records a supplied name and decision. It has no authenticated reviewer roles or enforced separation of duties.
+
+## Review classification impact
+
+Review shows saved changes to the family before you run a comparison. The first version shows its definitions.
+
+Compare versions to estimate matching openings, critical classifications, automatic resolutions and distinct devices in retained observations. Inspect individual rows to see which rule wins. The preview uses reference SQL for each rule in both versions, including paused rules. A child needs a matching parent. Among matching leaves, severity wins, followed by depth and rule ID.
+
+Incomplete checks leave the projection unavailable. An empty sample provides no positive evidence. These estimates omit manual overrides and later evidence. Engineering reports and local demo checks remain separate.
