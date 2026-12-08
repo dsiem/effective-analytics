@@ -1,5 +1,5 @@
-.iw-related-menu[open] {
-  flex-basis: 100%;
+.iw-related-menu > summary {
+  width: fit-content;
 }
 .iw-related-menu .iw-related-list {
   margin-top: 0.4rem;

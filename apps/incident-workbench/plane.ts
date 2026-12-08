@@ -370,24 +370,14 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                   ? "#inbox?" + new URLSearchParams(f.inbox)
                   : "#inbox",
               )
-              .children(icon(h, "chevron-left"), "Back to inbox"),
+              .attr("aria-label", "Back to inbox")
+              .children(icon(h, "chevron-left"), "Inbox"),
+          s.ticket && icon(h, "chevron-right"),
+          s.ticket && h.span.attr("aria-current", "page").children(s.ticket.id),
           !s.ticket &&
             h.a.attr("href", "#telemetry").children("Back to fleet explorer"),
-          h.span.children(
-            s.ticket
-              ? "Incident · " + s.ticket.id
-              : "Fleet exploration · No linked incident",
-          ),
-          s.ticket &&
-            relatedLinks(
-              h,
-              s.ticket,
-              w.incidents,
-              f.inbox === undefined
-                ? undefined
-                : Object.fromEntries(new URLSearchParams(f.inbox)),
-              "workspace",
-            ),
+          !s.ticket &&
+            h.span.children("Fleet exploration · No linked incident"),
         ),
       h.div.class("ip-head", "ip-row").children(
         h.div.children(
@@ -487,7 +477,21 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
       ),
     ),
     s.ticket && incidentBrief(h, s.ticket, s),
-    s.ticket && conclusionPanel(h, m, s.ticket),
+    s.ticket &&
+      h.div
+        .class("ip-context-disclosures")
+        .children(
+          relatedLinks(
+            h,
+            s.ticket,
+            w.incidents,
+            f.inbox === undefined
+              ? undefined
+              : Object.fromEntries(new URLSearchParams(f.inbox)),
+            "workspace",
+          ),
+          conclusionPanel(h, m, s.ticket),
+        ),
     h.section
       .class("wb-card", "ip-controls")
       .attr("aria-label", "Investigation scope")

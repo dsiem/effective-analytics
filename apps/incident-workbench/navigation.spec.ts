@@ -2,6 +2,24 @@ import { choose } from "./picker-test";
 import { expect, test } from "@playwright/test";
 import type { Snapshot } from "./changes";
 
+test("the full inbox table fits at an intermediate desktop width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1070, height: 900 });
+  await page.goto("/#inbox");
+  await page
+    .getByRole("button", { name: "Incident details", pressed: true })
+    .click();
+  const table = page.getByRole("table", { name: "Incidents" });
+  await expect(
+    table.getByRole("columnheader", { name: "Actions" }),
+  ).toBeVisible();
+  const fits = await table.locator("..").evaluate((scroller) => {
+    return scroller.scrollWidth <= scroller.clientWidth;
+  });
+  expect(fits).toBe(true);
+});
+
 test("the active queue follows an incident and stays usable when collapsed", async ({
   page,
 }) => {
@@ -73,7 +91,7 @@ test("claim records the existing responder in activity", async ({
     await expect(
       page
         .locator(".iw-history")
-        .getByText(/· Sam Patel/)
+        .getByText("Sam Patel", { exact: true })
         .first(),
     ).toBeVisible();
     await page.getByRole("link", { name: /Assigned to me/ }).click();

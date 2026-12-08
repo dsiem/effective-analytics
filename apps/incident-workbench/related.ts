@@ -56,7 +56,7 @@ export function relatedLinks(
     );
   return placement === "workspace"
     ? h.details
-        .key(current.id)
+        .key("related:" + current.id)
         .class("iw-related-menu")
         .children(h.summary.children("Related incidents"), list)
     : h.section

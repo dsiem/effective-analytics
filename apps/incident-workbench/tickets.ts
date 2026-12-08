@@ -514,7 +514,6 @@ export function ticketEditor(
             draftNotice,
             form,
             evidence(h, one, m),
-            !(here && m.filters.lens === "activity") && activity(h, m, one),
             relatedLinks(
               h,
               one,
@@ -522,6 +521,7 @@ export function ticketEditor(
               m.path === "inbox" ? m.filters : undefined,
               "preview",
             ),
+            !(here && m.filters.lens === "activity") && activity(h, m, one),
           ),
         error,
         changed && h.footer.class("iw-details-save").children(save),

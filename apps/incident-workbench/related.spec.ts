@@ -16,8 +16,15 @@ test("follow a version match outside the filtered queue and return to it", async
   const context = page.getByRole("navigation", {
     name: "Investigation context",
   });
-  await context.getByText("Related incidents", { exact: true }).click();
-  await context.getByRole("link", { name: match }).click();
+  await expect(context.getByRole("link", { name: "Back to inbox" })).toHaveText(
+    "Inbox",
+  );
+  await expect(context.getByText("INC-1113", { exact: true })).toBeVisible();
+  const related = page.locator("details").filter({
+    has: page.getByText("Related incidents", { exact: true }),
+  });
+  await related.getByText("Related incidents", { exact: true }).press("Enter");
+  await related.getByRole("link", { name: match }).click();
   await expect(
     page.getByRole("heading", { name: "High CPU utilization" }),
   ).toBeVisible();

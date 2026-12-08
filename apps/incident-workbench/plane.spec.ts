@@ -244,7 +244,7 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
     .getByRole("link", { name: /Investigate/ })
     .click();
   await expect(page.getByLabel("Investigation context")).toContainText(
-    "Incident · INC-1113",
+    "INC-1113",
   );
   await expect(
     page.getByRole("button", { name: "Remove Affected canaries" }),

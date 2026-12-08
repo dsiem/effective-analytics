@@ -72,7 +72,13 @@ test("report in free text, assign to an agent, and resolve via the API", async (
     .click();
   await expect(details.getByLabel("Status")).toHaveText("Resolved");
   await save.click();
-  await expect(page.getByText("Updated 1 incident.")).toBeVisible();
+  const feedback = page.getByRole("status").filter({
+    hasText: "Updated 1 incident.",
+  });
+  await expect(feedback).toBeVisible();
+  await expect(feedback.locator("..")).toHaveCSS("position", "fixed");
+  await page.getByRole("button", { name: "Dismiss notification" }).click();
+  await expect(feedback).toHaveCount(0);
   await page.getByRole("button", { name: /^Resolved/ }).click();
   await page.getByLabel("Search incidents").fill("night shift");
   await expect(page).toHaveURL(/q=night\+shift/);

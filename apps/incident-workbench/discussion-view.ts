@@ -230,7 +230,13 @@ function conversation(h: H<Msg>, m: Model, t: Thread, incident?: Incident) {
         h.header
           .class("dc-row")
           .children(
-            ownerBadge(h, comment.actor),
+            incident
+              ? h.strong.children(comment.actor)
+              : ownerBadge(h, comment.actor),
+            incident &&
+              h.span
+                .class("dc-kind")
+                .children(index === 0 ? "Comment" : "Reply"),
             h.time.children(date(comment.at)),
             index === 0 && scope && h.span.class("dc-scope").children(scope),
             index === 0 &&
@@ -352,10 +358,9 @@ export function activity(h: H<Msg>, m: Model, i: Incident) {
               h.header
                 .class("dc-row")
                 .children(
-                  h.time.children(
-                    date(item.at),
-                    item.actor && " · " + item.actor,
-                  ),
+                  item.actor && h.strong.children(item.actor),
+                  h.span.class("dc-kind").children("Update"),
+                  h.time.children(date(item.at)),
                   item.detectionUpdateId &&
                     h.span
                       .class("dc-scope")

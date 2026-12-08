@@ -162,37 +162,6 @@ export function view(h: Html.H<Msg>, m: Model) {
         !nav.editor &&
         m.error &&
         h.p.class("iw-error").attr("role", "alert").children(m.error),
-      m.notice &&
-        h.div
-          .class("iw-notice", m.notice.evidence && "iw-pin-notice")
-          .attr("role", "status")
-          .children(
-            h.span.children(m.notice.text),
-            m.notice.evidence &&
-              button(h, {
-                label: "Review evidence",
-                onClick: M.Study({
-                  filters: { ...m.filters, lens: "evidence" },
-                  replace: false,
-                  destination: "panel",
-                }),
-              }),
-            m.notice.ids.map((id) =>
-              button(h, {
-                label:
-                  "Open " +
-                  id +
-                  " · " +
-                  (w.incidents.find((i) => i.id === id)?.title ?? ""),
-                onClick: openTickets([id]),
-              }),
-            ),
-            button(h, {
-              label: "Dismiss",
-              variant: "ghost",
-              onClick: M.Dismiss(),
-            }),
-          ),
       h.div
         .class("iw-workspace", !!detail && "iw-docked")
         .children(
@@ -200,7 +169,40 @@ export function view(h: Html.H<Msg>, m: Model) {
           detail && incidentDetails(h, m, detail),
         ),
     ],
-    overlays: overlays(),
+    overlays: [
+      h.div.class("iw-snackbar", m.notice && "iw-snackbar-visible").children(
+        h.span.attr("role", "status").children(m.notice?.text ?? ""),
+        m.notice?.evidence &&
+          button(h, {
+            label: "Review evidence",
+            size: "small",
+            onClick: M.Study({
+              filters: { ...m.filters, lens: "evidence" },
+              replace: false,
+              destination: "panel",
+            }),
+          }),
+        m.notice?.ids.map((id) =>
+          button(h, {
+            label:
+              "Open " +
+              id +
+              " · " +
+              (w.incidents.find((i) => i.id === id)?.title ?? ""),
+            size: "small",
+            onClick: openTickets([id]),
+          }),
+        ),
+        m.notice &&
+          button(h, {
+            label: icon(h, "x"),
+            size: "icon",
+            variant: "ghost",
+            onClick: M.Dismiss(),
+          }).attr("aria-label", "Dismiss notification"),
+      ),
+      ...overlays(),
+    ],
   });
   function overlays() {
     if (nav.editor) return [nav.editor];

@@ -291,16 +291,23 @@
 }
 .ip-path {
   font-size: 0.75rem;
-  color: var(--wb-secondary);
+  color: var(--wb-muted);
+  gap: 0.35rem;
 }
-.ip-path a {
+.ip .ip-path a {
   display: inline-flex;
   align-items: center;
   gap: 0.22rem;
+  color: var(--wb-secondary);
   text-decoration: none;
 }
-.ip-path a:hover {
+.ip .ip-path a:hover {
+  color: var(--wb-foreground);
   text-decoration: underline;
+}
+.ip-path .wb-icon {
+  width: 0.75rem;
+  height: 0.75rem;
 }
 .ip-sources {
   position: relative;
@@ -589,9 +596,25 @@
 .ib-summary small {
   color: var(--wb-secondary);
 }
-.ib-conclusion summary {
+.ip-context-disclosures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 0.45rem 1.25rem;
+}
+.ip-context-disclosures > details {
+  min-width: 0;
+  max-width: 100%;
+}
+.ip-context-disclosures > details[open] {
+  flex-basis: 100%;
+}
+.ip-context-disclosures > details > summary {
   font-size: 0.875rem;
-  font-weight: 500;
+  color: var(--wb-secondary);
+}
+.ip-context-disclosures > details > summary:hover {
+  color: var(--wb-foreground);
 }
 .ib-conclusion summary :is(small, span) {
   margin-left: 0.75rem;

@@ -19,6 +19,8 @@
 .dc-activity {
   width: 100%;
   max-width: 58rem;
+  font-size: var(--iw-body-size);
+  line-height: 1.5;
 }
 .dc-heading {
   justify-content: space-between;
@@ -273,6 +275,79 @@
   outline: 2px solid var(--wb-accent);
   outline-offset: -2px;
   background: var(--wb-accent-soft);
+}
+.dc-activity .dc-heading h3,
+.dc-activity .dc-compose-heading,
+.dc-activity :is(.dc-thread, .dc-update, .wb-btn, textarea.wb-input) {
+  font-size: var(--iw-body-size);
+}
+.dc-activity .dc-heading h3 {
+  margin: 0;
+  letter-spacing: normal;
+  font-weight: 600;
+}
+.dc-activity :is(small, time, .dc-kind, .dc-scope, .dc-resolved, .dc-empty),
+.dc-activity :is(.dc-compose, .dc-chooser) button.wb-input,
+.dc-activity .dc-tool {
+  font-size: var(--iw-meta-size);
+}
+.dc-activity :is(.dc-earlier summary, .dc-chooser) {
+  font-size: inherit;
+}
+.dc-activity :is(.dc-kind, .dc-resolved) {
+  color: var(--wb-muted);
+}
+.dc-activity .dc-resolved {
+  background: none;
+  padding: 0;
+  font-weight: 400;
+}
+.dc-activity .dc-compose {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.dc-activity .dc-entry {
+  padding: 0.75rem 0;
+  border-block-start: 1px solid var(--wb-row-border);
+}
+.dc-activity .dc-entry:last-child {
+  padding-block-end: 0;
+}
+.dc-activity .dc-entry::before,
+.dc-activity .dc-marker {
+  display: none;
+}
+.dc-activity .dc-thread,
+.dc-activity .dc-thread-actions {
+  border: 0;
+  background: none;
+}
+.dc-activity .dc-thread {
+  border-radius: 0.35rem;
+}
+.dc-activity :is(.dc-update, .dc-comment) {
+  padding: 0;
+}
+.dc-activity :is(.dc-update, .dc-comment) p {
+  margin-block-start: 0.25rem;
+}
+.dc-activity :is(.dc-update, .dc-comment) strong:not(.dc-resolved) {
+  font-weight: 600;
+}
+.dc-activity .dc-comment.dc-reply {
+  margin: 0.65rem 0 0 0.75rem;
+  padding-inline-start: 0.75rem;
+}
+.dc-activity .dc-thread-actions {
+  padding: 0.5rem 0 0;
+}
+.dc-activity .dc-earlier summary,
+.dc-activity .dc-thread .dc-compose {
+  margin: 0.55rem 0 0;
+}
+.dc-activity .dc-selected {
+  outline-offset: 3px;
 }
 @container discussion (width < 30rem) {
   .dc-tool span {

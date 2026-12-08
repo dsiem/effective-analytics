@@ -10,9 +10,7 @@ input[type="checkbox"] {
   overflow-wrap: anywhere;
 }
 .iw-meta,
-.iw-history time,
-.iw-line time,
-.iw-evidence dt {
+.iw-line time {
   color: var(--wb-muted);
   font-size: 0.77rem;
 }
@@ -23,8 +21,7 @@ input[type="checkbox"] {
 .iw-owner,
 .iw-sev,
 .iw-status,
-.iw-actions,
-.iw-notice {
+.iw-actions {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
@@ -187,6 +184,11 @@ input[type="checkbox"] {
   border-top: 1px solid var(--wb-row-border);
   padding: 0.75rem;
 }
+.iw-row td:nth-child(3),
+.iw-row td:nth-child(4),
+.iw-row td:nth-child(5) {
+  white-space: normal;
+}
 .iw-scroll th {
   background: var(--wb-surface-soft);
   font-weight: 550;
@@ -344,8 +346,7 @@ input[type="checkbox"] {
 .iw-history p {
   white-space: pre-wrap;
 }
-.iw-evidence dl,
-.iw-evidence + .iw-history {
+.iw-evidence dl {
   border-top: 1px solid var(--wb-border);
   padding-top: 1rem;
 }
@@ -355,15 +356,10 @@ input[type="checkbox"] {
   gap: 1rem;
   margin-bottom: 1.25rem;
 }
-.iw-notice,
 .iw-error {
   padding: 0.75rem;
   border-radius: 0.5rem;
-  background: var(--wb-success-surface);
   margin-bottom: 1rem;
-  flex-wrap: wrap;
-}
-.iw-error {
   background: var(--wb-danger-surface);
   color: var(--wb-danger);
 }
@@ -489,19 +485,38 @@ input[type="checkbox"] {
   color: var(--wb-muted);
 }
 .iw-details {
+  container: incident-details / inline-size;
   position: sticky;
   top: calc(var(--wb-workspace-header-height) + 1rem);
   max-height: calc(100dvh - var(--wb-workspace-header-height) - 2rem);
   min-width: 0;
   display: flex;
   flex-direction: column;
+  font-size: var(--iw-body-size);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.iw-details,
+.dc-activity {
+  --iw-body-size: 0.875rem;
+  --iw-meta-size: 0.75rem;
+}
+.iw-details :is(.wb-btn, .wb-input, .iw-evidence summary) {
+  font-size: var(--iw-body-size);
+}
+.iw-details :is(.iw-id, .iw-draft, .iw-meta, .wb-field-label, dt, small) {
+  font-size: var(--iw-meta-size);
+  font-weight: 400;
+}
+.iw-details :is(.wb-field-label, dt) {
+  color: var(--wb-muted);
 }
 .iw-details-nav {
   padding: 0.6rem 1.15rem;
   border-bottom: 1px solid var(--wb-row-border);
   gap: 0.25rem;
   color: var(--wb-muted);
-  font-size: 0.8rem;
+  font-size: var(--iw-meta-size);
   flex-wrap: wrap;
 }
 .iw-details-body,
@@ -524,20 +539,21 @@ input[type="checkbox"] {
 }
 .iw-evidence dd {
   margin-top: 0.22rem;
-  font-weight: 500;
 }
 .iw-evidence h3,
-.iw-history h3,
 .iw-related h3 {
-  font-size: 0.9rem;
+  font-size: var(--iw-body-size);
+  font-weight: 600;
   margin: 0 0 0.55rem;
 }
 .iw-evidence p {
   margin: 0.55rem 0 0;
   line-height: 1.55;
 }
-.iw-evidence + .iw-history {
+.iw-details .dc-activity {
   margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--wb-border);
 }
 .iw-review {
   display: grid;
@@ -620,7 +636,7 @@ input[type="checkbox"] {
 .iw-reading .iw-line span,
 .iw-measure span {
   color: var(--wb-muted);
-  font-size: 0.77rem;
+  font-size: var(--iw-meta-size);
 }
 .iw-measure {
   display: grid;
@@ -647,7 +663,6 @@ input[type="checkbox"] {
   background: var(--wb-border-hover);
 }
 .iw-evidence summary {
-  font-size: 0.8rem;
   color: var(--wb-accent);
   padding: 0.6rem 0;
 }
@@ -655,14 +670,8 @@ input[type="checkbox"] {
   margin-right: auto;
   font-size: 0.83rem;
 }
-.iw-notice,
-.iw-notice .wb-btn {
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.iw-notice .wb-btn {
-  text-align: left;
+.iw-details .iw-actions strong {
+  font-size: inherit;
 }
 .iw-check {
   display: inline-flex;
@@ -703,9 +712,15 @@ input[type="checkbox"] {
 }
 .iw-details-heading h2 {
   margin: 0;
-  font-size: 1.18rem;
+  font-size: 1.125rem;
+  font-weight: 600;
   line-height: 1.35;
-  overflow-wrap: anywhere;
+}
+@container incident-details (width < 24rem) {
+  .iw-details-heading {
+    flex-direction: column;
+    gap: 0.45rem;
+  }
 }
 .iw-details-body {
   padding: 1rem 1.15rem;
@@ -758,9 +773,6 @@ input[type="checkbox"] {
 .iw-marked-select button.wb-input {
   padding-left: 2.1rem;
 }
-.iw-add-note {
-  font-size: 0.84rem;
-}
 .iw-add-note summary {
   cursor: pointer;
   color: var(--wb-muted);
@@ -788,6 +800,14 @@ input[type="checkbox"] {
 }
 .iw-details .iw-evidence dl {
   margin-top: 0.75rem;
+}
+@container queue (49rem <= width < 57rem) {
+  .iw-scroll :is(th, td):not(:first-child, :last-child) {
+    padding-inline: 0.5rem;
+  }
+  .iw-row .iw-owner {
+    min-width: 7rem;
+  }
 }
 @container queue (width < 49rem) {
   .iw-scroll :is(table, thead, tbody) {
@@ -907,7 +927,7 @@ input[type="checkbox"] {
 @container queue (width < 29rem) {
   .iw-scroll tr {
     gap: 0.5rem;
-    padding-inline: 0.75rem;
+    padding-inline: clamp(0.45rem, 3cqi, 0.75rem);
   }
   .iw-scroll .iw-owner {
     gap: 0.3rem;
@@ -963,17 +983,36 @@ input[type="checkbox"] {
     margin-left: 0.5rem;
   }
 }
-.iw-pin-notice {
+.iw-snackbar {
   position: fixed;
-  bottom: 0.75rem;
-  left: 50%;
+  inset-block-end: 1rem;
+  inset-inline-start: 50%;
   transform: translateX(-50%);
   z-index: 12;
   width: max-content;
-  max-width: calc(100vw - 2rem);
-  margin: 0;
-  box-shadow: 0 3px 20px #0002;
+  max-width: min(36rem, calc(100% - 2rem));
+}
+.iw-snackbar-visible {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.375rem 0.5rem 0.375rem 0.875rem;
   border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius);
+  background: var(--wb-surface);
+  color: var(--wb-foreground);
+  box-shadow: var(--wb-shadow);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.iw-snackbar .wb-btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+.iw-snackbar .wb-btn:last-child {
+  margin-inline-start: auto;
 }
 .iw-row .iw-investigate-link {
   color: var(--wb-muted);
