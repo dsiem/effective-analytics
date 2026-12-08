@@ -1,16 +1,22 @@
 import { Schema as S } from "effect";
+import { upgradeRules } from "./legacy-rules.ts";
 import { restoreDemoSamples } from "./seed.ts";
 import {
   Workspace,
   ViewSpec,
   Finding,
   Rule,
+  ReviewAction,
+  LegacyRule,
   Observation,
   Status,
   Resolution,
   type Incident,
   Severity,
   ingest,
+  lineage,
+  publicationProblem,
+  versions,
   report,
   triage,
 } from "./domain.ts";
@@ -41,6 +47,15 @@ export const Change = S.Union([
   S.Struct({ kind: S.Literal("report"), fields: Report }),
   S.Struct({ kind: S.Literal("observe"), observation: Observation }),
   S.Struct({ kind: S.Literal("rule"), rule: Rule }),
+  S.Struct({ kind: S.Literal("toggleRule"), id: S.String }),
+  S.Struct({
+    kind: S.Literal("review"),
+    id: S.String,
+    version: S.Int,
+    action: ReviewAction,
+    note: S.String,
+    reviewer: S.String,
+  }),
   S.Struct({
     kind: S.Literal("triage"),
     ids: S.Array(S.String),
@@ -50,6 +65,21 @@ export const Change = S.Union([
 ]);
 export type Change = typeof Change.Type;
 export const RequestBody = S.Struct({ revision: S.Int, change: Change });
+
+function withHistory(
+  w: Workspace,
+  history: NonNullable<Workspace["ruleHistory"]>[number],
+): Workspace {
+  return {
+    ...w,
+    ruleHistory: [
+      ...(w.ruleHistory ?? []).filter(
+        (entry) => entry.rootId !== history.rootId,
+      ),
+      history,
+    ],
+  };
+}
 
 function apply(
   w: Workspace,
@@ -134,9 +164,52 @@ function apply(
       if (c.patch.resolution && c.patch.status && c.patch.status !== "Resolved")
         throw Error("Only resolved incidents can have a resolution.");
       return triage(w, c.ids, c.patch, c.note.trim(), now);
+    case "toggleRule": {
+      if (!w.rules.some((r) => r.id === c.id)) throw Error("Unknown rule.");
+      return {
+        ...w,
+        rules: w.rules.map((r) =>
+          r.id === c.id ? { ...r, enabled: !r.enabled } : r,
+        ),
+      };
+    }
+    case "review": {
+      const root = lineage(w.rules, c.id)[0];
+      if (!root) throw Error("Unknown rule.");
+      const history = w.ruleHistory?.find((h) => h.rootId === root.id);
+      if (!history || c.version !== history.past.length + 1)
+        throw Error("Only the latest draft can be reviewed.");
+      const previous = history.reviews.at(-1)?.action;
+      if (
+        c.action === "submit" ? previous !== undefined : previous !== "submit"
+      )
+        throw Error(
+          "This review action is unavailable for the current version.",
+        );
+      const reviewer = c.reviewer.trim();
+      const note = c.note.trim();
+      if (c.action !== "submit" && !reviewer) throw Error("Enter a reviewer.");
+      if (c.action === "changes" && !note)
+        throw Error("Describe the requested changes.");
+      if (c.action === "publish") {
+        const problem = publicationProblem(versions(w, root.id).at(-1)!.rules);
+        if (problem) throw Error(problem);
+      }
+      return withHistory(w, {
+        ...history,
+        reviews: [
+          ...history.reviews,
+          { action: c.action, reviewer, note, at: now },
+        ],
+      });
+    }
     case "rule": {
-      const r = { ...c.rule, name: c.rule.name.trim() };
-      const existing = w.rules.find((rule) => rule.id === r.id);
+      const existing = w.rules.find((rule) => rule.id === c.rule.id);
+      const r = {
+        ...c.rule,
+        name: c.rule.name.trim(),
+        enabled: existing?.enabled ?? true,
+      };
       if (existing && existing.parentId !== r.parentId)
         throw Error("An existing rule cannot change parents.");
       if (
@@ -154,12 +227,20 @@ function apply(
         )
       )
         throw Error("Choose a unique rule name.");
-      return {
+      const next = {
         ...w,
-        rules: w.rules.some((x) => x.id === r.id)
+        rules: existing
           ? w.rules.map((x) => (x.id === r.id ? r : x))
           : [r, ...w.rules],
       };
+      const root = lineage(next.rules, r.id)[0];
+      if (!root) throw Error("Choose an existing parent rule.");
+      return withHistory(next, {
+        rootId: root.id,
+        past: versions(w, root.id),
+        at: now,
+        reviews: [],
+      });
     }
   }
 }
@@ -213,6 +294,28 @@ export function readSnapshot(input: unknown): Snapshot {
         })),
       },
     };
+  }
+  if (
+    typeof input === "object" &&
+    input &&
+    "workspace" in input &&
+    typeof input.workspace === "object" &&
+    input.workspace &&
+    "rules" in input.workspace &&
+    Array.isArray(input.workspace.rules) &&
+    input.workspace.rules.length &&
+    input.workspace.rules.every(
+      (r) =>
+        r &&
+        typeof r === "object" &&
+        !("description" in r) &&
+        !("referenceSql" in r),
+    )
+  ) {
+    const rules = upgradeRules(
+      S.decodeUnknownSync(S.Array(LegacyRule))(input.workspace.rules),
+    );
+    input = { ...input, workspace: { ...input.workspace, rules } };
   }
   const snapshot = decode(input);
   return { ...snapshot, workspace: restoreDemoSamples(snapshot.workspace) };

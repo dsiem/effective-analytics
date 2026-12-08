@@ -84,6 +84,8 @@ test("one log opens a distinct incident per enabled match and captures the origi
   const rule: Rule = {
     parentId: null,
     autoResolve: null,
+    description: "Match timeouts",
+    referenceSql: "SELECT id FROM observations WHERE line LIKE '%[timeout]%'",
     id: "timeout",
     name: "Request timeout",
     severity: "High",
@@ -223,6 +225,8 @@ const restartRules: Workspace = {
   recent: [],
   rules: [
     {
+      description: "root",
+      referenceSql: "SELECT id FROM observations",
       id: "root",
       name: "App restart",
       condition: { kind: "log", pattern: "restart" },
@@ -232,6 +236,8 @@ const restartRules: Workspace = {
       autoResolve: null,
     },
     {
+      description: "expected",
+      referenceSql: "SELECT id FROM observations",
       id: "expected",
       name: "Config rollout",
       condition: { kind: "log", pattern: "config" },
@@ -241,6 +247,8 @@ const restartRules: Workspace = {
       autoResolve: "Expected behavior",
     },
     {
+      description: "alert",
+      referenceSql: "SELECT id FROM observations",
       id: "alert",
       name: "Security",
       condition: { kind: "log", pattern: "alert" },
@@ -250,6 +258,8 @@ const restartRules: Workspace = {
       autoResolve: null,
     },
     {
+      description: "deep",
+      referenceSql: "SELECT id FROM observations",
       id: "deep",
       name: "CPU spike during rollout",
       condition: { kind: "above", metric: "CPU", value: 80 },

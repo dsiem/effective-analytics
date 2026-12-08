@@ -4,6 +4,7 @@ import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { Change, Report, Patch, Snapshot } from "./changes";
 import { Finding } from "./domain";
+import { Outcome } from "./rule-results";
 import { Draft } from "./rule-editor";
 
 export const Filters = S.Record(S.String, S.String);
@@ -45,6 +46,16 @@ export const Model = S.Struct({
   now: S.Number,
   path: S.String,
   investigation: S.NullOr(answer),
+  reviewer: S.String,
+  reviewNote: S.String,
+  referenceRun: S.NullOr(
+    S.Struct({
+      revision: S.Int,
+      id: S.NullOr(S.String),
+      baseline: S.NullOr(S.Int),
+      outcome: S.NullOr(Outcome),
+    }),
+  ),
   back: S.Array(Filters),
   checks: S.Record(S.String, Finding),
   drafts: Filters,
@@ -91,6 +102,14 @@ export const M = UiSchema.TaggedEnum({
   DraftNote: { id: S.String, note: S.String },
   Filter: { filters: Filters, keepSelection: S.optionalKey(S.Boolean) },
   Investigated: { answer },
+  ReviewInput: { reviewer: S.String, reviewNote: S.String },
+  RunReferences: { id: S.NullOr(S.String), baseline: S.NullOr(S.Int) },
+  ReferencesDone: {
+    revision: S.Int,
+    id: S.NullOr(S.String),
+    baseline: S.NullOr(S.Int),
+    outcome: Outcome,
+  },
   MoreEvents: {},
   Retry: {},
   Preview: { id: S.String },

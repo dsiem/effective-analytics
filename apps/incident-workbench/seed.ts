@@ -14,6 +14,8 @@ import {
 const rules: Rule[] = [
   {
     id: "cpu",
+    description: "A device reports CPU utilization above 90%.",
+    referenceSql: `SELECT id FROM observations\nWHERE metric = 'CPU' AND value > 90`,
     name: "High CPU utilization",
     enabled: true,
     parentId: null,
@@ -23,6 +25,9 @@ const rules: Rule[] = [
   },
   {
     id: "latency",
+    description:
+      "Request latency rises by at least 50% from the supplied previous reading. Ignore zero baselines.",
+    referenceSql: `SELECT id FROM observations\nWHERE metric = 'Latency' AND previous > 0 AND value > previous\n  AND (value - previous) / NULLIF(previous, 0) >= 0.5 - 2.220446049250313e-16`,
     name: "Request latency spike",
     enabled: true,
     parentId: null,
@@ -32,6 +37,8 @@ const rules: Rule[] = [
   },
   {
     id: "memory",
+    description: "A device reports memory utilization above 85%.",
+    referenceSql: `SELECT id FROM observations\nWHERE metric = 'Memory' AND value > 85`,
     name: "Memory pressure",
     enabled: true,
     parentId: null,
@@ -41,6 +48,9 @@ const rules: Rule[] = [
   },
   {
     id: "tls",
+    description:
+      "A device logs a line containing “TLS handshake failed”, ignoring case.",
+    referenceSql: `SELECT id FROM observations\nWHERE strpos(lower(line), 'tls handshake failed') > 0`,
     name: "TLS handshake failure",
     enabled: true,
     parentId: null,
@@ -50,6 +60,9 @@ const rules: Rule[] = [
   },
   {
     id: "watchdog",
+    description:
+      "A device logs a line containing “watchdog reset”, ignoring case.",
+    referenceSql: `SELECT id FROM observations\nWHERE strpos(lower(line), 'watchdog reset') > 0`,
     name: "Device watchdog reset",
     enabled: true,
     parentId: null,
@@ -59,6 +72,8 @@ const rules: Rule[] = [
   },
   {
     id: "queue",
+    description: "A device logs a line containing “queue full”, ignoring case.",
+    referenceSql: `SELECT id FROM observations\nWHERE strpos(lower(line), 'queue full') > 0`,
     name: "Telemetry queue full",
     enabled: true,
     parentId: null,
@@ -68,6 +83,9 @@ const rules: Rule[] = [
   },
   {
     id: "growth",
+    description:
+      "Memory utilization rises by at least 25% relative to the supplied previous reading. Ignore zero baselines.",
+    referenceSql: `SELECT id FROM observations\nWHERE metric = 'Memory' AND previous > 0 AND value > previous\n  AND (value - previous) / NULLIF(previous, 0) >= 0.25 - 2.220446049250313e-16`,
     name: "Rapid memory growth",
     enabled: true,
     parentId: null,
@@ -77,6 +95,9 @@ const rules: Rule[] = [
   },
   {
     id: "retry",
+    description:
+      "A device logs a line containing “retry limit”, ignoring case.",
+    referenceSql: `SELECT id FROM observations\nWHERE strpos(lower(line), 'retry limit') > 0`,
     name: "Upload retry limit reached",
     enabled: true,
     parentId: null,
@@ -86,6 +107,9 @@ const rules: Rule[] = [
   },
   {
     id: "restart",
+    description:
+      "A device logs a line containing “app restarted”, ignoring case.",
+    referenceSql: `SELECT id FROM observations\nWHERE strpos(lower(line), 'app restarted') > 0`,
     name: "App restart",
     enabled: true,
     parentId: null,
@@ -95,6 +119,15 @@ const rules: Rule[] = [
   },
   {
     id: "restart-config",
+    description:
+      "Count each “app restarted” log when the same device logs “configuration changed” within ten minutes before or after it, including either boundary. Match substrings regardless of case.",
+    referenceSql: `SELECT id FROM observations\nWHERE strpos(lower(line), 'app restarted') > 0
+  AND EXISTS (
+    SELECT 1 FROM observations s
+    WHERE s.device = observations.device
+      AND abs(s.at_ms - observations.at_ms) <= 600000
+      AND strpos(lower(s.line), 'configuration changed') > 0
+  )`,
     name: "Restart after configuration change",
     enabled: true,
     parentId: "restart",
@@ -104,6 +137,15 @@ const rules: Rule[] = [
   },
   {
     id: "restart-security",
+    description:
+      "Count each “app restarted” log when the same device logs “security alert” within ten minutes before or after it, including either boundary. Match substrings regardless of case.",
+    referenceSql: `SELECT id FROM observations\nWHERE strpos(lower(line), 'app restarted') > 0
+  AND EXISTS (
+    SELECT 1 FROM observations s
+    WHERE s.device = observations.device
+      AND abs(s.at_ms - observations.at_ms) <= 600000
+      AND strpos(lower(s.line), 'security alert') > 0
+  )`,
     name: "Restart with security alert",
     enabled: true,
     parentId: "restart",

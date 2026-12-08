@@ -92,16 +92,53 @@ export const Observation = Schema.Struct({
 });
 export type Observation = typeof Observation.Type;
 
-export const Rule = Schema.Struct({
+const ruleFields = {
   id: text,
   parentId: Schema.NullOr(text),
   autoResolve: Schema.NullOr(Resolution),
   name: text,
   enabled: Schema.Boolean,
   severity: Severity,
+};
+export const LegacyRule = Schema.Struct({
+  ...ruleFields,
   condition: Condition,
 });
+export const Rule = Schema.Struct({
+  ...ruleFields,
+  description: text,
+  referenceSql: Schema.NullOr(text),
+  condition: Schema.NullOr(Condition),
+}).check(
+  Schema.makeFilter((r) => !r.condition || r.referenceSql !== null, {
+    message: "A pipeline needs reference SQL.",
+  }),
+);
 export type Rule = typeof Rule.Type;
+
+export const ReviewAction = Schema.Literals(["submit", "changes", "publish"]);
+const Review = Schema.Struct({
+  action: ReviewAction,
+  at: Schema.Finite,
+  note: Schema.String,
+  reviewer: Schema.String,
+});
+const FamilyVersion = Schema.Struct({
+  number: Schema.Int,
+  at: Schema.NullOr(Schema.Finite),
+  rules: Schema.Array(Rule),
+  reviews: Schema.Array(Review),
+  published: Schema.Boolean,
+});
+export type FamilyVersion = typeof FamilyVersion.Type;
+
+// Only archived versions need a copy of the rules. Workspace.rules holds the latest definitions.
+const FamilyHistory = Schema.Struct({
+  rootId: text,
+  past: Schema.Array(FamilyVersion),
+  at: Schema.Finite,
+  reviews: Schema.Array(Review),
+});
 
 export const Incident = Schema.Struct({
   openingMetric: Schema.optionalKey(MetricReading),
@@ -123,6 +160,7 @@ export type Incident = typeof Incident.Type;
 const Opening = Schema.Struct({
   incidentId: text,
   rootId: text,
+  familyVersion: Schema.optionalKey(Schema.Int),
   manualStatus: Schema.Boolean,
   manualSeverity: Schema.Boolean,
 });
@@ -166,6 +204,7 @@ export const Workspace = Schema.Struct({
   pins: Schema.optionalKey(Schema.Array(Pin)),
   incidents: Schema.Array(Incident),
   rules: Schema.Array(Rule),
+  ruleHistory: Schema.optionalKey(Schema.Array(FamilyHistory)),
   recent: Schema.Array(Event),
   samples: Schema.optionalKey(Schema.Array(Sample)),
 });
@@ -201,6 +240,38 @@ export function lineage(rules: readonly Rule[], id: string): readonly Rule[] {
     next = rule.parentId;
   }
   return path;
+}
+
+export function versions(w: Workspace, id: string): readonly FamilyVersion[] {
+  const root = lineage(w.rules, id)[0];
+  if (!root) return [];
+  return familyVersions(
+    w,
+    root.id,
+    w.rules.filter((rule) => lineage(w.rules, rule.id)[0] === root),
+  );
+}
+
+function familyVersions(
+  w: Workspace,
+  rootId: string,
+  rules: readonly Rule[],
+): readonly FamilyVersion[] {
+  const history = w.ruleHistory?.find((h) => h.rootId === rootId);
+  // Existing workspaces ran their current definitions before review history existed.
+  if (!history)
+    return [{ number: 1, at: null, rules, reviews: [], published: true }];
+  const { past, at, reviews } = history;
+  return [
+    ...past,
+    {
+      number: past.length + 1,
+      at,
+      rules,
+      reviews,
+      published: reviews.at(-1)?.action === "publish",
+    },
+  ];
 }
 
 export function describe(condition: Condition): string {
@@ -278,7 +349,53 @@ export function report(
   return { ...workspace, incidents: [incident, ...workspace.incidents] };
 }
 
-type Match = { rule: Rule; event: Event };
+type Task = Rule & { condition: Condition };
+function implemented(rule: Rule): rule is Task {
+  return rule.condition !== null;
+}
+
+export function publicationProblem(rules: readonly Rule[]): string | undefined {
+  const tasks = rules.filter(implemented);
+  if (!tasks.some((rule) => rule.parentId === null))
+    return "Implement the root rule before publishing.";
+  const ids = new Set(tasks.map((rule) => rule.id));
+  const orphan = tasks.find(
+    (rule) => rule.parentId !== null && !ids.has(rule.parentId),
+  );
+  if (orphan)
+    return `Implement every ancestor of ${orphan.name} before publishing.`;
+  return undefined;
+}
+
+function deployments(w: Workspace) {
+  const enabled = new Set(w.rules.filter((r) => r.enabled).map((r) => r.id));
+  const families = Map.groupBy(w.rules, (r) => lineage(w.rules, r.id)[0]?.id);
+  const active = new Map<string, number>();
+  const history = new Map<string, readonly FamilyVersion[]>();
+  for (const [rootId, rules] of families) {
+    if (!rootId) continue;
+    const revisions = familyVersions(w, rootId, rules);
+    history.set(rootId, revisions);
+    const published = revisions.findLast((v) => v.published);
+    if (published) active.set(rootId, published.number);
+  }
+  function tasks(rootId: string, number: number) {
+    const version = history.get(rootId)?.[number - 1];
+    if (!version?.published) return [];
+    return version.rules.filter(implemented).map((rule) => ({
+      ...rule,
+      enabled: enabled.has(rule.id),
+    }));
+  }
+  return { active, tasks };
+}
+
+export function liveRules(w: Workspace): readonly Rule[] {
+  const { active, tasks } = deployments(w);
+  return Array.from(active, ([id, number]) => tasks(id, number)).flat();
+}
+
+type Match = { rule: Task; event: Event };
 type Branch = readonly [Match, ...Match[]];
 
 function stronger(a: Branch, b: Branch) {
@@ -291,22 +408,30 @@ function stronger(a: Branch, b: Branch) {
   );
 }
 
+// All subrules use the same window around the opening observation. Build it
+// only if a child needs it, then reuse it across branches and matching roots.
+function contextFor(root: Event, events: readonly Event[]) {
+  let nearby: Event[] | undefined;
+  return () =>
+    (nearby ??= events.filter(
+      (e) =>
+        e.observation.device === root.observation.device &&
+        Math.abs(e.at - root.at) <= windowMs,
+    ));
+}
+
 // Keep only matching leaves. A child can deliberately lower its parent's severity.
 function classify(
-  rules: readonly Rule[],
+  tasks: Map<string | null, Task[]>,
   root: Match,
-  recent: readonly Event[],
+  nearby: () => readonly Event[],
+  record?: (rule: Task) => void,
 ): Branch {
-  const nearby = recent.filter(
-    (e) =>
-      e.observation.device === root.event.observation.device &&
-      Math.abs(e.at - root.event.at) <= windowMs,
-  );
   function visit(branch: Branch): Branch {
     const children: Branch[] = [];
-    for (const rule of rules) {
-      if (!rule.enabled || rule.parentId !== branch[0].rule.id) continue;
-      const event = nearby.find((e) =>
+    record?.(branch[0].rule);
+    for (const rule of tasks.get(branch[0].rule.id) ?? []) {
+      const event = nearby().find((e) =>
         matches(rule.condition, e.observation.signal),
       );
       if (event) children.push(visit([{ rule, event }, ...branch]));
@@ -314,6 +439,40 @@ function classify(
     return children.sort(stronger)[0] ?? branch;
   }
   return visit([root]);
+}
+
+function rootMatches(rule: Task, event: Event) {
+  return matches(rule.condition, event.observation.signal);
+}
+
+// Replay every configured task, including paused ones. Record hits before
+// sibling precedence selects the single classification shown on a ticket.
+export function pipelineMatches(workspace: Workspace): Map<string, number[]> {
+  const rules = workspace.rules.filter(implemented);
+  const tasks = Map.groupBy(rules, (rule) => rule.parentId);
+  const hits = new Map<string, number[]>();
+  function include(rule: Task) {
+    hits.set(rule.id, []);
+    for (const child of tasks.get(rule.id) ?? []) include(child);
+  }
+  const roots = tasks.get(null) ?? [];
+  roots.forEach(include);
+  const events = telemetry(workspace).map(({ at, observation }) => ({
+    at,
+    observation,
+    openings: [],
+  }));
+  const devices = Map.groupBy(events, (event) => event.observation.device);
+  events.forEach((event, id) => {
+    const nearby = contextFor(event, devices.get(event.observation.device)!);
+    for (const rule of roots) {
+      if (rootMatches(rule, event))
+        classify(tasks, { rule, event }, nearby, (hit) =>
+          hits.get(hit.id)!.push(id),
+        );
+    }
+  });
+  return hits;
 }
 
 function evidence({ rule, event }: Match) {
@@ -325,11 +484,16 @@ function evidence({ rule, event }: Match) {
   return `${rule.name} · ${describe(rule.condition)}\n${new Date(event.at).toISOString()} · ${reading}`;
 }
 
-function detection(branch: Branch, id: string): Incident {
+function detection(
+  branch: Branch,
+  id: string,
+  familyVersion: number,
+): Incident {
   const { rule } = branch[0];
   const root = branch.at(-1)!;
   const { device, version, signal } = root.event.observation;
   const created = root.event.at;
+  const source = `${root.rule.id} v${familyVersion}`;
   return {
     id,
     ...(signal.kind === "metric" && { openingMetric: signal }),
@@ -342,13 +506,16 @@ function detection(branch: Branch, id: string): Incident {
     severity: rule.severity,
     status: rule.autoResolve ? "Resolved" : "New",
     resolution: rule.autoResolve,
-    description: branch.toReversed().map(evidence).join("\n\n"),
+    description: [
+      ...branch.toReversed().map(evidence),
+      `Rule family ${source}`,
+    ].join("\n\n"),
     history: [
       {
         at: created,
         text: rule.autoResolve
-          ? `Automatically resolved as ${rule.autoResolve} by ${rule.name}`
-          : `Opened by ${rule.name}`,
+          ? `Automatically resolved as ${rule.autoResolve} by ${rule.name} (${source})`
+          : `Opened by ${rule.name} (${source})`,
       },
     ],
   };
@@ -373,7 +540,9 @@ function reclassify(
   const keepStatus = manual && !reopen;
   const resolution = keepStatus ? incident.resolution : rule.autoResolve;
   const status = keepStatus ? incident.status : resolution ? "Resolved" : "New";
-  const changes = [`Reclassified from ${incident.title} to ${rule.name}`];
+  const changes = [
+    `Reclassified from ${incident.title} to ${rule.name} (${opening.rootId} v${opening.familyVersion ?? 1})`,
+  ];
   if (severity !== incident.severity)
     changes.push(`Severity changed from ${incident.severity} to ${severity}`);
   if (resolution !== incident.resolution)
@@ -402,7 +571,19 @@ export function ingest(
   observation: Observation,
   now: number,
 ): Workspace {
-  const { rules } = workspace;
+  const deployed = deployments(workspace);
+  const plans = new Map<string, Map<string | null, Task[]>>();
+  function plan(rootId: string, number: number) {
+    const key = `${rootId}:${number}`;
+    const cached = plans.get(key);
+    if (cached) return cached;
+    const tasks = Map.groupBy(
+      deployed.tasks(rootId, number).filter((r) => r.enabled),
+      (r) => r.parentId,
+    );
+    plans.set(key, tasks);
+    return tasks;
+  }
   const openings: Opening[] = [];
   const event: Event = { at: now, observation, openings };
   // A signal ten minutes before a root can still matter ten minutes after it.
@@ -417,12 +598,12 @@ export function ingest(
       Math.abs(now - rootEvent.at) > windowMs
     )
       continue;
+    const nearby = contextFor(rootEvent, recent);
     for (const opening of rootEvent.openings) {
-      const rule = rules.find(
-        (r) => r.id === opening.rootId && !r.parentId && r.enabled,
-      );
+      const tasks = plan(opening.rootId, opening.familyVersion ?? 1);
+      const rule = tasks.get(null)?.[0];
       if (!rule) continue;
-      const branch = classify(rules, { rule, event: rootEvent }, recent);
+      const branch = classify(tasks, { rule, event: rootEvent }, nearby);
       if (branch.some((m) => m.event === event))
         updates.set(opening.incidentId, { opening, branch });
     }
@@ -436,20 +617,19 @@ export function ingest(
     return next;
   });
   let number = nextNumber(incidents);
-  for (const rule of rules) {
-    if (
-      !rule.enabled ||
-      rule.parentId !== null ||
-      !matches(rule.condition, observation.signal)
-    )
-      continue;
+  const nearby = contextFor(event, recent);
+  for (const [rootId, familyVersion] of deployed.active) {
+    const tasks = plan(rootId, familyVersion);
+    const rule = tasks.get(null)?.[0];
+    if (!rule || !rootMatches(rule, event)) continue;
     const id = `INC-${number++}`;
-    const branch = classify(rules, { rule, event }, recent);
-    incidents.unshift(detection(branch, id));
+    const branch = classify(tasks, { rule, event }, nearby);
+    incidents.unshift(detection(branch, id, familyVersion));
     incidentIds.push(id);
     openings.push({
       incidentId: id,
       rootId: rule.id,
+      familyVersion,
       manualStatus: false,
       manualSeverity: false,
     });
@@ -459,7 +639,6 @@ export function ingest(
   if ((previous.at(-1)?.at ?? now) > now) samples.sort((a, b) => a.at - b.at);
   return {
     ...workspace,
-    rules,
     incidents,
     recent,
     samples: samples.slice(-sampleLimit),

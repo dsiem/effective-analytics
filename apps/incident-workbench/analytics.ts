@@ -15,6 +15,8 @@ import {
 import type { View } from "effect/ui";
 import {
   describe,
+  liveRules,
+  versions,
   contextMinutes,
   lineage,
   resolutions,
@@ -24,6 +26,9 @@ import {
   type Incident,
   type Workspace,
 } from "./domain";
+import { stage } from "./rule-review";
+import { referenceResults } from "./rule-check-view";
+import type { Model } from "./model";
 import { severityBadge } from "./ui";
 import "./analytics.css";
 
@@ -36,6 +41,9 @@ type Actions<M> = {
   child: (id: string) => M;
   observe: M;
   toggle: (id: string) => M;
+  reviewPanel: (id: string) => View.Content<M>;
+  run: (id: string | null) => M;
+  referenceRun: Model["referenceRun"];
 };
 
 const day = 86_400_000;
@@ -125,8 +133,8 @@ function context<M>(h: H<M>, path: readonly Rule[], days: Days) {
             i === path.length - 1
               ? h.strong.children(r.name)
               : h.a.attr("href", ruleLink(r.id, days)).children(r.name),
-            " · " + describe(r.condition),
-            !r.enabled && " · Paused",
+            " · " + (r.condition ? describe(r.condition) : r.description),
+            r.condition !== null && !r.enabled && " · Paused",
           ),
         ),
       ),
@@ -163,8 +171,9 @@ function rules<M>(
   start: number,
   actions: Actions<M>,
 ) {
-  const active = w.rules.filter((r) =>
-    tree.path(r.id).every((ancestor) => ancestor.enabled),
+  const live = liveRules(w);
+  const active = live.filter((r) =>
+    lineage(live, r.id).every((a) => a.enabled),
   ).length;
   const query = actions.query.trim().toLowerCase();
   const visible = tree
@@ -175,7 +184,13 @@ function rules<M>(
         tree
           .path(rule.id)
           .some((r) =>
-            [r.name, describe(r.condition), r.severity, r.autoResolve]
+            [
+              r.name,
+              r.description,
+              r.condition && describe(r.condition),
+              r.severity,
+              r.autoResolve,
+            ]
               .join(" ")
               .toLowerCase()
               .includes(query),
@@ -185,8 +200,13 @@ function rules<M>(
     title(
       h,
       "Rules",
-      "Root rules open incidents. Subrules refine their severity or resolve them automatically.",
+      "Describe an event, find examples with reference SQL, then check the detection pipeline against those examples.",
       [
+        button(h, {
+          label: "Check all rules",
+          onClick: actions.run(null),
+          disabled: actions.referenceRun?.outcome === null,
+        }),
         button(h, { label: "Submit telemetry", onClick: actions.observe }),
         button(h, {
           label: h.span
@@ -197,6 +217,7 @@ function rules<M>(
         }),
       ],
     ),
+    referenceResults(h, w, actions.referenceRun),
     card(h, [
       panelHeader(h, {
         title: "Detection rules",
@@ -234,6 +255,8 @@ function rules<M>(
         const matches = tree.hits(rule.id);
         const path = tree.path(rule.id);
         const parent = path.at(-2);
+        const latest = versions(w, rule.id).at(-1)!;
+        const running = lineage(live, rule.id);
         return h.a
           .key(rule.id)
           .attr("href", ruleLink(rule.id, days))
@@ -249,14 +272,30 @@ function rules<M>(
                 parent &&
                   h.span.class("ir-parent").children("Under " + parent.name),
                 h.strong.children(rule.name),
-                h.p.children(describe(rule.condition)),
+                h.p.children(rule.description),
+                h.p
+                  .class("ir-parent")
+                  .children(
+                    "v" +
+                      latest.number +
+                      " · " +
+                      stage(latest) +
+                      " · " +
+                      (rule.condition
+                        ? "Pipeline"
+                        : rule.referenceSql
+                          ? "SQL only"
+                          : "Description only"),
+                  ),
                 rule.autoResolve &&
                   h.p
                     .class("ir-auto")
                     .children("Auto-resolves as " + rule.autoResolve),
               ),
-            severityBadge(h, rule.severity),
-            state(h, path),
+            rule.condition ? severityBadge(h, rule.severity) : h.span,
+            running.length
+              ? state(h, running)
+              : h.span.class("ir-state").children("Not live"),
             sparkline(h, daily(matches, start, days)),
             h.span
               .class("ir-count")
@@ -358,6 +397,7 @@ export function analytics<M>(
       h.a.attr("href", "#rules?days=" + days).children("View rules"),
     );
   const path = rule ? tree.path(rule.id) : [];
+  const running = rule ? lineage(liveRules(w), rule.id) : [];
   const rows = rule ? tree.hits(rule.id) : recent;
   const inbox = (filter: Record<string, string> = {}) => {
     const query = new URLSearchParams({ days: String(days), ...filter });
@@ -413,28 +453,25 @@ export function analytics<M>(
         .attr("href", "#rules?days=" + days)
         .children(icon(h, "chevron-left"), "All rules"),
     rule
-      ? title(
-          h,
-          rule.name,
-          path.length > 1
-            ? "This subrule classifies the existing incident when every condition below matches."
-            : describe(rule.condition),
-          [
-            button(h, {
-              label: "Add subrule",
-              onClick: actions.child(rule.id),
-            }),
-            button(h, {
-              label: rule.enabled ? "Pause rule" : "Enable rule",
-              onClick: actions.toggle(rule.id),
-            }),
-            button(h, {
-              label: "Edit rule",
-              variant: "primary",
-              onClick: actions.edit(rule.id),
-            }),
-          ],
-        )
+      ? title(h, rule.name, rule.description, [
+          button(h, {
+            label: "Add subrule",
+            onClick: actions.child(rule.id),
+          }),
+          ...(running.length
+            ? [
+                button(h, {
+                  label: rule.enabled ? "Pause rule" : "Enable rule",
+                  onClick: actions.toggle(rule.id),
+                }),
+              ]
+            : []),
+          button(h, {
+            label: "Edit rule",
+            variant: "primary",
+            onClick: actions.edit(rule.id),
+          }),
+        ])
       : title(
           h,
           "Incident overview",
@@ -443,19 +480,54 @@ export function analytics<M>(
             ", grouped by their current triage state.",
           [picker],
         ),
-    rule && path.length > 1 && context(h, path, days),
+    rule &&
+      card(
+        h,
+        [
+          panelHeader(h, {
+            title: "Reference SQL",
+            description: rule.referenceSql
+              ? "Search retained observations and compare any configured pipeline."
+              : "Edit this rule to add a query.",
+            actions: rule.referenceSql
+              ? [
+                  button(h, {
+                    label: "Find instances",
+                    onClick: actions.run(rule.id),
+                    disabled: actions.referenceRun?.outcome === null,
+                  }),
+                ]
+              : [],
+          }),
+          rule.referenceSql && h.pre.children(rule.referenceSql),
+          h.p.children(
+            h.strong.children("Pipeline · "),
+            rule.condition
+              ? describe(rule.condition)
+              : "No pipeline configured",
+          ),
+        ],
+        "ir-reference",
+      ),
+    rule && actions.reviewPanel(rule.id),
+    rule && referenceResults(h, w, actions.referenceRun),
+    rule &&
+      path.length > 1 &&
+      rule.condition !== null &&
+      context(h, path, days),
     rule &&
       h.div
         .class("ir-context")
         .children(
-          state(h, path),
-          severityBadge(h, rule.severity),
-          h.span.children("Default severity"),
-          h.span.children(
-            rule.autoResolve
-              ? "Auto-resolves as " + rule.autoResolve
-              : "Manual triage",
-          ),
+          running.length ? state(h, running) : h.span.children("Not live"),
+          rule.condition !== null && severityBadge(h, rule.severity),
+          rule.condition !== null && h.span.children("Default severity"),
+          rule.condition !== null &&
+            h.span.children(
+              rule.autoResolve
+                ? "Auto-resolves as " + rule.autoResolve
+                : "Manual triage",
+            ),
           picker,
         ),
     h.div

@@ -275,3 +275,50 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+.ir-reference {
+  margin-bottom: 1.125rem;
+  padding-bottom: 1rem;
+  font-size: 0.875rem;
+}
+.ir-reference > p,
+.ir-reference > pre,
+.ir-reference > section {
+  margin: 0.625rem 1.25rem 0;
+}
+.ir-reference > pre {
+  padding: 0.875rem;
+  background: var(--wb-subtle);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ir-reference > section {
+  border-top: 1px solid var(--wb-row-border);
+  padding-top: 0.75rem;
+}
+.ir-reference summary {
+  cursor: pointer;
+  color: var(--wb-accent);
+}
+.ir-reference ul {
+  max-height: 18rem;
+  overflow: auto;
+  line-height: 1.6;
+}
+.ir-reference details,
+.ir-reference button {
+  margin-top: 0.5rem;
+}
+.ir-reference details details {
+  padding-inline-start: 1rem;
+}
+.ir-reference details pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ir-review {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.75rem;
+  max-width: 40rem;
+}

@@ -13,6 +13,8 @@ import {
 } from "@dsiem/workbench-ui/workspace-frame";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
+import { reviewPanel } from "./rule-review";
+import { referenceSubscriptions } from "./rule-run";
 import { analytics } from "./analytics";
 import { plane } from "./plane";
 import { capture, study } from "./study";
@@ -254,6 +256,12 @@ function view(h: Html.H<Msg>, m: Model) {
           : page === "observations"
             ? investigation(h, m, edit(newObservation()))
             : analytics(h, w, page, m.path.slice(5), days, m.now, {
+                run: (id) => M.RunReferences({ id, baseline: null }),
+                reviewPanel: (id) => reviewPanel(h, m, id),
+                referenceRun:
+                  m.referenceRun?.revision === m.snapshot.revision
+                    ? m.referenceRun
+                    : null,
                 child: (id) => edit(newRule(undefined, id)),
                 period: (days) =>
                   M.Filter({ filters: { ...m.filters, days: String(days) } }),
@@ -261,17 +269,7 @@ function view(h: Html.H<Msg>, m: Model) {
                 search: (q) => M.Filter({ filters: { ...m.filters, q } }),
                 edit: (id) => edit(newRule(w.rules.find((r) => r.id === id))),
                 observe: edit(newObservation()),
-                toggle: (id) => {
-                  const rule = w.rules.find((r) => r.id === id);
-                  return rule
-                    ? M.Save({
-                        change: {
-                          kind: "rule",
-                          rule: { ...rule, enabled: !rule.enabled },
-                        },
-                      })
-                    : close;
-                },
+                toggle: (id) => M.Save({ change: { kind: "toggleRule", id } }),
               }),
     ],
     overlays: modal
@@ -308,6 +306,9 @@ const App = Html.component({
         snapshot: $.props.snapshot,
         now: Date.now(),
         investigation: null,
+        reviewer: "",
+        reviewNote: "",
+        referenceRun: null,
         back: [],
         checks: {},
         drafts: {},
@@ -348,9 +349,39 @@ const App = Html.component({
           return $.evolve({ scopeSearch: msg.text });
         case "ViewName":
           return $.evolve({ viewName: msg.name });
+        case "ReviewInput":
+          return $.evolve({
+            reviewer: msg.reviewer,
+            reviewNote: msg.reviewNote,
+          });
+        case "RunReferences":
+          return $.evolve({
+            referenceRun: {
+              revision: m.snapshot.revision,
+              id: msg.id,
+              baseline: msg.baseline,
+              outcome: null,
+            },
+          });
+        case "ReferencesDone":
+          return m.referenceRun?.revision === msg.revision &&
+            m.referenceRun.id === msg.id &&
+            m.referenceRun.baseline === msg.baseline
+            ? $.evolve({
+                referenceRun: {
+                  revision: msg.revision,
+                  id: msg.id,
+                  baseline: msg.baseline,
+                  outcome: msg.outcome,
+                },
+              }).run(RevealRow.make({ id: "reference-results" }))
+            : m;
         case "Navigate":
           return $.evolve({
             ...route(msg.hash),
+            reviewer: "",
+            reviewNote: "",
+            referenceRun: null,
             scopeOpen: false,
             scopeSearch: "",
             viewName: "",
@@ -469,7 +500,12 @@ const App = Html.component({
             ...(!m.saving &&
             !m.modal &&
             msg.snapshot.revision > m.snapshot.revision
-              ? { snapshot: msg.snapshot, selected: [] }
+              ? {
+                  snapshot: msg.snapshot,
+                  selected: [],
+                  reviewNote: "",
+                  reviewer: "",
+                }
               : {}),
           });
         case "Save":
@@ -508,24 +544,34 @@ const App = Html.component({
                     : change.kind === "annotate"
                       ? "Interpretation saved."
                       : change.kind === "rule"
-                        ? "Rule saved."
-                        : change.kind === "triage"
-                          ? "Updated " +
-                            change.ids.length +
-                            " incident" +
-                            (change.ids.length === 1 ? "" : "s") +
-                            "."
-                          : ids.length
-                            ? change.kind === "report"
-                              ? "Incident created."
-                              : "Matching incidents updated."
-                            : "Observation recorded. No incidents changed.";
+                        ? "Draft saved. Review the rule family before publication."
+                        : change.kind === "review"
+                          ? {
+                              submit: "Submitted for review.",
+                              changes: "Changes requested.",
+                              publish: "Rule family published.",
+                            }[change.action]
+                          : change.kind === "toggleRule"
+                            ? "Detection status updated."
+                            : change.kind === "triage"
+                              ? "Updated " +
+                                change.ids.length +
+                                " incident" +
+                                (change.ids.length === 1 ? "" : "s") +
+                                "."
+                              : ids.length
+                                ? change.kind === "report"
+                                  ? "Incident created."
+                                  : "Matching incidents updated."
+                                : "Observation recorded. No incidents changed.";
           const showAll = change.kind === "report" && m.path === "inbox";
           const drafts = { ...m.drafts };
           if (change.kind === "annotate" || change.kind === "unpin")
             delete drafts[change.id];
           const step = $.evolve({
             drafts,
+            reviewNote: "",
+            reviewer: "",
             viewName: change.kind === "saveView" ? "" : m.viewName,
             snapshot,
             now: Date.now(),
@@ -551,6 +597,7 @@ const App = Html.component({
     },
     subscriptions: ({ model }) => [
       ...investigationSubscriptions(model),
+      ...referenceSubscriptions(model),
       ...frameSubscriptions<Msg>(layout, theme),
       Subscription.make(
         "navigation",
