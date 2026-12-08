@@ -139,12 +139,6 @@
   .it-page .it-filters select {
     flex-basis: 40%;
   }
-  .it-results .iw-scroll tr:hover td {
-    background: transparent;
-  }
-  .it-results tbody tr:hover {
-    background: var(--wb-surface-soft);
-  }
   .it-results .iw-scroll table,
   .it-results tbody {
     display: block;

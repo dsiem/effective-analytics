@@ -261,11 +261,10 @@ input[type="checkbox"] {
   height: 1.05rem;
   outline-offset: 3px;
 }
-.iw-scroll tr:hover td {
+.iw-scroll :where(tbody tr):hover {
   background: var(--wb-surface-soft);
 }
-.iw-scroll .iw-selected,
-.iw-scroll .iw-selected:hover td {
+.iw-scroll .iw-selected {
   background: var(--wb-accent-soft);
 }
 .iw-bulk {
@@ -720,12 +719,10 @@ input[type="checkbox"] {
   .iw-split .iw-row .iw-open-trigger {
     display: none;
   }
-  .iw-split .iw-current,
-  .iw-split .iw-current:hover,
-  .iw-split .iw-current:hover td {
+  .iw-split .iw-current {
     background: var(--wb-accent-soft);
   }
-  .iw-split .iw-current {
+  .iw-split .iw-current .iw-ticket:after {
     box-shadow: inset 3px 0 var(--wb-accent);
   }
 }
@@ -822,13 +819,6 @@ input[type="checkbox"] {
   .iw-scroll .iw-avatar .wb-icon {
     width: 0.8rem;
     height: 0.8rem;
-  }
-  .iw-scroll tr:hover td,
-  .iw-split .iw-current:hover td {
-    background: transparent;
-  }
-  .iw-row:hover {
-    background: var(--wb-surface-soft);
   }
   .iw-scroll .iw-selected {
     box-shadow: inset 0 0 0 1px var(--wb-accent);

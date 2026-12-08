@@ -352,6 +352,30 @@ test("author a nested rule and combine a restart, configuration change and CPU r
   await expect(d.getByLabel("Automatic resolution")).toHaveValue("Other");
 });
 
+test("hover keeps the preview stripe visible in the wide inbox", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 2100, height: 900 });
+  await page.goto("/#inbox");
+  const row = page.getByRole("row").filter({
+    has: page.getByRole("button", { name: /^Preview INC-/, pressed: true }),
+  });
+  await row.scrollIntoViewIfNeeded();
+  const { x, y } = await row.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      x: Math.round(rect.left),
+      y: Math.round(rect.top + rect.height / 2),
+    };
+  });
+  const strip = (offset: number) =>
+    page.screenshot({ clip: { x: x + offset, y, width: 1, height: 8 } });
+  const stripe = await strip(1);
+  expect(stripe).not.toEqual(await strip(8));
+  await row.getByRole("link").hover();
+  expect(await strip(1)).toEqual(stripe);
+});
+
 test("inspect the queue, narrow it without losing search, and return to the table", async ({
   page,
   browserName,
