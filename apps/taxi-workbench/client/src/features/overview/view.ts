@@ -4,14 +4,14 @@ import type { Filters } from "@dsiem/taxi-contracts/filters";
 import type { Overview } from "@dsiem/taxi-contracts/overview";
 import {
   metricGrid,
-  recordTable,
   segmentedControlClasses,
   seriesChart,
 } from "@dsiem/workbench-ui";
+import { recordGrid } from "@dsiem/table";
 import { ask } from "../../domain/analysis";
 import { AppRoute } from "../../app/route";
 import { money, formatInteger } from "../../lib/format";
-import { icon } from "../../ui/icons";
+import { icon } from "@dsiem/ui-controls";
 import {
   button,
   type Child,
@@ -201,39 +201,33 @@ function overviewData(
                       .children(icon(h, "map"), "Map"),
                   ],
                 }),
-                recordTable(h, leadingZones, {
+                recordGrid(h, leadingZones, {
                   caption: "Top pickup ZIP codes",
                   key: (zone) => zone.zip,
-                  columns: [
-                    { header: "Pickup ZIP", cell: (zone) => zone.zip },
-                    {
-                      header: "Trips",
-                      cell: (zone) => formatInteger(zone.trips),
-                    },
-                    {
-                      header: "Fare revenue",
-                      cell: (zone) => money(zone.revenue),
-                    },
-                    {
-                      header: "Avg. fare",
-                      cell: (zone) => money(zone.avg_fare, 2),
-                    },
-                    {
-                      header: "Explore",
-                      cell: (zone) =>
-                        h.a
-                          .attr(
-                            "href",
-                            AppRoute.print(
-                              AppRoute.Trips({
-                                search: { ...filters, zip: zone.zip },
-                              }),
-                            ),
-                          )
-                          .attr("aria-label", `View trips in ${zone.zip}`)
-                          .class("wb-btn wb-btn-ghost wb-btn-icon")
-                          .children(icon(h, "arrow-up-right")),
-                    },
+                  headers: [
+                    "Pickup ZIP",
+                    "Trips",
+                    "Fare revenue",
+                    "Avg. fare",
+                    "Explore",
+                  ],
+                  cells: (zone) => [
+                    zone.zip,
+                    formatInteger(zone.trips),
+                    money(zone.revenue),
+                    money(zone.avg_fare, 2),
+                    h.a
+                      .attr(
+                        "href",
+                        AppRoute.print(
+                          AppRoute.Trips({
+                            search: { ...filters, zip: zone.zip },
+                          }),
+                        ),
+                      )
+                      .attr("aria-label", `View trips in ${zone.zip}`)
+                      .class("wb-btn wb-btn-ghost wb-btn-icon")
+                      .children(icon(h, "arrow-up-right")),
                   ],
                 }),
               ],

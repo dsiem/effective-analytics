@@ -1,6 +1,6 @@
 import type { Overview } from "@dsiem/taxi-contracts/overview";
 import type { H, Metric, Series } from "@dsiem/workbench-ui";
-import { icon } from "../../ui/icons";
+import { icon } from "@dsiem/ui-controls";
 import { formatCompactNumber, money, formatInteger } from "../../lib/format";
 import type { Model } from "./model";
 

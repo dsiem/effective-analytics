@@ -76,9 +76,9 @@ importers:
 
   apps/table-playground:
     dependencies:
-      '@dsiem/workbench-ui':
+      '@dsiem/table':
         specifier: workspace:*
-        version: link:../../packages/workbench-ui
+        version: link:../../packages/table
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -113,9 +113,15 @@ importers:
       '@dsiem/sql-warehouse':
         specifier: workspace:*
         version: link:../../packages/sql-warehouse
+      '@dsiem/table':
+        specifier: workspace:*
+        version: link:../../packages/table
       '@dsiem/taxi-contracts':
         specifier: workspace:*
         version: link:contracts
+      '@dsiem/ui-controls':
+        specifier: workspace:*
+        version: link:../../packages/ui-controls
       '@dsiem/workbench-core':
         specifier: workspace:*
         version: link:../../packages/workbench-core
@@ -223,6 +229,25 @@ importers:
         specifier: ~4.2.0
         version: 4.2.0
 
+  packages/table:
+    dependencies:
+      '@dsiem/ui-controls':
+        specifier: workspace:*
+        version: link:../ui-controls
+      effect:
+        specifier: ~4.2.0
+        version: 4.2.0
+
+  packages/ui-controls:
+    dependencies:
+      effect:
+        specifier: ~4.2.0
+        version: 4.2.0
+    devDependencies:
+      vite:
+        specifier: 8.3.8
+        version: 8.3.8(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
+
   packages/workbench-core:
     dependencies:
       effect:
@@ -231,16 +256,18 @@ importers:
 
   packages/workbench-ui:
     dependencies:
+      '@dsiem/table':
+        specifier: workspace:*
+        version: link:../table
+      '@dsiem/ui-controls':
+        specifier: workspace:*
+        version: link:../ui-controls
       '@dsiem/workbench-core':
         specifier: workspace:*
         version: link:../workbench-core
       effect:
         specifier: ~4.2.0
         version: 4.2.0
-    devDependencies:
-      vite:
-        specifier: 8.3.8
-        version: 8.3.8(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
 
 packages:
 

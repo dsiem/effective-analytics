@@ -2,7 +2,7 @@ import {
   dateRangeField,
   field,
   type DateRangeUpdate,
-} from "@dsiem/workbench-ui/filters";
+} from "@dsiem/ui-controls";
 import type { H } from "../../ui/primitives";
 import type { dateBounds } from "./dates";
 import type { Model } from "./model";

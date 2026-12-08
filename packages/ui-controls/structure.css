@@ -1,0 +1,108 @@
+@layer components {
+  :where([data-analytics-ui]) {
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+    .wb-contents {
+      display: contents;
+    }
+    .wb-visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      border: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .wb-action-menu {
+      background: Canvas;
+      color: CanvasText;
+    }
+    .wb-field {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      min-width: 0;
+    }
+    .wb-input {
+      display: block;
+      width: 100%;
+      min-width: 0;
+    }
+    .wb-date-control {
+      position: relative;
+      min-width: 0;
+    }
+    .wb-date-control .wb-input {
+      padding-inline-end: 2.75rem;
+    }
+    .wb-date-trigger {
+      position: absolute;
+      inset-block: 1px;
+      inset-inline-end: 1px;
+      width: 2.5rem;
+    }
+    .wb-date-range-trigger {
+      text-align: start;
+    }
+    .wb-date-range-value {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .wb-date-range-inputs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.625rem;
+    }
+    .wb-date-range-inputs .wb-field {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .wb-date-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .wb-date-actions :is(.wb-date-clear, .wb-btn-primary) {
+      margin-inline-start: auto;
+    }
+    .wb-date-popup {
+      width: min(19rem, calc(100vw - 1.5rem));
+      max-height: min(calc(100dvh - 1.5rem), var(--available-height, 100dvh));
+      overflow-y: auto;
+      background: Canvas;
+      color: CanvasText;
+    }
+    .wb-calendar-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .wb-calendar-nav input {
+      min-width: 0;
+    }
+    .wb-calendar-grid {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0 2px;
+    }
+    .wb-calendar-grid button[data-focused] {
+      outline: 2px solid currentColor;
+      outline-offset: -2px;
+    }
+    .wb-calendar-grid button[data-selected] {
+      font-weight: bold;
+    }
+    .wb-calendar-grid td {
+      padding: 0;
+    }
+    .wb-calendar-grid button {
+      width: 100%;
+    }
+  }
+}

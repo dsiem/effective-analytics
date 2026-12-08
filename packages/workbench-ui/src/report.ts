@@ -1,5 +1,4 @@
 import { chart } from "./chart.js";
-import { recordGrid } from "./record-grid.js";
 import { metric, type Child, type H } from "./primitives.js";
 
 export type Metric<Summary, Message = never> = {
@@ -40,29 +39,5 @@ export function seriesChart<Message, Row>(
   return chart(h, {
     ...options,
     data: rows.map((row) => ({ label: label(row), value: value(row) })),
-  });
-}
-
-export type TableColumn<Row, Message = never> = {
-  readonly header: Child<Message>;
-  readonly cell: (row: Row) => Child<Message>;
-};
-
-export type RecordTable<Row, Message = never> = {
-  readonly caption: string;
-  readonly key: (row: Row) => string;
-  readonly columns: ReadonlyArray<TableColumn<Row, Message>>;
-};
-
-export function recordTable<Message, Row>(
-  h: H<Message>,
-  rows: ReadonlyArray<Row>,
-  spec: RecordTable<Row, Message>,
-) {
-  return recordGrid(h, rows, {
-    caption: spec.caption,
-    headers: spec.columns.map(({ header }) => header),
-    key: spec.key,
-    cells: (row) => spec.columns.map(({ cell }) => cell(row)),
   });
 }

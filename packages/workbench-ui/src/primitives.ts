@@ -1,4 +1,3 @@
-import { recordGrid } from "./record-grid.js";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
@@ -76,22 +75,3 @@ export const title = <Message>(
         ? [h.div.class("wb-page-title-actions").children(actions)]
         : []),
     );
-export const table = <Message>(
-  h: H<Message>,
-  options: {
-    readonly caption: string;
-    readonly headers: ReadonlyArray<Child<Message>>;
-    readonly scroll?: "page";
-    readonly rows: ReadonlyArray<{
-      readonly key: string;
-      readonly cells: ReadonlyArray<Child<Message>>;
-    }>;
-  },
-) =>
-  recordGrid(h, options.rows, {
-    caption: options.caption,
-    headers: options.headers,
-    scroll: options.scroll,
-    key: (row) => row.key,
-    cells: (row) => row.cells,
-  });

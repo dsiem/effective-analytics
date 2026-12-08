@@ -7,7 +7,7 @@ import type { Html } from "effect/ui/html";
 import type { Coordinates } from "@dsiem/taxi-contracts/trips";
 import { money } from "../../lib/format";
 import { dialog, dialogHeader } from "../../ui/dialog";
-import { icon } from "../../ui/icons";
+import { icon } from "@dsiem/ui-controls";
 import {
   alert,
   badge,

@@ -1,15 +1,11 @@
+import { recordGrid } from "@dsiem/table";
+import { CalendarRange, dateField, dateRangeField } from "@dsiem/ui-controls";
 import {
   metric,
-  recordTable,
   segmentedControlClasses,
   seriesChart,
   title,
 } from "@dsiem/workbench-ui";
-import {
-  CalendarRange,
-  dateField,
-  dateRangeField,
-} from "@dsiem/workbench-ui/filters";
 import { Effect, Layer, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";
@@ -92,10 +88,11 @@ const Controls = Html.component({
           label: String,
           value: Number,
         }),
-        recordTable(h, values, {
+        recordGrid(h, values, {
           caption: "Values",
           key: String,
-          columns: [{ header: "Value", cell: String }],
+          headers: ["Value"],
+          cells: (value) => [String(value)],
         }),
       ),
     ),

@@ -1,4 +1,4 @@
-import { TableDraft, TableTools, defaultTableTools } from "@dsiem/workbench-ui";
+import { TableDraft, TableTools, defaultTableTools } from "@dsiem/table";
 import {
   decodeRefinement,
   refineTrips,

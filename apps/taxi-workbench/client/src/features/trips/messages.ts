@@ -1,5 +1,5 @@
 import { Notice } from "../../lib/request-state";
-import { TableDraft, TableTools } from "@dsiem/workbench-ui";
+import { TableDraft, TableTools } from "@dsiem/table";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";

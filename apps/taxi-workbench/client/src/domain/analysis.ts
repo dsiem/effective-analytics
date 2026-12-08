@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html";
 import type { GenieContext } from "@dsiem/taxi-contracts/genie";
-import { icon } from "../ui/icons";
+import { icon } from "@dsiem/ui-controls";
 import { button } from "../ui/primitives";
 
 export const ask = <Message>(

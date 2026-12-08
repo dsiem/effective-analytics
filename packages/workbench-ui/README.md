@@ -12,40 +12,44 @@ The [NYC taxi app](../../apps/taxi-workbench/) shows how the pieces fit together
 
 ## Install local packages
 
-Inside this workspace, declare `@dsiem/workbench-ui` as a `workspace:*`
-dependency and install `effect@4.2.0`. For a separate Vite app, follow the
-steps below.
+Inside this workspace, declare `@dsiem/workbench-ui` and `@dsiem/table` as
+`workspace:*` dependencies and install `effect@4.2.0`. For a separate Vite app,
+follow the steps below.
 
-From the repository root, install dependencies and pack both libraries.
+From the repository root, install dependencies and pack the packages.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm --filter @dsiem/workbench-ui... run build
+pnpm --filter @dsiem/ui-controls pack --out "$PWD/ui-controls.tgz"
+pnpm --filter @dsiem/table pack --out "$PWD/table.tgz"
 pnpm --filter @dsiem/workbench-core pack --out "$PWD/workbench-core.tgz"
 pnpm --filter @dsiem/workbench-ui pack --out "$PWD/workbench-ui.tgz"
 ```
 
-Copy both archives to the root of your Vite app. In its `pnpm-workspace.yaml`,
-tell pnpm to use the local core archive for the UI package too.
+Copy the archives to the root of your Vite app. In `pnpm-workspace.yaml`,
+resolve the local packages from the archives.
 
 ```yaml
 overrides:
+  "@dsiem/ui-controls": file:./ui-controls.tgz
+  "@dsiem/table": file:./table.tgz
   "@dsiem/workbench-core": file:./workbench-core.tgz
 ```
 
-In the app, run `pnpm add effect@4.2.0 ./workbench-core.tgz ./workbench-ui.tgz`.
+In the app, run `pnpm add effect@4.2.0 ./table.tgz ./workbench-ui.tgz`.
 The [external consumer test](../../test/built/workbench-packages.test.mjs)
 checks the quickstart against these archives.
 
 ## Run your first report
 
-Use this `index.html` with the usual `vite/client` types. The `data-workbench`
+Use this `index.html` with the usual `vite/client` types. The `data-analytics-ui`
 attribute sets the theme for the page. If you're embedding the report in an
 existing page, put the attribute on the report container instead.
 
 ```html
 <!doctype html>
-<html lang="en" data-workbench>
+<html lang="en" data-analytics-ui>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -66,16 +70,15 @@ import { Effect, Layer, Schema } from "effect";
 import { BrowserHost } from "effect/ui/html";
 import * as QueryPage from "@dsiem/workbench-ui/query-page";
 import "@dsiem/workbench-ui/styles.css";
+import { recordGrid } from "@dsiem/table";
 import {
   card,
   formatInteger,
   metricGrid,
   panelHeader,
-  recordTable,
   seriesChart,
   title,
   type H,
-  type TableColumn,
 } from "@dsiem/workbench-ui";
 
 const Bins = Schema.Array(
@@ -89,13 +92,6 @@ const Bins = Schema.Array(
 type Bin = (typeof Bins.Type)[number];
 
 const shortage = (bin: Bin) => Math.max(0, bin.target - bin.available);
-
-const binColumns = [
-  { header: "Bin", cell: (bin) => bin.name },
-  { header: "In stock", cell: (bin) => formatInteger(bin.available) },
-  { header: "Target", cell: (bin) => formatInteger(bin.target) },
-  { header: "Add", cell: (bin) => formatInteger(shortage(bin)) },
-] satisfies readonly TableColumn<Bin>[];
 
 export function replenishmentReport<Message>(
   h: H<Message>,
@@ -128,10 +124,16 @@ export function replenishmentReport<Message>(
       ]),
       card(h, [
         panelHeader(h, { title: "Stock levels" }),
-        recordTable(h, bins, {
+        recordGrid(h, bins, {
           caption: "Bin stock levels",
           key: (bin) => bin.name,
-          columns: binColumns,
+          headers: ["Bin", "In stock", "Target", "Add"],
+          cells: (bin) => [
+            bin.name,
+            formatInteger(bin.available),
+            formatInteger(bin.target),
+            formatInteger(shortage(bin)),
+          ],
         }),
       ]),
     ),
@@ -186,43 +188,9 @@ and axis labels use compact notation. Use `kind: "area"` for a time series.
 
 ## Interactive result tables
 
-Use `localTable` from `@dsiem/workbench-ui` for a bounded array of string or
-null cells. Give each result a stable key. Change it when replacing the data
-to start with a fresh set of rules.
-
-```ts
-localTable(h, {
-  key: resultId,
-  caption: "Fares",
-  columns: [
-    { name: "Pickup ZIP", kind: "text" },
-    { name: "Fare", kind: "number" },
-  ],
-  truncated: false,
-  rows: [
-    ["00123", "12.50"],
-    ["10001", null],
-  ],
-});
-```
-
-Give each column a `kind` of `text`, `number`, or `date` to control filtering,
-sorting and selection statistics.
-
-The table includes pausable filters, multi-column sorting, an optional Explore
-panel, column layout controls, range copying and per-column selection statistics.
-
-For typed rows, streaming or server queries, use `interactiveTable`. Supply
-field metadata, raw and displayed values, a committed `TableQuery`, a nullable
-`TableDraft` and `defaultTableTools` as the initial tool state. Use
-`resetTableResult` when the result order changes to clear stale selections
-while retaining the column layout. The `facetValues` callback receives the
-other enabled rules so users can see alternatives for the current field.
-For standalone controls, compose `tableControls` and `recordGrid` directly.
-
-Keep edits separate until Apply. Validate the
-query against your own allowed fields and operations before executing it.
-Use the same rule set for the visible preview and any explicit server request.
+Use the [table package](../table/) to add local filtering and sorting or to
+connect a controlled table to your own data source. Workbench styles include
+the table stylesheet.
 
 ## Style the report
 
@@ -236,11 +204,11 @@ Use the same rule set for the visible preview and any explicit server request.
 The structural stylesheet keeps essentials such as table scrolling, fixed-row
 clipping, chart positioning, visually hidden labels and calendar layout. Supply
 your own spacing, colors, focus and selected states when you use it. Both
-stylesheets use the same `data-workbench` boundary.
+stylesheets use the same `data-analytics-ui` boundary.
 
 ### Theme an embedded report
 
-Use `data-workbench="dark"` or `data-workbench="light"` to select a palette.
+Use `data-analytics-ui="dark"` or `data-analytics-ui="light"` to select a palette.
 An outer mount defaults to light. An empty nested marker inherits its parent.
 For a full-page app, put the marker on `<html>` and let the appearance menu
 toggle the `dark` class. Separate embeds can have different palettes.
@@ -250,7 +218,7 @@ follow the local palette. For example, give one report a purple primary action,
 a matching chart and more compact figures.
 
 ```css
-.inventory[data-workbench] {
+.inventory[data-analytics-ui] {
   --wb-primary: light-dark(#6236b3, #cab4ff);
   --wb-primary-hover: light-dark(#512793, #dfd1ff);
   --wb-on-primary: light-dark(white, #201337);
@@ -292,7 +260,8 @@ the visible rows. In your parent view, render the form alongside the report.
 Here `ChangedBin` edits the draft and `ApplyFilters` submits it.
 
 ```ts
-import { field, filterPanel } from "@dsiem/workbench-ui/filters";
+import { field } from "@dsiem/ui-controls";
+import { filterPanel } from "@dsiem/workbench-ui/filters";
 
 filterPanel(h, {
   label: "Inventory filters",
@@ -314,86 +283,7 @@ in the optional `toolbar` array. The app owns draft values, URL encoding,
 validation and the Effect that loads matching rows. It can pass an `error`
 to the panel and an `appliedSummary` to show alongside unapplied changes.
 
-Import `dateField` and `CalendarRange` from `@dsiem/workbench-ui/filters` for
-a date input with a calendar. Pass the current input string as `value` and
-handle edits, selections, and clears through `onInput`. Use
-`CalendarRange.Bounded({ minDate, maxDate })` to restrict the calendar to an
-inclusive range of `YYYY-MM-DD` dates. `CalendarRange.Unbounded()` allows any
-date, and `CalendarRange.Unavailable()` disables the calendar trigger.
-
-### Add a date range filter
-
-Use `dateRangeField` to show a selected range in one control. The popup opens
-to a calendar and has a **Type dates** action for exact entry.
-
-```ts
-import { CalendarRange, dateRangeField } from "@dsiem/workbench-ui/filters";
-
-dateRangeField(h, {
-  id: "received-dates",
-  label: "Received dates",
-  value: draft.received,
-  bounds: CalendarRange.Bounded({
-    minDate: "2026-03-01",
-    maxDate: "2026-03-31",
-  }),
-  onInput: (update) => ChangedReceived(update),
-});
-```
-
-Keep `value` as a pair of strings named `from` and `to`. Merge each update into
-your latest draft. Typing updates one endpoint and preserves the raw text.
-Picking or clearing a range updates both endpoints together. An empty string
-leaves that endpoint open. Validate the draft when the user applies the filter.
-
-Give each field a unique `id`. Set `fromLabel` and `toLabel` to override **Start
-date** and **End date**, or set `locale` to change the date format and calendar
-labels. `CalendarRange.Unbounded()` allows any day.
-`CalendarRange.Unavailable()` opens typed entry directly.
-
-### Use your own date field markup
-
-`dateField` renders the public `DateControl` from
-`@dsiem/workbench-ui/filters`. Both preserve incomplete edits as text. A picked
-day emits an ISO date. Clearing emits an empty string. Set `locale` for calendar
-names and `monthLabel` for the month input.
-
-For example, put the clear action next to the input and reuse the default
-calendar. Call `popup` on every render. It manages the portal and returns
-focus to the trigger when the calendar closes.
-
-```ts
-import {
-  CalendarRange,
-  DateControl,
-  dateCalendar,
-} from "@dsiem/workbench-ui/filters";
-
-DateControl(h, {
-  props: {
-    id: "as-of",
-    calendarLabel: "Choose stock date",
-    value: draft.date,
-    bounds: CalendarRange.Unbounded(),
-  },
-  onEmit: { Changed: ({ value }) => ChangedDate({ value }) },
-  view: (date) =>
-    h.section.children(
-      date.label(h.label).children("Stock date"),
-      date.input(h.input),
-      date.trigger(h.button).children("Choose"),
-      date.clear(h.button).children("Clear"),
-      date.popup(h, h.div.class("wb-date-popup"), (calendar) => [
-        dateCalendar(h, calendar),
-      ]),
-    ),
-});
-```
-
-For complete control, render the supplied calendar parts yourself. The
-[default view](src/date-field.ts) shows how to attach the grid, cells, days
-and navigation buttons. These parts carry the keyboard and accessibility
-behavior even if you omit both stylesheets.
+Add a calendar or text box from the [shared controls package](../ui-controls/).
 
 ## Compose a workspace
 
@@ -402,7 +292,7 @@ schemas with `Route.union`. Build links with the route constructors and
 `print`. Pass the union to `BrowserRouter.layer`. The [taxi routes](../../apps/taxi-workbench/client/src/app/route.ts)
 share path constants with the server.
 
-For a full-page workbench, add `data-workbench` to `<html>`. The appearance
+For a full-page workbench, add `data-analytics-ui` to `<html>`. The appearance
 menu switches the document palette by toggling the `dark` class on `<html>`.
 Call `workspaceFrame` from the page component's view. Supply the
 layout and appearance models, map their messages in the parent, and pass
