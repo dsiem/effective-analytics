@@ -17,11 +17,21 @@ Open **Telemetry** or choose **Investigate telemetry** on the newest **Request l
 5. In **Test hypotheses**, run the three checks. Change to **Inspect unaffected** and rerun. The controls lack the latency spike, so the checks return insufficient evidence. The checks use deterministic comparisons. Timing alone cannot establish cause.
 6. Pin readings, patterns, individual messages or check results. In **Evidence**, save an interpretation and draft an incident handoff. Pins keep the original values and filters across reloads. **Revisit** opens the same selection against current data. The ticket changes only when you save the handoff.
 
+### Narrow an investigation
+
+**Filters** changes the investigation, including the timeline and comparison group. Remove a chip to widen the scope. Hover over the chart to preview a sample. Select it to change the readings you can pin.
+
+In **Changes**, choose one or more levels or open **Filter by field**. Include several values of one field to match any of them. Add another field to require both conditions. Exclude a value to hide it. Select a field on an example message to filter directly. Counts cover the baseline, focus and preceding context. The picker ignores its own field when counting alternatives.
+
+Try `level:info "pool configuration" -restored` after looking two minutes earlier. Search also supports `device:`, `version:` and `pattern:`. The **Matching logs** track follows the filters alongside total volume. Pattern rates count matching records, weighted by the number of events each represents. **Surrounding** deliberately shows nearby messages regardless of filters.
+
+**Saved views** stores a named investigation or inbox queue in the workspace. Reopening runs the saved filters against current data. Investigation views retain the incident and absolute time window. Anyone sharing the local API can use or remove a view. Static Pages stores views in the current browser.
+
 ### What the example measures
 
 The [recording](recording.ts) augments the seeded rollout with 86 metric families across 120 devices, or 10,320 device series. It generates series on demand. Ten-second log buckets hold integer counts and representative messages. The full window represents more than 20 million events. Counts use bucket start times, including the start of each interval and excluding its end. Charts show sample means in each metric’s own units.
 
-Device, version and time selections apply across views. Log search and level only narrow the pattern list and inspector. The inspector explains the ranking, compares per-device rates and distinguishes generated examples from retained submissions. Suggestions use the scenario’s known subsystems. The example runs locally without a live agent or telemetry service.
+Device, version and time selections apply across views. Log filters leave metric readings and hypothesis checks unchanged. The inspector explains the ranking, compares per-device rates and distinguishes generated examples from retained submissions. Suggestions use the scenario’s known subsystems. The example runs locally without a live agent or telemetry service.
 
 **Submitted observations** opens the individual records behind rule matching. It carries the time range, version and any single-device filter. Generated cohorts and aggregates stay in the investigation. **Inspect query** shows the bindings, parameters and PostgreSQL for this separate view. The [query worker](telemetry.worker.ts) runs three Effect plans against one workspace snapshot in embedded PostgreSQL.
 
@@ -47,7 +57,7 @@ Metric rules compare CPU or memory percentages and latency in milliseconds. Rela
 
 ## Triage and handoff
 
-The inbox starts with open incidents. Clear filters to include closed tickets. Search report text, device IDs, versions, rule names and activity notes. Use the checkboxes to assign or update several tickets together. Choose **Resolved** to record why work ended. Reopening clears the current resolution and keeps the history. Select a resolution, device or version in a report to see the underlying tickets.
+The inbox starts with open incidents. Try `owner:unassigned -severity:low` or `owner:"Sam Patel"`. **Filters** adds source, severity, assignee, time, resolution, device and version controls. Clear filters to include closed tickets. Search report text, device IDs, versions, rule names and activity notes. Use the checkboxes to assign or update several tickets together. Choose **Resolved** to record why work ended. Reopening clears the current resolution and keeps the history. Select a resolution, device or version in a report to see the underlying tickets.
 
 **Report incident** accepts free text. Leave the title blank to use the first line. Open a ticket to read the triggering evidence, assign a person or agent, and record a handoff. The example uses a sample roster. Assigning an agent puts work in its queue. An external worker must read and act on it.
 

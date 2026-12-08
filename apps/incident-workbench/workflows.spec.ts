@@ -200,3 +200,26 @@ test("author a nested rule and combine a restart, configuration change and CPU r
   await expect(d.getByLabel("Parent rule")).toBeDisabled();
   await expect(d.getByLabel("Automatic resolution")).toHaveValue("Other");
 });
+
+test("queue search, removable filters and saved views work together", async ({
+  page,
+}) => {
+  await page.goto("/#inbox");
+  await page
+    .getByLabel("Search incidents")
+    .fill('owner:unassigned -"no such phrase"');
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.getByLabel("All severities").selectOption("Critical");
+  await page.getByText("Saved views", { exact: true }).click();
+  await page.getByLabel("View name").fill("Critical triage");
+  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await expect(page.getByText("View saved to this workspace.")).toBeVisible();
+  await page.goto("/#inbox");
+  await page.reload();
+  await page.getByRole("link", { name: "Critical triage" }).click();
+  await expect(page.getByLabel("Search incidents")).toHaveValue(
+    /owner:unassigned/,
+  );
+  await page.getByRole("button", { name: "Remove severity filter" }).click();
+  await expect(page).not.toHaveURL(/severity=Critical/);
+});

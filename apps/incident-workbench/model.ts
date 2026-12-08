@@ -8,6 +8,12 @@ import { Draft } from "./rule-editor";
 
 export const Filters = S.Record(S.String, S.String);
 export type Filters = typeof Filters.Type;
+export const Destination = S.Literals([
+  "timeline",
+  "finder",
+  "inspector",
+  "leads",
+]);
 const Modal = S.Union([
   S.Struct({ kind: S.Literal("editor"), draft: Draft }),
   S.Struct({ kind: S.Literal("report"), fields: Report }),
@@ -43,6 +49,9 @@ export const Model = S.Struct({
   back: S.Array(Filters),
   checks: S.Record(S.String, Finding),
   drafts: Filters,
+  scopeOpen: S.Boolean,
+  scopeSearch: S.String,
+  viewName: S.String,
   visibleEvents: S.Int,
   attempt: S.Int,
   filters: Filters,
@@ -59,7 +68,14 @@ export const M = UiSchema.TaggedEnum({
   Layout: { message: Layout.Message },
   Theme: { message: Theme.Message },
   Navigate: { hash: S.String },
-  Study: { filters: Filters, replace: S.Boolean },
+  Study: {
+    filters: Filters,
+    replace: S.Boolean,
+    destination: S.optionalKey(Destination),
+  },
+  ToggleScope: {},
+  ScopeSearch: { text: S.String },
+  ViewName: { name: S.String },
   Undo: {},
   RunCheck: { id: S.Literals(["pool", "cpu", "upstream"]) },
   DraftNote: { id: S.String, note: S.String },

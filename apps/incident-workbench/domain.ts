@@ -151,7 +151,15 @@ const Pin = Schema.Struct({
   at: Schema.Finite,
   note: Schema.String,
 });
+export const ViewSpec = Schema.Struct({
+  page: Schema.Literals(["inbox", "telemetry"]),
+  name: Schema.String,
+  filters: Schema.Record(Schema.String, Schema.String),
+});
 export const Workspace = Schema.Struct({
+  views: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ ...ViewSpec.fields, id: Schema.Int })),
+  ),
   pins: Schema.optionalKey(Schema.Array(Pin)),
   incidents: Schema.Array(Incident),
   rules: Schema.Array(Rule),

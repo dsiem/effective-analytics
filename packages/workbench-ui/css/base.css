@@ -1,6 +1,8 @@
 @layer base {
   :where(html[data-workbench]) {
     scrollbar-gutter: stable;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
   :where(
     [data-workbench]:not(html):not([data-workbench] *),

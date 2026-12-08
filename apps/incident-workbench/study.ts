@@ -1,6 +1,7 @@
+import { logFilters } from "./log-filters";
 import { recording } from "./recording";
 import { telemetry } from "./domain";
-import type { Msg, Filters } from "./model";
+import type { Destination, Msg, Filters } from "./model";
 import type { Reading, Log, Signal } from "./recording";
 import type { Finding, Workspace } from "./domain";
 
@@ -31,7 +32,10 @@ export interface Study {
   filters: Filters;
 }
 export interface Actions {
-  set: (patch: Record<string, string>) => Msg;
+  set: (
+    patch: Record<string, string>,
+    destination?: typeof Destination.Type,
+  ) => Msg;
   pin: (title: string, body: string) => Msg;
 }
 
@@ -186,7 +190,7 @@ function source(
   const anchor =
     names.find((n) => n === symptom) ??
     (demo
-      ? "CPU"
+      ? "Latency"
       : trigger?.kind === "metric"
         ? trigger.metric
         : (names[0] ?? ""));
@@ -349,13 +353,8 @@ export const scopeText = (s: Investigation) =>
       ? "Synthetic recording · 10 s aggregates"
       : "Retained submissions",
   ].join(" · ");
-export function capture(
-  s: Investigation,
-  revision: number,
-  title: string,
-  body: string,
-): Finding {
-  const filters = {
+export function studyFilters(s: Investigation) {
+  return {
     ...s.filters,
     incident: s.ticket?.id ?? "",
     center: String(s.pivot),
@@ -369,12 +368,21 @@ export function capture(
     cursor: String(s.cursor),
     anchor: s.anchor,
   };
+}
+export function capture(
+  s: Investigation,
+  revision: number,
+  title: string,
+  body: string,
+): Finding {
   return {
     incident: s.ticket?.id ?? "",
     title,
     body,
-    scope: scopeText(s),
+    scope: [scopeText(s), logFilters(s.filters).labels]
+      .filter(Boolean)
+      .join(" · "),
     revision,
-    filters,
+    filters: studyFilters(s),
   };
 }

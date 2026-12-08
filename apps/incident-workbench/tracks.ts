@@ -1,9 +1,10 @@
 import { Effect, Queue, Stream } from "effect";
 import { Mount } from "effect/ui";
 import type { H } from "@dsiem/workbench-ui";
-import { button } from "@dsiem/workbench-ui/workspace-frame";
+import { button, icon } from "@dsiem/workbench-ui/workspace-frame";
 import type { Msg } from "./model";
 import type { Study, Actions } from "./study";
+import { logFilters } from "./log-filters";
 import "./tracks.css";
 
 const percent = (n: number) => n * 100 + "%";
@@ -108,6 +109,7 @@ function series(
   return (name: string) => values.get(name) ?? [];
 }
 
+const height = (value: number, top: number) => 47 - (40 * value) / top;
 function line(
   h: H<Msg>,
   bins: Bin[],
@@ -115,25 +117,31 @@ function line(
   x: (i: number) => number,
   peer: boolean,
 ) {
-  let connected = false;
-  const path = bins
-    .map((b, i) => {
-      const value = mean(b);
-      if (value === undefined) {
-        connected = false;
-        return "";
-      }
-      const point =
-        x(i).toFixed(2) + " " + (47 - (40 * value) / top).toFixed(2);
-      // A round cap makes a lone sample visible without connecting across a gap.
-      const segment = (connected ? "L" : "M") + point + (connected ? "" : "h0");
-      connected = true;
-      return segment;
-    })
-    .join("");
-  return h.path
-    .class("tr-line", peer && "tr-peer")
-    .attrs({ d: path, "vector-effect": "non-scaling-stroke" });
+  let path = "",
+    fill = "",
+    connected = false;
+  for (const [i, bin] of bins.entries()) {
+    const value = mean(bin);
+    if (value === undefined) {
+      connected = false;
+      continue;
+    }
+    const left = x(i).toFixed(2),
+      y = height(value, top).toFixed(2);
+    // Each gap starts a new area. A round cap keeps isolated readings visible.
+    path += (connected ? "L" : "M") + left + " " + y + (connected ? "" : "h0");
+    if (!peer) {
+      fill += connected ? "L" + left + " " + y : "M" + left + " 52V" + y;
+      if (!bins[i + 1]?.n) fill += "V52Z";
+    }
+    connected = true;
+  }
+  return [
+    !peer && h.path.class("tr-fill").attr("d", fill),
+    h.path
+      .class("tr-line", peer && "tr-peer")
+      .attrs({ d: path, "vector-effect": "non-scaling-stroke" }),
+  ];
 }
 
 export function tracks(h: H<Msg>, s: Study, a: Actions) {
@@ -165,11 +173,15 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
     count,
   );
   const all = Array<number>(count).fill(0);
+  const filters = logFilters(s.filters);
+  const matches = Array<number>(count).fill(0);
   const pattern = Array<number>(count).fill(0);
   for (const log of s.logs) {
     if (log.at < start || log.at >= end) continue;
     const i = index(log.at);
     all[i] = all[i]! + log.count;
+    if (!filters.matches(log)) continue;
+    matches[i] = matches[i]! + log.count;
     if (log.pattern === s.pattern) pattern[i] = pattern[i]! + log.count;
   }
   const timeLabel =
@@ -201,6 +213,7 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
       preserveAspectRatio: "none",
       "aria-hidden": "true",
     });
+  const previews = all.map((_, i) => [timeLabel(time(i)) + " UTC"]);
   const metrics = s.tracks.map((name) => {
     const unit = s.signals.find((d) => d.name === name)?.unit ?? "";
     const left = primary(name),
@@ -217,6 +230,15 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
         ? "No sample"
         : format.format(v) + (unit === "%" ? "" : " ") + unit;
     };
+    previews.forEach((lines, i) =>
+      lines.push(
+        name +
+          "   " +
+          value(left[i]) +
+          (compare ? "  /  " + value(right[i]) : ""),
+      ),
+    );
+    const reading = mean(left[cursor]!);
     const selected = value(left[cursor]),
       control = value(right[cursor]);
     evidence.push(
@@ -230,24 +252,30 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
           ? " · peers " + control + " (" + (right[cursor]?.n ?? 0) + " samples)"
           : ""),
     );
-    return h.div
-      .class("tr-lane")
-      .children(
-        label(
-          name,
-          "Mean · scale 0–" + format.format(top) + " " + unit,
-          selected,
-          compare ? control : "",
-        ),
-        svg().children(
-          line(h, left, top, x, false),
-          compare && line(h, right, top, x, true),
-        ),
-      );
+    return h.div.class("tr-lane").children(
+      label(
+        name,
+        "Mean · 0–" + format.format(top) + " " + unit,
+        selected,
+        compare ? control : "",
+      ),
+      reading !== undefined &&
+        h.span.class("tr-point").style({
+          left: "calc((100% - var(--label-width)) * " + fraction(sample) + ")",
+          top: percent(height(reading, top) / 52),
+        }),
+      svg().children(
+        line(h, left, top, x, false),
+        compare && line(h, right, top, x, true),
+      ),
+    );
   });
   const density = (name: string, counts: number[], highlight: boolean) => {
     const peak = Math.max(0, ...counts);
     const current = counts[cursor] ?? 0;
+    previews.forEach((lines, i) =>
+      lines.push(name + "   " + (counts[i] ?? 0).toLocaleString()),
+    );
     evidence.push(name + " · " + current.toLocaleString() + " recorded events");
     const bars = counts
       .map((n, i) => {
@@ -269,6 +297,7 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
       );
   };
   const logs = density("All logs", all, false);
+  const filtered = filters.active && density("Matching logs", matches, true);
   const selected = s.pattern && density(s.pattern, pattern, true);
   const band = (name: string, left: number, right: number) =>
     right > start &&
@@ -291,14 +320,23 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
   }
   return h.section
     .class("wb-card", "tr-card")
-    .attr("aria-label", "Shared timeline")
+    .attrs({
+      "aria-label": "Shared timeline",
+      id: "study-timeline",
+      tabindex: "-1",
+    })
     .children(
       h.div.class("tr-tools").children(
         h.h2.children("Signal timeline"),
         button(h, {
           size: "small",
-          label: "Choose signals · " + s.tracks.length + " / 10",
-          onClick: a.set({ lens: "signals" }),
+          label: h.span
+            .class("ip-action")
+            .children(
+              icon(h, "layers"),
+              "Choose signals · " + s.tracks.length + " / 10",
+            ),
+          onClick: a.set({ lens: "signals" }, "finder"),
         }),
         h.div.class("iw-spacer"),
         s.peers.length > 0 &&
@@ -311,7 +349,12 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
           ),
         button(h, {
           size: "small",
-          label: s.zoom ? "Full window" : "Zoom to focus",
+          label: h.span
+            .class("ip-action")
+            .children(
+              icon(h, s.zoom ? "minimize-2" : "maximize-2"),
+              s.zoom ? "Full window" : "Zoom to focus",
+            ),
           onClick: a.set({ zoom: s.zoom ? "0" : "1" }),
         }),
       ),
@@ -320,7 +363,9 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
         .children(
           h.span
             .class("tr-key")
-            .children("Selected" + (compare ? " (" + s.deviceCount + ")" : "")),
+            .children(
+              "Selected devices" + (compare ? " (" + s.deviceCount + ")" : ""),
+            ),
           compare &&
             h.span
               .class("tr-key", "tr-other")
@@ -334,6 +379,8 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
           marker !== undefined &&
             h.span.class("tr-open-key").children("Opened " + timeLabel(marker)),
         ),
+      filters.active &&
+        h.p.class("tr-filter").children("Matching logs · " + filters.labels),
       h.div.class("tr-board").children(
         h.div
           .class("tr-bg")
@@ -345,11 +392,24 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
           ),
         metrics,
         logs,
+        filtered,
         selected,
         h.div
           .class("tr-brush")
           .onMount(Brush().pipe(Mount.map(gesture)))
           .children(
+            previews.map((lines, i) =>
+              h.span
+                .class("tr-probe", i >= count / 2 && "tr-flip")
+                .attrs({
+                  "aria-hidden": "true",
+                  "data-preview": lines.join("\n"),
+                })
+                .style({
+                  left: percent(x(i) / 1000),
+                  width: percent((x(i + 1) - x(i)) / 1000),
+                }),
+            ),
             marker !== undefined &&
               h.span
                 .class("tr-open")
@@ -382,7 +442,10 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
         h.span.children(interval),
         button(h, {
           size: "small",
-          label: "Pin readings",
+          label: h.span
+            .class("ip-action")
+            .children(icon(h, "pin"), "Pin readings"),
+          variant: "primary",
           onClick: a.pin(
             "Readings at " + timeLabel(sample) + " UTC",
             evidence.join("\n"),
@@ -392,7 +455,7 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
       h.p
         .class("tr-help")
         .children(
-          "Drag across tracks to set the focus. Click or use the slider to inspect a " +
+          "Drag to focus. Select a point or use the slider to inspect a " +
             duration(step) +
             " interval. Gaps indicate missing readings.",
         ),

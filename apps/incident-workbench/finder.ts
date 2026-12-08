@@ -89,6 +89,7 @@ export function finder(h: H<Msg>, s: Investigation, a: Actions) {
         .class("ip-search")
         .attr("type", "search")
         .attr("aria-label", "Search signals")
+        .attr("id", "study-finder")
         .attr("placeholder", "Search names, keys, units or descriptions")
         .value(f.signalSearch ?? "")
         .on("input", (e) => patch({ signalSearch: e.value })),

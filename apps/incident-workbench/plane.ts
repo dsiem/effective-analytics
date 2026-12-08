@@ -1,11 +1,12 @@
 import type { H } from "@dsiem/workbench-ui";
-import { button } from "@dsiem/workbench-ui/workspace-frame";
-import { M, type Model, type Msg } from "./model";
+import { button, icon } from "@dsiem/workbench-ui/workspace-frame";
+import { M, type Destination, type Model, type Msg } from "./model";
 import { field, options, select } from "./ui";
 import { openTickets } from "./tickets";
 import {
   study,
   capture,
+  studyFilters,
   clock,
   stamp,
   total,
@@ -13,6 +14,7 @@ import {
   type Actions,
   type Investigation,
 } from "./study";
+import { filterToggle, viewBar } from "./views";
 import { tracks } from "./tracks";
 import { changes } from "./patterns";
 import { finder } from "./finder";
@@ -105,18 +107,17 @@ function comparison(h: H<Msg>, s: Investigation, a: Actions) {
     }
   const n = [...s.devices].filter((d) => s.affected.has(d)).length;
   return h.div.class("ip-cohort", "ip-row").children(
+    icon(h, "users"),
     h.span.children(
       all
-        ? fmt(affected) +
-            " of " +
-            fmt(all) +
-            " collector timeouts occurred on the " +
-            n +
-            " canaries."
-        : "No collector timeouts in this interval.",
-      " Across both cohorts in focus.",
+        ? [
+            h.strong.children(
+              fmt(affected) + " of " + fmt(all) + " collector timeouts",
+            ),
+            " occurred on the " + n + " canaries during focus.",
+          ]
+        : "No collector timeouts in either cohort during focus.",
     ),
-    h.div.class("iw-spacer"),
     button(h, {
       label: "Focus canaries · " + n,
       size: "small",
@@ -136,9 +137,14 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
     f = m.filters,
     s = study(w, f);
   const lens = tabs.find(([id]) => id === f.lens)?.[0] ?? "changes";
-  const go = (filters: Record<string, string>, replace = false) =>
-    M.Study({ filters, replace });
-  const set: Actions["set"] = (patch) => {
+  const go = (
+    filters: Record<string, string>,
+    replace = false,
+    destination?: typeof Destination.Type,
+  ) => M.Study({ filters, replace, ...(destination ? { destination } : {}) });
+  const set: Actions["set"] = (patch, destination) => {
+    if (destination && !Object.keys(patch).length)
+      return go(f, true, destination);
     const next = { ...f, ...patch };
     delete next.pin;
     if (
@@ -158,9 +164,16 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
     }
     return go(
       next,
-      ["cursor", "logSearch", "signalSearch", "deviceSearch"].some(
-        (k) => k in patch,
-      ) && !("from" in patch),
+      ([
+        "cursor",
+        "logSearch",
+        "signalSearch",
+        "deviceSearch",
+        "facetSearch",
+      ].some((k) => k in patch) &&
+        !("from" in patch)) ||
+        (destination === "finder" && f.lens === "signals"),
+      destination,
     );
   };
   const actions: Actions = {
@@ -207,161 +220,101 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
   };
   const allLogs = [...s.logs, ...s.peerLogs];
   const saved = pinsFor(m, s).find((p) => String(p.id) === f.pin);
+  const cohort =
+    s.selected === "device"
+      ? s.target
+      : s.selected === "affected"
+        ? "Affected canaries"
+        : s.selected === "peers"
+          ? "Unaffected peers"
+          : "All devices";
+  const chip = (label: string, patch: Record<string, string>) =>
+    button(h, {
+      size: "small",
+      className: "ip-chip",
+      label: h.span.class("ip-action").children(label, icon(h, "x")),
+      onClick: set(patch),
+    }).attr("aria-label", "Remove " + label);
+  const scopeQuery = m.scopeSearch.trim().toLowerCase();
+  const matches = scopeQuery
+    ? devices.filter((d) => d.toLowerCase().includes(scopeQuery))
+    : [];
   return h.div.class("ip").children(
     h.header.class("ip-head", "ip-row").children(
       h.div.children(
         h.h1.children(s.ticket?.title ?? "Fleet investigation"),
-        h.small.children(
-          (s.ticket ? s.ticket.id + " · " : "") +
-            stamp(s.start) +
-            " – " +
-            clock(s.end) +
-            " UTC",
-        ),
+        h.div
+          .class("ip-meta")
+          .children(
+            h.small.children(
+              (s.ticket ? s.ticket.id + " · " : "") +
+                stamp(s.start) +
+                " – " +
+                clock(s.end) +
+                " UTC",
+            ),
+            h.span
+              .class("ip-tag")
+              .children(
+                s.synthetic
+                  ? "Synthetic recording · " +
+                      s.signals.length +
+                      " metrics · " +
+                      fmt(s.seriesCount) +
+                      " series"
+                  : "Retained telemetry",
+              ),
+          ),
       ),
-      h.span
-        .class("ip-tag")
-        .children(
-          s.synthetic
-            ? "Synthetic recording · " +
-                s.signals.length +
-                " metrics · " +
-                fmt(s.seriesCount) +
-                " series"
-            : "Retained telemetry",
-        ),
-      h.div.class("iw-spacer"),
-      s.ticket &&
+      h.div.class("ip-head-actions", "ip-row").children(
+        s.ticket &&
+          button(h, {
+            label: h.span
+              .class("ip-action")
+              .children("Open incident", icon(h, "arrow-up-right")),
+            size: "small",
+            onClick: openTickets([s.ticket.id]),
+          }),
+        h.a
+          .attr("href", url("observations", raw))
+          .attr(
+            "title",
+            "Search individual submissions in the focus and preceding context. Generated data and cohort filters are excluded.",
+          )
+          .children(icon(h, "table-2"), "Submitted observations"),
         button(h, {
-          label: "Open incident",
+          label: h.span
+            .class("ip-action")
+            .children(icon(h, "plus"), "Submit telemetry"),
           size: "small",
-          onClick: openTickets([s.ticket.id]),
+          onClick: observe,
         }),
-      h.a
-        .attr("href", url("observations", raw))
-        .attr(
-          "title",
-          "Search individual submissions in the focus and preceding context. Generated data and cohort filters are excluded.",
-        )
-        .children("Submitted observations"),
-      button(h, {
-        label: "Submit telemetry",
-        size: "small",
-        onClick: observe,
-      }),
+        button(h, {
+          label: h.span
+            .class("ip-action")
+            .children(icon(h, "activity"), "View timeline"),
+          size: "small",
+          className: "ip-skip",
+          onClick: set({}, "timeline"),
+        }),
+      ),
     ),
     h.section
       .class("wb-card", "ip-controls")
       .attr("aria-label", "Investigation scope")
       .children(
-        h.div.class("ip-row").children(
-          field(
-            h,
-            "Investigation",
-            select(
-              h,
-              "Investigation",
-              s.ticket?.id ?? "",
-              [
-                ["", "Latest fleet activity"],
-                ...w.incidents.map(
-                  (i) => [i.id, i.id + " · " + i.title] as const,
-                ),
-              ],
-              (incident) => go({ incident }),
-            ),
-          ),
-          field(
-            h,
-            "Starting symptom",
-            select(
-              h,
-              "Starting symptom",
-              s.anchor,
-              options(s.signals.map((x) => x.name)),
-              (anchor) =>
-                set({
-                  anchor,
-                  tracks: s.tracks.includes(anchor)
-                    ? s.tracks.join(",")
-                    : [anchor, ...s.tracks].slice(0, 10).join(","),
-                }),
-            ),
-          ),
-          field(
-            h,
-            "Device scope",
-            select(
-              h,
-              "Device scope",
-              s.selected === "device" ? "d/" + s.target : s.selected,
-              [
-                ["all", "All devices"],
-                ...(s.synthetic
-                  ? ([
-                      ["affected", "Affected canaries"],
-                      ["peers", "Unaffected peers"],
-                    ] as const)
-                  : []),
-                ...devices.map((d) => ["d/" + d, d] as const),
-              ],
-              (value) =>
-                set(
-                  value.startsWith("d/")
-                    ? { scope: "device", device: value.slice(2) }
-                    : { scope: value },
-                ),
-            ),
-          ),
-          field(
-            h,
-            "Version",
-            select(
-              h,
-              "Version",
-              s.version,
-              [["", "All versions"], ...options(versions)],
-              (version) => set({ version }),
-            ),
-          ),
-          field(
-            h,
-            "Focus interval",
-            select(
-              h,
-              "Focus interval",
-              preset?.id ?? "custom",
-              [
-                ...(!preset ? [["custom", "Custom interval"] as const] : []),
-                ...presets.map((p) => [p.id, p.label] as const),
-              ],
-              (id) => {
-                const p = presets.find((x) => x.id === id) ?? presets[0]!;
-                return set({
-                  from: String(p.from),
-                  to: String(p.to),
-                  zoom: "0",
-                  cursor: String(p.from),
-                });
-              },
-            ),
-          ),
-          field(
-            h,
-            "Preceding context",
-            select(
-              h,
-              "Preceding context",
-              f.lookback || "0",
-              [
-                ["0", "None"],
-                ["2", "2 minutes"],
-                ["5", "5 minutes"],
-                ["10", "10 minutes"],
-              ],
-              (lookback) => set({ lookback }),
-            ),
-          ),
+        h.div.class("ip-toolbar", "ip-row").children(
+          filterToggle(h, m.scopeOpen),
+          s.selected === "all"
+            ? h.span.children(cohort)
+            : chip(cohort, { scope: "all", device: "" }),
+          s.version && chip(s.version, { version: "" }),
+          s.contextFrom < s.from &&
+            chip(f.lookback + " min earlier", { lookback: "0" }),
+          h.span
+            .class("ip-summary")
+            .children(s.anchor + " · " + (preset?.label ?? "Custom interval")),
+          h.div.class("iw-spacer"),
           button(h, {
             label: "Undo",
             size: "small",
@@ -374,7 +327,142 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
             variant: "ghost",
             onClick: go({ incident: s.ticket?.id ?? "" }),
           }),
+          viewBar(h, m, "telemetry", studyFilters(s)),
         ),
+        m.scopeOpen &&
+          h.div.class("ip-scope-fields").children(
+            field(
+              h,
+              "Investigation",
+              select(
+                h,
+                "Investigation",
+                s.ticket?.id ?? "",
+                [
+                  ["", "Latest fleet activity"],
+                  ...w.incidents.map(
+                    (i) => [i.id, i.id + " · " + i.title] as const,
+                  ),
+                ],
+                (incident) => go({ incident }),
+              ),
+            ),
+            field(
+              h,
+              "Starting symptom",
+              select(
+                h,
+                "Starting symptom",
+                s.anchor,
+                options(s.signals.map((x) => x.name)),
+                (anchor) =>
+                  set({
+                    anchor,
+                    tracks: s.tracks.includes(anchor)
+                      ? s.tracks.join(",")
+                      : [anchor, ...s.tracks].slice(0, 10).join(","),
+                  }),
+              ),
+            ),
+            field(
+              h,
+              "Device scope",
+              select(
+                h,
+                "Device scope",
+                s.selected === "device" ? "d/" + s.target : s.selected,
+                [
+                  ["all", "All devices"],
+                  ...(s.synthetic
+                    ? ([
+                        ["affected", "Affected canaries"],
+                        ["peers", "Unaffected peers"],
+                      ] as const)
+                    : []),
+                  ...devices.map((d) => ["d/" + d, d] as const),
+                ],
+                (value) =>
+                  set(
+                    value.startsWith("d/")
+                      ? { scope: "device", device: value.slice(2) }
+                      : { scope: value },
+                  ),
+              ),
+            ),
+            field(
+              h,
+              "Version",
+              select(
+                h,
+                "Version",
+                s.version,
+                [["", "All versions"], ...options(versions)],
+                (version) => set({ version }),
+              ),
+            ),
+            field(
+              h,
+              "Focus interval",
+              select(
+                h,
+                "Focus interval",
+                preset?.id ?? "custom",
+                [
+                  ...(!preset ? [["custom", "Custom interval"] as const] : []),
+                  ...presets.map((p) => [p.id, p.label] as const),
+                ],
+                (id) => {
+                  const p = presets.find((x) => x.id === id) ?? presets[0]!;
+                  return set({
+                    from: String(p.from),
+                    to: String(p.to),
+                    zoom: "0",
+                    cursor: String(p.from),
+                  });
+                },
+              ),
+            ),
+            field(
+              h,
+              "Preceding context",
+              select(
+                h,
+                "Preceding context",
+                f.lookback || "0",
+                [
+                  ["0", "None"],
+                  ["2", "2 minutes"],
+                  ["5", "5 minutes"],
+                  ["10", "10 minutes"],
+                ],
+                (lookback) => set({ lookback }),
+              ),
+            ),
+            h.div.class("ip-device-find").children(
+              h.input
+                .class("ip-search")
+                .attrs({
+                  type: "search",
+                  "aria-label": "Find a device",
+                  placeholder: "Find a device by name…",
+                })
+                .value(m.scopeSearch)
+                .on("input", (e) => M.ScopeSearch({ text: e.value })),
+              scopeQuery &&
+                h.div.class("ip-row").children(
+                  h.small.children(matches.length + " matching devices"),
+                  matches.slice(0, 8).map((device) =>
+                    button(h, {
+                      size: "small",
+                      label: device,
+                      onClick: set({ scope: "device", device }),
+                    }),
+                  ),
+                  matches.length > 8 &&
+                    h.small.children("Type more to narrow the list."),
+                ),
+            ),
+          ),
         h.div
           .class("ip-range", "ip-row")
           .children(
@@ -416,9 +504,24 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
               .attr("aria-pressed", id === lens ? "true" : "false")
               .on("click", set({ lens: id }))
               .children(
+                icon(
+                  h,
+                  (
+                    {
+                      changes: "activity",
+                      signals: "search",
+                      checks: "route",
+                      evidence: "pin",
+                    } as const
+                  )[id],
+                ),
                 label + (id === "evidence" ? " · " + pinsFor(m, s).length : ""),
               ),
           ),
+          h.button
+            .class("ip-return")
+            .on("click", set({}, "timeline"))
+            .children(icon(h, "arrow-up"), "Timeline"),
         ),
       h.div
         .class("ip-panel")

@@ -22,7 +22,7 @@ import { inbox } from "./inbox";
 import { editor, newRule, newObservation } from "./rule-editor";
 import { ticketDialog, openTickets } from "./tickets";
 import { affected, Change, Snapshot } from "./changes";
-import { Filters, M, Model, route, type Msg } from "./model";
+import { Destination, Filters, M, Model, route, type Msg } from "./model";
 import { read, write } from "./storage";
 import "./style.css";
 
@@ -40,15 +40,26 @@ const errorText = (error: unknown) =>
 class RememberFilters extends Command.Service<RememberFilters>()(
   "RememberFilters",
   {
-    args: { path: S.String, filters: Filters, push: S.optionalKey(S.Boolean) },
+    args: {
+      path: S.String,
+      filters: Filters,
+      push: S.optionalKey(S.Boolean),
+      destination: S.optionalKey(Destination),
+    },
   },
 ) {}
 const remember = RememberFilters.toLayer(
-  Effect.succeed(({ path, filters, push }) =>
+  Effect.succeed(({ path, filters, push, destination }) =>
     Effect.sync(() => {
       const hash = "#" + path + "?" + new URLSearchParams(filters);
       if (push) history.pushState(null, "", hash);
       else history.replaceState(null, "", hash);
+      if (destination)
+        requestAnimationFrame(() => {
+          const target = document.getElementById("study-" + destination);
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: "start" });
+        });
     }),
   ),
 );
@@ -225,6 +236,9 @@ const App = Html.component({
         back: [],
         checks: {},
         drafts: {},
+        scopeOpen: false,
+        scopeSearch: "",
+        viewName: "",
         visibleEvents: 40,
         attempt: 0,
         selected: [],
@@ -248,9 +262,18 @@ const App = Html.component({
           const next = Theme.update(m.theme, msg.message);
           return $.evolve({ theme: next.model }).run(...(next.commands ?? []));
         }
+        case "ToggleScope":
+          return $.evolve({ scopeOpen: !m.scopeOpen, scopeSearch: "" });
+        case "ScopeSearch":
+          return $.evolve({ scopeSearch: msg.text });
+        case "ViewName":
+          return $.evolve({ viewName: msg.name });
         case "Navigate":
           return $.evolve({
             ...route(msg.hash),
+            scopeOpen: false,
+            scopeSearch: "",
+            viewName: "",
             back: [],
             visibleEvents: 40,
             selected: [],
@@ -279,6 +302,9 @@ const App = Html.component({
               path: "telemetry",
               filters,
               push: !replace,
+              ...(!undo && msg.destination
+                ? { destination: msg.destination }
+                : {}),
             }),
           );
         }
@@ -368,31 +394,36 @@ const App = Html.component({
                 )
               : [];
           const text =
-            change.kind === "pin"
-              ? "Saved to the evidence trail."
-              : change.kind === "unpin"
-                ? "Evidence removed."
-                : change.kind === "annotate"
-                  ? "Interpretation saved."
-                  : change.kind === "rule"
-                    ? "Rule saved."
-                    : change.kind === "triage"
-                      ? "Updated " +
-                        change.ids.length +
-                        " incident" +
-                        (change.ids.length === 1 ? "" : "s") +
-                        "."
-                      : ids.length
-                        ? change.kind === "report"
-                          ? "Incident created."
-                          : "Matching incidents updated."
-                        : "Observation recorded. No incidents changed.";
+            change.kind === "saveView"
+              ? "View saved to this workspace."
+              : change.kind === "removeView"
+                ? "View removed."
+                : change.kind === "pin"
+                  ? "Saved to the evidence trail."
+                  : change.kind === "unpin"
+                    ? "Evidence removed."
+                    : change.kind === "annotate"
+                      ? "Interpretation saved."
+                      : change.kind === "rule"
+                        ? "Rule saved."
+                        : change.kind === "triage"
+                          ? "Updated " +
+                            change.ids.length +
+                            " incident" +
+                            (change.ids.length === 1 ? "" : "s") +
+                            "."
+                          : ids.length
+                            ? change.kind === "report"
+                              ? "Incident created."
+                              : "Matching incidents updated."
+                            : "Observation recorded. No incidents changed.";
           const showAll = change.kind === "report" && m.path === "inbox";
           const drafts = { ...m.drafts };
           if (change.kind === "annotate" || change.kind === "unpin")
             delete drafts[change.id];
           const step = $.evolve({
             drafts,
+            viewName: change.kind === "saveView" ? "" : m.viewName,
             snapshot,
             now: Date.now(),
             notice: { text, ids },

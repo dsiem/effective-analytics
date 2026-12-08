@@ -83,8 +83,8 @@
   background: var(--wb-surface-soft);
 }
 .pl-lead[aria-pressed="true"] {
-  background: var(--wb-accent-soft);
-  box-shadow: inset 3px 0 var(--wb-accent);
+  background: var(--wash);
+  box-shadow: inset 3px 0 var(--blue);
 }
 .pl-lead .pl-row {
   margin-top: 0.22rem;
@@ -178,5 +178,121 @@
   }
   .pl-head {
     display: none;
+  }
+}
+.pl-return {
+  display: none;
+}
+.pl-level[data-level="WARN"] {
+  background: light-dark(#fff3d8, #47371e);
+}
+.pl-level[data-level="ERROR"] {
+  background: light-dark(#fde9eb, #49242b);
+}
+.pl-level[data-level="INFO"] {
+  background: var(--wash);
+  color: var(--blue);
+}
+.pl-lead {
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.pl-head {
+  font-weight: 600;
+}
+.pl-message pre {
+  background: var(--wb-surface-soft);
+  padding: 0.65rem;
+  border-radius: 0.35rem;
+}
+@container patterns (width < 53rem) {
+  .pl-return {
+    margin-left: auto;
+    display: block;
+    justify-self: start;
+    background: none;
+    color: var(--blue);
+    border: none;
+    padding: 0.35rem 0;
+  }
+}
+.pl-facets {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.pl-levels,
+.pl-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.pl-facets button,
+.pl-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-border);
+  color: var(--wb-secondary);
+  border-radius: 0.42rem;
+  padding: 0.28rem 0.52rem;
+  font: inherit;
+  font-size: 0.76rem;
+  min-height: 2rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.pl-facets button:hover,
+.pl-field:hover {
+  border-color: var(--blue);
+}
+.pl-facets :is(.pl-chip, [aria-pressed="true"]),
+.pl-field[aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--wash);
+  border-color: color-mix(in srgb, var(--blue) 46%, transparent);
+}
+.pl-facets .pl-clear {
+  border: none;
+  margin-left: auto;
+}
+.pl-picker {
+  border-block: 1px solid var(--wb-row-border);
+  padding: 0.5rem 0;
+}
+.pl-picker summary {
+  font-weight: 550;
+  font-size: 0.8rem;
+}
+.pl-picker[open] summary,
+.pl-picker .pl-levels {
+  margin-bottom: 0.55rem;
+}
+.pl-values {
+  max-height: min(20rem, 55dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: 0.4rem;
+}
+.pl-value {
+  padding: 0.32rem;
+  border-top: 1px solid var(--wb-row-border);
+}
+.pl-value span {
+  flex: 1;
+  color: var(--wb-foreground);
+}
+.pl-value small {
+  margin-right: 0.5rem;
+}
+@media (pointer: coarse) {
+  .pl-facets button,
+  .pl-field,
+  .pl-picker summary {
+    min-height: 2.5rem;
   }
 }

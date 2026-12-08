@@ -323,7 +323,8 @@
         --wb-workspace-content-padding: 1.125rem;
       }
     }
-    @media (max-width: 767px) {
+    @media (max-width: 767px),
+      (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
       .wb-workspace {
         --wb-workspace-gutter: 0rem;
         --wb-workspace-header-height: 3.5rem;

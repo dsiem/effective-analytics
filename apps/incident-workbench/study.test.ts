@@ -1,3 +1,4 @@
+import { logFilters } from "./log-filters";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { seed } from "./seed";
@@ -113,4 +114,37 @@ test("ordinary workspaces never acquire the generated recording", () => {
   assert.equal(data.synthetic, false);
   assert.equal(data.logs.length, 0);
   assert.equal(data.signals.length, 0);
+});
+
+test("log filters count only matching records and combine alternatives within a field", () => {
+  const s = study(w, { lookback: "2" });
+  const one = logFilters({}).toggle("Device", "edge-fra-02");
+  const config = (f: Record<string, string>) =>
+    rankPatterns({ ...s, filters: f }).visible.find(
+      (p) => p.name === "Connection pool configuration",
+    );
+  assert.equal(config(one)?.context, 1);
+  const other = config({})!.active.find(
+    (l) => l.device !== "edge-fra-02",
+  )!.device;
+  const two = logFilters(one).toggle("Device", other);
+  assert.equal(config(two)?.context, 2);
+  assert.equal(
+    config(logFilters(two).toggle("Device", other, true))?.context,
+    1,
+  );
+  assert.equal(
+    config({
+      ...two,
+      logSearch: 'level:info "pool configuration" -previous=32',
+    }),
+    undefined,
+  );
+  assert.equal(
+    config({ ...two, logSearch: 'level:info "pool configuration" limit=8' })
+      ?.context,
+    2,
+  );
+  assert.equal(config(logFilters(two).toggle("limit", "8", true)), undefined);
+  assert.equal(config({ level: "ERROR" }), undefined);
 });

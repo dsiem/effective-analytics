@@ -70,6 +70,7 @@ test("drag updates the focus, undo restores it and signal search works on mobile
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.65, box.y + 30, { steps: 5 });
   await page.mouse.up();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await expect(page.getByLabel("Focus interval")).toHaveValue("custom");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByLabel("Focus interval")).toHaveValue("spike");
@@ -87,6 +88,7 @@ test("drag updates the focus, undo restores it and signal search works on mobile
   await page.getByRole("button", { name: "Browse device series" }).click();
   await page.getByLabel("Find device series").fill("edge-fra-02");
   await page.getByRole("button", { name: "Focus device", exact: true }).click();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await expect(
     page.getByRole("combobox", { name: "Device scope" }),
   ).toHaveValue("d/edge-fra-02");
@@ -95,4 +97,63 @@ test("drag updates the focus, undo restores it and signal search works on mobile
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+});
+
+test("field filters narrow the timeline and a saved view restores them", async ({
+  page,
+}) => {
+  await page.goto("/#telemetry");
+  await page.getByRole("button", { name: "Look 2 min earlier" }).click();
+  await page.getByText("Filter by field", { exact: true }).click();
+  await page.getByLabel("Filter field").selectOption("limit");
+  await page
+    .getByRole("button", { name: "Include limit 8", exact: true })
+    .click();
+  await expect(page.getByText("Matching logs", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Connection pool configuration/ }),
+  ).toBeVisible();
+  await page.getByText("Saved views", { exact: true }).click();
+  await page.getByLabel("View name").fill("Pool changes");
+  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await expect(page.getByText("View saved to this workspace.")).toBeVisible();
+  await page.goto("/#telemetry");
+  await page.reload();
+  await page.getByRole("link", { name: "Pool changes" }).click();
+  await page.getByRole("button", { name: "Remove limit = 8" }).click();
+  await expect(page.getByText("Matching logs", { exact: true })).toHaveCount(0);
+});
+
+test("landscape keeps the navigation compact and supports jumping between the finder and timeline", async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await browser.newPage({
+    ...(baseURL ? { baseURL } : {}),
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    await page.goto("/#telemetry");
+    await expect(page.locator(".ip")).toBeVisible();
+    await expect(page.locator(".wb-workspace > .wb-sidebar")).not.toBeVisible();
+    expect(
+      await page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue(
+          "-webkit-text-size-adjust",
+        ),
+      ),
+    ).toBe("100%");
+    await page.getByRole("button", { name: /Choose signals/ }).click();
+    await expect(page.getByLabel("Search signals")).toBeFocused();
+    await expect(page.getByLabel("Search signals")).toBeInViewport();
+    await page.getByRole("button", { name: "Timeline", exact: true }).click();
+    await expect(page.getByLabel("Shared timeline")).toBeInViewport();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(844);
+  } finally {
+    await page.close();
+  }
 });

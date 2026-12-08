@@ -1,6 +1,7 @@
 import { Schema as S } from "effect";
 import {
   Workspace,
+  ViewSpec,
   Finding,
   Rule,
   Observation,
@@ -31,6 +32,8 @@ export const Patch = S.Struct({
   owner: S.optionalKey(S.String),
 });
 export const Change = S.Union([
+  S.Struct({ kind: S.Literal("saveView"), view: ViewSpec }),
+  S.Struct({ kind: S.Literal("removeView"), id: S.Int }),
   S.Struct({ kind: S.Literal("pin"), finding: Finding }),
   S.Struct({ kind: S.Literal("annotate"), id: S.Int, note: S.String }),
   S.Struct({ kind: S.Literal("unpin"), id: S.Int }),
@@ -54,6 +57,23 @@ function apply(
   revision: number,
 ): Workspace {
   switch (c.kind) {
+    case "saveView": {
+      const views = w.views ?? [],
+        name = c.view.name.trim();
+      if (!name || name.length > 64)
+        throw Error("Use a view name between 1 and 64 characters.");
+      if (
+        views.some(
+          (v) =>
+            v.page === c.view.page &&
+            v.name.toLowerCase() === name.toLowerCase(),
+        )
+      )
+        throw Error("A view with this name already exists.");
+      return { ...w, views: [{ ...c.view, name, id: revision + 1 }, ...views] };
+    }
+    case "removeView":
+      return { ...w, views: (w.views ?? []).filter((v) => v.id !== c.id) };
     case "pin": {
       const { finding } = c;
       if (

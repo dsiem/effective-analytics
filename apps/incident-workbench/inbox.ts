@@ -1,5 +1,7 @@
+import { searchTerms } from "./search";
 import { title, type H } from "@dsiem/workbench-ui";
 import { button, icon } from "@dsiem/workbench-ui/workspace-frame";
+import { filterToggle, viewBar } from "./views";
 import { periodStart } from "./analytics";
 import {
   statuses,
@@ -35,7 +37,15 @@ export function inbox(h: H<Msg>, m: Model) {
     f.days === "7" || f.days === "30"
       ? periodStart(f.days === "7" ? 7 : 30, now)
       : 0;
-  const terms = (f.q ?? "").toLowerCase().trim().split(/\s+/);
+  const search = searchTerms(f.q ?? "", [
+    "status",
+    "owner",
+    "severity",
+    "device",
+    "version",
+    "source",
+    "resolution",
+  ]);
   const base = incidents.filter((i) => {
     if (
       i.created < start ||
@@ -62,10 +72,16 @@ export function inbox(h: H<Msg>, m: Model) {
       i.status,
       i.severity,
       ...i.history.map((x) => x.text),
-    ]
-      .join(" ")
-      .toLowerCase();
-    return terms.every((t) => text.includes(t));
+    ].join(" ");
+    return search(text, {
+      status: i.status,
+      owner: i.owner || "Unassigned",
+      severity: i.severity,
+      device: i.device,
+      version: i.version,
+      source: rule(i),
+      resolution: i.resolution ?? "Unresolved",
+    });
   });
   const rows = base
     .filter((i) => inStatus(i, f.status))
@@ -157,7 +173,12 @@ export function inbox(h: H<Msg>, m: Model) {
         ),
       );
   };
-  const clear = M.Filter({ filters: {} });
+  const clear = M.Filter({
+    filters: {
+      ...(f.sort ? { sort: f.sort } : {}),
+      ...(f.group ? { group: f.group } : {}),
+    },
+  });
   return h.div.class("iw-inbox").children(
     title(
       h,
@@ -190,6 +211,7 @@ export function inbox(h: H<Msg>, m: Model) {
         return h.button
           .class("wb-card", "iw-count", "iw-" + s)
           .on("click", M.Filter({ filters: { status: s } }))
+          .attr("aria-pressed", f.status === s ? "true" : "false")
           .attr("title", "Show all " + s.toLowerCase() + " incidents")
           .children(
             h.span.class("iw-status").children(label),
@@ -208,28 +230,71 @@ export function inbox(h: H<Msg>, m: Model) {
             h.input
               .attr("type", "search")
               .attr("aria-label", "Search incidents")
-              .attr("placeholder", "Search incidents, devices, notes…")
+              .attr("placeholder", "Search incidents or try owner:unassigned…")
               .value(f.q ?? "")
               .on("input", (e) => update("q", e.value || undefined)),
           ),
           filter("status", "All statuses", options(["Open", ...statuses])),
-          filter("rule", "All sources", [
-            ["manual", "Human report"],
-            ...rules.map((r) => [r.id, names.get(r.id) ?? r.name] as const),
-          ]),
-          filter("severity", "All severities", options(severities)),
-          filter("owner", "All assignees", [
-            ["", "Unassigned"],
-            ...options(owners),
-          ]),
+          filterToggle(h, m.scopeOpen),
+          viewBar(h, m, "inbox", f),
         ),
+        m.scopeOpen &&
+          h.div.class("iw-tools", "iw-inbox-filters").children(
+            filter("rule", "All sources", [
+              ["manual", "Human report"],
+              ...rules.map((r) => [r.id, names.get(r.id) ?? r.name] as const),
+            ]),
+            filter("severity", "All severities", options(severities)),
+            filter("owner", "All assignees", [
+              ["", "Unassigned"],
+              ...options(owners),
+            ]),
+            filter("days", "Any time", [
+              ["7", "Last 7 days"],
+              ["30", "Last 30 days"],
+            ]),
+            filter("resolution", "All resolutions", [
+              ["", "Unresolved"],
+              ...options(resolutions),
+            ]),
+            filter(
+              "device",
+              "All devices",
+              options(
+                [...new Set(incidents.map((i) => i.device))]
+                  .filter(Boolean)
+                  .sort(),
+              ),
+            ),
+            filter(
+              "version",
+              "All versions",
+              options(
+                [...new Set(incidents.map((i) => i.version))]
+                  .filter(Boolean)
+                  .sort(),
+              ),
+            ),
+            h.small.children(
+              'Search within these filters. Try owner:unassigned -severity:low or owner:"Sam Patel". Other fields include status, device, version, source and resolution.',
+            ),
+          ),
         h.div.class("iw-tools iw-secondary").children(
           h.strong
             .attr("aria-live", "polite")
             .children(
               rows.length + " incident" + (rows.length === 1 ? "" : "s"),
             ),
-          ["days", "device", "version", "exactRule"].map(
+          [
+            "severity",
+            "owner",
+            "rule",
+            "resolution",
+            "days",
+            "device",
+            "version",
+            "exactRule",
+          ].map(
             (key) =>
               f[key] !== undefined &&
               button(h, {
@@ -237,16 +302,36 @@ export function inbox(h: H<Msg>, m: Model) {
                 label: h.span
                   .class("iw-line")
                   .children(
-                    key === "exactRule"
-                      ? "Only " + names.get(f[key] ?? "")
+                    key === "exactRule" || key === "rule"
+                      ? (names.get(f[key] ?? "") ?? "Human report")
                       : key === "days"
                         ? "Last " + f.days + " days"
-                        : key + " · " + (f[key] || "Unknown"),
+                        : f[key] ||
+                          (key === "owner"
+                            ? "Unassigned"
+                            : key === "resolution"
+                              ? "Unresolved"
+                              : "Unknown"),
                     icon(h, "x"),
                   ),
+                className: "iw-active-filter",
                 onClick: update(key),
-              }),
+              }).attr("aria-label", "Remove " + key + " filter"),
           ),
+          f.owner === undefined &&
+            button(h, {
+              label: "Unassigned",
+              size: "small",
+              variant: "ghost",
+              onClick: update("owner", ""),
+            }),
+          !f.severity &&
+            button(h, {
+              label: "Critical",
+              size: "small",
+              variant: "ghost",
+              onClick: update("severity", "Critical"),
+            }),
           Object.keys(f).some((k) => !["sort", "group"].includes(k)) &&
             button(h, {
               label: "Clear filters",
@@ -255,10 +340,6 @@ export function inbox(h: H<Msg>, m: Model) {
               onClick: clear,
             }),
           h.div.class("iw-spacer"),
-          filter("resolution", "All resolutions", [
-            ["", "Unresolved"],
-            ...options(resolutions),
-          ]),
           select(
             h,
             "Group by",

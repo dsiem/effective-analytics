@@ -3,7 +3,8 @@ import { HtmlSubscription } from "effect/ui/html";
 import * as Layout from "./layout.js";
 import * as Theme from "./theme.js";
 
-const compactScreen = "(max-width: 767px)";
+const compactScreen =
+  "(max-width: 767px), (pointer: coarse) and (max-height: 500px) and (orientation: landscape)";
 
 export const readFramePreferences = (themeStorageKey: string) => ({
   sidebar: !document.cookie.split("; ").includes("sidebar_state=false"),

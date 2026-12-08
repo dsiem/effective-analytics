@@ -2,7 +2,9 @@ import type { H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import type { Msg } from "./model";
 import type { Study, Actions } from "./study";
-import { select, options } from "./ui";
+import { logFilters } from "./log-filters";
+import { facets, clearLogs } from "./facets";
+import { select } from "./ui";
 
 type Log = Study["logs"][number];
 type Scope = Pick<
@@ -39,14 +41,14 @@ const relative = (at: number, onset: number | undefined) => {
 };
 
 export function rankPatterns(s: Scope) {
-  const { level, logSearch = "", order = "leads", background } = s.filters;
-  const query = logSearch.trim().toLowerCase();
+  const { order = "leads", background } = s.filters;
+  const filters = logFilters(s.filters);
   const baselineCovered =
     s.synthetic || s.logs.some((l) => within(l, s.baselineFrom, s.baselineTo));
   const focusCovered =
     s.synthetic || s.logs.some((l) => within(l, s.from, s.to));
   const groups = Map.groupBy(
-    s.logs.filter((l) => !level || l.level === level),
+    s.logs.filter((l) => filters.matches(l)),
     (l) => l.pattern,
   );
   const leads = [];
@@ -56,16 +58,6 @@ export function rankPatterns(s: Scope) {
       .sort(byTime);
     const baseline = all.filter((l) => within(l, s.baselineFrom, s.baselineTo));
     if (!active.length && !baseline.length) continue;
-    if (
-      query &&
-      !name.toLowerCase().includes(query) &&
-      ![...active, ...baseline].some((l) =>
-        [l.line, l.device, l.level, ...Object.values(l.fields)].some((v) =>
-          v.toLowerCase().includes(query),
-        ),
-      )
-    )
-      continue;
     const focus = active.filter((l) => l.at >= s.from);
     const count = total(focus),
       before = total(baseline),
@@ -141,7 +133,7 @@ export function rankPatterns(s: Scope) {
   const muted = leads.filter((p) => p.steady);
   const show =
     background === "show" ||
-    (background !== "hide" && (order === "volume" || !!query || !!level));
+    (background !== "hide" && (order === "volume" || filters.active));
   const visible = leads.filter((p) => show || !p.steady);
   const earliest = (a: (typeof visible)[number], b: (typeof visible)[number]) =>
     (a.seen ?? Infinity) - (b.seen ?? Infinity);
@@ -220,6 +212,7 @@ const tabs = [
 ] as const;
 export function changes(h: H<Msg>, s: Study, actions: Actions) {
   const f = s.filters;
+  const filters = logFilters(f);
   const { visible, muted, show } = rankPatterns(s);
   const selected = visible.find((p) => p.name === s.pattern);
   const page = pageOf(visible, f.patternPage, 6);
@@ -310,9 +303,7 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
     const to = from === s.from ? s.to : s.from;
     const peerRows = s.peerLogs.filter((l) => within(l, from, to));
     const peerCount = total(
-      peerRows.filter(
-        (l) => l.pattern === p.name && (!f.level || l.level === f.level),
-      ),
+      peerRows.filter((l) => l.pattern === p.name && filters.matches(l)),
     );
     const block = (
       label: string,
@@ -389,7 +380,7 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
     const messageList = h.div.class("pl-stack").children(
       small(
         detail === "nearby"
-          ? "All patterns on " +
+          ? "Ignoring log filters. All patterns on " +
               p.first.device +
               " within 45 seconds of the first example."
           : detail === "first"
@@ -400,45 +391,57 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
       ),
       small(source),
       samples.items.map((l) =>
-        h.article
-          .class("pl-message")
-          .children(
-            h.div
-              .class("pl-row")
-              .children(
-                level(l.level),
-                small(stamp(l.at) + " UTC · " + region(l)),
-              ),
-            h.strong.children(l.device),
-            l.version && " · " + l.version,
-            h.pre.children(l.line),
-            small(l.synthetic ? "Generated example" : "Retained submission"),
-            small(fields(l).join(" · ")),
-            l.count > 1 && small("Represents " + fmt(l.count) + " events"),
-            h.div.children(
-              btn(
-                "Pin message",
-                actions.pin(
-                  l.pattern,
-                  stamp(l.at) +
-                    " UTC · " +
-                    l.device +
-                    " · " +
-                    l.version +
-                    " · " +
-                    region(l) +
-                    "\n" +
-                    l.line +
-                    "\n" +
-                    (l.synthetic
-                      ? "Generated example · " +
-                        fmt(l.count) +
-                        " represented events"
-                      : "Retained submission"),
-                ),
+        h.article.class("pl-message").children(
+          h.div
+            .class("pl-row")
+            .children(
+              level(l.level),
+              small(stamp(l.at) + " UTC · " + region(l)),
+            ),
+          h.strong.children(l.device),
+          l.version && " · " + l.version,
+          h.pre.children(l.line),
+          small(l.synthetic ? "Generated example" : "Retained submission"),
+          h.div.class("pl-levels").children(
+            Object.entries(l.fields).map(([key, value]) =>
+              h.button
+                .class("pl-field")
+                .attrs({
+                  "aria-label": "Filter by " + key + "=" + value,
+                  "aria-pressed": filters.include.has(key, value)
+                    ? "true"
+                    : "false",
+                  title: "Toggle this field filter",
+                })
+                .on("click", update(filters.toggle(key, value)))
+                .children(key + "=" + value),
+            ),
+          ),
+          l.count > 1 && small("Represents " + fmt(l.count) + " events"),
+          h.div.children(
+            btn(
+              "Pin message",
+              actions.pin(
+                l.pattern,
+                stamp(l.at) +
+                  " UTC · " +
+                  l.device +
+                  " · " +
+                  l.version +
+                  " · " +
+                  region(l) +
+                  "\n" +
+                  l.line +
+                  "\n" +
+                  (l.synthetic
+                    ? "Generated example · " +
+                      fmt(l.count) +
+                      " represented events"
+                    : "Retained submission"),
               ),
             ),
           ),
+        ),
       ),
       pager(samples, "samplePage"),
     );
@@ -448,23 +451,32 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
       .class("pl-stack")
       .children(
         h.strong.children("Log selection · " + fmt(s.deviceCount) + " devices"),
-        "Pattern equals “" + p.name + "” · " + (f.level || "all levels"),
+        "Pattern equals “" + p.name + "” · " + (filters.labels || "all logs"),
         h.div.children("Focus · " + interval(s.from, s.to)),
         h.div.children("Baseline · " + interval(s.baselineFrom, s.baselineTo)),
         s.contextFrom < s.from &&
           h.div.children("Context · " + interval(s.contextFrom, s.from)),
         small(
-          "Intervals include their start and exclude their end. Generated counts use the start of each ten-second bucket. Rates divide event counts by elapsed minutes. Search finds patterns and keeps all matching pattern records. " +
+          "Intervals include their start and exclude their end. Generated counts use the start of each ten-second bucket. Rates divide event counts by elapsed minutes. Search and field filters apply before counts and rates are calculated. " +
             source,
         ),
       );
     const related = relatedSignal(p.name, s);
     return h.aside
       .class("pl-inspector pl-stack")
-      .attr("aria-label", "Evidence inspector")
+      .attrs({
+        "aria-label": "Evidence inspector",
+        id: "study-inspector",
+        tabindex: "-1",
+      })
       .children(
         h.div.class("pl-row").children(
           level(p.first.level),
+          h.button
+            .class("pl-return")
+            .on("click", actions.set({}, "leads"))
+            .children("← Back to patterns"),
+
           btn(
             "Pin evidence",
             actions.pin(
@@ -523,7 +535,7 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
         clock(s.baselineFrom) +
         "–" +
         clock(s.baselineTo) +
-        " UTC. Search and level apply to log patterns only.",
+        " UTC. Filter counts include focus, baseline and preceding context.",
     ),
     h.div.class("pl-grid").children(
       h.div.class("pl-stack").children(
@@ -532,19 +544,9 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
             h.input
               .attr("type", "search")
               .attr("aria-label", "Filter log patterns")
-              .attr("placeholder", "Find patterns, messages or fields…")
+              .attr("placeholder", "Search logs, “exact phrases” or -exclude…")
               .value(f.logSearch ?? "")
               .on("input", (e) => update({ logSearch: e.value })),
-          ),
-          select(
-            h,
-            "Log level",
-            f.level ?? "",
-            [
-              ["", "All levels"],
-              ...options([...new Set(s.logs.map((l) => l.level))].sort()),
-            ],
-            (level) => update({ level }),
           ),
           select(
             h,
@@ -559,6 +561,7 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
             (order) => update({ order, background: "" }),
           ),
         ),
+        facets(h, s, update),
         h.div
           .class("pl-head pl-columns")
           .children(
@@ -573,21 +576,24 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
               "No patterns match. Try a wider interval or clear the local filters. ",
               btn(
                 "Clear filters",
-                update({ level: "", logSearch: "", background: "show" }),
+                update({ ...clearLogs, background: "show" }),
               ),
             ),
-        h.div.children(
+        h.div.attrs({ id: "study-leads", tabindex: "-1" }).children(
           page.items.map((p) =>
             h.button
               .class("pl-lead", "pl-columns")
               .attr("aria-pressed", p === selected ? "true" : "false")
               .on(
                 "click",
-                actions.set({
-                  pattern: p === selected ? "" : p.name,
-                  detail: "",
-                  samplePage: "",
-                }),
+                actions.set(
+                  {
+                    pattern: p === selected ? "" : p.name,
+                    detail: "",
+                    samplePage: "",
+                  },
+                  p === selected ? undefined : "inspector",
+                ),
               )
               .children(
                 h.span.children(
@@ -661,12 +667,10 @@ export function changes(h: H<Msg>, s: Study, actions: Actions) {
 function peerSummary(s: Study, p: Lead) {
   const from = p.context && !p.count ? s.contextFrom : s.from;
   const to = from === s.from ? s.to : s.from;
+  const filters = logFilters(s.filters);
   const n = total(
     s.peerLogs.filter(
-      (l) =>
-        within(l, from, to) &&
-        l.pattern === p.name &&
-        (!s.filters.level || l.level === s.filters.level),
+      (l) => within(l, from, to) && l.pattern === p.name && filters.matches(l),
     ),
   );
   return (
