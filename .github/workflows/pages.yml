@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, codex/incident-workbench]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -30,8 +30,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build:pages
-      - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm run test:pages
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
       - uses: actions/upload-pages-artifact@v5.0.0
         with:
           name: ${{ env.PAGES_ARTIFACT }}
