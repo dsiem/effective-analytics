@@ -69,23 +69,25 @@ export const Condition = Schema.Union([
 ]);
 export type Condition = typeof Condition.Type;
 
+const MetricReading = Schema.Struct({
+  kind: Schema.Literal("metric"),
+  metric: Metric,
+  value: reading,
+  previous: reading,
+}).check(
+  Schema.makeFilter(
+    ({ metric, value, previous }) =>
+      metric === "Latency" || (value <= 100 && previous <= 100),
+    { message: "CPU and memory readings cannot exceed 100%." },
+  ),
+);
+
 export const Observation = Schema.Struct({
   device: text,
   version: Schema.String,
   signal: Schema.Union([
     Schema.Struct({ kind: Schema.Literal("log"), line: text }),
-    Schema.Struct({
-      kind: Schema.Literal("metric"),
-      metric: Metric,
-      value: reading,
-      previous: reading,
-    }).check(
-      Schema.makeFilter(
-        ({ metric, value, previous }) =>
-          metric === "Latency" || (value <= 100 && previous <= 100),
-        { message: "CPU and memory readings cannot exceed 100%." },
-      ),
-    ),
+    MetricReading,
   ]),
 });
 export type Observation = typeof Observation.Type;
@@ -102,6 +104,7 @@ export const Rule = Schema.Struct({
 export type Rule = typeof Rule.Type;
 
 export const Incident = Schema.Struct({
+  openingMetric: Schema.optionalKey(MetricReading),
   id: text,
   title: text,
   description: Schema.String,
@@ -277,10 +280,11 @@ function evidence({ rule, event }: Match) {
 function detection(branch: Branch, id: string): Incident {
   const { rule } = branch[0];
   const root = branch.at(-1)!;
-  const { device, version } = root.event.observation;
+  const { device, version, signal } = root.event.observation;
   const created = root.event.at;
   return {
     id,
+    ...(signal.kind === "metric" && { openingMetric: signal }),
     device,
     version,
     created,

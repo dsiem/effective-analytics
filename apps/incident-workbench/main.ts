@@ -8,6 +8,7 @@ import {
   frameSubscriptions,
   readFramePreferences,
   workspaceFrame,
+  icon,
   button,
 } from "@dsiem/workbench-ui/workspace-frame";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
@@ -15,7 +16,7 @@ import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { analytics } from "./analytics";
 import { inbox } from "./inbox";
 import { editor, newRule, newObservation } from "./rule-editor";
-import { ticketDialog, openTickets } from "./tickets";
+import { ticketDialog, openTickets, newReport } from "./tickets";
 import { affected, Change, Snapshot } from "./changes";
 import { Filters, M, Model, route, type Msg } from "./model";
 import { read, write } from "./storage";
@@ -33,12 +34,28 @@ const errorText = (error: unknown) =>
   error instanceof Error ? error.message : "Could not save changes.";
 class RememberFilters extends Command.Service<RememberFilters>()(
   "RememberFilters",
-  { args: { filters: Filters } },
+  { args: { path: S.String, filters: Filters } },
 ) {}
 const remember = RememberFilters.toLayer(
-  Effect.succeed(({ filters }) =>
+  Effect.succeed(({ path, filters }) =>
     Effect.sync(() => {
-      history.replaceState(null, "", "#inbox?" + new URLSearchParams(filters));
+      history.replaceState(
+        null,
+        "",
+        "#" + path + "?" + new URLSearchParams(filters),
+      );
+    }),
+  ),
+);
+class RevealRow extends Command.Service<RevealRow>()("RevealRow", {
+  args: { id: S.String },
+}) {}
+const revealRow = RevealRow.toLayer(
+  Effect.succeed(({ id }) =>
+    Effect.sync(() => {
+      document
+        .getElementById("row-" + id)
+        ?.scrollIntoView({ block: "nearest" });
     }),
   ),
 );
@@ -81,22 +98,40 @@ function view(h: Html.H<Msg>, m: Model) {
     : m.path === "rules" || m.path === "dashboard"
       ? m.path
       : "inbox";
+  const days = m.filters.days === "7" ? 7 : 30;
   const active = page === "rule" ? "rules" : page;
   const close = M.Open({ modal: null });
   const edit = (draft: ReturnType<typeof newRule>) =>
     M.Open({ modal: { kind: "editor", draft } });
   const modal = m.modal;
 
+  const open = w.incidents.filter((i) => i.status !== "Resolved");
+  const queues = [
+    [
+      "Critical",
+      "severity=Critical",
+      open.filter((i) => i.severity === "Critical").length,
+      "arrow-up",
+    ],
+    ["Unassigned", "owner=", open.filter((i) => !i.owner).length, "users"],
+    [
+      "Human reports",
+      "rule=manual",
+      open.filter((i) => !i.ruleId).length,
+      "message-square",
+    ],
+  ] as const;
   return workspaceFrame(h, {
     brand: {
       name: "Incidents",
-      description: "Fleet workbench",
+      description: "",
       href: "#inbox",
       icon: "activity",
     },
     links: links.map((link) => ({
       ...link,
-      href: "#" + link.id,
+      href:
+        "#" + link.id + (link.id !== "inbox" && days === 7 ? "?days=7" : ""),
       current: link.id === active,
     })),
     current:
@@ -105,13 +140,38 @@ function view(h: Html.H<Msg>, m: Model) {
     onLayout: layout,
     theme: m.theme,
     onTheme: theme,
+    controls: [
+      h.div.class("wb-sidebar-group", "iw-queues").children(
+        h.p.class("wb-sidebar-section-label").children("Open queues"),
+        queues.map(([label, query, count, symbol]) =>
+          h.a
+            .class("wb-nav-link")
+            .attr("href", "#inbox?status=Open&" + query)
+            .children(icon(h, symbol), label, h.span.children(String(count))),
+        ),
+      ),
+    ],
+    headerActions: [
+      page === "inbox" &&
+        button(h, {
+          label: h.span
+            .class("iw-line")
+            .children(icon(h, "plus"), "Report incident"),
+          variant: "primary",
+          onClick: newReport,
+        }),
+    ],
     footer: [
-      h.p
+      h.div
         .class("wb-sidebar-label iw-local")
         .children(
-          import.meta.env.DEV
-            ? "Local API · Sample fleet"
-            : "Browser storage · Sample fleet",
+          h.strong.children("Sample fleet"),
+          h.span.children(
+            import.meta.env.DEV ? "Local API" : "Browser storage",
+          ),
+          h.span
+            .attr("title", "Checks for changes every 5 seconds")
+            .children(m.offline ? "Offline" : "Auto-refresh on"),
         ),
     ],
     content: [
@@ -151,9 +211,12 @@ function view(h: Html.H<Msg>, m: Model) {
           ),
       page === "inbox"
         ? inbox(h, m)
-        : analytics(h, w, page, m.path.slice(5), m.days, m.now, {
+        : analytics(h, w, page, m.path.slice(5), days, m.now, {
             child: (id) => edit(newRule(undefined, id)),
-            period: (days) => M.Period({ days }),
+            period: (days) =>
+              M.Filter({ filters: { ...m.filters, days: String(days) } }),
+            query: m.filters.q ?? "",
+            search: (q) => M.Filter({ filters: { ...m.filters, q } }),
             edit: (id) => edit(newRule(w.rules.find((r) => r.id === id))),
             observe: edit(newObservation()),
             toggle: (id) => {
@@ -202,11 +265,14 @@ const App = Html.component({
         ...route(location.hash),
         snapshot: $.props.snapshot,
         now: Date.now(),
-        days: 30,
         selected: [],
+        preview: null,
+        split: true,
+        filtering: false,
         layout: Layout.restore(Layout.init(), prefs),
         theme: restored.model,
         modal: null,
+        confirmingDiscard: false,
         saving: false,
         error: "",
         notice: null,
@@ -227,22 +293,39 @@ const App = Html.component({
         case "Navigate":
           return $.evolve({
             ...route(msg.hash),
+            confirmingDiscard: false,
+            preview: null,
+            filtering: false,
             selected: [],
             modal: null,
             notice: null,
             error: "",
             layout: Layout.closeNavigation(m.layout),
           });
-        case "Period":
-          return $.evolve({ days: msg.days });
         case "Filter":
           return $.evolve({ filters: msg.filters, selected: [] }).run(
-            RememberFilters.make({ filters: msg.filters }),
+            RememberFilters.make({ path: m.path, filters: msg.filters }),
           );
+        case "Preview":
+          return $.evolve({ preview: msg.id }).run(
+            RevealRow.make({ id: msg.id }),
+          );
+        case "TogglePreview":
+          return $.evolve({ split: !m.split });
+        case "ToggleFilters":
+          return $.evolve({ filtering: !m.filtering });
         case "Select":
           return $.evolve({ selected: msg.ids });
+        case "ConfirmDiscard":
+          return m.saving ? m : $.evolve({ confirmingDiscard: msg.show });
         case "Open":
-          return m.saving ? m : $.evolve({ modal: msg.modal, error: "" });
+          return m.saving
+            ? m
+            : $.evolve({
+                modal: msg.modal,
+                confirmingDiscard: false,
+                error: "",
+              });
         case "Dismiss":
           return $.evolve({ notice: null });
         case "Offline":
@@ -303,10 +386,10 @@ const App = Html.component({
             saving: false,
             error: "",
             selected: [],
-            ...(showAll ? { filters: {} } : {}),
+            ...(showAll ? { filters: {}, preview: ids[0] ?? null } : {}),
           });
           return showAll
-            ? step.run(RememberFilters.make({ filters: {} }))
+            ? step.run(RememberFilters.make({ path: m.path, filters: {} }))
             : step;
         }
       }
@@ -324,7 +407,11 @@ const App = Html.component({
     ],
     view,
   })
-  .pipe(Component.provide(Layer.mergeAll(frameCommands, saves, remember)));
+  .pipe(
+    Component.provide(
+      Layer.mergeAll(frameCommands, saves, remember, revealRow),
+    ),
+  );
 
 const root = document.getElementById("root");
 if (!root) throw Error("Missing root");
