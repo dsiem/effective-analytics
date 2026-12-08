@@ -282,7 +282,7 @@ input[type="checkbox"] {
     :focus-visible
   ),
 .iw-ticket:is(:hover, :focus-visible),
-.iw-evidence a:not(.wb-btn) {
+.iw-evidence p a {
   color: var(--wb-accent);
   text-decoration: underline;
   text-underline-offset: 0.16em;
@@ -676,9 +676,25 @@ input[type="checkbox"] {
 .iw-measure:last-child .iw-track span {
   background: var(--wb-border-hover);
 }
+.iw-evidence :is(dd a, summary) {
+  color: var(--wb-secondary);
+}
+.iw-evidence dd a {
+  text-decoration: underline;
+  text-decoration-color: var(--wb-muted);
+  text-underline-offset: 0.16em;
+}
 .iw-evidence summary {
-  color: var(--wb-accent);
-  padding: 0.6rem 0;
+  width: fit-content;
+  margin-block-start: 0.35rem;
+  padding-block: 0.125rem;
+}
+.iw-evidence :is(dd a, summary):is(:hover, :focus-visible) {
+  color: var(--wb-foreground);
+}
+.iw-evidence :is(dd a, summary):focus-visible {
+  outline: 2px solid var(--wb-secondary);
+  outline-offset: 2px;
 }
 .iw-actions strong {
   margin-right: auto;
@@ -911,9 +927,6 @@ input[type="checkbox"] {
 }
 .iw-history p {
   margin: 0.25rem 0 0;
-}
-.iw-details-body .iw-evidence summary {
-  padding-bottom: 0;
 }
 @container queue (width < 29rem) {
   .iw-scroll tr {
