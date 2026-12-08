@@ -220,8 +220,13 @@ test("the desktop workspace supports jumping between the finder and timeline", a
   await panel.getByRole("button", { name: "Close filters" }).click();
   await expect(panel).toBeHidden();
   await toggle.click();
-  await page.getByRole("button", { name: /Choose signals/ }).click();
+  await expect(panel).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByText("Operations", { exact: true })
+    .click();
   await expect(panel).toBeHidden();
+  await page.getByRole("button", { name: /Choose signals/ }).click();
   await expect(page.getByLabel("Search signals")).toBeFocused();
   await expect(page.getByLabel("Search signals")).toBeInViewport();
   await page.getByRole("button", { name: "Timeline", exact: true }).click();
