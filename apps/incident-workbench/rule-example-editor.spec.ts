@@ -41,6 +41,12 @@ test("turn an investigation into a rule with frozen openings and sequence contex
       questions: "",
     },
   });
+  await submit({
+    kind: "comment",
+    target: { kind: "incident", id: incident },
+    actor: "Alex Rivera",
+    text: "Check ordering against the device clock.",
+  });
   for (const title of ["Keep this finding", "Omit this finding"]) {
     await submit({
       kind: "pin",
@@ -55,8 +61,23 @@ test("turn an investigation into a rule with frozen openings and sequence contex
     });
   }
   await page.goto("/#telemetry?incident=" + incident + "&lens=evidence");
+  await page
+    .locator("summary")
+    .filter({ hasText: "Investigation conclusion" })
+    .click();
+  await page.getByText("Quote an incident comment").click();
+  await page.getByLabel("Choose a comment").selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Add to open questions" }).click();
+  await expect(page.getByLabel("Open questions")).toHaveValue(
+    /device clock[\s\S]*comment=\d+/,
+  );
+  await page.getByRole("button", { name: "Discard conclusion draft" }).click();
   await page.getByLabel("Include Omit this finding in handoff").uncheck();
   await page.getByText("Draft a detection rule", { exact: true }).click();
+  await page.getByText("Include incident comments").click();
+  await page
+    .getByRole("checkbox", { name: /Alex Rivera · Check ordering/ })
+    .check();
   await page.getByRole("button", { name: "Draft new rule" }).click();
   await expect(
     page.getByText(/Configuration preceded the restart/),
@@ -89,6 +110,7 @@ test("turn an investigation into a rule with frozen openings and sequence contex
   const example = (await read()).workspace.ruleExamples?.find(
     (e) => e.ruleId === device,
   );
+  expect(example?.notes).toMatch(/device clock[\s\S]*comment=\d+/);
   expect(example).toMatchObject({
     incident,
     pins: [{ title: "Keep this finding" }],

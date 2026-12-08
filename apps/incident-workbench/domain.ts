@@ -2,6 +2,7 @@ import { PipelineCheck } from "./pipeline-evidence.ts";
 import { Schema } from "effect";
 import { Outcome } from "./rule-results.ts";
 import { Conclusion } from "./conclusion.ts";
+import { Thread } from "./discussion.ts";
 
 export const statuses = [
   "New",
@@ -272,6 +273,7 @@ const ImplementationRecord = Schema.Struct({
 });
 
 export const Workspace = Schema.Struct({
+  threads: Schema.optionalKey(Schema.Array(Thread)),
   ruleExamples: Schema.optionalKey(Schema.Array(RuleExample)),
   views: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ViewSpec.fields, id: Schema.Int })),

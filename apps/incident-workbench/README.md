@@ -26,6 +26,21 @@ The incident workspace keeps the owner picker in its header. Changing the owner 
 
 The timeline starts with the metric that triggered the ticket when available. Other tickets use the opening time as a reference. Open the matching log or read the report, then choose a metric under **Filters → Starting symptom** if one would help. When there are too few baseline readings, inspect individual submissions for gaps.
 
+## Discuss an incident or rule
+
+![Activity showing an open discussion, two earlier replies and a resolved thread](../../.github/assets/incident-discussion.png)
+
+Open **Activity** in an incident or its inbox preview. Post a comment, reply in a thread, or switch between **Comments** and **Updates**. You can discuss a resolved incident without reopening it. Resolving a thread closes replies until someone reopens the thread. In longer threads, expand the earlier replies between the opening comment and the latest response. **Link to comment** reveals and highlights the message.
+
+- Choose **Reference pinned evidence** when the incident has pins. You can also paste a workbench link starting with `#`.
+- **Add to handoff** copies a comment and its link into the editable handoff draft. Under **Investigation conclusion**, choose **Quote an incident comment** to cite a message in a specific field.
+- **Start discussion on rule** prepares a draft with a link back to the incident comment. Review it before posting. To carry comments into a test case, choose **Evidence → Draft a detection rule → Include incident comments**. Select the observations to label separately.
+- In **Detection rules → Discussion**, choose the entire rule or a specific family version. Comments stay visible across versions. A comment leaves publication, review decisions and the current comparison unchanged.
+
+Type `@` and choose a responder. **Mentions** shows messages addressed to the selected demo responder. Mark them read or unread, switch responder, or select **All comments** to search across incidents and rules. Changing responder also changes the name used for new activity and the personal queues and views you see.
+
+Mentions stay inside the workbench. The local server shares comments with other browsers using the same workspace. On static Pages, links and mentions work within the browser profile that holds the data. Demo names have no authentication. Post a draft before reloading the page.
+
 ## Investigate a latency spike
 
 ![Latency against baseline and aligned signal tracks](../../.github/assets/incident-telemetry.png)

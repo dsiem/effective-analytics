@@ -13,7 +13,8 @@ import { assignmentControl, claim } from "./assignment";
 import { incidentBrief } from "./incident-brief";
 import { conclusionPanel } from "./conclusion-panel";
 import { relatedLinks } from "./related";
-import { activity, openTickets } from "./tickets";
+import { openTickets } from "./tickets";
+import { activity } from "./discussion-view";
 import {
   study,
   capture,
@@ -343,7 +344,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
     const content = () => {
       switch (lens) {
         case "activity":
-          return s.ticket && activity(h, s.ticket, !m.saving);
+          return s.ticket && activity(h, m, s.ticket);
         case "signals":
           return finder(h, s, actions);
         case "checks":

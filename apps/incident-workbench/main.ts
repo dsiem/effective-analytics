@@ -33,7 +33,17 @@ import { inbox } from "./inbox";
 import { prepareExample } from "./rule-example-editor";
 import { editor, newRule, newObservation } from "./rule-editor";
 import { ticketDialog, openTickets, newReport } from "./tickets";
-import { affected, Change, Snapshot } from "./changes";
+import { ruleDiscussion } from "./discussion-view";
+import { discussionDrafts } from "./discussion-navigation";
+import { mentionInbox } from "./mentions";
+import { responders } from "./domain";
+import {
+  affected,
+  checkRevision,
+  isDiscussionChange,
+  Change,
+  Snapshot,
+} from "./changes";
 import { Destination, Filters, M, Model, route, type Msg } from "./model";
 import { read, write } from "./storage";
 import {
@@ -49,6 +59,7 @@ import {
 } from "./handoff-drafts";
 import { navigation, readResponder } from "./navigation";
 import "./style.css";
+import "./discussion.css";
 import "./rule-editor.css";
 
 const themeStorageKey = "incident-workbench.theme";
@@ -133,6 +144,39 @@ const revealRow = RevealRow.toLayer(
     }),
   ),
 );
+class RevealComment extends Command.Service<RevealComment>()("RevealComment", {
+  args: { id: S.String },
+}) {}
+const revealComment = RevealComment.toLayer(
+  Effect.succeed(({ id }) =>
+    Effect.sync(() => {
+      requestAnimationFrame(() =>
+        document
+          .getElementById("comment-" + id)
+          ?.scrollIntoView({ block: "center" }),
+      );
+    }),
+  ),
+);
+const reveal = (filters: typeof Filters.Type) =>
+  filters.comment ? [RevealComment.make({ id: filters.comment })] : [];
+class RememberResponder extends Command.Service<RememberResponder>()(
+  "RememberResponder",
+  {
+    args: { name: S.String },
+  },
+) {}
+const rememberResponder = RememberResponder.toLayer(
+  Effect.succeed(({ name }) =>
+    Effect.sync(() => {
+      try {
+        localStorage.setItem("incident-workbench.responder", name);
+      } catch {
+        /* The selected responder still applies in this tab. */
+      }
+    }),
+  ),
+);
 class ExportRules extends Command.Service<ExportRules>()("ExportRules", {
   args: { snapshot: Snapshot },
 }) {}
@@ -186,7 +230,8 @@ function view(h: Html.H<Msg>, m: Model) {
   const w = m.snapshot.workspace;
   const page = m.path.startsWith("rule/")
     ? "rule"
-    : m.path === "observations" ||
+    : m.path === "mentions" ||
+        m.path === "observations" ||
         m.path === "telemetry" ||
         m.path === "rules" ||
         m.path === "dashboard"
@@ -210,7 +255,9 @@ function view(h: Html.H<Msg>, m: Model) {
   const modal = m.modal;
   const location = ruleLocation(m);
   const run =
-    m.referenceRun?.revision === m.snapshot.revision ? m.referenceRun : null;
+    m.referenceRun?.revision === checkRevision(m.snapshot)
+      ? m.referenceRun
+      : null;
   function author() {
     const { id, parent, key } = location;
     const existing = w.rules.find((r) => r.id === id);
@@ -318,33 +365,38 @@ function view(h: Html.H<Msg>, m: Model) {
               onClick: M.Dismiss(),
             }),
           ),
-      page === "inbox"
-        ? inbox(h, m)
-        : page === "telemetry"
-          ? plane(h, m, edit(newObservation()))
-          : page === "observations"
-            ? investigation(h, m, edit(newObservation()))
-            : location.editing
-              ? author()
-              : analytics(h, w, page, m.path.slice(5), days, m.now, {
-                  dismissResults: M.CloseChecks(),
-                  run: (id) => M.RunReferences({ id, baseline: null }),
-                  fingerprint: currentFingerprint(m),
-                  pipelinePanel: (id) => pipelinePanel(h, m, id),
-                  reviewPanel: (id) => reviewPanel(h, m, id),
-                  referenceRun: run,
-                  section: m.filters.view ?? "definition",
-                  scope: m.filters.scope ?? "all",
-                  filterScope: (scope) =>
-                    M.Filter({ filters: { ...m.filters, scope } }),
-                  period: (days) =>
-                    M.Filter({ filters: { ...m.filters, days: String(days) } }),
-                  query: m.filters.q ?? "",
-                  search: (q) => M.Filter({ filters: { ...m.filters, q } }),
-                  observe: edit(newObservation()),
-                  toggle: (id) =>
-                    M.Save({ change: { kind: "toggleRule", id } }),
-                }),
+      page === "mentions"
+        ? mentionInbox(h, m)
+        : page === "inbox"
+          ? inbox(h, m)
+          : page === "telemetry"
+            ? plane(h, m, edit(newObservation()))
+            : page === "observations"
+              ? investigation(h, m, edit(newObservation()))
+              : location.editing
+                ? author()
+                : analytics(h, w, page, m.path.slice(5), days, m.now, {
+                    dismissResults: M.CloseChecks(),
+                    run: (id) => M.RunReferences({ id, baseline: null }),
+                    fingerprint: currentFingerprint(m),
+                    pipelinePanel: (id) => pipelinePanel(h, m, id),
+                    discussionPanel: (id) => ruleDiscussion(h, m, id),
+                    reviewPanel: (id) => reviewPanel(h, m, id),
+                    referenceRun: run,
+                    section: m.filters.view ?? "definition",
+                    scope: m.filters.scope ?? "all",
+                    filterScope: (scope) =>
+                      M.Filter({ filters: { ...m.filters, scope } }),
+                    period: (days) =>
+                      M.Filter({
+                        filters: { ...m.filters, days: String(days) },
+                      }),
+                    query: m.filters.q ?? "",
+                    search: (q) => M.Filter({ filters: { ...m.filters, q } }),
+                    observe: edit(newObservation()),
+                    toggle: (id) =>
+                      M.Save({ change: { kind: "toggleRule", id } }),
+                  }),
     ],
     overlays: nav.editor
       ? [nav.editor]
@@ -377,8 +429,14 @@ const App = Html.component({
     init: ($) => {
       const prefs = readFramePreferences(themeStorageKey);
       const restored = Theme.restore(Theme.init(), prefs.themePreference);
+      const initial = route(location.hash);
       return $.set({
-        ...route(location.hash),
+        ...initial,
+        commentDrafts: discussionDrafts(
+          $.props.snapshot.workspace,
+          {},
+          initial,
+        ),
         responder: readResponder(),
         pinName: null,
         snapshot: $.props.snapshot,
@@ -414,11 +472,23 @@ const App = Html.component({
         error: "",
         notice: null,
         offline: false,
-      }).run(...(restored.commands ?? []));
+      }).run(...(restored.commands ?? []), ...reveal(initial.filters));
     },
     update: ($, msg) => {
       const m = $.model;
       switch (msg._tag) {
+        case "CommentDraft":
+          return $.evolve({
+            commentDrafts: { ...m.commentDrafts, [msg.key]: msg.text },
+          });
+        case "Responder": {
+          const responder = responders.find((name) => name === msg.name);
+          return responder && !m.saving
+            ? $.evolve({ responder }).run(
+                RememberResponder.make({ name: responder }),
+              )
+            : m;
+        }
         case "NameView":
           return m.saving ? m : $.evolve({ pinName: msg.name, error: "" });
         case "ToggleGroup":
@@ -519,7 +589,7 @@ const App = Html.component({
         case "PreviewDefinition":
           return $.evolve({
             referenceRun: {
-              revision: m.snapshot.revision,
+              revision: checkRevision(m.snapshot),
               id: msg.rule.id,
               baseline: null,
               candidate: msg.rule,
@@ -546,7 +616,7 @@ const App = Html.component({
         case "RunReferences":
           return $.evolve({
             referenceRun: {
-              revision: m.snapshot.revision,
+              revision: checkRevision(m.snapshot),
               id: msg.id,
               baseline: msg.baseline,
               ...(msg.exampleId !== undefined && { exampleId: msg.exampleId }),
@@ -562,16 +632,27 @@ const App = Html.component({
                 referenceRun: { ...m.referenceRun, outcome: msg.outcome },
               }).run(RevealRow.make({ id: "reference-results" }))
             : m;
-        case "Navigate":
+        case "Navigate": {
+          const target = route(msg.hash);
+          const sameRule =
+            target.path.startsWith("rule/") &&
+            target.path === m.path &&
+            target.filters.view !== "edit" &&
+            m.filters.view !== "edit";
           return $.evolve({
-            ...route(msg.hash),
+            ...target,
+            commentDrafts: discussionDrafts(
+              m.snapshot.workspace,
+              m.commentDrafts,
+              target,
+            ),
             openReviewCheck: null,
             pinName: null,
-            reviewer: "",
+            reviewer: sameRule ? m.reviewer : "",
             releaseForm: null,
             checkerJson: "",
-            reviewNote: "",
-            referenceRun: null,
+            reviewNote: sameRule ? m.reviewNote : "",
+            referenceRun: sameRule ? m.referenceRun : null,
             scopeOpen: false,
             scopeSearch: "",
             back: [],
@@ -584,7 +665,8 @@ const App = Html.component({
             notice: null,
             error: "",
             layout: Layout.closeNavigation(m.layout),
-          });
+          }).run(...reveal(target.filters));
+        }
         case "Study":
         case "Undo": {
           const undo = msg._tag === "Undo";
@@ -810,9 +892,12 @@ const App = Html.component({
             msg.snapshot.revision > m.snapshot.revision
               ? {
                   snapshot: msg.snapshot,
-                  selected: [],
-                  reviewNote: "",
-                  reviewer: "",
+                  ...(checkRevision(msg.snapshot) !==
+                    checkRevision(m.snapshot) && {
+                    selected: [],
+                    reviewNote: "",
+                    reviewer: "",
+                  }),
                 }
               : {}),
           });
@@ -845,6 +930,46 @@ const App = Html.component({
           });
         case "Saved": {
           const { snapshot, change } = msg;
+          if (isDiscussionChange(change)) {
+            const commentDrafts = { ...m.commentDrafts };
+            if (change.kind === "comment" || change.kind === "reply") {
+              const key =
+                change.kind === "reply"
+                  ? "reply:" + change.thread
+                  : change.target.kind + ":" + change.target.id;
+              if (commentDrafts[key]?.trim() === change.text.trim()) {
+                delete commentDrafts[key];
+                if (change.kind === "reply")
+                  delete commentDrafts["expanded:" + change.thread];
+              }
+              if (
+                change.kind === "comment" &&
+                change.target.kind === "incident"
+              )
+                delete commentDrafts["activity:" + change.target.id];
+            }
+            const saved = $.evolve({
+              snapshot,
+              commentDrafts,
+              saving: false,
+              savingRuleKey: null,
+              error: "",
+              notice: null,
+            });
+            if (
+              change.kind === "comment" &&
+              change.target.kind === "rule" &&
+              m.path === "rule/" + change.target.id &&
+              m.filters.fromComment
+            ) {
+              const filters = { ...m.filters };
+              delete filters.fromComment;
+              return saved
+                .evolve({ filters })
+                .run(RememberFilters.make({ path: m.path, filters }));
+            }
+            return saved;
+          }
           if (change.kind === "pipelineCheck")
             return $.evolve({
               snapshot,
@@ -1036,6 +1161,8 @@ const App = Html.component({
         saves,
         remember,
         revealRow,
+        revealComment,
+        rememberResponder,
         download,
         persistDrafts,
       ),

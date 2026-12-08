@@ -43,6 +43,7 @@ const ReleaseForm = S.Struct({
 });
 export const Model = S.Struct({
   responder: S.Literals(responders),
+  commentDrafts: S.Record(S.String, S.String),
   pinName: S.NullOr(S.String),
   layout: Layout.Model,
   theme: Theme.Model,
@@ -97,6 +98,8 @@ export const Model = S.Struct({
 });
 export type Model = typeof Model.Type;
 export const M = UiSchema.TaggedEnum({
+  CommentDraft: { key: S.String, text: S.String },
+  Responder: { name: S.String },
   ToggleGroup: { group: S.String },
   NameView: { name: S.NullOr(S.String) },
   Layout: { message: Layout.Message },

@@ -5,11 +5,17 @@ import {
   conclusionText,
   emptyConclusion,
 } from "./conclusion";
+import { incidentQuotes } from "./discussion-navigation";
+import { select } from "./ui";
 import type { Incident } from "./domain";
 import { M, type Model, type Msg } from "./model";
 
 export function conclusionPanel(h: H<Msg>, m: Model, ticket: Incident) {
   const { id } = ticket;
+  const quotes = incidentQuotes(m.snapshot.workspace, id);
+  const selectedQuote = quotes.find(
+    (q) => String(q.id) === m.commentDrafts["quote:" + id],
+  );
   const saved = ticket.conclusion?.value ?? emptyConclusion;
   const baseline = ticket.conclusion?.revision ?? 0;
   const draft = m.conclusionDrafts[id];
@@ -82,6 +88,45 @@ export function conclusionPanel(h: H<Msg>, m: Model, ticket: Incident) {
               ),
             ),
           ),
+          quotes.length > 0 &&
+            h.details.children(
+              h.summary.children("Quote an incident comment"),
+              select<Msg>(
+                h,
+                "Choose a comment",
+                m.commentDrafts["quote:" + id] ?? "",
+                [
+                  ["", "Choose a comment…"],
+                  ...quotes.map((q) => [String(q.id), q.label] as const),
+                ],
+                (text) => M.CommentDraft({ key: "quote:" + id, text }),
+              ),
+              selectedQuote &&
+                h.div.class("ip-stack").children(
+                  h.p.class("ip-text").children(selectedQuote.quote),
+                  h.div.class("ip-row").children(
+                    conclusionFields.map(([key, label]) =>
+                      button(h, {
+                        label: "Add to " + label.toLowerCase(),
+                        disabled:
+                          m.saving || value[key].includes(selectedQuote.quote),
+                        onClick: M.EditConclusion({
+                          id,
+                          draft: {
+                            baseline: draft?.baseline ?? baseline,
+                            conclusion: {
+                              ...value,
+                              [key]: [value[key], selectedQuote.quote]
+                                .filter(Boolean)
+                                .join("\n\n"),
+                            },
+                          },
+                        }),
+                      }),
+                    ),
+                  ),
+                ),
+            ),
           h.div.class("ip-row").children(
             button(h, {
               label:

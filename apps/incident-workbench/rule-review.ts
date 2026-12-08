@@ -1,3 +1,4 @@
+import { checkRevision } from "./changes";
 import { card, panelHeader, type H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import {
@@ -49,13 +50,13 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
   const root = latest.rules.find((r) => r.parentId === null)!;
   const action = latest.reviews.at(-1)?.action;
   const run =
-    m.referenceRun?.revision === m.snapshot.revision &&
+    m.referenceRun?.revision === checkRevision(m.snapshot) &&
     m.referenceRun.id === id &&
     !m.referenceRun.candidate
       ? m.referenceRun
       : null;
   const busy =
-    m.referenceRun?.revision === m.snapshot.revision &&
+    m.referenceRun?.revision === checkRevision(m.snapshot) &&
     m.referenceRun.outcome === null;
   const decide = (action: "submit" | "changes" | "publish") =>
     M.Save({

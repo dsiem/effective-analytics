@@ -8,6 +8,7 @@ import {
 import { icon } from "@dsiem/ui-controls";
 import { responders, type Incident } from "./domain";
 import { M, type Model, type Msg, type Filters } from "./model";
+import { unreadMentions } from "./mentions";
 import { field } from "./ui";
 
 export function readResponder() {
@@ -113,6 +114,14 @@ export function navigation(h: H<Msg>, m: Model, active: string, days: number) {
       current: active === "inbox" && !selectedQueue && !selectedView,
     },
     ...queues.map((q) => ({ ...q, current: q === selectedQueue })),
+    {
+      id: "mentions",
+      label: "Mentions",
+      icon: "message-square",
+      href: "#mentions",
+      current: active === "mentions",
+      count: unreadMentions(w, m.responder),
+    },
     {
       id: "telemetry",
       label: "Fleet explorer",

@@ -14,6 +14,18 @@ The demo keeps the previously saved responder when available and otherwise uses 
 
 Saved conclusions belong to the incident. Each edit records the revision it started from. A newer shared conclusion requires the author to review it before replacing it. The original evidence and prior conclusions remain available through the evidence trail and activity history.
 
+### Discussions
+
+We tried three discussion layouts with the same incident, rule and mentions. The independent reviewer and the implementer chose the compact timeline. It keeps recent operational updates visible and puts the rule version beside the author as they write. Narrow previews drop the timeline markers to leave more room for text.
+
+The thread list contributed explicit thread status in Mentions and a way to fold earlier replies. Sorting open questions first pushed recent operational updates down, so Activity orders threads by their latest message alongside dated updates. In long threads we kept the opening and latest reply visible. A direct link expands any hidden reply. The third layout gave each message more space and used a visible **Link to comment** label. We kept that label to make sharing easier to discover.
+
+We checked all three builds with the same desktop browser fixture. The selected layout also passed a dark WebKit check for posting, reloading and opening a folded reply. These comparisons reflect design judgment without a user study.
+
+An incident or rule owns each thread. A rule thread can also name a family version. Replies inherit the original target. Resolving a discussion leaves incident status and rule approval unchanged. A permalink identifies an individual message by its workspace revision at creation. Quotes in handoffs, conclusions and examples copy the text and retain the link.
+
+All writes still use the workspace revision for conflict detection. A discussion write carries forward the revision used to evaluate rule checks. This lets a reviewer keep a comparison open while another responder comments. The next change outside discussion expires that comparison.
+
 ## Earlier prototypes
 
 Three Arena rounds produced eight browser prototypes. An independent judge scored each criterion from 1 to 5. The scores compare these proposals with one another. They are design judgments, without a user study or a measured comparison to commercial products.
@@ -40,6 +52,6 @@ The incident browser suite exercises search, grouping, keyboard access, individu
 
 We compared a guided document, a tabbed editor and a split view. The document gave authors space to test unsaved SQL while reading the definition. We kept the compact catalog, family navigation and side-by-side version comparisons. Submitting one telemetry sample still fits a dialog.
 
-The first design put a threshold or log matcher beside the SQL. That assumed one simple implementation per rule. A production job can share computation across many rules, use arbitrary code and ship on its own schedule. The full-page editor now owns the event, reference and incident policy. Definition, Review, Pipeline and Incidents each have a linkable view.
+The first design put a threshold or log matcher beside the SQL. That assumed one simple implementation per rule. A production job can share computation across many rules, use arbitrary code and ship on its own schedule. The full-page editor now owns the event, reference and incident policy. Definition, Review, Pipeline, Incidents and Discussion each have a linkable view.
 
 Publishing puts the approved version in the engineering queue. Pipeline shows the published contract and accepts a release report. Storing reports separately lets an engineer replace a job without reopening review, or continue running an earlier release while a newer definition awaits implementation. A manual report, a comparison on retained inputs and actual job health answer different questions. Only the first two are available here.

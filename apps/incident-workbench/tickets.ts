@@ -1,5 +1,6 @@
 import { assignee } from "./assignee";
 import { claim } from "./assignment";
+import { activity, linkedText } from "./discussion-view";
 import type { Child, H } from "@dsiem/workbench-ui";
 import { icon, selectField } from "@dsiem/ui-controls";
 import {
@@ -249,7 +250,7 @@ export function ticketDialog(
         one
           ? h.div
               .class("iw-inspect")
-              .children(...inspection(h, one, m, changed))
+              .children(...inspection(h, one, m, changed, true))
           : h.section.class("iw-inspect iw-batch").children(
               h.h2.children("Selected incidents"),
               h.p.children(
@@ -404,7 +405,13 @@ function reading(h: H<Msg>, signal: NonNullable<Incident["openingMetric"]>) {
     ),
   );
 }
-export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
+export function inspection(
+  h: H<Msg>,
+  i: Incident,
+  m: Model,
+  editing = false,
+  readOnly = false,
+) {
   const investigate =
     !editing &&
     !m.saving &&
@@ -518,37 +525,6 @@ export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
             )
           : h.p.class(i.ruleId && "iw-signal").children(links(i.description))),
     ),
-    activity(h, i, !editing && !m.saving),
+    activity(h, m, i, readOnly, !editing),
   ];
-}
-
-function linkedText(h: H<Msg>, text: string, enabled: boolean) {
-  return text.split("\n").map((line, index) =>
-    h.span.children(
-      index ? "\n" : "",
-      enabled && /^#(?:telemetry|observations)\?/.test(line)
-        ? h.a
-            .attr("href", line)
-            .on("click", M.Open({ modal: null }))
-            .children("Reopen telemetry window")
-        : line,
-    ),
-  );
-}
-
-export function activity(h: H<Msg>, i: Incident, enabled: boolean) {
-  return h.section.class("iw-history").children(
-    h.h3.children("Activity"),
-    i.history.map((item) =>
-      h.div.children(
-        h.time.children(
-          date(item.at),
-          item.actor && " · " + item.actor,
-          item.detectionUpdateId &&
-            " · Evidence update " + item.detectionUpdateId,
-        ),
-        h.p.children(linkedText(h, item.text, enabled)),
-      ),
-    ),
-  );
 }

@@ -1,5 +1,6 @@
 import type { H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
+import { incidentQuotes } from "./discussion-navigation";
 import { conclusionText } from "./conclusion";
 import { telemetry, units, type RuleExampleInput } from "./domain";
 import type { Model } from "./model";
@@ -22,7 +23,14 @@ export function prepareExample(m: Model, s: Investigation): RuleExampleInput {
       windowStart: String(s.start),
       windowEnd: String(s.end),
     },
-    notes: [title, scopeText(s), conclusion && conclusionText(conclusion)]
+    notes: [
+      title,
+      scopeText(s),
+      conclusion && conclusionText(conclusion),
+      ...incidentQuotes(m.snapshot.workspace, incident)
+        .filter((q) => m.commentDrafts["example:" + q.id] === "yes")
+        .map((q) => q.quote),
+    ]
       .filter(Boolean)
       .join("\n\n"),
     pins: (m.snapshot.workspace.pins ?? []).filter(

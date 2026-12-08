@@ -43,7 +43,7 @@ A restart can match both a configuration change and a security alert. Changing t
 - Existing workspaces start at a published baseline. Migration derives descriptions and SQL from old conditions once. Stable rule IDs preserve ticket counts. `versions(workspace, id)` reconstructs each family. `commit` checks changes for the local API and browser storage. Workspace revisions protect concurrent writes.
 - Seeded and migrated rules retain their fixed demo matchers. Editing SQL leaves these matchers unchanged. Removing SQL removes the matcher from that draft. New rules have no demo matcher. An external job can [send a classified detection to the local API](README.md#receive-an-external-detection) to open a ticket under a published version.
 - Only the local demo processes **Submit telemetry**. It uses published matchers and incident policy. Pausing an ancestor pauses the branch. Late evidence uses the version that opened the incident and respects current pauses. Subrules use the same device within ten minutes either side of the opening event.
-- Browser checks run SQL on explicit request in a disposable worker. For rules with a complete demo branch they also replay that matcher, including paused rules, before sibling ranking. Unsaved results expire on workspace changes. External checks run separately against an exported snapshot.
+- Browser checks run SQL on explicit request in a disposable worker. For rules with a complete demo branch they also replay that matcher, including paused rules, before sibling ranking. Unsaved results survive discussion updates and expire on other workspace changes. External checks run separately against an exported snapshot.
 
 ## Write a reference query
 

@@ -11,6 +11,7 @@ import { upgradeRules } from "./legacy-rules.ts";
 import { captureExample, recordCheck } from "./rule-examples.ts";
 import { restoreDemoSamples } from "./seed.ts";
 import { ConclusionEdit, conclusionText } from "./conclusion.ts";
+import { DiscussionChange, updateThreads } from "./discussion.ts";
 import {
   Workspace,
   ViewSpec,
@@ -34,8 +35,16 @@ import {
   triage,
 } from "./domain.ts";
 
-export const Snapshot = S.Struct({ revision: S.Int, workspace: Workspace });
+export const Snapshot = S.Struct({
+  revision: S.Int,
+  checkRevision: S.optionalKey(S.Int),
+  workspace: Workspace,
+});
 export type Snapshot = typeof Snapshot.Type;
+
+export function checkRevision(snapshot: Snapshot): number {
+  return snapshot.checkRevision ?? snapshot.revision;
+}
 
 export const Report = S.Struct({
   title: S.String,
@@ -52,6 +61,7 @@ export const Patch = S.Struct({
   owner: S.optionalKey(S.String),
 });
 export const Change = S.Union([
+  DiscussionChange,
   S.Struct({
     kind: S.Literal("conclusion"),
     id: S.String,
@@ -97,6 +107,14 @@ export const Change = S.Union([
   }),
 ]);
 export type Change = typeof Change.Type;
+export function isDiscussionChange(change: Change): change is DiscussionChange {
+  return (
+    change.kind === "comment" ||
+    change.kind === "readMention" ||
+    change.kind === "reply" ||
+    change.kind === "resolveThread"
+  );
+}
 export const RequestBody = S.Struct({ revision: S.Int, change: Change });
 
 function withHistory(
@@ -116,7 +134,7 @@ function withHistory(
 
 function apply(
   w: Workspace,
-  c: Exclude<Change, { kind: "pipelineCheck" }>,
+  c: Exclude<Change, { kind: "pipelineCheck" } | DiscussionChange>,
   now: number,
   revision: number,
 ): Workspace {
@@ -367,6 +385,32 @@ export function commit(
   now: number,
   exportSha256?: string,
 ): Snapshot {
+  if (isDiscussionChange(change)) {
+    const w = snapshot.workspace;
+    if (change.kind === "comment") {
+      const { target } = change;
+      if (target.kind === "incident") {
+        if (!w.incidents.some((i) => i.id === target.id))
+          throw Error("Unknown incident.");
+      } else {
+        const rules =
+          target.version === null
+            ? w.rules
+            : versions(w, target.id).find((v) => v.number === target.version)
+                ?.rules;
+        if (!rules?.some((r) => r.id === target.id))
+          throw Error("Unknown rule or version.");
+      }
+    }
+    const revision = snapshot.revision + 1;
+    const threads = updateThreads(w.threads ?? [], change, revision, now);
+    if (threads === w.threads) return snapshot;
+    return {
+      revision,
+      checkRevision: checkRevision(snapshot),
+      workspace: { ...w, threads },
+    };
+  }
   if (change.kind === "pipelineCheck") {
     if (!exportSha256)
       throw Error("The current export fingerprint is required.");

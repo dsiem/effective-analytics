@@ -1,6 +1,7 @@
 import type { H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { M, type Model, type Msg } from "./model";
+import { incidentQuotes } from "./discussion-navigation";
 import type { Finding } from "./domain";
 import { conclusionText } from "./conclusion";
 import { studyFilters, stamp, type Investigation } from "./study";
@@ -151,7 +152,8 @@ export function handoffPanel(h: H<Msg>, m: Model, s: Investigation) {
     ...(sources.length ? ["Supporting evidence"] : []),
     ...sources,
   ].join("\n\n");
-  const disabled = dirty || (!included.length && !conclusion) || m.saving;
+  const disabled =
+    dirty || (!included.length && !conclusion && !nextSteps.trim()) || m.saving;
   return h.section
     .class("ip-stack")
     .attr("aria-label", "Handoff draft")
@@ -290,6 +292,7 @@ export function handoffPanel(h: H<Msg>, m: Model, s: Investigation) {
     );
 }
 export function trail(h: H<Msg>, m: Model, s: Investigation) {
+  const quotes = incidentQuotes(m.snapshot.workspace, handoffKey(s));
   const pins = pinsFor(m, s);
   return h.section.class("ip-stack").children(
     h.h2.children("Evidence trail"),
@@ -298,6 +301,26 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
       h.p.children(
         "Bring the saved conclusion and pins selected for handoff into a rule draft. In the editor, label submitted observations to test the rule later.",
       ),
+      quotes.length > 0 &&
+        h.details.children(
+          h.summary.children("Include incident comments"),
+          quotes.map((q) =>
+            h.label.class("ip-include").children(
+              h.input
+                .attr("type", "checkbox")
+                .checked(m.commentDrafts["example:" + q.id] === "yes")
+                .on(
+                  "change",
+                  M.CommentDraft({
+                    key: "example:" + q.id,
+                    text:
+                      m.commentDrafts["example:" + q.id] === "yes" ? "" : "yes",
+                  }),
+                ),
+              q.label,
+            ),
+          ),
+        ),
       (m.conclusionDrafts[handoffKey(s)] ||
         pins.some(
           (p) =>

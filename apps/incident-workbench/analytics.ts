@@ -43,6 +43,7 @@ type Actions<M> = {
   toggle: (id: string) => M;
   fingerprint: string | undefined;
   pipelinePanel: (id: string) => View.Content<M>;
+  discussionPanel: (id: string) => View.Content<M>;
   reviewPanel: (id: string) => View.Content<M>;
   dismissResults: M;
   run: (id: string | null) => M;
@@ -649,7 +650,9 @@ export function analytics<M>(
     "Current status",
     counts(rows, "status", inbox, statuses),
   );
-  const section = ["review", "pipeline", "incidents"].includes(actions.section)
+  const section = ["review", "pipeline", "incidents", "discussion"].includes(
+    actions.section,
+  )
     ? actions.section
     : "definition";
   function header(rule: Rule) {
@@ -693,6 +696,7 @@ export function analytics<M>(
             ["review", "Review"],
             ["pipeline", "Pipeline"],
             ["incidents", "Incidents"],
+            ["discussion", "Discussion"],
           ].map(([key, label]) =>
             h.a
               .attr("href", ruleLink(rule.id, days) + "&view=" + key)
@@ -711,7 +715,9 @@ export function analytics<M>(
           ? actions.reviewPanel(rule.id)
           : section === "pipeline"
             ? actions.pipelinePanel(rule.id)
-            : definition(h, w, rule, days, actions),
+            : section === "discussion"
+              ? actions.discussionPanel(rule.id)
+              : definition(h, w, rule, days, actions),
       );
   return h.div.class("ir-report").children(
     rule

@@ -1,3 +1,4 @@
+import { checkRevision } from "./changes";
 import { Effect, Stream } from "effect";
 import { withCandidate } from "./rule-workspace";
 import { Subscription } from "effect/ui";
@@ -6,7 +7,11 @@ import type { Outcome } from "./rule-results";
 
 export function referenceSubscriptions(model: Model) {
   const run = model.referenceRun;
-  if (!run || run.outcome !== null || run.revision !== model.snapshot.revision)
+  if (
+    !run ||
+    run.outcome !== null ||
+    run.revision !== checkRevision(model.snapshot)
+  )
     return [];
   const { revision, id, baseline } = run;
   const source =

@@ -9,6 +9,7 @@ import {
 import { investigationLink, M, type Msg } from "./model";
 import { expectationResults } from "./rule-examples";
 import type { RuleResult } from "./rule-results";
+import { linkedText } from "./discussion-view";
 import { date } from "./ui";
 
 export function sampleText({
@@ -80,7 +81,10 @@ export function investigationExamples(
               .children(
                 `Saved with v${e.version} · ${date(e.at)} · Source revision ${e.revision}`,
               ),
-            e.notes && h.p.class("ir-example-notes").children(e.notes),
+            e.notes &&
+              h.p
+                .class("ir-example-notes")
+                .children(linkedText(h, e.notes, true)),
             h.a
               .attr("href", investigationLink(e.filters))
               .children(
