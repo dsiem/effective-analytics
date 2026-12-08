@@ -19,8 +19,19 @@ test("follow a spike, compare peers, inspect the grouped plan and save evidence"
     .filter({ hasText: "INC-1113" })
     .getByRole("link", { name: /Investigate/ })
     .click();
+  const investigationHash = new URL(page.url()).hash;
   await page.getByText("Data sources", { exact: true }).click();
   await page.getByRole("link", { name: "Submitted observations" }).click();
+  const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(breadcrumb.getByRole("listitem")).toHaveText([
+    "Incidents",
+    "Inbox",
+    "INC-1113",
+    "Submitted observations",
+  ]);
+  await expect(
+    breadcrumb.getByRole("link", { name: "INC-1113" }),
+  ).toHaveAttribute("href", investigationHash);
   await page.getByRole("button", { name: "Clear zoom" }).click();
   await choose(page, "Device", "edge-fra-02");
   const table = page.getByRole("table", { name: "Telemetry events" });

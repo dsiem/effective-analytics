@@ -5,6 +5,7 @@ import { icon } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import {
   investigationLink,
+  isFleetExplorer,
   M,
   type Destination,
   type Model,
@@ -158,14 +159,17 @@ function comparison(h: H<Msg>, s: Investigation, a: Actions) {
 export function plane(h: H<Msg>, m: Model, observe: Msg) {
   const w = m.snapshot.workspace,
     f = m.filters;
-  if (!Object.keys(f).length || f.start === "1") return launch(h, m, observe);
+  if (isFleetExplorer(f)) return launch(h, m, observe);
   const s = study(w, f);
   if (f.incident && !s.ticket)
     return h.div
       .class("ip")
       .children(
         h.h1.children("Incident unavailable"),
-        h.a.attr("href", "#telemetry").children("Choose another investigation"),
+        h.a
+          .class("iw-text-link")
+          .attr("href", "#telemetry")
+          .children("Choose another investigation"),
       );
   const scopeFields = [
     { keys: ["anchor"], active: f.anchor !== undefined },
@@ -337,6 +341,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
               onClick: openTickets([s.ticket.id]),
             }),
           h.a
+            .class("iw-text-link")
             .attr("href", "#telemetry?start=1&entry=fleet")
             .children("Explore another window"),
         ),
@@ -365,14 +370,6 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
   }
   return h.div.class("ip").children(
     h.header.class("ib-header").children(
-      !s.ticket &&
-        h.nav
-          .class("ip-row", "ip-path")
-          .attr("aria-label", "Investigation context")
-          .children(
-            h.a.attr("href", "#telemetry").children("Back to fleet explorer"),
-            h.span.children("Fleet exploration · No linked incident"),
-          ),
       h.div.class("ip-head", "ip-row").children(
         h.div.children(
           h.h1.children(
@@ -388,6 +385,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                   .class("iw-status", "iw-" + s.ticket.status)
                   .children(s.ticket.status),
               s.ticket && s.ticket.resolution,
+              !s.ticket && h.small.children("No linked incident"),
               h.small
                 .class("ip-window")
                 .children(
@@ -450,6 +448,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
               }),
               s.ticket &&
                 h.a
+                  .class("iw-text-link")
                   .attr(
                     "href",
                     investigationLink({

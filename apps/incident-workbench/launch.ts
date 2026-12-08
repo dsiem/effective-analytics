@@ -12,7 +12,7 @@ import {
 } from "./model";
 import { recording } from "./recording";
 import { minute, stamp, clock } from "./study";
-import { field, menuField, options } from "./ui";
+import { buttonLink, field, menuField, options } from "./ui";
 import "./launch.css";
 
 const iso = (at: number) =>
@@ -41,14 +41,11 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
     Number.isFinite(start) && start >= 0 && Number.isFinite(end) && end > start;
   const matching = rows.filter((e) => e.at >= start && e.at < end).length;
   const link = (label: string, filters: Filters, primary = false) =>
-    h.a
-      .class(
-        "wb-btn",
-        primary ? "wb-btn-primary" : "wb-btn-outline",
-        "wb-btn-default",
-      )
-      .attr("href", investigationLink(filters))
-      .children(label, icon(h, "arrow-up-right"));
+    buttonLink(h, {
+      label: h.span.class("iw-line").children(label, icon(h, "arrow-up-right")),
+      href: investigationLink(filters),
+      variant: primary ? "primary" : "outline",
+    });
   const dateField = (label: string, key: "since" | "until", at: number) =>
     field(
       h,
@@ -135,6 +132,7 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
         h.summary.children("Reopen pinned evidence · " + w.pins?.length),
         (w.pins ?? []).map((p) =>
           h.a
+            .class("iw-row-link")
             .attr(
               "href",
               investigationLink({

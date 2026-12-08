@@ -45,7 +45,10 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
   const filter = (patch: Record<string, string>) =>
     M.Filter({ filters: { ...f, tab: "Events", ...patch } });
   const reset = M.Filter({
-    filters: ticket ? { incident: ticket.id, device: ticket.device } : {},
+    filters: {
+      ...(ticket && { incident: ticket.id, device: ticket.device }),
+      ...(f.returnTo !== undefined && { returnTo: f.returnTo }),
+    },
   });
   const unique = (items: string[]) =>
     options([...new Set(items.filter(Boolean))].sort());
@@ -56,14 +59,6 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
     "Submitted observations",
     "Search retained submissions and inspect their SQL. Generated recording samples appear in the investigation.",
     [
-      h.a
-        .class("wb-btn wb-btn-outline")
-        .attr(
-          "href",
-          "#telemetry?" +
-            (f.returnTo ?? new URLSearchParams({ incident: ticket?.id ?? "" })),
-        )
-        .children(icon(h, "chevron-left"), "Back to investigation"),
       button(h, {
         label: h.span
           .class("iw-line")
@@ -91,7 +86,16 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
               label: "Compare fleet",
               onClick: filter({ device: "", version: "", tab: "By device" }),
             }),
-          h.a.attr("href", "#observations").children("Leave incident"),
+          h.a
+            .class("iw-text-link")
+            .attr(
+              "href",
+              f.returnTo === undefined
+                ? "#observations"
+                : "#observations?" +
+                    new URLSearchParams({ returnTo: f.returnTo }),
+            )
+            .children("Leave incident"),
         ),
       !ticket &&
         f.incident &&

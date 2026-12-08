@@ -12,10 +12,6 @@
   font-size: 0.75rem;
   color: var(--wb-muted);
 }
-:where(.ip) :is(a, summary):where(:not(.wb-btn)) {
-  color: var(--wb-accent);
-  cursor: pointer;
-}
 .ip-row {
   display: flex;
   align-items: center;
@@ -29,10 +25,6 @@
 .ip-precise {
   color: var(--wb-secondary);
   font-size: 0.8rem;
-}
-.ip-precise summary {
-  color: var(--wb-accent);
-  cursor: pointer;
 }
 .ip-interval-fields {
   display: grid;
@@ -242,19 +234,6 @@
   .ip-head-actions {
     gap: 0.4rem;
   }
-}
-.ip-path {
-  font-size: 0.75rem;
-  color: var(--wb-muted);
-  gap: 0.35rem;
-}
-.ip .ip-path a {
-  color: var(--wb-secondary);
-  text-decoration: none;
-}
-.ip .ip-path a:hover {
-  color: var(--wb-foreground);
-  text-decoration: underline;
 }
 .ip-sources {
   position: relative;
@@ -527,9 +506,6 @@
 .ip-range {
   font-size: 0.8rem;
   color: var(--wb-secondary);
-}
-.ib-header .ip-path {
-  margin-bottom: 0.25rem;
 }
 .ib-header .ip-head {
   align-items: center;

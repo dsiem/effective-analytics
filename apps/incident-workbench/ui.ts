@@ -1,6 +1,7 @@
 import type { View } from "effect/ui";
 import type { H, Child } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
+import type { ButtonOptions } from "@dsiem/workbench-ui/workspace-frame";
 import { severities, type Severity } from "./domain";
 
 export function severityBars<M>(h: H<M>, value: Severity) {
@@ -71,7 +72,7 @@ export function searchField<M>(
     onInput: (value: string) => M;
   },
 ) {
-  return h.label.class("iw-search").children(
+  return h.span.class("iw-search").children(
     icon(h, "search"),
     h.input
       .class("wb-input")
@@ -83,6 +84,22 @@ export function searchField<M>(
       .value(options.value)
       .on("input", (event) => options.onInput(event.value)),
   );
+}
+
+export function buttonLink<M>(
+  h: H<M>,
+  options: Pick<ButtonOptions<M>, "label" | "variant"> & {
+    href: string;
+  },
+) {
+  return h.a
+    .class(
+      "wb-btn",
+      "wb-btn-" + (options.variant ?? "outline"),
+      "wb-btn-default",
+    )
+    .attr("href", options.href)
+    .children(options.label);
 }
 
 export function statusFilters<M>(

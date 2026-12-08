@@ -308,7 +308,7 @@
     flex: 1 1 30%;
     max-width: 100%;
   }
-  .iw-tools :is(button.wb-input, .wb-btn, .iw-search) {
+  .iw-tools :is(button.wb-input, .wb-btn, .iw-search > .wb-input) {
     min-height: 2.6rem;
   }
 }

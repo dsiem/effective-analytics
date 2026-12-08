@@ -4,19 +4,3 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.ir-report a {
-  text-decoration: none;
-  color: inherit;
-}
-.ir-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-size: 0.8125rem;
-}
-.ir-report .wb-panel-actions a:not(.wb-btn) {
-  color: var(--wb-accent);
-}
-.ir-report a.wb-btn-primary {
-  color: var(--wb-on-primary);
-}

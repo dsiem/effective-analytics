@@ -3,7 +3,7 @@ import type { H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import type { Msg } from "./model";
 import type { Study } from "./study";
-import { options } from "./ui";
+import { options, searchField } from "./ui";
 import { facetCounts, logFilters } from "./log-filters";
 
 export const clearLogs = {
@@ -100,15 +100,12 @@ export function facets(
           (facet) => update({ facet, facetSearch: "" }),
           { search: "fields" },
         ),
-        h.input
-          .class("wb-input", "ip-search")
-          .attrs({
-            type: "search",
-            "aria-label": "Find field values",
-            placeholder: "Find " + key.toLowerCase() + " values…",
-          })
-          .value(f.facetSearch ?? "")
-          .on("input", (e) => update({ facetSearch: e.value })),
+        searchField(h, {
+          label: "Find field values",
+          placeholder: "Find " + key.toLowerCase() + " values…",
+          value: f.facetSearch ?? "",
+          onInput: (facetSearch) => update({ facetSearch }),
+        }),
       ),
       h.small.children(
         "Event counts span focus, context and baseline, ignoring this field’s selections. Values within a field match any selection. Different fields must all match. You can also search with level:info, device:, version: or pattern:.",

@@ -252,9 +252,9 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
   await page
     .getByRole("link", { name: "Explore this window separately" })
     .click();
-  await expect(page.getByLabel("Investigation context")).toContainText(
-    "No linked incident",
-  );
+  await expect(
+    page.getByText("No linked incident", { exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Remove Affected canaries" }),
   ).toBeVisible();
@@ -277,7 +277,10 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
   await expect(page.getByLabel("Description")).toHaveValue(/#telemetry\?/);
   await page.getByRole("button", { name: "Discard draft" }).click();
   await page.getByRole("button", { name: "Discard changes" }).click();
-  await page.getByRole("link", { name: "Back to fleet explorer" }).click();
+  await page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Fleet explorer", exact: true })
+    .click();
   const summary = await page
     .getByText(/^\d+ devices · \d+ metrics/)
     .innerText();
@@ -301,10 +304,33 @@ test("Fleet explorer offers a default window and accepts an optional device", as
   await expect(page.getByLabel("Investigation scope")).toContainText(
     "edge-fra-02",
   );
-  await expect(page.getByLabel("Investigation context")).toContainText(
-    "No linked incident",
-  );
+  await expect(
+    page.getByText("No linked incident", { exact: true }),
+  ).toBeVisible();
   await page.reload();
+  await expect(page.getByLabel("Investigation scope")).toContainText(
+    "edge-fra-02",
+  );
+  const scopeUrl = page.url();
+  const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(breadcrumb.getByRole("listitem")).toHaveText([
+    "Incidents",
+    "Fleet explorer",
+    "Investigation",
+  ]);
+  await page.getByText("Data sources", { exact: true }).click();
+  await page.getByRole("link", { name: "Submitted observations" }).click();
+  await expect(breadcrumb.getByRole("listitem")).toHaveText([
+    "Incidents",
+    "Fleet explorer",
+    "Investigation",
+    "Submitted observations",
+  ]);
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
+  await breadcrumb
+    .getByRole("link", { name: "Investigation", exact: true })
+    .click();
+  await expect(page).toHaveURL(scopeUrl);
   await expect(page.getByLabel("Investigation scope")).toContainText(
     "edge-fra-02",
   );
@@ -435,9 +461,9 @@ test("a ticket check does not follow the investigator into a separate fleet wind
   await page
     .getByRole("link", { name: "Explore this window separately" })
     .click();
-  await expect(page.getByLabel("Investigation context")).toContainText(
-    "No linked incident",
-  );
+  await expect(
+    page.getByText("No linked incident", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Run check" })).toHaveCount(3);
   await expect(page.getByRole("button", { name: "Pin check" })).toHaveCount(0);
 });

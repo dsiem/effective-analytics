@@ -312,6 +312,7 @@ export function referenceResults<M>(
                               samples[row.id]!.incidentIds.map((id) =>
                                 h.div.children(
                                   h.a
+                                    .class("iw-text-link")
                                     .attr(
                                       "href",
                                       "#telemetry?incident=" +
@@ -355,7 +356,7 @@ export function referenceResults<M>(
             run.id
               ? h.strong.children(rule.name)
               : h.a
-                  .class("ir-result-link")
+                  .class("iw-text-link ir-result-link")
                   .attr("href", ruleLink(filters, { id: rule.id }))
                   .children(rule.name),
             previousRule && definitionChanges(h, previousRule, rule),

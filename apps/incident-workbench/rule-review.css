@@ -231,12 +231,8 @@
   width: 100%;
   min-width: 0;
 }
-.ir-report .ir-result-link {
-  color: var(--wb-accent);
+.ir-result-link {
   font-weight: 600;
-}
-.ir-report .ir-result-link:hover {
-  text-decoration: underline;
 }
 
 .ir-impact {

@@ -32,7 +32,7 @@
 }
 .il-bars span {
   flex: 1;
-  background: var(--wb-accent);
+  background: var(--wb-chart-color);
   border-radius: 1px 1px 0 0;
 }
 .il-dates {
@@ -67,7 +67,6 @@
 .il-recent a {
   display: block;
   padding: 0.45rem 0;
-  text-decoration: none;
 }
 .il-recent a:hover {
   text-decoration: underline;

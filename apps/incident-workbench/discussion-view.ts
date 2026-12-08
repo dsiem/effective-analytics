@@ -28,6 +28,7 @@ export function linkedText(h: H<Msg>, text: string, enabled: boolean) {
     .map((part, index) =>
       index % 2
         ? h.a
+            .class("iw-text-link")
             .attr("href", part)
             .attr("title", part)
             .on("click", M.Open({ modal: null }))
@@ -198,6 +199,7 @@ function discussAction(
         ),
         id &&
           h.a
+            .class("iw-text-link iw-line")
             .attr("href", href(id))
             .children("Open draft", icon(h, "arrow-up-right")),
       ),

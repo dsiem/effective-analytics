@@ -65,7 +65,6 @@
   grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
 }
 .ir-volume {
-  --wb-chart-color: color-mix(in srgb, var(--wb-muted), var(--wb-border-hover));
   display: flex;
   flex-direction: column;
 }
@@ -92,17 +91,6 @@
   border-top: 1px solid var(--wb-row-border);
   color: var(--wb-muted);
   font-size: 0.81rem;
-}
-.ir-report .ir-sources a {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  color: var(--wb-accent);
-}
-.ir-sources a:hover,
-.ir-report .wb-panel-actions a:not(.wb-btn):hover {
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
 }
 .ir-ranks {
   margin: 0;

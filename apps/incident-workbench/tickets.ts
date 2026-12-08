@@ -111,6 +111,7 @@ export function ticketEditor(
       label,
       multi
         ? h.textarea
+            .class("wb-input")
             .attr("aria-label", label)
             .attr(
               "rows",
@@ -120,6 +121,7 @@ export function ticketEditor(
             .value(value)
             .on("input", (e) => change(e.value))
         : h.input
+            .class("wb-input")
             .attr("placeholder", placeholder)
             .value(value)
             .on("input", (e) => change(e.value)),

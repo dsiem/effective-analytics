@@ -175,6 +175,9 @@ export function route(hash: string) {
 
 export const investigationLink = (filters: Filters) =>
   "#telemetry?" + new URLSearchParams(filters);
+
+export const isFleetExplorer = (filters: Filters) =>
+  !Object.keys(filters).length || filters.start === "1";
 export const incidentLink = (incident: string, inbox?: Filters) =>
   investigationLink({
     incident,

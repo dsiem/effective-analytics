@@ -32,29 +32,34 @@ import {
 } from "./rule-workspace";
 import { daily, ruleTree, reportData, reportingDays } from "./reporting";
 import { incidentReport, periodPicker } from "./incident-report";
-import { searchField, statusFilters, emptyResults, severityBadge } from "./ui";
+import {
+  buttonLink,
+  searchField,
+  statusFilters,
+  emptyResults,
+  severityBadge,
+} from "./ui";
 
 function context<M>(h: H<M>, path: readonly Rule[], filters: Filters) {
-  return h.div
-    .class("ir-chain")
-    .children(
-      h.p.children(
-        `All conditions must match on the same device. Each additional signal must fall within ${contextMinutes} minutes before or after the root event.`,
-      ),
-      h.ol.children(
-        path.map((r, i) =>
-          h.li.children(
-            i === path.length - 1
-              ? h.strong.children(r.name)
-              : h.a
-                  .attr("href", ruleLink(filters, { id: r.id }))
-                  .children(r.name),
-            " · " + (r.condition ? describe(r.condition) : r.description),
-            r.condition !== null && !r.enabled && " · Paused",
-          ),
+  return h.div.class("ir-chain").children(
+    h.p.children(
+      `All conditions must match on the same device. Each additional signal must fall within ${contextMinutes} minutes before or after the root event.`,
+    ),
+    h.ol.children(
+      path.map((r, i) =>
+        h.li.children(
+          i === path.length - 1
+            ? h.strong.children(r.name)
+            : h.a
+                .class("iw-text-link")
+                .attr("href", ruleLink(filters, { id: r.id }))
+                .children(r.name),
+          " · " + (r.condition ? describe(r.condition) : r.description),
+          r.condition !== null && !r.enabled && " · Paused",
         ),
       ),
-    );
+    ),
+  );
 }
 
 function sparkline<M>(h: H<M>, points: ReturnType<typeof daily>) {
@@ -77,17 +82,6 @@ function sparkline<M>(h: H<M>, points: ReturnType<typeof daily>) {
         "stroke-linejoin": "round",
       }),
     );
-}
-
-function actionLink<M>(h: H<M>, label: string, href: string, primary = false) {
-  return h.a
-    .class(
-      "wb-btn",
-      "wb-btn-default",
-      primary ? "wb-btn-primary" : "wb-btn-outline",
-    )
-    .attr("href", href)
-    .children(label);
 }
 
 const lifecycleLabels = [
@@ -212,7 +206,11 @@ export function rules(h: H<Msg>, m: Model) {
           onClick: M.RunReferences({ id: null, baseline: null }),
           disabled: run?.outcome === null,
         }),
-        actionLink(h, "New rule", ruleLink(filters, { view: "edit" }), true),
+        buttonLink(h, {
+          label: "New rule",
+          href: ruleLink(filters, { view: "edit" }),
+          variant: "primary",
+        }),
       ],
     ),
     run && button(h, { label: "Close checks", onClick: M.CloseChecks() }),
@@ -287,7 +285,7 @@ export function rules(h: H<Msg>, m: Model) {
                   : {}),
             }),
           )
-          .class("ir-rule")
+          .class("ir-rule iw-row-link")
           .children(
             h.div
               .class("ir-rule-name", parent && "ir-nested")
@@ -374,11 +372,10 @@ function definition(
                   ? " Publish a version with SQL to hand it to engineering."
                   : "",
             ),
-            actionLink(
-              h,
-              "View pipeline",
-              ruleLink(filters, { id: rule.id, view: "pipeline" }),
-            ),
+            buttonLink(h, {
+              label: "View pipeline",
+              href: ruleLink(filters, { id: rule.id, view: "pipeline" }),
+            }),
           ),
         ),
       ]),
@@ -419,6 +416,7 @@ function definition(
           .families.flatMap(({ members }) => members)
           .map(({ rule: r, path }) =>
             h.a
+              .class("iw-row-link")
               .attr("href", ruleLink(filters, { id: r.id }))
               .attr("aria-current", r.id === rule.id ? "page" : undefined)
               .style({
@@ -426,15 +424,12 @@ function definition(
               })
               .children(r.name, icon(h, "chevron-right")),
           ),
-        h.div
-          .class("ir-foot")
-          .children(
-            actionLink(
-              h,
-              "Add subrule",
-              ruleLink(filters, { view: "edit", parent: rule.id }),
-            ),
-          ),
+        h.div.class("ir-foot").children(
+          buttonLink(h, {
+            label: "Add subrule",
+            href: ruleLink(filters, { view: "edit", parent: rule.id }),
+          }),
+        ),
       ]),
     ),
   );
@@ -448,7 +443,10 @@ export function rulePage(h: H<Msg>, m: Model, id: string) {
   if (!rule || !history)
     return h.p.children(
       "Rule unavailable. ",
-      h.a.attr("href", ruleLink(filters)).children("View rules"),
+      h.a
+        .class("iw-text-link")
+        .attr("href", ruleLink(filters))
+        .children("View rules"),
     );
   const running = lineage(liveRules(w), id);
   const { latest } = history;
@@ -483,7 +481,11 @@ export function rulePage(h: H<Msg>, m: Model, id: string) {
             }),
           ]
         : []),
-      actionLink(h, "Edit rule", ruleLink(filters, { id, view: "edit" }), true),
+      buttonLink(h, {
+        label: "Edit rule",
+        href: ruleLink(filters, { id, view: "edit" }),
+        variant: "primary",
+      }),
     ]),
     h.section
       .class("ir-lifecycle")

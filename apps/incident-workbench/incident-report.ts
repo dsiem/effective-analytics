@@ -18,6 +18,7 @@ import {
 import { M, type Model, type Msg, type Filters } from "./model";
 import { ruleLink } from "./rule-workspace";
 import { daily, reportDate, reportData, reportingDays } from "./reporting";
+import { buttonLink } from "./ui";
 
 export function periodPicker(h: H<Msg>, filters: Filters) {
   const days = reportingDays(filters.days);
@@ -51,30 +52,29 @@ function ranking<M>(
     panelHeader(h, { title: heading, actions, description }),
     entries.length === 0
       ? h.p.class("ir-empty").children("No matches in this period.")
-      : h.ul
-          .class("ir-ranks")
-          .children(
-            entries.map((e) =>
-              h.li.children(
-                h.a
-                  .attr("href", e.href)
-                  .children(
-                    h.span.children(e.label),
-                    h.strong
-                      .class("ir-inline")
-                      .children(
-                        e.count.toLocaleString(),
-                        icon(h, "chevron-right"),
-                      ),
-                    h.span
-                      .class("ir-track")
-                      .children(
-                        h.span.style({ width: (100 * e.count) / high + "%" }),
-                      ),
-                  ),
-              ),
+      : h.ul.class("ir-ranks").children(
+          entries.map((e) =>
+            h.li.children(
+              h.a
+                .class("iw-row-link")
+                .attr("href", e.href)
+                .children(
+                  h.span.children(e.label),
+                  h.strong
+                    .class("iw-line")
+                    .children(
+                      e.count.toLocaleString(),
+                      icon(h, "chevron-right"),
+                    ),
+                  h.span
+                    .class("ir-track")
+                    .children(
+                      h.span.style({ width: (100 * e.count) / high + "%" }),
+                    ),
+                ),
             ),
           ),
+        ),
   ]);
 }
 
@@ -133,21 +133,27 @@ export function incidentReport(h: H<Msg>, m: Model, rule?: Rule) {
     href: string;
     tone?: "new" | "critical" | "resolved";
   }) =>
-    h.a.attrs({ href: options.href, "data-tone": options.tone }).children(
-      metric(h, {
-        label: options.label,
-        value: options.value.toLocaleString(),
-        detail: options.detail,
-        icon: icon(h, options.symbol),
-      }),
-    );
+    h.a
+      .class("iw-row-link")
+      .attrs({ href: options.href, "data-tone": options.tone })
+      .children(
+        metric(h, {
+          label: options.label,
+          value: options.value.toLocaleString(),
+          detail: options.detail,
+          icon: icon(h, options.symbol),
+        }),
+      );
   const range =
     reportDate.format(start) + " – " + reportDate.format(now) + " UTC";
   const picker = periodPicker(h, filters);
-  const view = h.a
-    .class("wb-btn wb-btn-primary wb-btn-default")
-    .attr("href", inbox())
-    .children("View incidents", icon(h, "chevron-right"));
+  const view = buttonLink(h, {
+    label: h.span
+      .class("iw-line")
+      .children("View incidents", icon(h, "chevron-right")),
+    href: inbox(),
+    variant: "primary",
+  });
   const outcomes = counts(rows, "resolution", inbox, [
     "",
     ...resolutions,
@@ -218,19 +224,18 @@ export function incidentReport(h: H<Msg>, m: Model, rule?: Rule) {
             width: 620,
           }),
           !rule &&
-            h.div
-              .class("ir-sources")
-              .children(
-                h.span.children(
-                  (rows.length - human).toLocaleString() + " from rules",
-                ),
-                h.a
-                  .attr("href", inbox({ rule: "manual" }))
-                  .children(
-                    human.toLocaleString() + " reported by people",
-                    icon(h, "chevron-right"),
-                  ),
+            h.div.class("ir-sources").children(
+              h.span.children(
+                (rows.length - human).toLocaleString() + " from rules",
               ),
+              h.a
+                .class("iw-text-link iw-line")
+                .attr("href", inbox({ rule: "manual" }))
+                .children(
+                  human.toLocaleString() + " reported by people",
+                  icon(h, "chevron-right"),
+                ),
+            ),
         ],
         "ir-volume",
       ),
@@ -242,6 +247,7 @@ export function incidentReport(h: H<Msg>, m: Model, rule?: Rule) {
             children.filter((r) => r.count > 0).slice(0, 5),
             [
               h.a
+                .class("iw-text-link iw-line")
                 .attr("href", ruleLink({ days: String(days) }))
                 .children("All rules", icon(h, "chevron-right")),
             ],

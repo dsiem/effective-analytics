@@ -16,7 +16,7 @@ html[data-incident-workbench] {
   --wb-neutral: light-dark(#eeeff3, #2b2e37);
   --wb-neutral-border: var(--wb-border);
   --wb-accent: light-dark(#4a50b2, #b0b4ff);
-  --wb-chart-color: light-dark(#555ec5, #a1a8ff);
+  --wb-chart-color: color-mix(in srgb, var(--wb-muted), var(--wb-border-hover));
   --wb-primary: light-dark(#242734, #e6e8f0);
   --wb-primary-hover: light-dark(#11131b, #fff);
   --wb-on-primary: light-dark(#fff, #191b22);

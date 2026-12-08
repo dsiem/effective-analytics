@@ -179,12 +179,6 @@
 .dc-comment .iw-owner {
   font-weight: 650;
 }
-.dc-comment a,
-.dc-update a {
-  color: var(--wb-accent);
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-}
 .dc-tools {
   display: flex;
   gap: 0.15rem;

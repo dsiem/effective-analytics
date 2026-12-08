@@ -5,7 +5,15 @@ import { responder } from "./people";
 import type { Workspace } from "./domain";
 import { commentHref } from "./discussion-navigation";
 import { M, type Model, type Msg } from "./model";
-import { emptyResults, date, field, menuField, ownerBadge, select } from "./ui";
+import {
+  emptyResults,
+  date,
+  field,
+  menuField,
+  ownerBadge,
+  searchField,
+  select,
+} from "./ui";
 
 const mentionPattern = (responder: string) =>
   new RegExp(`(?<![\\w@])(@${responder})(?!\\w)`, "i");
@@ -81,12 +89,12 @@ export function mentionInbox(h: H<Msg>, m: Model) {
       field(
         h,
         "Search comments",
-        h.input
-          .class("wb-input")
-          .attr("type", "search")
-          .attr("placeholder", "Text, author, incident or rule")
-          .value(m.filters.q ?? "")
-          .on("input", (e) => search(e.value)),
+        searchField(h, {
+          label: "Search comments",
+          placeholder: "Text, author, incident or rule",
+          value: m.filters.q ?? "",
+          onInput: search,
+        }),
       ),
     ),
     !rows.length &&
@@ -130,6 +138,7 @@ export function mentionInbox(h: H<Msg>, m: Model) {
                     .class("iw-mention-heading")
                     .children(
                       h.a
+                        .class("iw-row-link")
                         .attr("href", commentHref(thread, c.id))
                         .children(title),
                       unread && h.strong.children("Unread"),

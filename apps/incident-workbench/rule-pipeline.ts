@@ -117,6 +117,7 @@ export function handoff(
 function reference(h: H<Msg>, value: string) {
   return /^https?:\/\//i.test(value) && URL.canParse(value)
     ? h.a
+        .class("iw-text-link")
         .attr("href", value)
         .attr("target", "_blank")
         .attr("rel", "noopener noreferrer")
@@ -140,68 +141,61 @@ function checkHistory(
         "These results describe one replay. Job names and revisions are supplied by the engineer. The workbench cannot authenticate a run or confirm deployment.",
     }),
     ...results.map(({ check, rule }) =>
-      h.section
-        .class("ir-history-entry")
-        .children(
-          h.strong.children(
-            `${freshness(check, currentFingerprint(m))} · ${rule.familyId} v${rule.familyVersion}`,
+      h.section.class("ir-history-entry").children(
+        h.strong.children(
+          `${freshness(check, currentFingerprint(m))} · ${rule.familyId} v${rule.familyVersion}`,
+        ),
+        h.p.children(
+          check.job,
+          " · ",
+          check.revision,
+          " · imported ",
+          date(check.at),
+        ),
+        reported?.release &&
+          h.p
+            .class("wb-caption")
+            .children(
+              matchesReport(reported, check, rule.familyVersion)
+                ? "Job, revision and family version match the last release report."
+                : "Job, revision or family version differs from the last release report.",
+            ),
+        h.p.children(comparisonLabel(rule)),
+        rule.error !== null
+          ? h.p.children(rule.error)
+          : [
+              rule.missing.length > 0 &&
+                h.p.children("Missing opening IDs · ", rule.missing.join(", ")),
+              rule.extra.length > 0 &&
+                h.p.children("Extra opening IDs · ", rule.extra.join(", ")),
+            ],
+        h.details.children(
+          h.summary.children(
+            `${check.rules.length} of ${check.exportedRules} exported rules · ${check.observations} observations`,
           ),
           h.p.children(
-            check.job,
-            " · ",
-            check.revision,
-            " · imported ",
-            date(check.at),
+            "Snapshot SHA-256 · ",
+            h.code.children(check.snapshotSha256),
           ),
-          reported?.release &&
-            h.p
-              .class("wb-caption")
-              .children(
-                matchesReport(reported, check, rule.familyVersion)
-                  ? "Job, revision and family version match the last release report."
-                  : "Job, revision or family version differs from the last release report.",
-              ),
-          h.p.children(comparisonLabel(rule)),
-          rule.error !== null
-            ? h.p.children(rule.error)
-            : [
-                rule.missing.length > 0 &&
-                  h.p.children(
-                    "Missing opening IDs · ",
-                    rule.missing.join(", "),
-                  ),
-                rule.extra.length > 0 &&
-                  h.p.children("Extra opening IDs · ", rule.extra.join(", ")),
-              ],
-          h.details.children(
-            h.summary.children(
-              `${check.rules.length} of ${check.exportedRules} exported rules · ${check.observations} observations`,
-            ),
-            h.p.children(
-              "Snapshot SHA-256 · ",
-              h.code.children(check.snapshotSha256),
-            ),
-            h.p.children(
-              "Only the listed rules were checked. Opening IDs refer to this snapshot.",
-            ),
-            ...check.rules.map((r) =>
-              h.p.children(
-                h.a
-                  .attr(
-                    "href",
-                    ruleLink(m.filters, { id: r.id, view: "pipeline" }),
-                  )
-                  .children(r.id),
-                ` · ${r.familyId} v${r.familyVersion} · ${comparisonLabel(r)}`,
-              ),
-            ),
-            rule.reference.length > 0 &&
-              h.p.children(
-                "Reference opening IDs · ",
-                rule.reference.join(", "),
-              ),
+          h.p.children(
+            "Only the listed rules were checked. Opening IDs refer to this snapshot.",
           ),
+          ...check.rules.map((r) =>
+            h.p.children(
+              h.a
+                .class("iw-text-link")
+                .attr(
+                  "href",
+                  ruleLink(m.filters, { id: r.id, view: "pipeline" }),
+                )
+                .children(r.id),
+              ` · ${r.familyId} v${r.familyVersion} · ${comparisonLabel(r)}`,
+            ),
+          ),
+          rule.reference.length > 0 &&
+            h.p.children("Reference opening IDs · ", rule.reference.join(", ")),
         ),
+      ),
     ),
   ]);
 }

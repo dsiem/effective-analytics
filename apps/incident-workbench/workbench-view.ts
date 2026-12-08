@@ -29,7 +29,7 @@ import {
   newReport,
 } from "./tickets";
 import { mentionInbox } from "./mentions";
-import { M, type Model, type Msg } from "./model";
+import { isFleetExplorer, M, type Model, type Msg } from "./model";
 import { navigation } from "./navigation";
 import { layout, theme } from "./workbench-effects";
 
@@ -45,17 +45,24 @@ export function view(h: Html.H<Msg>, m: Model) {
       ? m.path
       : "inbox";
   const days = reportingDays(m.filters.days);
-  const incident =
-    page === "telemetry" && m.filters.start !== "1" && m.filters.incident
-      ? w.incidents.find((i) => i.id === m.filters.incident)
+  const studying = page === "telemetry" && !isFleetExplorer(m.filters);
+  const observations = page === "observations";
+  const returnTo =
+    observations && m.filters.returnTo !== undefined
+      ? new URLSearchParams(m.filters.returnTo)
       : undefined;
-  const active = incident
-    ? "inbox"
-    : page === "observations"
-      ? "telemetry"
-      : page === "rule"
-        ? "rules"
-        : page;
+  const incidentId = returnTo ? returnTo.get("incident") : m.filters.incident;
+  const incident = incidentId
+    ? w.incidents.find((i) => i.id === incidentId)
+    : undefined;
+  const active =
+    studying && incident
+      ? "inbox"
+      : page === "observations"
+        ? "telemetry"
+        : page === "rule"
+          ? "rules"
+          : page;
   const close = M.Open({ modal: null });
   const edit = (modal: ObservationDraft) => M.Open({ modal });
   const modal = m.modal;
@@ -67,17 +74,33 @@ export function view(h: Html.H<Msg>, m: Model) {
   const existingRule = w.rules.find((r) => r.id === location.id);
 
   function breadcrumb(current: string) {
-    if (incident) {
-      const inboxQuery = m.filters.inbox;
-      return {
-        current: incident.id,
-        breadcrumbParents: [
-          {
+    if (studying || observations) {
+      const inboxQuery = returnTo ? returnTo.get("inbox") : m.filters.inbox;
+      const parent = incident
+        ? {
             label: "Inbox",
             href:
-              inboxQuery === undefined
-                ? "#inbox"
-                : "#inbox?" + new URLSearchParams(inboxQuery),
+              typeof inboxQuery === "string"
+                ? "#inbox?" + new URLSearchParams(inboxQuery)
+                : "#inbox",
+          }
+        : { label: "Fleet explorer", href: "#telemetry" };
+      const label = incident?.id ?? "Investigation";
+      if (!observations)
+        return {
+          current: incidentId && !incident ? "Incident unavailable" : label,
+          breadcrumbParents: [parent],
+        };
+      return {
+        current: "Submitted observations",
+        breadcrumbParents: [
+          parent,
+          {
+            label,
+            href:
+              "#telemetry?" +
+              (returnTo ??
+                new URLSearchParams({ incident: incident?.id ?? "" })),
           },
         ],
       };

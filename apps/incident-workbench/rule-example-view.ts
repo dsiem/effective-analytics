@@ -86,6 +86,7 @@ export function investigationExamples(
                 .class("ir-example-notes")
                 .children(linkedText(h, e.notes, true)),
             h.a
+              .class("iw-text-link")
               .attr("href", investigationLink(e.filters))
               .children(
                 e.incident
