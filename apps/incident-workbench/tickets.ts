@@ -1,3 +1,4 @@
+import { claim } from "./assignment";
 import type { H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import {
@@ -102,7 +103,7 @@ export function ticketDialog(
         .class("ip-warning")
         .attr("role", "alert")
         .children(
-          "Your evidence selection or next steps changed. This edited draft may contain excluded evidence. Choose which version to use before saving.",
+          "The conclusion, evidence or next steps changed. This draft may contain older findings or excluded evidence. Choose which version to use before saving.",
         ),
     changedEvidence &&
       button(h, {
@@ -443,7 +444,12 @@ export function inspection(h: H<Msg>, i: Incident, m: Model, editing = false) {
       h.dl.children(
         h.div.children(
           h.dt.children("Assignee"),
-          h.dd.children(ownerBadge(h, i.owner)),
+          h.dd
+            .class("iw-assignee")
+            .children(
+              ownerBadge(h, i.owner),
+              !editing && !m.modal && claim(h, m, i),
+            ),
         ),
         h.div.children(
           h.dt.children("Source"),
@@ -516,7 +522,7 @@ export function activity(h: H<Msg>, i: Incident, enabled: boolean) {
     h.h3.children("Activity"),
     i.history.map((item) =>
       h.div.children(
-        h.time.children(date(item.at)),
+        h.time.children(date(item.at), item.actor && " · " + item.actor),
         h.p.children(linkedText(h, item.text, enabled)),
       ),
     ),

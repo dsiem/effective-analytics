@@ -180,6 +180,19 @@
         background 140ms,
         color 140ms;
     }
+    .wb-nav-section {
+      margin-top: 1.25rem;
+    }
+    .wb-sidebar:not(.wb-collapsed) .wb-nav-child {
+      margin-left: 1rem;
+      font-size: 0.8125rem;
+    }
+    .wb-nav-count {
+      flex: none;
+      margin-left: auto;
+      color: var(--wb-muted);
+      font-variant-numeric: tabular-nums;
+    }
     .wb-nav-link:hover {
       background: var(--wb-subtle);
       color: var(--wb-foreground);

@@ -20,7 +20,14 @@ export function handoff(
     : target
       ? "Awaiting report"
       : "No handoff";
-  return { rule, target, current, pending, label };
+  return {
+    rule,
+    published: rule ? published?.number : undefined,
+    target,
+    current,
+    pending,
+    label,
+  };
 }
 
 function reference(h: H<Msg>, value: string) {
@@ -117,7 +124,7 @@ export function pipelinePanel(h: H<Msg>, m: Model, id: string) {
           panelHeader(h, {
             title: "Test outside the workbench",
             description:
-              "Compare the opening IDs from your job with the reference queries.",
+              "Compare your job’s opening IDs with the reference queries on one exported snapshot. The checker returns its result outside the workbench. A report or evidence link alone cannot establish agreement.",
           }),
           h.div.class("ir-step").children(
             button(h, {

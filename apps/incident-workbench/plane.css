@@ -596,6 +596,41 @@
 .ib-summary small {
   color: var(--wb-secondary);
 }
+.ib-conclusion summary {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.ib-conclusion summary :is(small, span) {
+  margin-left: 0.75rem;
+}
+.ib-conclusion summary span {
+  display: inline-block;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  color: var(--wb-secondary);
+  font-weight: 400;
+}
+.ib-conclusion section {
+  padding: 0.85rem 0;
+}
+.ib-conclusion-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.ib-conclusion-fields label:first-child {
+  grid-column: 1 / -1;
+}
+.ib-conclusion-fields textarea {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 0.3rem;
+  resize: vertical;
+}
 .ib-side .ip-stack select {
   min-width: 0;
   max-width: 100%;

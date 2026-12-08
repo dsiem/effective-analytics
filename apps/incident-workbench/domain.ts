@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { Conclusion } from "./conclusion.ts";
 
 export const statuses = [
   "New",
@@ -13,14 +14,13 @@ export const severities = [
   "Low",
   "Unrated",
 ] as const;
-export const owners = [
+export const responders = [
   "Maya Chen",
   "Alex Rivera",
   "Sam Patel",
   "Jordan Kim",
-  "Triage Agent",
-  "Diagnostics Agent",
-];
+] as const;
+export const owners = [...responders, "Triage Agent", "Diagnostics Agent"];
 export const metrics = ["CPU", "Memory", "Latency"] as const;
 export const Status = Schema.Literals(statuses);
 export type Status = typeof Status.Type;
@@ -141,6 +141,9 @@ const FamilyHistory = Schema.Struct({
 });
 
 export const Incident = Schema.Struct({
+  conclusion: Schema.optionalKey(
+    Schema.Struct({ revision: Schema.Int, value: Conclusion }),
+  ),
   openingMetric: Schema.optionalKey(MetricReading),
   id: text,
   title: text,
@@ -153,7 +156,9 @@ export const Incident = Schema.Struct({
   resolution: Schema.NullOr(Resolution),
   severity: Severity,
   owner: Schema.String,
-  history: Schema.Array(Schema.Struct({ at: Schema.Finite, text })),
+  history: Schema.Array(
+    Schema.Struct({ at: Schema.Finite, text, actor: Schema.optionalKey(text) }),
+  ),
 });
 export type Incident = typeof Incident.Type;
 
@@ -193,6 +198,7 @@ const Pin = Schema.Struct({
   note: Schema.String,
 });
 export const ViewSpec = Schema.Struct({
+  responder: Schema.optionalKey(text),
   page: Schema.Literals(["inbox", "telemetry"]),
   name: Schema.String,
   filters: Schema.Record(Schema.String, Schema.String),
@@ -346,6 +352,7 @@ export function report(
     "title" | "description" | "device" | "version" | "severity" | "owner"
   >,
   now: number,
+  actor?: string,
 ): Workspace {
   const incident: Incident = {
     ...fields,
@@ -357,6 +364,7 @@ export function report(
     history: [
       {
         at: now,
+        ...(actor ? { actor } : {}),
         text: fields.owner
           ? `Reported manually and assigned to ${fields.owner}`
           : "Reported manually",
@@ -673,6 +681,7 @@ export function triage(
   >,
   note: string,
   now: number,
+  actor?: string,
 ): Workspace {
   const selected = new Set(ids);
   const changedStatus = new Set<string>();
@@ -710,7 +719,10 @@ export function triage(
     if (!changes.length) return incident;
     return {
       ...updated,
-      history: [{ at: now, text: changes.join("\n") }, ...incident.history],
+      history: [
+        { at: now, ...(actor ? { actor } : {}), text: changes.join("\n") },
+        ...incident.history,
+      ],
     };
   });
   const recent = workspace.recent.map((event) => ({

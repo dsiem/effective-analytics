@@ -42,18 +42,37 @@ import {
   hasTicketEdits,
   resolveHandoff,
 } from "./handoff-drafts";
+import {
+  navigation,
+  readResponder,
+  responderKey,
+  responderPicker,
+} from "./navigation";
 import "./style.css";
 import "./rule-editor.css";
 
 const themeStorageKey = "incident-workbench.theme";
 const layout = (message: Layout.Message) => M.Layout({ message });
 const theme = (message: Theme.Message) => M.Theme({ message });
-const links = [
-  { id: "inbox", label: "Inbox", icon: "table-2" },
-  { id: "telemetry", label: "Fleet explorer", icon: "search" },
-  { id: "dashboard", label: "Reports", icon: "layout-dashboard" },
-  { id: "rules", label: "Detection rules", icon: "layers" },
-] as const;
+class RememberResponder extends Command.Service<RememberResponder>()(
+  "RememberResponder",
+  {
+    args: { name: S.String },
+    success: S.Union([M.cases.ResponderStored, M.cases.ResponderStorageFailed]),
+  },
+) {}
+const rememberResponder = RememberResponder.toLayer(
+  Effect.succeed(({ name }) =>
+    Effect.sync(() => {
+      try {
+        localStorage.setItem(responderKey, name);
+        return M.ResponderStored();
+      } catch {
+        return M.ResponderStorageFailed();
+      }
+    }),
+  ),
+);
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : "Could not save changes.";
 class PersistDrafts extends Command.Service<PersistDrafts>()("PersistDrafts", {
@@ -76,6 +95,7 @@ const persist = (m: DraftState) =>
   PersistDrafts.make({
     state: {
       drafts: m.drafts,
+      conclusionDrafts: m.conclusionDrafts,
       draftBases: m.draftBases,
       omittedPins: m.omittedPins,
       handoffNotes: m.handoffNotes,
@@ -238,22 +258,7 @@ function view(h: Html.H<Msg>, m: Model) {
     );
   }
 
-  const open = w.incidents.filter((i) => i.status !== "Resolved");
-  const queues = [
-    [
-      "Critical",
-      "severity=Critical",
-      open.filter((i) => i.severity === "Critical").length,
-      "arrow-up",
-    ],
-    ["Unassigned", "owner=", open.filter((i) => !i.owner).length, "users"],
-    [
-      "Human reports",
-      "rule=manual",
-      open.filter((i) => !i.ruleId).length,
-      "message-square",
-    ],
-  ] as const;
+  const nav = navigation(h, m, active, days);
   return workspaceFrame(h, {
     brand: {
       name: "Incidents",
@@ -261,48 +266,15 @@ function view(h: Html.H<Msg>, m: Model) {
       href: "#inbox",
       icon: "activity",
     },
-    links: links.map((link) => ({
-      ...link,
-      href:
-        "#" +
-        link.id +
-        ((link.id === "rules" || link.id === "dashboard") && days === 7
-          ? "?days=7"
-          : ""),
-      current: link.id === active,
-    })),
-    current: incident
-      ? "Incident workspace"
-      : (links.find((link) => link.id === active)?.label ?? "Inbox"),
+    links: nav.links,
+    current: nav.current,
     layout: m.layout,
     onLayout: layout,
     theme: m.theme,
     onTheme: theme,
-    controls: [
-      h.div.class("wb-sidebar-group", "iw-queues").children(
-        h.p.class("wb-sidebar-section-label").children("Open queues"),
-        queues.map(([label, query, count, symbol]) =>
-          h.a
-            .class("wb-nav-link")
-            .attr("href", "#inbox?status=Open&" + query)
-            .children(icon(h, symbol), label, h.span.children(String(count))),
-        ),
-      ),
-      !!w.views?.length &&
-        h.div.class("wb-sidebar-group", "iw-queues").children(
-          h.p.class("wb-sidebar-section-label").children("Saved views"),
-          w.views.map((v) =>
-            h.a
-              .class("wb-nav-link")
-              .attr("href", "#" + v.page + "?" + new URLSearchParams(v.filters))
-              .children(
-                icon(h, v.page === "inbox" ? "table-2" : "activity"),
-                v.name,
-              ),
-          ),
-        ),
-    ],
+    footer: [responderPicker(h, m)],
     headerActions: [
+      nav.action,
       page === "inbox" &&
         button(h, {
           label: h.span
@@ -328,6 +300,7 @@ function view(h: Html.H<Msg>, m: Model) {
             "Could not refresh the workspace. Showing the last saved data.",
           ),
       !modal &&
+        !nav.editor &&
         m.error &&
         h.p.class("iw-error").attr("role", "alert").children(m.error),
       m.notice &&
@@ -388,22 +361,24 @@ function view(h: Html.H<Msg>, m: Model) {
                     M.Save({ change: { kind: "toggleRule", id } }),
                 }),
     ],
-    overlays: modal
-      ? [
-          modal.kind === "editor"
-            ? editor(h, modal.draft, w, {
-                change: edit,
-                close,
-                now: m.now,
-                saving: m.saving,
-                error: m.error,
-                save: (rule) => M.Save({ change: { kind: "rule", rule } }),
-                submit: (observation) =>
-                  M.Save({ change: { kind: "observe", observation } }),
-              })
-            : ticketDialog(h, m, modal),
-        ]
-      : [],
+    overlays: nav.editor
+      ? [nav.editor]
+      : modal
+        ? [
+            modal.kind === "editor"
+              ? editor(h, modal.draft, w, {
+                  change: edit,
+                  close,
+                  now: m.now,
+                  saving: m.saving,
+                  error: m.error,
+                  save: (rule) => M.Save({ change: { kind: "rule", rule } }),
+                  submit: (observation) =>
+                    M.Save({ change: { kind: "observe", observation } }),
+                })
+              : ticketDialog(h, m, modal),
+          ]
+        : [],
   });
 }
 const App = Html.component({
@@ -419,6 +394,8 @@ const App = Html.component({
       const restored = Theme.restore(Theme.init(), prefs.themePreference);
       return $.set({
         ...route(location.hash),
+        responder: readResponder(),
+        pinName: null,
         snapshot: $.props.snapshot,
         now: Date.now(),
         investigation: null,
@@ -453,6 +430,32 @@ const App = Html.component({
     update: ($, msg) => {
       const m = $.model;
       switch (msg._tag) {
+        case "NameView":
+          return m.saving ? m : $.evolve({ pinName: msg.name, error: "" });
+        case "ChooseResponder": {
+          const remember = RememberResponder.make({ name: msg.name });
+          const identity = { responder: msg.name, error: "" };
+          if (
+            m.path !== "inbox" ||
+            m.filters.queue !== "mine" ||
+            m.filters.owner !== m.responder ||
+            m.filters.status !== "Open"
+          )
+            return $.evolve(identity).run(remember);
+          const filters = { ...m.filters, owner: msg.name };
+          return $.evolve({
+            ...identity,
+            filters,
+            preview: null,
+            selected: [],
+          }).run(remember, RememberFilters.make({ path: "inbox", filters }));
+        }
+        case "ResponderStored":
+          return m;
+        case "ResponderStorageFailed":
+          return $.evolve({
+            error: "Could not remember this responder after reload.",
+          });
         case "Layout": {
           const next = Layout.update(m.layout, msg.message);
           return $.evolve({ layout: next.model }).run(...(next.commands ?? []));
@@ -539,6 +542,7 @@ const App = Html.component({
         case "Navigate":
           return $.evolve({
             ...route(msg.hash),
+            pinName: null,
             reviewer: "",
             releaseForm: null,
             reviewNote: "",
@@ -584,6 +588,14 @@ const App = Html.component({
         }
         case "ToggleHandoff":
           return $.evolve({ handoffOpen: !m.handoffOpen });
+        case "EditConclusion": {
+          if (m.saving) return m;
+          const conclusionDrafts = { ...m.conclusionDrafts };
+          if (msg.draft) conclusionDrafts[msg.id] = msg.draft;
+          else delete conclusionDrafts[msg.id];
+          const next = { ...m, conclusionDrafts };
+          return $.evolve(next).run(persist(next));
+        }
         case "RunCheck": {
           const filters = { ...m.filters };
           delete filters.pin;
@@ -790,7 +802,12 @@ const App = Html.component({
               }).run(
                 Save.make({
                   revision: m.snapshot.revision,
-                  change: msg.change,
+                  change:
+                    msg.change.kind === "triage" ||
+                    msg.change.kind === "report" ||
+                    msg.change.kind === "conclusion"
+                      ? { ...msg.change, actor: m.responder }
+                      : msg.change,
                 }),
               );
         case "Failed":
@@ -803,6 +820,14 @@ const App = Html.component({
           });
         case "Saved": {
           const { snapshot, change } = msg;
+          if (change.kind === "saveView" || change.kind === "removeView")
+            return $.evolve({
+              snapshot,
+              pinName: null,
+              saving: false,
+              error: "",
+              notice: null,
+            });
           const ids =
             change.kind === "observe" || change.kind === "report"
               ? affected(m.snapshot.workspace, snapshot.workspace).map(
@@ -810,43 +835,46 @@ const App = Html.component({
                 )
               : [];
           const text =
-            change.kind === "saveView"
-              ? "View saved to this workspace."
-              : change.kind === "removeView"
-                ? "View removed."
-                : change.kind === "pin"
-                  ? "Saved to the evidence trail."
-                  : change.kind === "unpin"
-                    ? "Evidence removed."
-                    : change.kind === "annotate"
-                      ? "Interpretation saved."
-                      : change.kind === "rule"
-                        ? "Draft saved. Review the rule family before publication."
-                        : change.kind === "review"
-                          ? {
-                              submit: "Submitted for review.",
-                              changes: "Changes requested.",
-                              publish: "Rule family published.",
-                            }[change.action]
-                          : change.kind === "implementation"
-                            ? change.release
-                              ? "Implementation recorded."
-                              : "Implementation withdrawn."
-                            : change.kind === "toggleRule"
-                              ? "Demo detection updated."
-                              : change.kind === "triage"
-                                ? "Updated " +
-                                  change.ids.length +
-                                  " incident" +
-                                  (change.ids.length === 1 ? "" : "s") +
-                                  "."
-                                : ids.length
-                                  ? change.kind === "report"
-                                    ? "Incident created."
-                                    : "Matching incidents updated."
-                                  : "Observation recorded. No incidents changed.";
+            change.kind === "conclusion"
+              ? "Investigation conclusion saved."
+              : change.kind === "pin"
+                ? "Saved to the evidence trail."
+                : change.kind === "unpin"
+                  ? "Evidence removed."
+                  : change.kind === "annotate"
+                    ? "Interpretation saved."
+                    : change.kind === "rule"
+                      ? "Draft saved. Review the rule family before publication."
+                      : change.kind === "review"
+                        ? {
+                            submit: "Submitted for review.",
+                            changes: "Changes requested.",
+                            publish: "Rule family published.",
+                          }[change.action]
+                        : change.kind === "implementation"
+                          ? change.release
+                            ? "Implementation recorded."
+                            : "Implementation withdrawn."
+                          : change.kind === "toggleRule"
+                            ? "Demo detection updated."
+                            : change.kind === "triage"
+                              ? "Updated " +
+                                change.ids.length +
+                                " incident" +
+                                (change.ids.length === 1 ? "" : "s") +
+                                "."
+                              : ids.length
+                                ? change.kind === "report"
+                                  ? "Incident created."
+                                  : "Matching incidents updated."
+                                : "Observation recorded. No incidents changed.";
           const showAll = change.kind === "report" && m.path === "inbox";
           let draftState: DraftState = m;
+          if (change.kind === "conclusion") {
+            const conclusionDrafts = { ...m.conclusionDrafts };
+            delete conclusionDrafts[change.id];
+            draftState = { ...draftState, conclusionDrafts };
+          }
           const drafts = { ...m.drafts },
             draftBases = { ...m.draftBases };
           if (
@@ -964,6 +992,7 @@ const App = Html.component({
     Component.provide(
       Layer.mergeAll(
         frameCommands,
+        rememberResponder,
         saves,
         remember,
         revealRow,

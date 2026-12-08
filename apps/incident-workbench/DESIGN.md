@@ -6,6 +6,14 @@ The inbox owns queue selection. Each incident has a linkable workspace with its 
 
 Desktop density takes priority. Mobile browsers fit a 1280-pixel layout and allow zoom. Container queries still adapt the queue and charts when desktop panels shrink. The earlier prototypes below document how the design evolved.
 
+### Navigation and ownership
+
+Operations groups the inbox, its open queues, fleet exploration and reports. Configuration contains detection rules. Queue links stay available in the collapsed sidebar. An incident link carries its originating inbox filters so related investigations can return to the same queue.
+
+The demo responder is a browser preference. It supplies the name for new incident activity and selects which personal shortcuts to display. The workspace stores these shortcuts with the existing view format. Older views without a responder remain shared. This separation is for convenience. The demo has no access controls.
+
+Saved conclusions belong to the incident. Each edit records the revision it started from. A newer shared conclusion requires the author to review it before replacing it. The original evidence and prior conclusions remain available through the evidence trail and activity history.
+
 ## Earlier prototypes
 
 Three Arena rounds produced eight browser prototypes. An independent judge scored each criterion from 1 to 5. The scores compare these proposals with one another. They are design judgments, without a user study or a measured comparison to commercial products.

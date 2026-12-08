@@ -132,22 +132,6 @@
   margin-top: 0.25rem;
   color: var(--wb-muted);
 }
-.ir-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: var(--wb-muted);
-}
-.ir-state::before {
-  content: "";
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: currentColor;
-}
-.ir-enabled {
-  color: var(--wb-success);
-}
 .ir-spark {
   width: 100%;
   color: var(--wb-chart-color);
@@ -310,7 +294,7 @@
   max-width: 26rem;
 }
 .ir-rule {
-  grid-template-columns: minmax(0, 1fr) 6rem 8.5rem 9rem 5.5rem 4rem 1rem;
+  grid-template-columns: minmax(0, 1fr) 5.5rem 8rem 8rem 9rem 5rem 4rem 1rem;
   gap: 0.85rem;
   padding: 0.93rem 1.25rem;
 }
@@ -324,7 +308,7 @@
 .ir-columns:hover {
   background: var(--wb-subtle);
 }
-.ir-columns span:nth-child(6) {
+.ir-columns span:nth-last-child(2) {
   justify-self: end;
 }
 .ir-rule .iw-sev {
@@ -339,13 +323,37 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ir-version {
-  color: var(--wb-muted);
-  font-size: 0.79rem;
+.ir-lifecycle {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  padding-block: 0.85rem;
+  border-top: 1px solid var(--wb-border);
+  font-size: 0.9rem;
+  font-weight: 550;
 }
-.ir-version.is-draft {
-  color: var(--wb-foreground);
-  font-weight: 600;
+.ir-lifecycle-field {
+  display: grid;
+  gap: 0.2rem;
+}
+.ir-lifecycle .ir-lifecycle-field + .ir-lifecycle-field {
+  border-inline-start: 1px solid var(--wb-border);
+  padding-inline-start: 1rem;
+}
+.ir-lifecycle-label,
+.ir-lifecycle-note {
+  color: var(--wb-muted);
+  font-size: 0.77rem;
+  font-weight: 400;
+}
+@container incident-report (width >= 52rem) {
+  .ir-rule .ir-lifecycle-label {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
 }
 .ir-count {
   font-weight: 600;
@@ -439,12 +447,13 @@
 .ir-report a.wb-btn-primary {
   color: var(--wb-on-primary);
 }
-@container incident-report (width < 55rem) {
+@container incident-report (width < 62rem) {
   .ir-rule {
-    grid-template-columns: minmax(0, 1fr) 6rem 7rem 6rem 4rem;
+    grid-template-columns: minmax(0, 1fr) 5.5rem 7rem 7rem 8rem 4rem;
   }
   .ir-rule :is(.ir-spark, .wb-icon),
-  .ir-columns span:nth-child(5) {
+  .ir-columns span:nth-last-child(3),
+  .ir-columns span:last-child {
     display: none;
   }
 }
@@ -452,8 +461,16 @@
   .ir-definition-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+  .ir-tabs {
+    gap: 1rem;
+  }
+  .ir-step {
+    padding: 1rem;
+  }
+}
+@container incident-report (width < 52rem) {
   .ir-rule {
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.6rem;
     padding: 1rem;
   }
@@ -461,7 +478,13 @@
     display: none;
   }
   .ir-rule-name {
-    grid-column: 1/-1;
+    grid-column: 1/3;
+  }
+  .ir-rule .iw-sev {
+    justify-self: end;
+  }
+  .ir-lifecycle-field {
+    align-self: start;
   }
   .ir-count {
     grid-column: 1/-1;
@@ -471,12 +494,6 @@
   }
   .ir-count::after {
     content: " incidents";
-  }
-  .ir-tabs {
-    gap: 1rem;
-  }
-  .ir-step {
-    padding: 1rem;
   }
 }
 

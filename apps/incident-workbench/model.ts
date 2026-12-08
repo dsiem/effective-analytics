@@ -3,10 +3,11 @@ import { UiSchema } from "effect/ui";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { Change, Snapshot } from "./changes";
-import { Finding, Rule, Release } from "./domain";
+import { Finding, Rule, Release, responders } from "./domain";
 import { Outcome } from "./rule-results";
 import { Draft } from "./rule-editor";
 import { DraftState, TicketDraft } from "./handoff-drafts";
+import { ConclusionEdit } from "./conclusion";
 
 export const Filters = S.Record(S.String, S.String);
 export type Filters = typeof Filters.Type;
@@ -41,6 +42,8 @@ const ReleaseForm = S.Struct({
   ...Release.fields,
 });
 export const Model = S.Struct({
+  responder: S.Literals(responders),
+  pinName: S.NullOr(S.String),
   layout: Layout.Model,
   theme: Theme.Model,
   snapshot: Snapshot,
@@ -89,6 +92,10 @@ export const Model = S.Struct({
 });
 export type Model = typeof Model.Type;
 export const M = UiSchema.TaggedEnum({
+  ChooseResponder: { name: S.Literals(responders) },
+  ResponderStored: {},
+  ResponderStorageFailed: {},
+  NameView: { name: S.NullOr(S.String) },
   Layout: { message: Layout.Message },
   Theme: { message: Theme.Message },
   Navigate: { hash: S.String },
@@ -99,6 +106,7 @@ export const M = UiSchema.TaggedEnum({
   },
   ToggleScope: {},
   ToggleHandoff: {},
+  EditConclusion: { id: S.String, draft: S.NullOr(ConclusionEdit) },
   ScopeSearch: { text: S.String },
   Undo: {},
   RunCheck: { id: S.Literals(["pool", "cpu", "upstream"]) },

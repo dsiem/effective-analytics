@@ -1,0 +1,18 @@
+.iw-related-menu[open] {
+  flex-basis: 100%;
+}
+.iw-related-menu .iw-related-list {
+  margin-top: 0.4rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  column-gap: 1rem;
+}
+.iw-related-menu .iw-related-list > small {
+  grid-column: 1 / -1;
+}
+.iw-related-menu a.iw-related-link {
+  display: block;
+}
+.iw-related-menu small {
+  display: block;
+}

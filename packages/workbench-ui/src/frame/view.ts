@@ -17,6 +17,9 @@ export type FrameBrand = {
   readonly ariaLabel?: string;
 };
 export type FrameLink = {
+  readonly section?: string;
+  readonly nested?: boolean;
+  readonly count?: number;
   readonly id: string;
   readonly label: string;
   readonly href: string;
@@ -122,19 +125,39 @@ function sidebar<M, R = never>(
       h.div.class("wb-sidebar-group").children(
         h.p
           .class("wb-sidebar-section-label wb-sidebar-label")
-          .children("Workspace"),
-        options.links.map((item) => {
+          .children(options.links[0]?.section ?? "Workspace"),
+        options.links.flatMap((item, index) => {
+          const label =
+            item.count === undefined
+              ? item.label
+              : item.label + " · " + item.count;
           const link = h.a
             .key(item.id)
             .attr("href", item.href)
             .attr("aria-current", item.current ? "page" : undefined)
-            .class("wb-nav-link")
-            .attr("aria-label", item.label)
+            .class("wb-nav-link", item.nested && "wb-nav-child")
+            .attr("aria-label", label)
+            .attr("title", collapsed ? undefined : item.label)
             .children(
               h.span.class("wb-nav-icon").children(icon(h, item.icon)),
               h.span.class("wb-sidebar-label").children(item.label),
+              item.count !== undefined &&
+                h.span
+                  .class("wb-sidebar-label", "wb-nav-count")
+                  .children(String(item.count)),
             );
-          return collapsed ? tip(item.id, item.label, link) : link;
+          return [
+            index > 0 &&
+              item.section &&
+              h.p
+                .class(
+                  "wb-sidebar-section-label",
+                  "wb-sidebar-label",
+                  "wb-nav-section",
+                )
+                .children(item.section),
+            collapsed ? tip(item.id, label, link) : link,
+          ];
         }),
       ),
       options.controls ?? [],

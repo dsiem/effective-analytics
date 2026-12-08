@@ -4,13 +4,15 @@ The author describes an event. The reference SQL identifies its instances. A dat
 
 ## Author and review
 
-1. Open **Rules → New rule**. Describe the event or sequence. Leave the name blank to use the first line. Save a description on its own or add SQL. Each save creates a family draft.
+1. Open **Detection rules → New rule**. Describe the event or sequence. Leave the name blank to use the first line. Save a description on its own or add SQL. Each save creates a family draft.
 2. Use **Test draft** to run the SQL before saving. Edits survive navigation within the open app. **Cancel** discards them. Save before reloading or closing the tab.
 3. **Find instances** runs the saved query. **Check all rules** checks the latest definitions, including drafts. Expand a result to inspect the opening observations.
 4. In **Review**, compare any earlier family version with the latest on the same observations. Inspect added and removed instances. Submit the family for review. A reviewer can request changes with a note or approve and publish. Editing creates a fresh draft and preserves earlier decisions.
-5. Publication requires reference SQL on the root. Each published rule with SQL appears in **Awaiting implementation** until engineering reports that version. A description-only child can stay in the family and gain SQL later.
+5. Publication requires reference SQL on the root. Each published rule with SQL appears in **Awaiting report** until engineering reports that version. A description-only child can stay in the family and gain SQL later.
 
 ## Implement and report a release
+
+The catalogue and rule header show the latest definition, the last reported implementation and snapshot verification separately. Verification stays **Unknown** for a published query because the external checker returns its result to the engineer. If the engineer supplies a link or notes, the workbench identifies the version that evidence belongs to. Open **Pipeline** to inspect it. Agreement on one snapshot only covers that snapshot.
 
 Open **Pipeline** for the exact published definition, even while the next draft is under review. Implement and deploy in your usual repository and job system. The workbench sends no notification and issues no deployment commands.
 

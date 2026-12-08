@@ -20,6 +20,7 @@ import {
   type Rule,
   severities,
   statuses,
+  type FamilyVersion,
   type Incident,
   type Workspace,
 } from "./domain";
@@ -166,6 +167,44 @@ function actionLink<M>(h: H<M>, label: string, href: string, primary = false) {
     .children(label);
 }
 
+const lifecycleLabels = [
+  "Definition",
+  "Implementation",
+  "Snapshot verification",
+];
+
+function lifecycle<M>(
+  h: H<M>,
+  latest: FamilyVersion,
+  delivery: ReturnType<typeof handoff>,
+) {
+  const { published, target, current, pending } = delivery;
+  const state =
+    latest.reviews.at(-1)?.action === "submit" ? "In review" : stage(latest);
+  const fields = [
+    [
+      `${state} v${latest.number}`,
+      !latest.published && published ? `Published v${published}` : "",
+    ],
+    [delivery.label, pending && current ? `v${target} pending` : ""],
+    [
+      target ? `Unknown for v${target}` : "No published query",
+      current?.release?.evidence
+        ? `Evidence supplied for v${current.version}`
+        : "",
+    ],
+  ];
+  return fields.map(([value, detail], i) =>
+    h.div
+      .class("ir-lifecycle-field")
+      .children(
+        h.span.class("ir-lifecycle-label").children(lifecycleLabels[i]),
+        h.span.children(value),
+        detail && h.span.class("ir-lifecycle-note").children(detail),
+      ),
+  );
+}
+
 function rules<M>(
   h: H<M>,
   w: Workspace,
@@ -283,8 +322,7 @@ function rules<M>(
           [
             "Rule",
             "Severity",
-            "Latest version",
-            "Engineering report",
+            ...lifecycleLabels,
             "Daily trend",
             "Incidents",
             "",
@@ -332,26 +370,11 @@ function rules<M>(
                     .children(
                       "Published demo · " + describe(deployed.condition),
                     ),
+                running.some((r) => !r.enabled) &&
+                  h.p.class("ir-parent").children("Demo paused"),
               ),
             severityBadge(h, rule.severity),
-            h.span
-              .class("ir-version", !latest.published && "is-draft")
-              .children(
-                "v" +
-                  latest.number +
-                  " · " +
-                  (review ? "In review" : stage(latest)),
-              ),
-            h.div.children(
-              h.span.class("ir-state").children(delivery.label),
-              delivery.pending &&
-                delivery.current &&
-                h.div
-                  .class("wb-caption")
-                  .children("v" + delivery.target + " pending"),
-              running.some((r) => !r.enabled) &&
-                h.div.class("wb-caption").children("Demo paused"),
-            ),
+            ...lifecycle(h, latest, delivery),
             sparkline(h, daily(matches, start, days)),
             h.span
               .class("ir-count")
@@ -363,7 +386,7 @@ function rules<M>(
       h.p
         .class("ir-foot")
         .children(
-          "Engineering reports record a claimed deployment; they do not verify it. Demo controls affect only local detection. Incident counts include subrules. Daily trends use UTC.",
+          "Engineers report deployments. Snapshot verification stays unknown because the external checker does not send results here. Incident counts include subrules. Daily trends use UTC.",
         ),
     ]),
   );
@@ -627,45 +650,35 @@ export function analytics<M>(
   function header(rule: Rule) {
     const history = versions(w, rule.id);
     const latest = history.at(-1)!;
-    const published = history.findLast((v) => v.published);
     const delivery = handoff(w, rule.id, history);
-    const status = running.length
-      ? "   /   Demo v" +
-        published?.number +
-        (running.every((r) => r.enabled) ? "" : " paused")
-      : "";
+    const demo = running.length
+      ? `Local demo v${delivery.published} · ${running.every((r) => r.enabled) ? "Enabled" : "Paused"}`
+      : "No local demo matcher";
     return h.div.children(
       h.a
         .class("ir-back ir-inline")
         .attr("href", "#rules?days=" + days)
         .children(icon(h, "chevron-left"), "All rules"),
-      title(
-        h,
-        rule.name,
-        "v" +
-          latest.number +
-          " · " +
-          stage(latest) +
-          "   /   " +
-          delivery.label +
-          status,
-        [
-          ...(running.length
-            ? [
-                button(h, {
-                  label: rule.enabled ? "Pause demo" : "Enable demo",
-                  onClick: actions.toggle(rule.id),
-                }),
-              ]
-            : []),
-          actionLink(
-            h,
-            "Edit rule",
-            ruleLink(rule.id, days) + "&view=edit",
-            true,
-          ),
-        ],
-      ),
+      title(h, rule.name, demo, [
+        ...(running.length
+          ? [
+              button(h, {
+                label: rule.enabled ? "Pause demo" : "Enable demo",
+                onClick: actions.toggle(rule.id),
+              }),
+            ]
+          : []),
+        actionLink(
+          h,
+          "Edit rule",
+          ruleLink(rule.id, days) + "&view=edit",
+          true,
+        ),
+      ]),
+      h.section
+        .class("ir-lifecycle")
+        .attr("aria-label", "Rule lifecycle")
+        .children(lifecycle(h, latest, delivery)),
       h.nav
         .class("ir-tabs")
         .attr("aria-label", "Rule views")

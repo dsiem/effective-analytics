@@ -8,9 +8,15 @@ From the repository root, install the workspace dependencies with `corepack pnpm
 
 ![Incident inbox with the priority queue and selected incident](../../.github/assets/incident-investigations.png)
 
+Choose a **Demo responder** in the sidebar. The browser remembers the name, initially Maya Chen. **Assigned to me** lists that responder’s open incidents. **Assign to me** claims an unassigned open incident from its preview or workspace. Activity records the selected name on reports, triage changes and conclusions. Anyone can switch names in this demo.
+
 **Needs attention** sorts open incidents by severity, then puts unassigned and new incidents first within each severity. Click a row to investigate. The panel icon previews the report and related incidents without leaving the queue. Use **Triage incident** to assign someone or stage several changes together. With the preview hidden, the pencil opens triage directly. Sorting and grouping keep your bulk selection.
 
 The incident workspace keeps the owner picker in its header. Changing the owner there saves immediately. **Back to inbox** restores the queue. The opening reading stays fixed as you change the selected devices, metric and focus interval. **Activity** shows saved updates. **Update incident** opens the triage form.
+
+**Related incidents** lists up to five matches and explains each one. An incident qualifies if it shares a device or rule, or if it has the same software version and opened within an hour. Follow a match and use **Back to inbox** to return to the original queue.
+
+**Investigation conclusion** records the likely cause, supporting and contradictory observations, recovery and open questions. An unfinished draft stays in the current tab. **Save conclusion** updates the shared incident and its activity. New handoffs include the saved conclusion, even without pinned evidence. If someone else changes it, review their version before keeping or discarding your draft.
 
 **Fleet explorer** starts a separate investigation from a recording or submitted telemetry. From an incident, **Data sources → Explore this window separately** carries the current selection into fleet exploration. Fleet pins can populate a new incident report or a handoff for an existing ticket. Select the sources together and review the draft before saving.
 
@@ -44,7 +50,9 @@ In **Log changes**, choose one or more levels or open **Filter by field**. Inclu
 
 Try `level:info "pool configuration" -restored` after looking two minutes earlier. Search also supports `device:`, `version:` and `pattern:`. The **Matching logs** track follows the filters alongside total volume. Pattern rates count matching records, weighted by the number of events each represents. **Surrounding** deliberately shows nearby messages regardless of filters.
 
-Bookmark the URL to reopen a filtered queue or investigation against current data. Previously saved workspace views remain available in the sidebar.
+Choose **Pin view** to name a filtered queue or investigation. Open it from **Pinned views** to run the same filters against current data. Choose **Unpin view** there to remove the shortcut. You can also bookmark the URL.
+
+The workspace stores pins by demo responder. Switching names changes which pins appear. Anyone who can access the workspace can select that name. Earlier shared views remain visible to everyone.
 
 ### What the example measures
 
@@ -84,7 +92,7 @@ Metric rules compare CPU or memory percentages and latency in milliseconds. Rela
 
 The inbox starts with open incidents. Choose **All** to include closed tickets. Status counts follow your search and filters. The sidebar shortcuts always start a fresh queue across the fleet. Search report text, device IDs, versions, rule names and activity notes.
 
-On wide screens, select a row to inspect evidence and activity beside the queue. Use the arrows to move through the results and **Triage incident** to edit. The panel button switches to a full table. On smaller screens or in the full table, selecting a row opens the editor directly.
+Click a row to open its incident workspace. Use the preview button to inspect evidence and activity beside the queue. The arrows move through the results. **Triage incident** opens the editor. Hide the preview to see the full table.
 
 For new metric incidents, the preview compares the opening reading with the previous reading. Expand **Recorded evidence** for the original text. Older tickets without structured readings show the text directly.
 

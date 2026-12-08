@@ -204,6 +204,10 @@ test("publish a reference, report an external implementation and keep detection 
     }),
   );
   const mark = page.getByRole("button", { name: "Mark v3 implemented" });
+  const lifecycle = page.getByRole("region", { name: "Rule lifecycle" });
+  await expect(lifecycle).toContainText("Published v3");
+  await expect(lifecycle).toContainText("Awaiting report");
+  await expect(lifecycle).toContainText("Unknown for v3");
   await expect(mark).toBeDisabled();
   await page.getByLabel("Engineer name").fill("Morgan");
   await page.getByLabel("Pipeline or job").fill("shared-session-job");
@@ -212,6 +216,9 @@ test("publish a reference, report an external implementation and keep detection 
   await mark.click();
   await expect(page.getByText("Implementation recorded.")).toBeVisible();
   await page.reload();
+  await expect(lifecycle).toContainText("Reported v3");
+  await expect(lifecycle).toContainText("Evidence supplied for v3");
+  await expect(lifecycle).toContainText("Unknown for v3");
   await expect(
     page.getByRole("link", { name: "https://example.org/run/41" }),
   ).toHaveAttribute("href", "https://example.org/run/41");
@@ -220,6 +227,8 @@ test("publish a reference, report an external implementation and keep detection 
   await save.click();
   await page.getByRole("link", { name: "Pipeline", exact: true }).click();
   await expect(page.getByText(/The latest draft is v4/)).toBeVisible();
+  await expect(lifecycle).toContainText("Draft v4");
+  await expect(lifecycle).toContainText("Published v3");
   await expect(
     page.getByRole("button", { name: "Update report" }),
   ).toBeVisible();
@@ -230,6 +239,8 @@ test("publish a reference, report an external implementation and keep detection 
   const row = page.getByRole("link", { name: /Lost session/ });
   await expect(row).toContainText("Reported v3");
   await expect(row).toContainText("v4 pending");
+  await expect(row).toContainText("Unknown for v4");
+  await expect(row).toContainText("Evidence supplied for v3");
   await row.click();
   await expect(
     page.getByRole("button", { name: "Mark v4 implemented" }),
@@ -238,6 +249,8 @@ test("publish a reference, report an external implementation and keep detection 
   await page.getByText("Withdraw last report").click();
   await page.getByRole("button", { name: "Withdraw v3 report" }).click();
   await expect(page.getByText("v3 withdrawn")).toBeVisible();
+  await expect(lifecycle).toContainText("Awaiting report");
+  await expect(lifecycle).not.toContainText("Evidence supplied for v3");
   await expect(page.getByText("v3 · build-41")).toBeVisible();
   await page.goto("/#rules");
   await sample();

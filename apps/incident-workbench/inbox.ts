@@ -1,7 +1,8 @@
 import { title, type H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
-import { compareIncidents, relatedIncidents } from "./inbox-order";
+import { compareIncidents } from "./inbox-order";
+import { relatedLinks } from "./related";
 import { periodStart } from "./analytics";
 import {
   statuses,
@@ -62,7 +63,7 @@ export function inbox(h: H<Msg>, m: Model) {
       i.resolution,
       i.status,
       i.severity,
-      ...i.history.map((x) => x.text),
+      ...i.history.flatMap((x) => [x.actor, x.text]),
     ]
       .join(" ")
       .toLowerCase();
@@ -192,15 +193,6 @@ export function inbox(h: H<Msg>, m: Model) {
         ),
       );
   };
-  const related = current
-    ? relatedIncidents(current, incidents)
-        .sort(
-          (a, b) =>
-            Number(a.status === "Resolved") - Number(b.status === "Resolved") ||
-            b.created - a.created,
-        )
-        .slice(0, 5)
-    : [];
   const clear = M.Filter({
     filters: {
       ...(f.sort && { sort: f.sort }),
@@ -459,29 +451,7 @@ export function inbox(h: H<Msg>, m: Model) {
               .class("iw-preview-body")
               .children(
                 ...inspection(h, current, m),
-                related.length > 0 &&
-                  h.section.class("iw-related").children(
-                    h.h3.children("Related incidents"),
-                    related.map((related) =>
-                      h.a
-                        .class("iw-related-link")
-                        .attr("href", incidentLink(related.id, f))
-                        .children(
-                          related.id,
-                          " · ",
-                          related.title,
-                          h.small.children(
-                            (related.device === current.device && current.device
-                              ? "Same device"
-                              : "Same rule") +
-                              " · " +
-                              related.status +
-                              " · " +
-                              age(related.created, now),
-                          ),
-                        ),
-                    ),
-                  ),
+                relatedLinks(h, current, incidents, f, "preview"),
               ),
           ),
     ),

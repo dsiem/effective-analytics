@@ -2,6 +2,7 @@ import type { H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { M, type Model, type Msg } from "./model";
 import type { Finding } from "./domain";
+import { conclusionText } from "./conclusion";
 import { studyFilters, stamp, type Investigation } from "./study";
 import { select } from "./ui";
 import { checkKey, hypotheses } from "./hypotheses";
@@ -140,18 +141,33 @@ export function handoffPanel(h: H<Msg>, m: Model, s: Investigation) {
     ].join("\n"),
   );
   const nextSteps = m.handoffNotes[key] ?? "";
+  const conclusion = s.ticket?.conclusion
+    ? conclusionText(s.ticket.conclusion.value)
+    : "";
   const note = [
+    ...(conclusion ? ["Investigation conclusion", conclusion] : []),
     ...(nextSteps.trim() ? ["Next steps", nextSteps] : []),
     ...(interpretations.length ? ["Findings", interpretations.join("\n")] : []),
-    "Supporting evidence",
+    ...(sources.length ? ["Supporting evidence"] : []),
     ...sources,
   ].join("\n\n");
-  const disabled = dirty || !included.length || m.saving;
+  const disabled = dirty || (!included.length && !conclusion) || m.saving;
   return h.section
     .class("ip-stack")
     .attr("aria-label", "Handoff draft")
     .children(
       h.h3.children("Handoff draft"),
+      conclusion &&
+        h.details.children(
+          h.summary.children("Saved conclusion included"),
+          h.p.class("ip-text").children(conclusion),
+        ),
+      m.conclusionDrafts[key] &&
+        h.p
+          .class("ip-warning")
+          .children(
+            "Your conclusion has unsaved edits. Save them above to include them in this handoff.",
+          ),
       h.small.children(
         "Saved in this tab · " +
           included.length +

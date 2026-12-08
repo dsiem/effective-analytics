@@ -1,6 +1,7 @@
-import { Schema as S } from "effect";
+import { Effect, Schema as S } from "effect";
 import { Patch, Report } from "./changes";
 import type { Snapshot } from "./changes";
+import { ConclusionEdit } from "./conclusion";
 
 export const TicketDraft = S.Union([
   S.Struct({
@@ -22,6 +23,9 @@ export const TicketDraft = S.Union([
 ]);
 export type TicketDraft = typeof TicketDraft.Type;
 export const DraftState = S.Struct({
+  conclusionDrafts: S.Record(S.String, ConclusionEdit).pipe(
+    S.withDecodingDefaultKey(Effect.succeed({})),
+  ),
   drafts: S.Record(S.String, S.String),
   draftBases: S.Record(S.String, S.String),
   omittedPins: S.Array(S.Int),
@@ -33,6 +37,7 @@ export const DraftState = S.Struct({
 });
 export type DraftState = typeof DraftState.Type;
 export const emptyDrafts = (): DraftState => ({
+  conclusionDrafts: {},
   drafts: {},
   draftBases: {},
   omittedPins: [],

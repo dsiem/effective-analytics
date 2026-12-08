@@ -18,10 +18,30 @@ export function relatedIncidents(
   incident: Incident,
   incidents: readonly Incident[],
 ) {
-  return incidents.filter(
-    (other) =>
-      other.id !== incident.id &&
-      ((incident.device && other.device === incident.device) ||
-        (incident.ruleId && other.ruleId === incident.ruleId)),
-  );
+  return incidents
+    .flatMap((other) => {
+      if (other.id === incident.id) return [];
+      const gap = Math.abs(other.created - incident.created);
+      const nearby = gap <= 60 * 60_000;
+      const matches: string[] = [];
+      if (incident.device && other.device === incident.device)
+        matches.push("Same device");
+      if (incident.ruleId && other.ruleId === incident.ruleId)
+        matches.push("Same rule");
+      if (
+        incident.version &&
+        other.version === incident.version &&
+        (nearby || matches.length)
+      )
+        matches.push("Same version " + incident.version);
+      return matches.length ? [{ incident: other, matches, gap, nearby }] : [];
+    })
+    .sort(
+      (a, b) =>
+        Number(b.nearby) - Number(a.nearby) ||
+        b.matches.length - a.matches.length ||
+        a.gap - b.gap ||
+        a.incident.id.localeCompare(b.incident.id),
+    )
+    .slice(0, 5);
 }

@@ -9,8 +9,10 @@ import {
   type Msg,
 } from "./model";
 import { field, options, select, severityBadge } from "./ui";
-import { assignmentControl } from "./assignment";
+import { assignmentControl, claim } from "./assignment";
 import { incidentBrief } from "./incident-brief";
+import { conclusionPanel } from "./conclusion-panel";
+import { relatedLinks } from "./related";
 import { activity, openTickets } from "./tickets";
 import {
   study,
@@ -375,6 +377,16 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
               ? "Incident · " + s.ticket.id
               : "Fleet exploration · No linked incident",
           ),
+          s.ticket &&
+            relatedLinks(
+              h,
+              s.ticket,
+              w.incidents,
+              f.inbox === undefined
+                ? undefined
+                : Object.fromEntries(new URLSearchParams(f.inbox)),
+              "workspace",
+            ),
         ),
       h.div.class("ip-head", "ip-row").children(
         h.div.children(
@@ -418,6 +430,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
         ),
         h.div.class("ip-head-actions", "ip-row").children(
           s.ticket && assignmentControl(h, s.ticket),
+          s.ticket && claim(h, m, s.ticket),
           s.ticket &&
             button(h, {
               label: "Update incident",
@@ -467,6 +480,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
       ),
     ),
     s.ticket && incidentBrief(h, s.ticket, s),
+    s.ticket && conclusionPanel(h, m, s.ticket),
     h.section
       .class("wb-card", "ip-controls")
       .attr("aria-label", "Investigation scope")

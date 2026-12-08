@@ -1,6 +1,7 @@
 import { Schema as S } from "effect";
 import { upgradeRules } from "./legacy-rules.ts";
 import { restoreDemoSamples } from "./seed.ts";
+import { ConclusionEdit, conclusionText } from "./conclusion.ts";
 import {
   Workspace,
   ViewSpec,
@@ -40,12 +41,22 @@ export const Patch = S.Struct({
   owner: S.optionalKey(S.String),
 });
 export const Change = S.Union([
+  S.Struct({
+    kind: S.Literal("conclusion"),
+    id: S.String,
+    actor: S.optionalKey(S.String),
+    ...ConclusionEdit.fields,
+  }),
   S.Struct({ kind: S.Literal("saveView"), view: ViewSpec }),
   S.Struct({ kind: S.Literal("removeView"), id: S.Int }),
   S.Struct({ kind: S.Literal("pin"), finding: Finding }),
   S.Struct({ kind: S.Literal("annotate"), id: S.Int, note: S.String }),
   S.Struct({ kind: S.Literal("unpin"), id: S.Int }),
-  S.Struct({ kind: S.Literal("report"), fields: Report }),
+  S.Struct({
+    kind: S.Literal("report"),
+    fields: Report,
+    actor: S.optionalKey(S.String),
+  }),
   S.Struct({ kind: S.Literal("observe"), observation: Observation }),
   S.Struct({ kind: S.Literal("rule"), rule: Rule }),
   S.Struct({ kind: S.Literal("implementation"), ...Implementation.fields }),
@@ -60,6 +71,7 @@ export const Change = S.Union([
   }),
   S.Struct({
     kind: S.Literal("triage"),
+    actor: S.optionalKey(S.String),
     ids: S.Array(S.String),
     patch: Patch,
     note: S.String,
@@ -90,6 +102,34 @@ function apply(
   revision: number,
 ): Workspace {
   switch (c.kind) {
+    case "conclusion": {
+      const incident = w.incidents.find((i) => i.id === c.id);
+      if (!incident) throw Error("Unknown incident.");
+      if ((incident.conclusion?.revision ?? 0) !== c.baseline)
+        throw Error(
+          "The conclusion changed. Review the saved version before replacing it.",
+        );
+      const summary = conclusionText(c.conclusion);
+      const entry = {
+        at: now,
+        text: summary
+          ? "Investigation conclusion\n\n" + summary
+          : "Investigation conclusion cleared.",
+        ...(c.actor?.trim() ? { actor: c.actor.trim() } : {}),
+      };
+      return {
+        ...w,
+        incidents: w.incidents.map((i) =>
+          i === incident
+            ? {
+                ...i,
+                conclusion: { revision: revision + 1, value: c.conclusion },
+                history: [entry, ...i.history],
+              }
+            : i,
+        ),
+      };
+    }
     case "saveView": {
       const views = w.views ?? [],
         name = c.view.name.trim();
@@ -98,6 +138,7 @@ function apply(
       if (
         views.some(
           (v) =>
+            v.responder === c.view.responder &&
             v.page === c.view.page &&
             v.name.toLowerCase() === name.toLowerCase(),
         )
@@ -153,6 +194,7 @@ function apply(
           version: f.version.trim(),
         },
         now,
+        c.actor?.trim(),
       );
     }
     case "observe":
@@ -165,7 +207,7 @@ function apply(
         throw Error("Select existing incidents.");
       if (c.patch.resolution && c.patch.status && c.patch.status !== "Resolved")
         throw Error("Only resolved incidents can have a resolution.");
-      return triage(w, c.ids, c.patch, c.note.trim(), now);
+      return triage(w, c.ids, c.patch, c.note.trim(), now, c.actor?.trim());
     case "toggleRule": {
       if (!w.rules.some((r) => r.id === c.id)) throw Error("Unknown rule.");
       return {
