@@ -1,4 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
+async function expectNoHorizontalOverflow(page: Page) {
+  const { scrollWidth, clientWidth } = await page.evaluate(() => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return { scrollWidth, clientWidth };
+  });
+  expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+}
 
 test("follow the early change, compare signals, pin and reopen evidence in a handoff", async ({
   page,
@@ -107,11 +115,7 @@ test("drag updates the focus, undo restores it and signal search works on mobile
   await expect(
     page.getByRole("combobox", { name: "Device scope" }),
   ).toHaveValue("d/edge-fra-02");
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
+  await expectNoHorizontalOverflow(page);
 });
 
 test("field filters narrow the timeline and a saved view restores them", async ({
@@ -184,9 +188,7 @@ test("landscape keeps the navigation compact and supports jumping between the fi
     await expect(page.getByLabel("Search signals")).toBeInViewport();
     await page.getByRole("button", { name: "Timeline", exact: true }).click();
     await expect(page.getByLabel("Shared timeline")).toBeInViewport();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(844);
+    await expectNoHorizontalOverflow(page);
   } finally {
     await page.close();
   }
@@ -428,9 +430,7 @@ test("the sequence connects an earlier log to the chart and survives pinning", a
     .click();
   await expect(page.getByLabel("Shared timeline")).toBeVisible();
   await expect(page).toHaveURL(/cursor=\d+/);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
-    390,
-  );
+  await expectNoHorizontalOverflow(page);
 });
 
 test("a log incident starts with the opening message and allows a metric reference", async ({
