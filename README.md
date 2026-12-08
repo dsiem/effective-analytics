@@ -14,6 +14,14 @@ The demo runs on synthetic trips in your browser. Deploy the app to Databricks t
 
 [Open the workbench](https://dsiem.github.io/effective-analytics/taxi/) · [Source](apps/taxi-workbench/) · [Deploy to Databricks](apps/taxi-workbench/DEPLOYMENT.md) · [Data and asset sources](apps/taxi-workbench/client/public/SOURCES.md)
 
+## Incident Workbench
+
+[![App restart incidents by day, subrule and resolution in Incident Workbench](.github/assets/incident-restart.png)](https://dsiem.github.io/effective-analytics/incidents/#rule/restart)
+
+Was a restart expected? A configuration change can explain it. A security alert can reopen the same ticket as critical. Explore the restart rules, then use the inbox to triage reports and assign a person or agent.
+
+[Try the browser demo](https://dsiem.github.io/effective-analytics/incidents/) · [Run locally and connect an agent](apps/incident-workbench/)
+
 ## Interactive tables
 
 Which rooftops generated at least 90 kWh in a day? Six readings qualify. Drag across the five highest values to see their total (**577 kWh**) and average (**115.4 kWh**).

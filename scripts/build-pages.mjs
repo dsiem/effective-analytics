@@ -18,6 +18,7 @@ pnpm(
   "build",
 );
 for (const [path, app, script] of [
+  ["incidents", "incident-workbench", "build"],
   ["query", "query-playground", "build"],
   ["table", "table-playground", "build"],
   ["taxi", "taxi-workbench", "build:pages"],

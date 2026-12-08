@@ -13,7 +13,7 @@ pnpm run build:pages
 pnpm exec vite preview --outDir dist/pages
 ```
 
-Open the printed URL to choose an example. For a development server, follow the [query](apps/query-playground/), [table](apps/table-playground/) or [taxi](apps/taxi-workbench/DEPLOYMENT.md#develop-locally) instructions.
+Open the printed URL to choose an example. For a development server, follow the [query](apps/query-playground/), [table](apps/table-playground/), [incident](apps/incident-workbench/) or [taxi](apps/taxi-workbench/DEPLOYMENT.md#develop-locally) instructions.
 
 ## Verify changes
 
@@ -23,8 +23,8 @@ pnpm run check
 pnpm run test:browser
 ```
 
-The checks build the workspace, lint and type-check the code, run tests, and exercise packed libraries in a separate application. The browser suite covers all three apps. The [live Spark test](packages/query/#development) and [hosted Databricks tests](apps/taxi-workbench/DEPLOYMENT.md#run-hosted-browser-tests) require separate setup.
+The checks build the workspace, lint and type-check the code, run tests, and exercise packed libraries in a separate application. The browser suite covers all example apps. The [live Spark test](packages/query/#development) and [hosted Databricks tests](apps/taxi-workbench/DEPLOYMENT.md#run-hosted-browser-tests) require separate setup.
 
 To verify the Pages site locally, run `pnpm run build:pages` followed by `pnpm run test:pages`. Chromium opens each example under the repository URL and checks that it renders.
 
-To refresh the README screenshots, build the Pages site and run `node scripts/readme-images.mjs`. Review both images in `.github/assets/` before committing them.
+To refresh the README screenshots, build the Pages site and run `node scripts/readme-images.mjs`. Review the images in `.github/assets/` before committing them.

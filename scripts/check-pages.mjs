@@ -11,6 +11,10 @@ try {
   try {
     const page = await browser.newPage();
     for (const [name, content] of [
+      [
+        "Incident Workbench",
+        () => page.getByRole("heading", { name: "Incident inbox" }),
+      ],
       ["Query playground", () => page.locator("tbody tr").first()],
       [
         "Table playground",
@@ -24,6 +28,20 @@ try {
       await page.goto(server.resolvedUrls.local[0]);
       await page.getByRole("link", { name }).click();
       await expect(content()).toBeVisible({ timeout: 15000 });
+      if (name === "Incident Workbench") {
+        await page.getByRole("button", { name: "Report incident" }).click();
+        await page
+          .getByLabel("Description")
+          .fill("Static demo persistence check");
+        await page.getByRole("button", { name: "Create incident" }).click();
+        const report = page.getByRole("button", {
+          name: "Static demo persistence check",
+          exact: true,
+        });
+        await expect(report).toBeVisible();
+        await page.reload();
+        await expect(report).toBeVisible();
+      }
     }
   } finally {
     await browser.close();

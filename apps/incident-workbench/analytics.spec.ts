@@ -1,0 +1,98 @@
+import { expect, test } from "@playwright/test";
+
+test("the keyboard chart accounts for every report in the selected period", async ({
+  page,
+}) => {
+  await page.goto("/#dashboard");
+  const total = page.getByRole("link", { name: /Total incidents/ });
+  await page.getByRole("button", { name: "7 days" }).click();
+  const week = Number((await total.innerText()).match(/\d+/)?.[0]);
+  await page.getByRole("button", { name: "30 days" }).click();
+  await expect(page.getByRole("button", { name: "30 days" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const month = Number((await total.innerText()).match(/\d+/)?.[0]);
+  expect(month).toBeGreaterThan(week);
+  const chart = page.getByRole("slider", { name: "Inspect Daily incidents" });
+  await chart.press("Home");
+  let sum = 0;
+  for (let i = 0; i < 30; i++) {
+    if (i > 0) await chart.press("ArrowRight");
+    await expect(chart).toHaveValue(String(i));
+    const reading = await chart.getAttribute("aria-valuetext");
+    sum += Number(reading?.split(": ").at(-1));
+  }
+  expect(sum).toBe(month);
+});
+
+test("a ranked rule leads to the same incidents by device on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#dashboard");
+  await page.getByRole("button", { name: "30 days" }).click();
+  const cpu = page.getByRole("link", { name: /High CPU utilization/ });
+  const count = Number((await cpu.innerText()).match(/\d+/)?.[0]);
+  await cpu.click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "High CPU utilization" }),
+  ).toBeVisible();
+  const total = page.getByRole("link", { name: /Total incidents/ });
+  expect(Number((await total.innerText()).match(/\d+/)?.[0])).toBe(count);
+  await expect(
+    page.getByRole("heading", { name: "Incidents by software version" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  const device = page.getByRole("link", { name: /edge-/ }).first();
+  const [name, n] = (await device.innerText()).split(/\s+/);
+  await device.click();
+  await expect(page).toHaveURL(/#inbox\?/);
+  const filters = new URLSearchParams(new URL(page.url()).hash.split("?")[1]);
+  expect(filters.get("days")).toBe("30");
+  expect(filters.get("rule")).toBe("cpu");
+  expect(filters.get("device")).toBe(name);
+  const rows = page.getByRole("table", { name: "Incidents" }).getByRole("row");
+  await expect(rows).toHaveCount(Number(n) + 1);
+  await expect(rows.filter({ hasText: name ?? "" })).toHaveCount(Number(n));
+});
+
+test("parent totals count each restart once and outcomes lead to the matching tickets", async ({
+  page,
+}) => {
+  await page.goto("/#rules");
+  await page.getByRole("link", { name: /^App restart/ }).click();
+  await page.getByRole("button", { name: "30 days" }).click();
+  const number = async (name: RegExp) =>
+    Number(
+      (await page.getByRole("link", { name }).innerText()).match(/\d+/)?.[0],
+    );
+  const direct = await number(/^This rule only/);
+  const expected = await number(/^Restart after configuration change/);
+  const security = await number(/^Restart with security alert/);
+  expect(expected).toBeGreaterThan(0);
+  expect(await number(/^Total incidents/)).toBe(direct + expected + security);
+  await page.getByRole("link", { name: /^This rule only/ }).click();
+  await expect(page).toHaveURL(/exactRule=restart/);
+  await expect(page.locator("tbody tr")).toHaveCount(direct);
+  await page.goBack();
+  await page
+    .getByRole("link", { name: /^Restart after configuration change/ })
+    .click();
+  await expect(
+    page.getByRole("link", { name: "App restart", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Auto-resolves as Expected behavior"),
+  ).toBeVisible();
+  expect(await number(/^Total incidents/)).toBe(expected);
+  const resolved = await number(/^Expected behavior/);
+  expect(resolved).toBeGreaterThan(0);
+  await page.getByRole("link", { name: /^Expected behavior/ }).click();
+  await expect(page).toHaveURL(/resolution=Expected\+behavior/);
+  await expect(page.locator("tbody tr")).toHaveCount(resolved);
+});
