@@ -18,7 +18,7 @@ The demo runs on synthetic trips in your browser. Deploy the app to Databricks t
 
 [![App restart incidents by day, subrule and resolution in Incident Workbench](.github/assets/incident-restart.png)](https://dsiem.github.io/effective-analytics/incidents/#rule/restart)
 
-Open the newest latency spike and choose **Investigate telemetry**. Compare the canary with its peers, inspect the Effect query and save evidence to the ticket.
+Open **Telemetry** to investigate a rollout across 120 devices. Explore 10,320 metric series, find an earlier configuration change in noisy logs, test competing explanations and save evidence to the ticket.
 
 Was a restart expected? A configuration change can explain it. A security alert can reopen the same ticket as critical. Explore the restart rules, then use the inbox to triage reports and assign a person or agent.
 

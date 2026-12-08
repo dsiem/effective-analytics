@@ -44,6 +44,15 @@ try {
         await page
           .getByRole("link", { name: "Telemetry", exact: true })
           .click();
+        await page.getByRole("button", { name: "Pin readings" }).click();
+        await page.getByRole("button", { name: "Evidence · 1" }).click();
+        await page.reload();
+        await expect(
+          page.getByRole("button", { name: "Revisit" }),
+        ).toBeVisible();
+        await page
+          .getByRole("link", { name: "Submitted observations" })
+          .click();
         await expect(
           page.getByRole("table", { name: "Telemetry events" }),
         ).toContainText("collector v2", { timeout: 15000 });

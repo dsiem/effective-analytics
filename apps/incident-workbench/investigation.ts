@@ -45,9 +45,16 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
     m.investigation?.key === key ? m.investigation.outcome : undefined;
   const header = title(
     h,
-    "Telemetry",
-    "Explore device logs and metric readings across the fleet.",
+    "Submitted observations",
+    "Search retained submissions and inspect their SQL. Generated recording samples appear in the investigation.",
     [
+      h.a
+        .attr(
+          "href",
+          "#telemetry?" +
+            (f.returnTo ?? new URLSearchParams({ incident: ticket?.id ?? "" })),
+        )
+        .children("Back to investigation"),
       button(h, {
         label: h.span
           .class("iw-line")
@@ -77,7 +84,7 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
               size: "small",
               onClick: filter({ device: "", version: "", tab: "By device" }),
             }),
-          h.a.attr("href", "#telemetry").children("Leave incident"),
+          h.a.attr("href", "#observations").children("Leave incident"),
         ),
       !ticket &&
         f.incident &&

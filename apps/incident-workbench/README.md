@@ -6,19 +6,24 @@ From the repository root, install the workspace dependencies with `corepack pnpm
 
 ## Investigate a latency spike
 
-![Latency readings around the incident, with the triggering observation selected for handoff](../../.github/assets/incident-telemetry.png)
+![Shared tracks, peer comparison and the earlier configuration change](../../.github/assets/incident-telemetry.png)
 
-1. In a fresh inbox, open the newest **Request latency spike** on `edge-fra-02` and choose **Investigate telemetry**. The chart opens ten minutes either side of the ticket. Latency rises from 221 to 743 ms. The red line marks the opening time.
-2. Read the nearby logs. The canary switched to collector v2, timed out and switched back. Latency then fell to 224 ms. Select a point to narrow the interval or **Clear zoom** to return.
-3. Choose **Compare fleet**. The other five devices stayed near their baselines. **By device** and **By version** count observations. Select a group to see its events.
-4. Open **Inspect query** to see the workspace revision, logical relations, physical tables, parameters and generated PostgreSQL for the selected view.
-5. Return to the canary's events. Select the spike and rollback log, choose **Add to handoff**, edit the note and save. Activity keeps the readings and a link that runs the same time window against the current workspace.
+Open **Telemetry** or choose **Investigate telemetry** on the newest **Request latency spike**. The sample case follows a collector rollout across 120 devices. Eight canaries show the symptom.
 
-Open **Telemetry** directly to explore the latest hour of recorded data. Search matches literal text in logs and metric names, ignoring case. The URL keeps the filters and chart choice. Ticket links identify observations that opened or reclassified incidents. Nearby events can provide context without changing a ticket.
+1. Drag across the timeline to change the focus, or use **Edit focus and baseline**. The slider reads all tracks at the same time. **Undo** restores the previous selection and leaves saved evidence intact.
+2. In **Changes**, switch to **Most events** to see how routine traffic dominates. Return to **Investigative leads** and choose **Look 2 min earlier**. The focus stays fixed. Select **Connection pool configuration** to see eight earlier INFO events and the change from 32 to 8 connections.
+3. Choose **Add Pool limit** and **Compare peers**. The dashed control line stays at 32. Inspect **Pool settings → Fields** to find the changed value within a recurring message.
+4. In **Signal finder**, search for waiters, retries or upstream latency. Choose up to ten tracks. **Browse device series** lets you narrow the whole investigation to one device. The temperature track includes a sampling gap.
+5. In **Test hypotheses**, run the three checks. Change to **Inspect unaffected** and rerun. The controls lack the latency spike, so the checks return insufficient evidence. The checks use deterministic comparisons. Timing alone cannot establish cause.
+6. Pin readings, patterns, individual messages or check results. In **Evidence**, save an interpretation and draft an incident handoff. Pins keep the original values and filters across reloads. **Revisit** opens the same selection against current data. The ticket changes only when you save the handoff.
 
-### Where queries run
+### What the example measures
 
-[Telemetry queries](telemetry-query.ts) join logical events to device and version records. Providers apply the scope before aggregation. An Effect Layer supplies the read-only compute target that plans the three reports. A browser worker runs those plans in embedded PostgreSQL on both the local API and static Pages builds. Each run loads one workspace snapshot and reads all three results in a single transaction. The event query returns indices into that snapshot so one observation linked to several tickets still counts once.
+The [recording](recording.ts) augments the seeded rollout with 86 metric families across 120 devices, or 10,320 device series. It generates series on demand. Ten-second log buckets hold integer counts and representative messages. The full window represents more than 20 million events. Counts use bucket start times, including the start of each interval and excluding its end. Charts show sample means in each metric’s own units.
+
+Device, version and time selections apply across views. Log search and level only narrow the pattern list and inspector. The inspector explains the ranking, compares per-device rates and distinguishes generated examples from retained submissions. Suggestions use the scenario’s known subsystems. The example runs locally without a live agent or telemetry service.
+
+**Submitted observations** opens the individual records behind rule matching. It carries the time range, version and any single-device filter. Generated cohorts and aggregates stay in the investigation. **Inspect query** shows the bindings, parameters and PostgreSQL for this separate view. The [query worker](telemetry.worker.ts) runs three Effect plans against one workspace snapshot in embedded PostgreSQL.
 
 The workspace retains up to 2,000 observations, including signals that match no rule. Rule matching still uses its own short window. Existing workspaces keep their tickets and start with whatever recent observations remain. To try the full sample without overwriting local work, start the dev server with a new file, for example `INCIDENT_FILE=.incidents-rollout.json corepack pnpm dev:incidents`. For the static demo, use a fresh browser profile.
 

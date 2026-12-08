@@ -119,7 +119,7 @@ function run(request: TelemetryRequest, key: string) {
   });
 }
 export function investigationSubscriptions(m: Model) {
-  if (m.path !== "telemetry") return [];
+  if (m.path !== "observations") return [];
   const { events, scope, key } = context(m);
   return [
     Subscription.make(

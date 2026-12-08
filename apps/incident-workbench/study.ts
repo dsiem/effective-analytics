@@ -1,0 +1,380 @@
+import { recording } from "./recording";
+import { telemetry } from "./domain";
+import type { Msg, Filters } from "./model";
+import type { Reading, Log, Signal } from "./recording";
+import type { Finding, Workspace } from "./domain";
+
+export interface Study {
+  start: number;
+  end: number;
+  from: number;
+  to: number;
+  baselineFrom: number;
+  baselineTo: number;
+  contextFrom: number;
+  cursor: number;
+  opened: number | undefined;
+  zoom: boolean;
+  compare: boolean;
+  tracks: readonly string[];
+  signals: readonly Signal[];
+  readings: readonly Reading[];
+  peers: readonly Reading[];
+  logs: readonly Log[];
+  peerLogs: readonly Log[];
+  pattern: string;
+  synthetic: boolean;
+  anchor: string;
+  onset: number | undefined;
+  deviceCount: number;
+  peerCount: number;
+  filters: Filters;
+}
+export interface Actions {
+  set: (patch: Record<string, string>) => Msg;
+  pin: (title: string, body: string) => Msg;
+}
+
+export const minute = 60_000;
+export const clock = (at: number) => new Date(at).toISOString().slice(11, 19);
+export const stamp = (at: number) =>
+  new Date(at).toISOString().slice(0, 19).replace("T", " ");
+export const within = (t: number, a: number, b: number) => t >= a && t < b;
+export const total = (logs: readonly Log[], from: number, to: number) =>
+  logs.reduce((n, l) => n + (within(l.at, from, to) ? l.count : 0), 0);
+const valid = (
+  value: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+) => {
+  const n = Number(value);
+  return value && Number.isSafeInteger(n) && n >= min && n <= max
+    ? n
+    : fallback;
+};
+export function stats(
+  rows: readonly Reading[],
+  metric: string,
+  from: number,
+  to: number,
+) {
+  const buckets = new Map<number, { sum: number; n: number }>();
+  for (const r of rows) {
+    if (r.metric !== metric || !within(r.at, from, to)) continue;
+    const at = Math.floor((r.at - from) / 10000) * 10000 + from;
+    const b = buckets.get(at) ?? { sum: 0, n: 0 };
+    b.sum += r.value;
+    b.n++;
+    buckets.set(at, b);
+  }
+  const points = Array.from(buckets, ([at, b]) => ({
+    at,
+    value: b.sum / b.n,
+  })).sort((a, b) => a.at - b.at);
+  if (!points.length) return undefined;
+  const values = points.map((p) => p.value);
+  return {
+    points,
+    mean: values.reduce((a, b) => a + b, 0) / values.length,
+    max: Math.max(...values),
+    min: Math.min(...values),
+  };
+}
+export function rise(
+  rows: readonly Reading[],
+  metric: string,
+  s: Pick<Study, "baselineFrom" | "baselineTo" | "start" | "to">,
+) {
+  const base = stats(rows, metric, s.baselineFrom, s.baselineTo);
+  if (!base) return undefined;
+  const threshold = Math.max(base.max, base.mean * 1.25);
+  return stats(
+    rows,
+    metric,
+    Math.max(s.start, s.baselineTo),
+    s.to,
+  )?.points.find((p) => p.value > threshold)?.at;
+}
+
+function source(
+  w: Workspace,
+  id: string | undefined,
+  scope: string | undefined,
+  version: string | undefined,
+  device: string | undefined,
+  chosen: string | undefined,
+  symptom: string | undefined,
+  center: string | undefined,
+) {
+  const data = recording(w);
+  const ticket =
+    id === undefined
+      ? (w.incidents.find((i) => i.created === data.anchor) ?? w.incidents[0])
+      : w.incidents.find((i) => i.id === id);
+  const samples = telemetry(w);
+  const opened = ticket?.created;
+  const pivot = valid(center, opened ?? samples.at(-1)?.at ?? 0, 0, 8e15);
+  const demo = data.anchor === pivot;
+  const start = pivot - 10 * minute,
+    end = pivot + (demo ? 5 : 10) * minute;
+  const available = demo
+    ? data.signals
+    : data.signals.filter((s) =>
+        samples.some(
+          (e) =>
+            e.observation.signal.kind === "metric" &&
+            e.observation.signal.metric === s.name,
+        ),
+      );
+  const inventory = [
+    ...new Map(
+      [
+        ...samples
+          .filter((e) => within(e.at, start, end))
+          .map((e) => ({
+            device: e.observation.device,
+            version: e.observation.version,
+            affected: false,
+          })),
+        ...(demo ? data.devices : []),
+      ].map((d) => [d.device, d]),
+    ).values(),
+  ];
+  const controls = new Set(
+    data.devices.filter((d) => !d.affected).map((d) => d.device),
+  );
+  const affected = new Set(
+    inventory.filter((d) => d.affected).map((d) => d.device),
+  );
+  const selected =
+    scope ??
+    (device ? "device" : demo ? "affected" : ticket?.device ? "device" : "all");
+  const target = device || ticket?.device || "";
+  const cohort = (d: string) =>
+    selected === "affected"
+      ? affected.has(d)
+      : selected === "peers"
+        ? controls.has(d)
+        : selected === "device"
+          ? d === target
+          : true;
+  const eligible = (r: { at: number; version: string; synthetic?: true }) =>
+    within(r.at, start, end) &&
+    (!version || r.version === version) &&
+    (demo || !r.synthetic);
+  const logs = data.logs.filter(eligible);
+  const actual = samples.filter(
+    (e) =>
+      within(e.at, start, end) &&
+      (!version || e.observation.version === version),
+  );
+  const devices = new Set([
+    ...actual.map((e) => e.observation.device),
+    ...(demo
+      ? inventory
+          .filter((d) => !version || d.version === version)
+          .map((d) => d.device)
+      : []),
+  ]);
+  const deviceCount = [...devices].filter(cohort).length;
+  const peerCount = devices.size - deviceCount;
+  const names = available.map((s) => s.name);
+  const trigger = actual.find(
+    (e) => e.at === opened && ticket && e.incidentIds.includes(ticket.id),
+  )?.observation.signal;
+  const anchor =
+    names.find((n) => n === symptom) ??
+    (demo
+      ? "CPU"
+      : trigger?.kind === "metric"
+        ? trigger.metric
+        : (names[0] ?? ""));
+  const defaults = demo
+    ? ["Latency", "CPU", "Memory", "Retries"]
+    : names.slice(0, 4);
+  const tracks = [
+    ...new Set(
+      (chosen === undefined ? defaults : chosen.split(",")).filter((n) =>
+        names.includes(n),
+      ),
+    ),
+  ].slice(0, 10);
+  const series = (name: string) => data.series(name).filter(eligible);
+  const needed = new Set([
+    ...tracks,
+    anchor,
+    "Latency",
+    "CPU",
+    "Pool wait",
+    "Pool limit",
+    "Upstream latency",
+    "Retries",
+  ]);
+  const readings: Reading[] = [],
+    peers: Reading[] = [];
+  for (const name of needed)
+    if (names.includes(name))
+      for (const r of series(name))
+        (cohort(r.device) ? readings : peers).push(r);
+  const label =
+    selected === "device"
+      ? target
+      : selected === "affected"
+        ? "Affected canaries"
+        : selected === "peers"
+          ? "Unaffected peers"
+          : "All devices";
+  return {
+    ticket,
+    opened,
+    pivot,
+    start,
+    end,
+    synthetic: demo,
+    signals: available,
+    tracks,
+    anchor,
+    readings,
+    peers,
+    logs: logs.filter((l) => cohort(l.device)),
+    peerLogs: logs.filter((l) => !cohort(l.device)),
+    deviceCount,
+    peerCount,
+    inventory,
+    controls,
+    seriesCount: data.devices.length * available.length,
+    affected,
+    selected,
+    target,
+    label,
+    version: version ?? "",
+    series,
+    cohort,
+    devices,
+  };
+}
+
+// Cursor movement and local log filters can reuse the same scoped recording.
+let last:
+  | { workspace: Workspace; key: string; value: ReturnType<typeof source> }
+  | undefined;
+export function study(w: Workspace, f: Filters) {
+  const args = [
+    f.incident,
+    f.scope,
+    f.version,
+    f.device,
+    f.tracks,
+    f.anchor,
+    f.center,
+  ] as const;
+  const key = JSON.stringify(args);
+  if (!last || last.workspace !== w || last.key !== key)
+    last = { workspace: w, key, value: source(w, ...args) };
+  const src = last.value;
+  const { start, end, pivot } = src;
+  const from = valid(
+    f.from,
+    pivot - (src.synthetic ? 20_000 : 2 * minute),
+    start,
+    end - 1,
+  );
+  const to = valid(
+    f.to,
+    Math.min(
+      end,
+      Math.max(from + 1, pivot + (src.synthetic ? 220_000 : 3 * minute)),
+    ),
+    from + 1,
+    end,
+  );
+  const baselineFrom = valid(f.baselineFrom, start, start, end - 1);
+  const baselineTo = valid(
+    f.baselineTo,
+    Math.max(baselineFrom + 1, start + 5 * minute),
+    baselineFrom + 1,
+    end,
+  );
+  const contextFrom = Math.max(
+    start,
+    from - valid(f.lookback, 0, 0, 20) * minute,
+  );
+  const zoom = f.zoom === "1",
+    compare = f.compare === "1" && src.peerCount > 0;
+  const left = zoom ? from : start,
+    right = zoom ? to : end;
+  const cursor = valid(
+    f.cursor,
+    Math.min(right - 1, Math.max(left, pivot)),
+    left,
+    right - 1,
+  );
+  const onset = rise(src.readings, src.anchor, {
+    start,
+    to,
+    baselineFrom,
+    baselineTo,
+  });
+  return {
+    ...src,
+    from,
+    to,
+    baselineFrom,
+    baselineTo,
+    contextFrom,
+    cursor,
+    zoom,
+    compare,
+    onset,
+    pattern: f.pattern ?? "",
+    filters: f,
+  } satisfies Study & typeof src;
+}
+export type Investigation = ReturnType<typeof study>;
+export const scopeText = (s: Investigation) =>
+  [
+    s.label +
+      " · " +
+      s.deviceCount +
+      " devices" +
+      (s.version ? " · v" + s.version : ""),
+    stamp(s.from) + " – " + stamp(s.to) + " UTC",
+    "Baseline " + clock(s.baselineFrom) + "–" + clock(s.baselineTo),
+    s.contextFrom < s.from
+      ? "Context from " + clock(s.contextFrom)
+      : "No lookback",
+    "Symptom " + (s.anchor || "unselected"),
+    s.synthetic
+      ? "Synthetic recording · 10 s aggregates"
+      : "Retained submissions",
+  ].join(" · ");
+export function capture(
+  s: Investigation,
+  revision: number,
+  title: string,
+  body: string,
+): Finding {
+  const filters = {
+    ...s.filters,
+    incident: s.ticket?.id ?? "",
+    center: String(s.pivot),
+    scope: s.selected,
+    device: s.target,
+    from: String(s.from),
+    to: String(s.to),
+    baselineFrom: String(s.baselineFrom),
+    baselineTo: String(s.baselineTo),
+    tracks: s.tracks.join(","),
+    cursor: String(s.cursor),
+    anchor: s.anchor,
+  };
+  return {
+    incident: s.ticket?.id ?? "",
+    title,
+    body,
+    scope: scopeText(s),
+    revision,
+    filters,
+  };
+}

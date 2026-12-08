@@ -161,8 +161,7 @@ export function ticketDialog(
             .class("wb-btn wb-btn-outline wb-btn-default")
             .attr(
               "href",
-              "#telemetry?" +
-                new URLSearchParams({ incident: one.id, device: one.device }),
+              "#telemetry?" + new URLSearchParams({ incident: one.id }),
             )
             .on("click", close)
             .children("Investigate telemetry"),

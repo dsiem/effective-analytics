@@ -136,7 +136,23 @@ const Sample = Schema.Struct({
   incidentIds: Schema.Array(Schema.String),
 });
 export const sampleLimit = 2000;
+export const Finding = Schema.Struct({
+  incident: Schema.String,
+  title: text,
+  body: text,
+  scope: text,
+  filters: Schema.Record(Schema.String, Schema.String),
+  revision: Schema.Int,
+});
+export type Finding = typeof Finding.Type;
+const Pin = Schema.Struct({
+  ...Finding.fields,
+  id: Schema.Int,
+  at: Schema.Finite,
+  note: Schema.String,
+});
 export const Workspace = Schema.Struct({
+  pins: Schema.optionalKey(Schema.Array(Pin)),
   incidents: Schema.Array(Incident),
   rules: Schema.Array(Rule),
   recent: Schema.Array(Event),
@@ -429,7 +445,13 @@ export function ingest(
   const previous = telemetry(workspace);
   const samples = [...previous, { at: now, observation, incidentIds }];
   if ((previous.at(-1)?.at ?? now) > now) samples.sort((a, b) => a.at - b.at);
-  return { rules, incidents, recent, samples: samples.slice(-sampleLimit) };
+  return {
+    ...workspace,
+    rules,
+    incidents,
+    recent,
+    samples: samples.slice(-sampleLimit),
+  };
 }
 
 export function triage(

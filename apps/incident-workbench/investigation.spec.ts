@@ -10,6 +10,9 @@ test("follow a spike, compare peers, inspect the grouped plan and save evidence"
     .first()
     .click();
   await page.getByRole("link", { name: "Investigate telemetry" }).click();
+  await page.getByRole("link", { name: "Submitted observations" }).click();
+  await page.getByRole("button", { name: "Clear zoom" }).click();
+  await page.getByLabel("Device", { exact: true }).selectOption("edge-fra-02");
   const table = page.getByRole("table", { name: "Telemetry events" });
   await expect(table).toBeVisible({ timeout: 15000 });
   await expect(
@@ -56,7 +59,7 @@ test("mobile search, zoom, empty results and refresh from the incident API", asy
   request,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/#telemetry");
+  await page.goto("/#observations");
   const search = page.getByLabel("Search telemetry");
   await search.fill("collector v2 timed out");
   const table = page.getByRole("table", { name: "Telemetry events" });
@@ -97,7 +100,7 @@ test("retry after a failed PostgreSQL download without losing the search", async
 }) => {
   const wasm = /\.wasm(?:\?.*)?$/;
   await context.route(wasm, (route) => route.abort());
-  await page.goto("/#telemetry?search=collector");
+  await page.goto("/#observations?search=collector");
   const retry = page.getByRole("button", { name: "Retry", exact: true });
   await expect(retry).toBeVisible({ timeout: 10000 });
   await context.unroute(wasm);
@@ -119,7 +122,7 @@ test("a conflicting update keeps the handoff draft and clears snapshot-relative 
     (i) => i.title === "Request latency spike",
   )!;
   await page.goto(
-    "/#telemetry?incident=" + ticket.id + "&device=" + ticket.device,
+    "/#observations?incident=" + ticket.id + "&device=" + ticket.device,
   );
   const check = page.getByRole("checkbox").first();
   await check.check();

@@ -1,6 +1,7 @@
 import { Schema as S } from "effect";
 import {
   Workspace,
+  Finding,
   Rule,
   Observation,
   Status,
@@ -30,6 +31,9 @@ export const Patch = S.Struct({
   owner: S.optionalKey(S.String),
 });
 export const Change = S.Union([
+  S.Struct({ kind: S.Literal("pin"), finding: Finding }),
+  S.Struct({ kind: S.Literal("annotate"), id: S.Int, note: S.String }),
+  S.Struct({ kind: S.Literal("unpin"), id: S.Int }),
   S.Struct({ kind: S.Literal("report"), fields: Report }),
   S.Struct({ kind: S.Literal("observe"), observation: Observation }),
   S.Struct({ kind: S.Literal("rule"), rule: Rule }),
@@ -43,8 +47,43 @@ export const Change = S.Union([
 export type Change = typeof Change.Type;
 export const RequestBody = S.Struct({ revision: S.Int, change: Change });
 
-function apply(w: Workspace, c: Change, now: number): Workspace {
+function apply(
+  w: Workspace,
+  c: Change,
+  now: number,
+  revision: number,
+): Workspace {
   switch (c.kind) {
+    case "pin": {
+      const { finding } = c;
+      if (
+        finding.incident &&
+        !w.incidents.some((i) => i.id === finding.incident)
+      )
+        throw Error("Unknown incident.");
+      return {
+        ...w,
+        pins: [
+          { ...finding, id: revision + 1, at: now, note: "" },
+          ...(w.pins ?? []),
+        ],
+      };
+    }
+    case "annotate":
+    case "unpin": {
+      const pins = w.pins ?? [];
+      if (!pins.some((p) => p.id === c.id))
+        throw Error("This finding has already been removed.");
+      return {
+        ...w,
+        pins:
+          c.kind === "unpin"
+            ? pins.filter((p) => p.id !== c.id)
+            : pins.map((p) =>
+                p.id === c.id ? { ...p, note: c.note.trim() } : p,
+              ),
+      };
+    }
     case "report": {
       const f = c.fields;
       const description = f.description.trim();
@@ -110,7 +149,7 @@ export function commit(
 ): Snapshot {
   return {
     revision: snapshot.revision + 1,
-    workspace: apply(snapshot.workspace, change, now),
+    workspace: apply(snapshot.workspace, change, now, snapshot.revision),
   };
 }
 

@@ -1,0 +1,224 @@
+.tr-card {
+  --primary-line: light-dark(#305cce, #8cb4ff);
+  --peer-line: light-dark(#a45113, #ffae6e);
+  --label-width: 11.5rem;
+  container: tracks / inline-size;
+  padding: 0.875rem 1rem;
+  font-size: 0.79rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.tr-tools,
+.tr-tools label,
+.tr-legend,
+.tr-legend span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.tr-tools h2 {
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-right: 0.25rem;
+}
+.tr-tools label {
+  cursor: pointer;
+  gap: 0.32rem;
+}
+.tr-card input {
+  accent-color: var(--primary-line);
+}
+.tr-legend {
+  margin: 0.8rem 0 0.45rem;
+  gap: 0.35rem 1rem;
+}
+.tr-legend,
+.tr-label small,
+.tr-axis,
+.tr-help {
+  font-size: 0.72rem;
+  color: var(--wb-muted);
+}
+.tr-other {
+  color: var(--peer-line);
+}
+.tr-key::before,
+.tr-open-key::before {
+  content: "";
+  width: 1.35rem;
+  border-top: 2px solid var(--primary-line);
+}
+.tr-key.tr-other::before {
+  border-top: 2px dashed var(--peer-line);
+}
+.tr-open-key::before {
+  width: 0;
+  height: 0.8rem;
+  border: 0;
+  border-left: 2px dashed var(--wb-danger);
+}
+.tr-chip::before {
+  content: "";
+  width: 0.8rem;
+  height: 0.8rem;
+  background: var(--shade);
+  border: 1px solid var(--edge);
+  border-radius: 0.16rem;
+}
+.tr-baseline {
+  --edge: light-dark(#64968e, #6fc7b8);
+  --shade: color-mix(in srgb, var(--edge) 11%, transparent);
+}
+.tr-context {
+  --edge: light-dark(#b6832d, #f2b854);
+  --shade: color-mix(in srgb, var(--edge) 14%, transparent);
+}
+.tr-focus {
+  --edge: var(--primary-line);
+  --shade: color-mix(in srgb, var(--edge) 11%, transparent);
+}
+.tr-board {
+  position: relative;
+  border-top: 1px solid var(--wb-row-border);
+}
+.tr-bg,
+.tr-brush {
+  position: absolute;
+  inset: 0 0 0 var(--label-width);
+}
+.tr-bg {
+  background: linear-gradient(
+      to right,
+      var(--wb-row-border) 1px,
+      transparent 1px
+    )
+    left / 25% 100%;
+  box-shadow: inset -1px 0 var(--wb-row-border);
+}
+.tr-band,
+.tr-brush::after,
+.tr-cursor,
+.tr-open {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+}
+.tr-band {
+  background: var(--shade);
+  border-inline-start: 1px solid
+    color-mix(in srgb, var(--edge) 50%, transparent);
+}
+.tr-brush {
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+}
+.tr-brush::after {
+  content: "";
+  left: var(--left, 0);
+  width: var(--width, 0);
+  background: color-mix(in srgb, var(--primary-line) 23%, transparent);
+}
+.tr-cursor {
+  border-left: 1px solid var(--wb-foreground);
+  opacity: 0.7;
+}
+.tr-open {
+  border-left: 2px dashed var(--wb-danger);
+}
+.tr-lane {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--label-width) minmax(0, 1fr);
+  align-items: stretch;
+  border-bottom: 1px solid var(--wb-row-border);
+}
+.tr-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.3;
+  padding: 0.22rem 0.65rem 0.22rem 0;
+  font-size: 0.75rem;
+}
+.tr-label strong {
+  font-weight: 600;
+}
+.tr-label > span {
+  color: var(--primary-line);
+}
+.tr-lane svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 3.3rem;
+  overflow: visible;
+}
+.tr-line {
+  stroke: var(--primary-line);
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tr-line.tr-peer {
+  stroke: var(--peer-line);
+  stroke-dasharray: 5 4;
+  stroke-width: 1.65;
+}
+.tr-logs svg {
+  fill: var(--wb-muted);
+  opacity: 0.56;
+  min-height: 2.55rem;
+}
+.tr-pattern svg {
+  fill: var(--primary-line);
+  opacity: 0.8;
+}
+.tr-axis {
+  margin: 0.32rem 0 0.6rem var(--label-width);
+  display: flex;
+  justify-content: space-between;
+}
+.tr-inspect {
+  font-size: 0.75rem;
+}
+.tr-inspect input {
+  min-width: 6rem;
+  flex: 1;
+  cursor: pointer;
+}
+.tr-help {
+  margin-top: 0.28rem;
+}
+@container tracks (width < 44rem) {
+  .tr-board,
+  .tr-axis {
+    --label-width: 8rem;
+  }
+  .tr-axis span:nth-child(even) {
+    display: none;
+  }
+}
+@container tracks (width < 28rem) {
+  .tr-board,
+  .tr-axis {
+    --label-width: 6.5rem;
+  }
+  .tr-axis span:nth-child(3) {
+    display: none;
+  }
+  .tr-tools .iw-spacer {
+    display: none;
+  }
+  .tr-axis {
+    gap: 0.4rem;
+    font-size: 0.65rem;
+  }
+  .tr-label,
+  .tr-label small {
+    font-size: 0.68rem;
+  }
+}

@@ -13,6 +13,9 @@ import {
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { analytics } from "./analytics";
+import { plane } from "./plane";
+import { capture, study } from "./study";
+import { check, hypotheses } from "./hypotheses";
 import { investigation } from "./investigation";
 import { context, investigationSubscriptions } from "./investigation-source";
 import { inbox } from "./inbox";
@@ -85,10 +88,14 @@ function view(h: Html.H<Msg>, m: Model) {
   const w = m.snapshot.workspace;
   const page = m.path.startsWith("rule/")
     ? "rule"
-    : m.path === "telemetry" || m.path === "rules" || m.path === "dashboard"
+    : m.path === "observations" ||
+        m.path === "telemetry" ||
+        m.path === "rules" ||
+        m.path === "dashboard"
       ? m.path
       : "inbox";
-  const active = page === "rule" ? "rules" : page;
+  const active =
+    page === "observations" ? "telemetry" : page === "rule" ? "rules" : page;
   const close = M.Open({ modal: null });
   const edit = (draft: ReturnType<typeof newRule>) =>
     M.Open({ modal: { kind: "editor", draft } });
@@ -159,24 +166,26 @@ function view(h: Html.H<Msg>, m: Model) {
       page === "inbox"
         ? inbox(h, m)
         : page === "telemetry"
-          ? investigation(h, m, edit(newObservation()))
-          : analytics(h, w, page, m.path.slice(5), m.days, m.now, {
-              child: (id) => edit(newRule(undefined, id)),
-              period: (days) => M.Period({ days }),
-              edit: (id) => edit(newRule(w.rules.find((r) => r.id === id))),
-              observe: edit(newObservation()),
-              toggle: (id) => {
-                const rule = w.rules.find((r) => r.id === id);
-                return rule
-                  ? M.Save({
-                      change: {
-                        kind: "rule",
-                        rule: { ...rule, enabled: !rule.enabled },
-                      },
-                    })
-                  : close;
-              },
-            }),
+          ? plane(h, m, edit(newObservation()))
+          : page === "observations"
+            ? investigation(h, m, edit(newObservation()))
+            : analytics(h, w, page, m.path.slice(5), m.days, m.now, {
+                child: (id) => edit(newRule(undefined, id)),
+                period: (days) => M.Period({ days }),
+                edit: (id) => edit(newRule(w.rules.find((r) => r.id === id))),
+                observe: edit(newObservation()),
+                toggle: (id) => {
+                  const rule = w.rules.find((r) => r.id === id);
+                  return rule
+                    ? M.Save({
+                        change: {
+                          kind: "rule",
+                          rule: { ...rule, enabled: !rule.enabled },
+                        },
+                      })
+                    : close;
+                },
+              }),
     ],
     overlays: modal
       ? [
@@ -213,6 +222,9 @@ const App = Html.component({
         now: Date.now(),
         days: 30,
         investigation: null,
+        back: [],
+        checks: {},
+        drafts: {},
         visibleEvents: 40,
         attempt: 0,
         selected: [],
@@ -239,6 +251,7 @@ const App = Html.component({
         case "Navigate":
           return $.evolve({
             ...route(msg.hash),
+            back: [],
             visibleEvents: 40,
             selected: [],
             modal: null,
@@ -246,10 +259,52 @@ const App = Html.component({
             error: "",
             layout: Layout.closeNavigation(m.layout),
           });
+        case "Study":
+        case "Undo": {
+          const undo = msg._tag === "Undo";
+          const filters = undo ? m.back.at(-1) : msg.filters;
+          if (!filters) return m;
+          const replace = undo || msg.replace;
+          return $.evolve({
+            filters,
+            back: undo
+              ? m.back.slice(0, -1)
+              : replace
+                ? m.back
+                : [...m.back.slice(-29), m.filters],
+            notice: null,
+            error: "",
+          }).run(
+            RememberFilters.make({
+              path: "telemetry",
+              filters,
+              push: !replace,
+            }),
+          );
+        }
+        case "RunCheck": {
+          const filters = { ...m.filters };
+          delete filters.pin;
+          const s = study(m.snapshot.workspace, filters);
+          const test = hypotheses.find((h) => h.id === msg.id)!;
+          const result = check(s, test);
+          const finding = capture(
+            s,
+            m.snapshot.revision,
+            result.title,
+            result.body,
+          );
+          return $.evolve({
+            filters,
+            checks: { ...m.checks, [msg.id]: finding },
+          }).run(RememberFilters.make({ path: "telemetry", filters }));
+        }
+        case "DraftNote":
+          return $.evolve({ drafts: { ...m.drafts, [msg.id]: msg.note } });
         case "Period":
           return $.evolve({ days: msg.days });
         case "Investigated":
-          return m.path === "telemetry" && msg.answer.key === context(m).key
+          return m.path === "observations" && msg.answer.key === context(m).key
             ? $.evolve({ investigation: msg.answer })
             : m;
         case "MoreEvents":
@@ -266,7 +321,7 @@ const App = Html.component({
               path: m.path,
               filters: msg.filters,
               push:
-                m.path === "telemetry" &&
+                m.path === "observations" &&
                 m.filters.search === msg.filters.search,
             }),
           );
@@ -313,21 +368,31 @@ const App = Html.component({
                 )
               : [];
           const text =
-            change.kind === "rule"
-              ? "Rule saved."
-              : change.kind === "triage"
-                ? "Updated " +
-                  change.ids.length +
-                  " incident" +
-                  (change.ids.length === 1 ? "" : "s") +
-                  "."
-                : ids.length
-                  ? change.kind === "report"
-                    ? "Incident created."
-                    : "Matching incidents updated."
-                  : "Observation recorded. No incidents changed.";
+            change.kind === "pin"
+              ? "Saved to the evidence trail."
+              : change.kind === "unpin"
+                ? "Evidence removed."
+                : change.kind === "annotate"
+                  ? "Interpretation saved."
+                  : change.kind === "rule"
+                    ? "Rule saved."
+                    : change.kind === "triage"
+                      ? "Updated " +
+                        change.ids.length +
+                        " incident" +
+                        (change.ids.length === 1 ? "" : "s") +
+                        "."
+                      : ids.length
+                        ? change.kind === "report"
+                          ? "Incident created."
+                          : "Matching incidents updated."
+                        : "Observation recorded. No incidents changed.";
           const showAll = change.kind === "report" && m.path === "inbox";
+          const drafts = { ...m.drafts };
+          if (change.kind === "annotate" || change.kind === "unpin")
+            delete drafts[change.id];
           const step = $.evolve({
+            drafts,
             snapshot,
             now: Date.now(),
             notice: { text, ids },

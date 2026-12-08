@@ -3,6 +3,7 @@ import { UiSchema } from "effect/ui";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { Change, Report, Patch, Snapshot } from "./changes";
+import { Finding } from "./domain";
 import { Draft } from "./rule-editor";
 
 export const Filters = S.Record(S.String, S.String);
@@ -39,6 +40,9 @@ export const Model = S.Struct({
   now: S.Number,
   path: S.String,
   investigation: S.NullOr(answer),
+  back: S.Array(Filters),
+  checks: S.Record(S.String, Finding),
+  drafts: Filters,
   visibleEvents: S.Int,
   attempt: S.Int,
   filters: Filters,
@@ -55,6 +59,10 @@ export const M = UiSchema.TaggedEnum({
   Layout: { message: Layout.Message },
   Theme: { message: Theme.Message },
   Navigate: { hash: S.String },
+  Study: { filters: Filters, replace: S.Boolean },
+  Undo: {},
+  RunCheck: { id: S.Literals(["pool", "cpu", "upstream"]) },
+  DraftNote: { id: S.String, note: S.String },
   Period: { days },
   Filter: { filters: Filters, keepSelection: S.optionalKey(S.Boolean) },
   Investigated: { answer },
@@ -73,7 +81,10 @@ export type Msg = typeof M.Type;
 export function route(hash: string) {
   const [path, query] = hash.replace(/^#/, "").split(/\?(.*)/s);
   return {
-    path: path || "inbox",
+    path:
+      path === "telemetry" && query && new URLSearchParams(query).has("tab")
+        ? "observations"
+        : path || "inbox",
     filters:
       query !== undefined
         ? Object.fromEntries(new URLSearchParams(query))
