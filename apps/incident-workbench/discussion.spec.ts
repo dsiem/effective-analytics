@@ -263,7 +263,7 @@ test("a manual incident offers a rule picker only when starting a discussion", a
 }) => {
   const { workspace } = await read(request);
   const incident = workspace.incidents.find((i) => !i.ruleId)!;
-  const rule = workspace.rules[0]!;
+  const rule = workspace.rules.find((r) => r.id === "restart-config")!;
   await page.goto("/#telemetry?incident=" + incident.id + "&lens=activity");
   const text = "Compare this report with a rule";
   await page.getByLabel("Comment", { exact: true }).fill(text);
@@ -272,7 +272,15 @@ test("a manual incident offers a rule picker only when starting a discussion", a
   const picker = comment.getByRole("combobox", { name: "Discussion rule" });
   await expect(picker).toBeHidden();
   await comment.getByRole("button", { name: "Discuss on rule" }).click();
-  await choose(page, "Discussion rule", rule.name);
+  await picker.click();
+  const search = page.getByRole("combobox", { name: "Search rules" });
+  await search.fill("after configuration");
+  await expect(
+    page.getByRole("option", { name: rule.name, exact: true }),
+  ).toBeVisible();
+  await search.fill(rule.id);
+  await search.press("Enter");
+  await expect(picker).toHaveText(rule.name);
   await comment.getByRole("link", { name: "Open draft" }).click();
   await expect(page).toHaveURL(
     new RegExp("#rule/" + rule.id + "[?]view=discussion&fromComment="),

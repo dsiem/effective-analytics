@@ -1,8 +1,9 @@
+import { searchSelect } from "./search-picker";
 import type { H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import type { Msg } from "./model";
 import type { Study } from "./study";
-import { select, options } from "./ui";
+import { options } from "./ui";
 import { facetCounts, logFilters } from "./log-filters";
 
 export const clearLogs = {
@@ -91,8 +92,13 @@ export function facets(
     h.details.class("pl-picker").children(
       h.summary.children("Filter by field"),
       h.div.class("pl-levels").children(
-        select<Msg>(h, "Filter field", key, options(keys), (facet) =>
-          update({ facet, facetSearch: "" }),
+        searchSelect(
+          h,
+          "Filter field",
+          key,
+          options(keys),
+          (facet) => update({ facet, facetSearch: "" }),
+          { search: "fields" },
         ),
         h.input
           .class("wb-input", "ip-search")

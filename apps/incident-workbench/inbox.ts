@@ -1,4 +1,5 @@
 import { title, type H } from "@dsiem/workbench-ui";
+import { searchSelect } from "./search-picker";
 import { assignee } from "./people";
 import { icon, selectField } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
@@ -376,10 +377,18 @@ export function inbox(h: H<Msg>, m: Model) {
           (v) => update("owner", v === "*" ? undefined : v),
           { fallback: "All assignees" },
         ),
-        filter("rule", "All sources", [
-          ["manual", "Human report"],
-          ...rules.map((r) => [r.id, names.get(r.id) ?? r.name] as const),
-        ]),
+        searchSelect(
+          h,
+          "All sources",
+          f.rule ?? "*",
+          [
+            ["*", "All sources"],
+            ["manual", "Human report"],
+            ...rules.map((r) => [r.id, names.get(r.id) ?? r.name] as const),
+          ],
+          (v) => update("rule", v === "*" ? undefined : v),
+          { search: "rules" },
+        ),
         filter("resolution", "All resolutions", [
           ["", "Unresolved"],
           ...options(resolutions),

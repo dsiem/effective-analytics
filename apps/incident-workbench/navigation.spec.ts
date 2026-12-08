@@ -198,6 +198,23 @@ test("Evidence and Activity keep the investigation controls aligned", async ({
   }
 });
 
+test("the inbox source picker finds a rule by ID and can clear the filter", async ({
+  page,
+}) => {
+  await page.goto("/#inbox");
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  const source = page.getByRole("combobox", { name: "All sources" });
+  await source.click();
+  const search = page.getByRole("combobox", { name: "Search rules" });
+  await search.fill("restart-config");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/rule=restart-config/);
+  await expect(source).toContainText("Restart after configuration change");
+  await choose(page, "All sources", "All sources");
+  await expect(page).not.toHaveURL(/rule=/);
+  await expect(source).toHaveText("All sources");
+});
+
 test("searches hundreds of owners and keeps cancellation separate from assignment", async ({
   page,
   request,

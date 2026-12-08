@@ -1,3 +1,4 @@
+import { searchSelect } from "./search-picker";
 import { title, type Child, type H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
@@ -113,7 +114,7 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
           ],
           (v) => filter({ period: v, from: "", to: "" }),
         ),
-        select(
+        searchSelect(
           h,
           "Device",
           scope.device,
@@ -125,8 +126,9 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
             ]),
           ],
           (device) => filter({ device }),
+          { search: "devices" },
         ),
-        select(
+        searchSelect(
           h,
           "Software version",
           scope.version,
@@ -138,6 +140,7 @@ export function investigation(h: H<Msg>, m: Model, observe: Msg) {
             ]),
           ],
           (version) => filter({ version }),
+          { search: "versions" },
         ),
         select(
           h,

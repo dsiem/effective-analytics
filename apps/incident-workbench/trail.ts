@@ -1,3 +1,4 @@
+import { searchSelect } from "./search-picker";
 import type { H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { M, type Model, type Msg } from "./model";
@@ -5,7 +6,6 @@ import { incidentQuotes } from "./discussion-navigation";
 import type { Finding, Pin } from "./domain";
 import { evidenceText } from "./summary";
 import { studyFilters, stamp, type Investigation } from "./study";
-import { select } from "./ui";
 import { checkKey, hypotheses } from "./hypotheses";
 
 export const pinsFor = (m: Model, s: Investigation) =>
@@ -148,7 +148,7 @@ function fleetActions(
           },
         }),
       }),
-      select<Msg>(
+      searchSelect(
         h,
         "Add to existing incident",
         "",
@@ -171,7 +171,7 @@ function fleetActions(
                 }
               : null,
           }),
-        { disabled },
+        { search: "incidents", disabled },
       ),
     ),
     dirty &&
@@ -242,7 +242,7 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
           disabled: m.saving,
           onClick: M.StartDefinition({ id: "" }),
         }),
-        select<Msg>(
+        searchSelect(
           h,
           "Add to existing rule",
           "",
@@ -251,7 +251,7 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
             ...m.snapshot.workspace.rules.map((r) => [r.id, r.name] as const),
           ],
           (id) => M.StartDefinition({ id }),
-          { disabled: m.saving },
+          { search: "rules", disabled: m.saving },
         ),
       ),
     ),

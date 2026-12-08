@@ -16,6 +16,8 @@ The app opens on **Reports**. Select a chart or count to inspect the matching in
 
 **Needs attention** sorts open incidents by severity, then puts unassigned and new incidents first within each severity. Click a row to investigate. The panel icon previews the report and related incidents without leaving the queue. Use **Triage incident** to assign someone or stage several changes together. With the preview hidden, the pencil opens triage directly. Select a group heading to collapse or expand its rows. Collapsed groups retain checked incidents and show how many remain selected. The preview arrows skip collapsed rows.
 
+Open a long dropdown and type to narrow the list. In **Filters → Device scope**, search by device name. Rule pickers match names and IDs, including the inbox **All sources** filter. **Add to existing incident** matches incident titles and IDs. Use the arrow keys to highlight a result, Enter to select it or Escape to keep the current selection.
+
 The incident workspace keeps the owner picker in its header. Claiming or clearing an incident there saves immediately. Choosing another responder or agent opens triage for review. **Back to inbox** restores the queue. The opening reading stays fixed as you change the selected devices, metric and focus interval. **Activity** shows saved updates. **Update incident** opens the triage form.
 
 **Related incidents** lists up to five matches and explains each one. An incident qualifies if it shares a device or rule, or if it has the same software version and opened within an hour. Follow a match and use **Back to inbox** to return to the original queue.

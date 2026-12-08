@@ -455,7 +455,6 @@ const App = Html.component({
         checks: {},
         ...readDrafts(sessionStorage),
         scopeOpen: false,
-        scopeSearch: "",
         visibleEvents: 40,
         attempt: 0,
         selected: [],
@@ -506,9 +505,7 @@ const App = Html.component({
           return $.evolve({ theme: next.model }).run(...(next.commands ?? []));
         }
         case "ToggleScope":
-          return $.evolve({ scopeOpen: !m.scopeOpen, scopeSearch: "" });
-        case "ScopeSearch":
-          return $.evolve({ scopeSearch: msg.text });
+          return $.evolve({ scopeOpen: !m.scopeOpen });
         case "StartDefinition": {
           if (m.saving) return m;
           const { id } = msg;
@@ -654,7 +651,6 @@ const App = Html.component({
             reviewNote: sameRule ? m.reviewNote : "",
             referenceRun: sameRule ? m.referenceRun : null,
             scopeOpen: false,
-            scopeSearch: "",
             back: [],
             visibleEvents: 40,
             confirmingDiscard: false,

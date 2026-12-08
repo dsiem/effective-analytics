@@ -1,3 +1,4 @@
+import { searchSelect } from "./search-picker";
 import {
   button,
   dialog,
@@ -244,7 +245,7 @@ export function editor<M>(
       : [];
     const parentMissing = draft.parentId !== null && parents.length === 0;
     const parentLabel = "Parent rule";
-    const parent = dropdown(
+    const parent = searchSelect(
       h,
       parentLabel,
       draft.parentId ?? "",
@@ -253,6 +254,7 @@ export function editor<M>(
         ...workspace.rules.map((rule) => [rule.id, rule.name] as const),
       ],
       (id) => actions.change({ ...draft, parentId: id || null }),
+      { search: "rules" },
     );
     const { example, ...withoutExample } = draft;
     const problem =

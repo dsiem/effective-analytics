@@ -1,3 +1,4 @@
+import { searchSelect } from "./search-picker";
 import type { H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
@@ -11,7 +12,7 @@ import {
 } from "./model";
 import { recording } from "./recording";
 import { minute, stamp, clock } from "./study";
-import { field, menuField, select, options } from "./ui";
+import { field, menuField, options } from "./ui";
 import "./launch.css";
 
 const iso = (at: number) =>
@@ -161,12 +162,13 @@ export function launch(h: H<Msg>, m: Model, observe: Msg) {
               menuField(
                 h,
                 "Device (optional)",
-                select(
+                searchSelect(
                   h,
                   "Device (optional)",
                   f.device ?? "",
                   [["", "All devices"], ...options(devices)],
                   (device) => update({ device }),
+                  { search: "devices" },
                 ),
               ),
               h.div

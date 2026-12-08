@@ -1,3 +1,4 @@
+import { searchSelect } from "./search-picker";
 import type { H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import {
@@ -6,7 +7,6 @@ import {
   emptyConclusion,
 } from "./conclusion";
 import { incidentQuotes } from "./discussion-navigation";
-import { select } from "./ui";
 import type { Incident } from "./domain";
 import { M, type Model, type Msg } from "./model";
 
@@ -91,7 +91,7 @@ export function conclusionPanel(h: H<Msg>, m: Model, ticket: Incident) {
           quotes.length > 0 &&
             h.details.children(
               h.summary.children("Quote an incident comment"),
-              select<Msg>(
+              searchSelect(
                 h,
                 "Choose a comment",
                 m.commentDrafts["quote:" + id] ?? "",
@@ -100,6 +100,7 @@ export function conclusionPanel(h: H<Msg>, m: Model, ticket: Incident) {
                   ...quotes.map((q) => [String(q.id), q.label] as const),
                 ],
                 (text) => M.CommentDraft({ key: "quote:" + id, text }),
+                { search: "comments" },
               ),
               selectedQuote &&
                 h.div.class("ip-stack").children(

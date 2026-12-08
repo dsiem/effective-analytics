@@ -68,6 +68,9 @@ test("turn an investigation into a rule with frozen openings and sequence contex
     .click();
   await page.getByText("Quote an incident comment").click();
   await page.getByLabel("Choose a comment").click();
+  await page
+    .getByRole("combobox", { name: "Search comments" })
+    .fill("device clock");
   await page.getByRole("option", { name: /device clock/ }).click();
   await page.getByRole("button", { name: "Add to open questions" }).click();
   await expect(page.getByLabel("Open questions")).toHaveValue(

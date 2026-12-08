@@ -1,10 +1,11 @@
+import { searchSelect } from "./search-picker";
 import { icon } from "@dsiem/ui-controls";
 import type { Child, H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import type { Comment, Thread, ThreadTarget } from "./discussion";
 import { responders, versions, type Incident } from "./domain";
 import { investigationLink, M, type Model, type Msg } from "./model";
-import { date, menuField, ownerBadge, select } from "./ui";
+import { date, menuField, ownerBadge } from "./ui";
 import { commentHref } from "./discussion-navigation";
 
 function linkLabel(hash: string) {
@@ -100,7 +101,7 @@ function composer(
           ),
       h.div.class("dc-row", "dc-compose-actions").children(
         pins.length > 0 &&
-          select(
+          searchSelect(
             h,
             "Reference pinned evidence",
             "",
@@ -122,7 +123,7 @@ function composer(
                   : text,
               );
             },
-            { key: "pins:" + key },
+            { search: "pins", key: "pins:" + key },
           ),
         h.small.children("Type @ to mention a responder."),
         button(h, {
@@ -184,7 +185,7 @@ function discussAction(
     chooser:
       open &&
       h.div.class("dc-row", "dc-chooser").children(
-        select(
+        searchSelect(
           h,
           "Discussion rule",
           id,
@@ -193,7 +194,7 @@ function discussAction(
             ...rules.map((r) => [r.id, r.name] as const),
           ],
           (value) => draft(key, value),
-          { key },
+          { search: "rules", key },
         ),
         id &&
           h.a
@@ -452,7 +453,7 @@ export function ruleDiscussion(h: H<Msg>, m: Model, id: string) {
         context: menuField(
           h,
           "Comment on",
-          select(
+          searchSelect(
             h,
             "Comment on",
             String(version ?? ""),
@@ -463,6 +464,7 @@ export function ruleDiscussion(h: H<Msg>, m: Model, id: string) {
               ),
             ],
             (value) => draft(key, value),
+            { search: "versions" },
           ),
         ),
       },

@@ -158,15 +158,20 @@ test("the desktop workspace supports jumping between the finder and timeline", a
   const toggle = page.getByRole("button", { name: "Filters", exact: true });
   await toggle.click();
   const device = page.getByLabel("Device scope");
-  const search = page.getByLabel("Find a device");
-  await expect(device).toBeVisible();
-  const dimensions = (node: Element) => [
-    node.getBoundingClientRect().height,
-    getComputedStyle(node).fontSize,
-  ];
-  expect(await device.evaluate(dimensions)).toEqual(
-    await search.evaluate(dimensions),
-  );
+  await device.click();
+  const search = page.getByRole("combobox", { name: "Search devices" });
+  await expect(search).toBeFocused();
+  await search.fill("unknown device");
+  await expect(page.getByText("No matching devices")).toBeVisible();
+  await search.press("Escape");
+  await expect(device).toHaveText("Affected canaries");
+  await device.click();
+  await expect(search).toHaveValue("");
+  await search.fill("FRA-02");
+  await search.press("Enter");
+  await expect(device).toHaveText("edge-fra-02");
+  await expect(page).toHaveURL(/device=edge-fra-02/);
+  await choose(page, "Device scope", "Affected canaries");
   expect((await device.boundingBox())!.height).toBeCloseTo(
     (await toggle.boundingBox())!.height,
     1,
@@ -207,11 +212,16 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
   ).toBeVisible();
   await page.getByRole("button", { name: "Pin readings" }).click();
   await page.getByRole("button", { name: /Evidence · 1/ }).click();
-  await choose(
-    page,
-    "Add to existing incident",
-    "INC-1113 · Request latency spike",
-  );
+  await page
+    .getByRole("combobox", { name: "Add to existing incident" })
+    .click();
+  const search = page.getByRole("combobox", { name: "Search incidents" });
+  await search.fill("request latency");
+  await expect(
+    page.getByRole("option", { name: "INC-1113 · Request latency spike" }),
+  ).toBeVisible();
+  await search.fill("inc-1113");
+  await search.press("Enter");
   await expect(page.getByLabel("Activity note")).toHaveValue(/#telemetry\?/);
   await page.getByRole("button", { name: "Discard draft" }).click();
   await page.getByRole("button", { name: "Discard changes" }).click();

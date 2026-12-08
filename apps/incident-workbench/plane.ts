@@ -1,3 +1,4 @@
+import { searchSelect } from "./search-picker";
 import type { H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
@@ -293,10 +294,6 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
       label: h.span.class("ip-action").children(label, icon(h, "x")),
       onClick: set(patch),
     }).attr("aria-label", "Remove " + label);
-  const scopeQuery = m.scopeSearch.trim().toLowerCase();
-  const matches = scopeQuery
-    ? devices.filter((d) => d.toLowerCase().includes(scopeQuery))
-    : [];
   const showSequence = lens === "timeline" && s.deviceCount > 0;
   const events = () =>
     sequence(
@@ -531,7 +528,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
             menuField(
               h,
               "Starting symptom",
-              select(
+              searchSelect(
                 h,
                 "Starting symptom",
                 s.anchor,
@@ -547,12 +544,13 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                         ? s.tracks.join(",")
                         : [anchor, ...s.tracks].slice(0, 10).join(","),
                   }),
+                { search: "reference metrics" },
               ),
             ),
             menuField(
               h,
               "Device scope",
-              select(
+              searchSelect(
                 h,
                 "Device scope",
                 s.selected === "device" ? "d/" + s.target : s.selected,
@@ -572,17 +570,19 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                       ? { scope: "device", device: value.slice(2) }
                       : { scope: value },
                   ),
+                { search: "devices" },
               ),
             ),
             menuField(
               h,
               "Version",
-              select(
+              searchSelect(
                 h,
                 "Version",
                 s.version,
                 [["", "All versions"], ...options(versions)],
                 (version) => set({ version }),
+                { search: "versions" },
               ),
             ),
             menuField(
@@ -622,29 +622,6 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                 ],
                 (lookback) => set({ lookback }),
               ),
-            ),
-            h.div.class("ip-device-find").children(
-              h.input
-                .class("wb-input", "ip-search")
-                .attrs({
-                  type: "search",
-                  "aria-label": "Find a device",
-                  placeholder: "Find a device by name…",
-                })
-                .value(m.scopeSearch)
-                .on("input", (e) => M.ScopeSearch({ text: e.value })),
-              scopeQuery &&
-                h.div.class("ip-row").children(
-                  h.small.children(matches.length + " matching devices"),
-                  matches.slice(0, 8).map((device) =>
-                    button(h, {
-                      label: device,
-                      onClick: set({ scope: "device", device }),
-                    }),
-                  ),
-                  matches.length > 8 &&
-                    h.small.children("Type more to narrow the list."),
-                ),
             ),
           ),
         m.scopeOpen &&

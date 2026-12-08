@@ -1,3 +1,4 @@
+import { searchSelect } from "./search-picker";
 import type { H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import type { Msg } from "./model";
@@ -100,12 +101,13 @@ export function finder(h: H<Msg>, s: Investigation, a: Actions) {
         .attr("placeholder", "Search names, keys, units or descriptions")
         .value(f.signalSearch ?? "")
         .on("input", (e) => patch({ signalSearch: e.value })),
-      select(
+      searchSelect(
         h,
         "Signal family",
         f.family ?? "",
         [["", "All families"], ...options(families)],
         (family) => patch({ family }),
+        { search: "families" },
       ),
       select(
         h,

@@ -278,14 +278,6 @@
   font-weight: 400;
   text-overflow: ellipsis;
 }
-.ip-device-find {
-  grid-column: 1/-1;
-  display: grid;
-  gap: 0.55rem;
-}
-.ip-device-find input {
-  width: 100%;
-}
 @container plane (width < 45rem) {
   .ip-scope-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -483,7 +475,7 @@
     overflow: auto;
   }
 }
-.ip-head-actions .iw-person-picker {
+.ip-head-actions .iw-picker {
   max-width: 16rem;
 }
 .ip-comparison {

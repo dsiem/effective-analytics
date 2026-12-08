@@ -14,6 +14,12 @@ The demo keeps the previously saved responder when available and otherwise uses 
 
 Saved conclusions belong to the incident. Each edit records the revision it started from. A newer shared conclusion requires the author to review it before replacing it. The original evidence and prior conclusions remain available through the evidence trail and activity history.
 
+### Dropdowns
+
+Lists that grow with the workspace share the inbox picker. Each open picker owns its search text and clears it on close. This keeps simultaneous comment and reply drafts independent. Device search lives inside **Device scope**. Rule pickers also match rule IDs, and incident labels include both ID and title. Short, fixed lists such as status and severity use the standard workbench select.
+
+Mentions lists the demo responders who can read and write comments. Assignment also offers agents, existing owners and an unassigned option.
+
 ### Discussions
 
 We tried three discussion layouts with the same incident, rule and mentions. The independent reviewer and the implementer chose the compact timeline. It keeps recent operational updates visible and puts the rule version beside the author as they write. Narrow previews drop the timeline markers to leave more room for text.
@@ -21,8 +27,6 @@ We tried three discussion layouts with the same incident, rule and mentions. The
 The thread list contributed explicit thread status in Mentions and a way to fold earlier replies. Sorting open questions first pushed recent operational updates down, so Activity orders threads by their latest message alongside dated updates. In long threads we kept the opening and latest reply visible. A direct link expands any hidden reply. The third layout repeated **Link to comment** on every message. The comment header now groups the direct link and **Discuss on rule**. These actions appear on hover or keyboard focus and stay visible on the linked message. The narrow inbox preview uses icons with accessible names.
 
 We checked all three builds with the same desktop browser fixture. The selected layout also passed a dark WebKit check for posting, reloading and opening a folded reply. These comparisons reflect design judgment without a user study.
-
-Mentions and the inbox share a searchable people picker. Mentions lists the demo responders who can read and write comments. Assignment also offers agents, existing owners and an unassigned option. Other dropdowns use the shared workbench select.
 
 An incident or rule owns each thread. A rule thread can also name a family version. Replies inherit the original target. Resolving a discussion leaves incident status and rule approval unchanged. A permalink identifies an individual message by its workspace revision at creation. Quotes in conclusions and examples copy the text and retain the link.
 
