@@ -1,0 +1,229 @@
+@layer components {
+  :where([data-analytics-ui]) {
+    .wb-card {
+      min-width: 0;
+    }
+    .wb-report-panels {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    }
+    .wb-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      container: wb-metrics / inline-size;
+    }
+    .wb-metrics:empty {
+      display: none;
+    }
+    .wb-metrics > .wb-metric {
+      flex: 1 1 13rem;
+    }
+    .wb-metrics:has(> :nth-child(2):last-child) > .wb-metric {
+      flex-basis: 9rem;
+    }
+    .wb-metric {
+      container: wb-metric / inline-size;
+      overflow-wrap: anywhere;
+    }
+    @container wb-metrics (width < 52.25rem) {
+      .wb-metrics:has(> :nth-child(4):last-child) > .wb-metric {
+        flex-basis: max(8.25rem, calc(50% - 1px));
+      }
+    }
+    .wb-metric-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .wb-chart-frame {
+      position: relative;
+    }
+    .wb-chart-frame:focus-within {
+      outline: 2px solid currentColor;
+    }
+    .wb-chart-inspector {
+      top: 0;
+      left: 0;
+    }
+    .wb-chart {
+      display: block;
+      width: 100%;
+      height: 15rem;
+      overflow: visible;
+    }
+    .wb-chart-line,
+    .wb-chart-guide,
+    .wb-chart-grid {
+      stroke: currentColor;
+    }
+    .wb-chart-tick {
+      fill: currentColor;
+    }
+    .wb-chart-tooltip {
+      position: absolute;
+      z-index: 1;
+      top: 0.75rem;
+      right: 0.75rem;
+      max-width: calc(100% - 1.5rem);
+      overflow-wrap: anywhere;
+      background: Canvas;
+      color: CanvasText;
+    }
+    /* A keyboard reading can cover the next pointer target. Keep ordinary
+       hover tooltips available when the pointer moves onto them. */
+    .wb-chart-frame:focus-within .wb-chart-tooltip {
+      pointer-events: none;
+    }
+    .wb-chart-tooltip[data-align-left] {
+      right: auto;
+      left: 0.75rem;
+    }
+    .wb-chart-frame[data-wb-fluid] {
+      container-type: inline-size;
+    }
+    .wb-chart-frame[data-wb-fluid] .wb-chart {
+      height: auto;
+      max-height: 17rem;
+    }
+    /* Counter the SVG viewBox scaling as the panel narrows. */
+    .wb-chart-frame[data-wb-fluid] .wb-chart-tick {
+      font-size: clamp(14px, 36px - 4.8cqi, 24px);
+    }
+    .wb-chart-label {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      text-align: center;
+      line-height: 1.15;
+    }
+    .wb-chart-frame[data-wb-fluid] .wb-chart-grid {
+      vector-effect: non-scaling-stroke;
+    }
+
+    .wb-record-explorer .wb-table-scroll {
+      max-height: min(60vh, 33rem);
+      overflow: auto;
+      overflow-anchor: none;
+    }
+    .wb-record-explorer .wb-table-scroll th {
+      position: sticky;
+      top: 0;
+      background: Canvas;
+    }
+    .wb-record-explorer [data-fixed-rows] table {
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .wb-record-explorer [data-fixed-rows] td {
+      height: auto;
+      padding-block: 0;
+      border-block: 0;
+    }
+    .wb-record-fixed-cell {
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .wb-workspace {
+      display: flex;
+      min-height: 100dvh;
+    }
+    .wb-workspace-main {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+    }
+    .wb-workspace-content {
+      flex: 1;
+      min-width: 0;
+    }
+    .wb-sidebar {
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    @media (max-width: 767px) {
+      .wb-workspace > .wb-sidebar {
+        display: none;
+      }
+    }
+    .wb-sidebar.wb-collapsed .wb-sidebar-label {
+      display: none;
+    }
+
+    .wb-modal-host {
+      margin: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .wb-modal-viewport {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: grid;
+      place-items: center;
+    }
+    .wb-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      pointer-events: auto;
+    }
+    .wb-modal-viewport > * {
+      pointer-events: auto;
+    }
+    .wb-dialog-panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      position: relative;
+      width: 32rem;
+      max-width: calc(100vw - 2rem);
+      max-height: 90dvh;
+      margin: auto;
+      background: Canvas;
+      color: CanvasText;
+    }
+    .wb-sheet {
+      position: fixed;
+      inset: 0 0 0 auto;
+      height: 100dvh;
+      max-height: 100dvh;
+      max-width: 100%;
+      margin: 0;
+      width: 29rem;
+    }
+    .wb-sheet-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .wb-sidebar-dialog {
+      inset: 0 auto 0 0;
+      width: min(18rem, 100vw);
+    }
+    .wb-tooltip-panel {
+      background: Canvas;
+      color: CanvasText;
+    }
+
+    .wb-segments {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      max-width: 100%;
+    }
+    .wb-segment:is(
+      [aria-selected="true"],
+      [aria-checked="true"],
+      input:checked + *
+    ) {
+      font-weight: bold;
+    }
+  }
+}

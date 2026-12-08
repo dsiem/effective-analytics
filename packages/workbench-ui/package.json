@@ -7,100 +7,106 @@
   "files": [
     "dist",
     "src",
+    "css",
     "structure.css",
-    "README.md",
-    "lucide-LICENSE.txt"
+    "styles.css",
+    "README.md"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "workbench-source": "./src/index.ts",
+      "analytics-source": "./src/index.ts",
       "import": "./dist/index.js"
     },
     "./query-page": {
       "types": "./dist/query-page.d.ts",
-      "workbench-source": "./src/query-page.ts",
+      "analytics-source": "./src/query-page.ts",
       "import": "./dist/query-page.js"
     },
     "./saved-views": {
       "types": "./dist/saved-views.d.ts",
-      "workbench-source": "./src/saved-views.ts",
+      "analytics-source": "./src/saved-views.ts",
       "import": "./dist/saved-views.js"
     },
-    "./structure.css": "./structure.css",
-    "./styles.css": "./dist/styles.css",
+    "./structure.css": {
+      "style": "./structure.css",
+      "default": "./dist/structure.css"
+    },
+    "./styles.css": {
+      "style": "./styles.css",
+      "default": "./dist/styles.css"
+    },
     "./assistant": {
       "types": "./dist/assistant.d.ts",
-      "workbench-source": "./src/assistant.ts",
+      "analytics-source": "./src/assistant.ts",
       "import": "./dist/assistant.js"
     },
     "./record-explorer": {
       "types": "./dist/record-explorer.d.ts",
-      "workbench-source": "./src/record-explorer.ts",
+      "analytics-source": "./src/record-explorer.ts",
       "import": "./dist/record-explorer.js"
     },
     "./run-page": {
       "types": "./dist/run-page.d.ts",
-      "workbench-source": "./src/run-page.ts",
+      "analytics-source": "./src/run-page.ts",
       "import": "./dist/run-page.js"
     },
     "./run-lifecycle": {
       "types": "./dist/run-lifecycle.d.ts",
-      "workbench-source": "./src/run-lifecycle.ts",
+      "analytics-source": "./src/run-lifecycle.ts",
       "import": "./dist/run-lifecycle.js"
     },
     "./run-submission": {
       "types": "./dist/run-submission.d.ts",
-      "workbench-source": "./src/run-submission.ts",
+      "analytics-source": "./src/run-submission.ts",
       "import": "./dist/run-submission.js"
     },
     "./assistant-answer": {
       "types": "./dist/assistant-answer.d.ts",
-      "workbench-source": "./src/assistant-answer.ts",
+      "analytics-source": "./src/assistant-answer.ts",
       "import": "./dist/assistant-answer.js"
     },
     "./workspace-frame": {
       "types": "./dist/workspace-frame.d.ts",
-      "workbench-source": "./src/workspace-frame.ts",
+      "analytics-source": "./src/workspace-frame.ts",
       "import": "./dist/workspace-frame.js"
     },
     "./frame-layout": {
       "types": "./dist/frame/layout.d.ts",
-      "workbench-source": "./src/frame/layout.ts",
+      "analytics-source": "./src/frame/layout.ts",
       "import": "./dist/frame/layout.js"
     },
     "./frame-theme": {
       "types": "./dist/frame/theme.d.ts",
-      "workbench-source": "./src/frame/theme.ts",
+      "analytics-source": "./src/frame/theme.ts",
       "import": "./dist/frame/theme.js"
     },
     "./filters": {
       "types": "./dist/filters.d.ts",
-      "workbench-source": "./src/filters.ts",
+      "analytics-source": "./src/filters.ts",
       "import": "./dist/filters.js"
     },
     "./transition": {
       "types": "./dist/transition.d.ts",
-      "workbench-source": "./src/transition.ts",
+      "analytics-source": "./src/transition.ts",
       "import": "./dist/transition.js"
     },
     "./workflow-command": {
       "types": "./dist/workflow-command.d.ts",
-      "workbench-source": "./src/workflow-command.ts",
+      "analytics-source": "./src/workflow-command.ts",
       "import": "./dist/workflow-command.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node build-styles.mjs",
+    "build": "node ../ui-controls/build-styles.mjs && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
     "prepack": "pnpm run build"
   },
   "dependencies": {
+    "@dsiem/table": "workspace:*",
+    "@dsiem/ui-controls": "workspace:*",
     "@dsiem/workbench-core": "workspace:*"
-  },
-  "devDependencies": {
-    "vite": "8.3.8"
   },
   "peerDependencies": {
     "effect": "~4.2.0"

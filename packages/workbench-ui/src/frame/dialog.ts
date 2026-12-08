@@ -2,7 +2,7 @@ import { Dialog } from "effect/ui/kit";
 import type { View } from "effect/ui";
 import type { Child, H } from "../primitives.js";
 import { button } from "./button.js";
-import { icon } from "./icons.js";
+import { icon } from "@dsiem/ui-controls";
 
 export function dialogHeader<M>(
   h: H<M>,

@@ -98,7 +98,7 @@ if (proxyMode) {
       [
         ...envFile,
         "--conditions=development",
-        "--conditions=workbench-source",
+        "--conditions=analytics-source",
         "--import",
         "tsx",
         "--watch",

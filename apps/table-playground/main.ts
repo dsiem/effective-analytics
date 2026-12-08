@@ -1,5 +1,5 @@
-import { localTable } from "@dsiem/workbench-ui";
-import "@dsiem/workbench-ui/styles.css";
+import { localTable } from "@dsiem/table";
+import "@dsiem/table/styles.css";
 import { Effect, Layer, Schema } from "effect";
 import { BrowserHost, Html } from "effect/ui/html";
 import "./style.css";
@@ -35,7 +35,6 @@ const Playground = Html.component({
         ["2026-06-04", "Market", "Clear", "136", "22.4"],
         ["2026-06-04", "School", "Clear", "117", "19.3"],
       ],
-      truncated: false,
     }),
 });
 

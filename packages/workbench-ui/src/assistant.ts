@@ -6,7 +6,7 @@ import type { Transition as Change } from "./transition.js";
 import { UiSchema } from "effect/ui";
 import type { Child as ViewChild } from "./primitives.js";
 import { AssistantAnswer } from "./assistant-answer.js";
-import { localTable } from "./local-table.js";
+import { localTable } from "@dsiem/table";
 import type { H } from "./primitives.js";
 
 const maxQuestionLength = 2000;

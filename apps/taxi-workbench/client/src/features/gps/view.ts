@@ -5,7 +5,7 @@ import { AsyncResult } from "effect/reactivity";
 import { segmentedControlClasses } from "@dsiem/workbench-ui";
 import { ask } from "../../domain/analysis";
 import { activityGradient } from "../../lib/map-colors";
-import { icon } from "../../ui/icons";
+import { icon } from "@dsiem/ui-controls";
 import { card, error } from "../../ui/primitives";
 import { mapInsights } from "./insights-view";
 import { endpointName, frameKey, type Model } from "./model";

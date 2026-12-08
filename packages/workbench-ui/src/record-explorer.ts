@@ -4,15 +4,13 @@ import { Effect, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { UiSchema } from "effect/ui";
 import { type Child, type H, card, panelHeader } from "./primitives.js";
-import { tableSelect } from "./table-select.js";
-import { recordGrid } from "./record-grid.js";
+import { selectField } from "@dsiem/ui-controls";
+import { recordGrid } from "@dsiem/table";
 import { recordDetail } from "./record-detail.js";
 import { commentThread } from "./comment-thread.js";
 import { recordList } from "./record-list.js";
-import type { TableColumn } from "./report.js";
 export { recordList, type RecordPage } from "./record-list.js";
 export { recordDetail, commentThread };
-export { recordGrid } from "./record-grid.js";
 
 const Note = Schema.Struct({
   id: Schema.String,
@@ -97,7 +95,10 @@ export interface Options<
   readonly key: (row: Row) => string;
   readonly caption: string;
   readonly fixedRowHeight?: number;
-  readonly columns: readonly TableColumn<Row>[];
+  readonly columns: readonly {
+    readonly header: Child;
+    readonly cell: (row: Row) => Child;
+  }[];
   readonly heading?: <M>(h: H<M>) => readonly Child<M>[];
   readonly inspectLabel?: (row: Row) => string;
   readonly inspector: <M>(h: H<M>, detail: Detail) => readonly Child<M>[];
@@ -194,7 +195,7 @@ function explorerParts<
     const selected = Option.getOrUndefined(model.selectedRow);
     const sort = h.div.class("wb-record-sort").children(
       "Sort by",
-      tableSelect(
+      selectField(
         h,
         "Sort records",
         model.sort,

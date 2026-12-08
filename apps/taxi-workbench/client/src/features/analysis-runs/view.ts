@@ -18,8 +18,9 @@ import type {
 import type { Filters } from "@dsiem/taxi-contracts/filters";
 import { AppRoute } from "../../app/route";
 import { formatInteger } from "../../lib/format";
-import { icon } from "../../ui/icons";
-import { alert, button, card, panelHeader, table } from "../../ui/primitives";
+import { icon } from "@dsiem/ui-controls";
+import { recordGrid } from "@dsiem/table";
+import { alert, button, card, panelHeader } from "../../ui/primitives";
 import { analysisForm } from "./form-view";
 import { Message as M } from "./messages";
 import type { Model } from "./model";
@@ -280,7 +281,7 @@ function reportTable(h: H, report: typeof RouteReliabilityReport.Type) {
       h.span.class("analysis-detail").children(`${formatInteger(trips)} trips`),
     );
   return h.div.class("analysis-report-table").children(
-    table(h, {
+    recordGrid(h, report.rows, {
       caption: "Route reliability by pickup ZIP, drop-off ZIP, and pickup time",
       scroll: "page",
       headers: [
@@ -289,27 +290,25 @@ function reportTable(h: H, report: typeof RouteReliabilityReport.Type) {
         "Comparison p90",
         "Change",
       ],
-      rows: report.rows.map((row) => {
+      key: (row) => `${row.pickupZip}-${row.dropoffZip}-${row.timeBand}`,
+      cells: (row) => {
         const delta = row.comparisonP90Minutes - row.baselineP90Minutes;
-        return {
-          key: `${row.pickupZip}-${row.dropoffZip}-${row.timeBand}`,
-          cells: [
-            h.div.children(
-              h.span
-                .class("font-semibold")
-                .children(`${row.pickupZip} → ${row.dropoffZip}`),
-              h.span.class("analysis-detail").children(bands[row.timeBand]),
-            ),
-            metric(row.baselineP90Minutes, row.baselineCount),
-            metric(row.comparisonP90Minutes, row.comparisonCount),
+        return [
+          h.div.children(
             h.span
-              .class(
-                `font-semibold tabular-nums ${delta > 0 ? "wb-error-text" : ""}`,
-              )
-              .children(`${change.format(delta)} min`),
-          ],
-        };
-      }),
+              .class("font-semibold")
+              .children(`${row.pickupZip} → ${row.dropoffZip}`),
+            h.span.class("analysis-detail").children(bands[row.timeBand]),
+          ),
+          metric(row.baselineP90Minutes, row.baselineCount),
+          metric(row.comparisonP90Minutes, row.comparisonCount),
+          h.span
+            .class(
+              `font-semibold tabular-nums ${delta > 0 ? "wb-error-text" : ""}`,
+            )
+            .children(`${change.format(delta)} min`),
+        ];
+      },
     }),
   );
 }

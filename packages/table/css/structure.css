@@ -1,0 +1,46 @@
+@layer components {
+  :where([data-analytics-ui]) {
+    .wb-table-scroll {
+      max-width: 100%;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+    }
+    .wb-table-scroll-page {
+      overflow-anchor: none;
+    }
+    .wb-table-scroll-page[data-overflow-x="none"] {
+      overflow: visible;
+    }
+    :is(.wb-table-scroll-page, .wb-table-pin-last-column) table {
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .wb-table-scroll-page[data-overflow-x="none"] th {
+      position: sticky;
+      top: var(--wb-table-header-offset, 0px);
+      z-index: 1;
+    }
+    .wb-table-scroll-hint:has(
+      + [data-overflow-x="more"],
+      + [data-overflow-x="end"]
+    ) {
+      display: block;
+    }
+    .wb-table-scroll table {
+      width: 100%;
+      border-collapse: collapse;
+      white-space: nowrap;
+    }
+    .wb-table-pin-last-column :is(th, td):last-child {
+      position: sticky;
+      right: 0;
+      background: Canvas;
+    }
+    .wb-table-scroll th {
+      background: Canvas;
+    }
+    .wb-table-scroll-hint {
+      display: none;
+    }
+  }
+}

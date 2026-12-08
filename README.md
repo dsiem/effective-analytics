@@ -20,7 +20,7 @@ Which rooftops generated at least 90 kWh in a day? Six readings qualify. Drag ac
 
 [![Solar readings sorted by energy, with a range filter, a histogram and statistics for five selected cells](.github/assets/solar-table.png)](https://dsiem.github.io/effective-analytics/table/)
 
-Use `localTable` for rows already in the browser. Use `interactiveTable` when your app manages filters, streams rows or sends queries to a server. Both live in Workbench UI.
+Use `localTable` for rows already in the browser. Use `interactiveTable` when your app manages filters, streams rows or sends queries to a server. Both are available in [`@dsiem/table`](packages/table/).
 
 [Try the table](https://dsiem.github.io/effective-analytics/table/) · [See the component](apps/table-playground/main.ts) · [Explore the controls](docs/table/)
 
@@ -111,12 +111,14 @@ Display `answer.text` and `answer.tables`. Pass `answer.continuation` with a fol
 
 ## Libraries
 
-| Package                                             | Use it to                                                          |
-| --------------------------------------------------- | ------------------------------------------------------------------ |
-| [`@dsiem/query`](packages/query/)                   | Compose typed queries and bind data sources.                       |
-| [`@dsiem/sql-warehouse`](packages/sql-warehouse/)   | Run Effect SQL against Databricks.                                 |
-| [`@dsiem/genie-client`](packages/genie-client/)     | Add Genie conversations to a report.                               |
-| [`@dsiem/workbench-core`](packages/workbench-core/) | Share filters, save views, attach comments and track jobs.         |
-| [`@dsiem/workbench-ui`](packages/workbench-ui/)     | Build charts, tables, record browsers and workspaces in Effect UI. |
+| Package                                             | Use it to                                                     |
+| --------------------------------------------------- | ------------------------------------------------------------- |
+| [`@dsiem/query`](packages/query/)                   | Compose typed queries and bind data sources.                  |
+| [`@dsiem/sql-warehouse`](packages/sql-warehouse/)   | Run Effect SQL against Databricks.                            |
+| [`@dsiem/genie-client`](packages/genie-client/)     | Add Genie conversations to a report.                          |
+| [`@dsiem/table`](packages/table/)                   | Filter, sort, and explore data in an Effect UI table.         |
+| [`@dsiem/ui-controls`](packages/ui-controls/)       | Add calendars, form controls, and icons to an Effect UI view. |
+| [`@dsiem/workbench-core`](packages/workbench-core/) | Share filters, save views, attach comments and track jobs.    |
+| [`@dsiem/workbench-ui`](packages/workbench-ui/)     | Build reports, record browsers and workspaces in Effect UI.   |
 
 Effective Analytics is independently maintained and is not affiliated with or endorsed by Databricks, Inc.

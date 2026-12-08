@@ -67,7 +67,7 @@ test("a quick filter stays in the answer heading and only affects that result @w
     "10001",
     "10",
   ]);
-  await genie.getByRole("button", { name: "Clear answer filters" }).click();
+  await genie.getByRole("button", { name: "Clear table filters" }).click();
   await expect(first.getByRole("row")).toHaveCount(4);
   await filter.click();
   await genie.getByLabel("Filter column").press("Escape");
@@ -124,7 +124,7 @@ test("opening an answer in the workspace preserves table edits in both direction
   await expect(second).toBeVisible();
   await expect(first.getByRole("cell")).toHaveText(["10001", "10"]);
   await expect(fare).toHaveAttribute("aria-sort", "descending");
-  await genie.getByRole("button", { name: "Clear answer filters" }).click();
+  await genie.getByRole("button", { name: "Clear table filters" }).click();
   await expect(first.getByRole("cell")).toHaveText([...sorted, "10001", "—"]);
 });
 

@@ -1,56 +1,12 @@
 @layer base {
-  :where(html[data-workbench]) {
-    scrollbar-gutter: stable;
-  }
-  :where(
-    [data-workbench]:not(html):not([data-workbench] *),
-    [data-workbench="light"]:not(html),
-    [data-workbench="dark"]:not(html)
-  ) {
-    background: var(--wb-canvas);
-  }
-  :where(html[data-workbench]) > body {
-    margin: 0;
-    background: var(--wb-canvas);
-  }
-  :where(html[data-workbench]) > body,
-  :where([data-workbench]:not(html)) {
-    font-family: var(--wb-font);
-    font-size: 0.875rem;
-    line-height: 1.5;
-    color: var(--wb-foreground);
-    -webkit-font-smoothing: antialiased;
-  }
-
-  :where([data-workbench]) {
-    *,
-    *::before,
-    *::after {
-      border-color: var(--wb-border);
-    }
-    :where(h1, h2, h3, p, ol, ul, dl, dd) {
-      margin: 0;
-    }
-    :where(button, input, select, textarea) {
-      font: inherit;
-      letter-spacing: inherit;
-      color: inherit;
-    }
-    :where(
-      .wb-btn,
-      .wb-profile,
-      .wb-segment,
-      .wb-date-trigger,
-      .wb-calendar button,
-      .wb-calendar input
-    ) {
+  :where([data-analytics-ui]) {
+    :where(.wb-profile, .wb-segment) {
       margin: 0;
       padding: 0;
       border: 0;
       background: transparent;
     }
-    :where(.wb-sidebar, .wb-workspace-path) a,
-    a.wb-btn {
+    :where(.wb-sidebar, .wb-workspace-path) a {
       color: inherit;
       text-decoration: none;
     }
@@ -73,38 +29,12 @@
     h3 {
       font-weight: 600;
     }
-    button:not(:disabled),
-    select,
-    summary {
-      cursor: pointer;
-    }
-    button,
-    a,
-    input,
-    select,
-    textarea {
-      -webkit-tap-highlight-color: transparent;
-    }
-    :focus-visible {
-      outline: 2px solid var(--wb-accent);
-      outline-offset: 3px;
-    }
-    [tabindex="-1"]:focus {
-      outline: none;
-    }
-    button:disabled {
-      cursor: not-allowed;
-      opacity: 0.45;
-    }
-    ::selection {
-      background: var(--wb-neutral-border);
-    }
   }
 }
 
 @layer components {
   @media (max-width: 767px) {
-    :where([data-workbench]) h1 {
+    :where([data-analytics-ui]) h1 {
       font-size: 1.875rem;
     }
   }

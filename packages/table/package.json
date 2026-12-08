@@ -1,0 +1,42 @@
+{
+  "name": "@dsiem/table",
+  "version": "0.1.0",
+  "description": "Interactive and virtualized analytics tables for Effect UI",
+  "license": "MIT",
+  "type": "module",
+  "files": [
+    "dist",
+    "src",
+    "css",
+    "structure.css",
+    "styles.css",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "analytics-source": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./structure.css": {
+      "style": "./structure.css",
+      "default": "./dist/structure.css"
+    },
+    "./styles.css": {
+      "style": "./styles.css",
+      "default": "./dist/styles.css"
+    }
+  },
+  "scripts": {
+    "build": "node ../ui-controls/build-styles.mjs && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "@dsiem/ui-controls": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  }
+}

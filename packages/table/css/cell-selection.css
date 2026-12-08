@@ -1,0 +1,251 @@
+@layer components {
+  :where([data-analytics-ui]) {
+    .wb-cell-entry:not(:focus) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+      white-space: nowrap;
+      border: 0;
+    }
+    .wb-cell-entry:focus {
+      padding: 0.35rem 0.55rem;
+      color: var(--wb-accent);
+      background: var(--wb-surface);
+      border-radius: 0.4rem;
+    }
+    .wb-cell-wrap {
+      min-width: 0;
+    }
+    .wb-cell-wrap td[data-cell-row] {
+      cursor: cell;
+      user-select: none;
+      -webkit-user-select: none;
+      scroll-margin-block: calc(var(--wb-table-header-offset, 0px) + 3rem) 7rem;
+    }
+    .wb-cell-wrap .wb-table-scroll tr td[data-cell-selected] {
+      background: color-mix(in srgb, var(--wb-accent) 13%, var(--wb-surface));
+      color: var(--wb-foreground);
+    }
+    .wb-cell-wrap td[data-cell-end],
+    .wb-cell-wrap td[data-cell-row]:focus-visible {
+      outline: 2px solid var(--wb-accent);
+      outline-offset: -2px;
+    }
+    .wb-cell-strip {
+      container-type: inline-size;
+      position: sticky;
+      bottom: 0;
+      z-index: 4;
+      padding: 0.35rem 0.65rem;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.2rem 0.8rem;
+      background: var(--wb-surface);
+      color: var(--wb-foreground);
+      border-block: 1px solid var(--wb-border);
+      box-shadow: 0 -4px 16px rgb(0 0 0/0.06);
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .wb-cell-summary,
+    .wb-cell-tools,
+    .wb-cell-stats,
+    .wb-cell-detail-heading {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      gap: 0.75rem;
+    }
+    .wb-cell-summary {
+      flex: 1 1 12rem;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .wb-cell-summary > strong,
+    .wb-cell-summary button span,
+    .wb-cell-summary button strong {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wb-cell-summary button {
+      min-width: 0;
+    }
+    .wb-cell-summary button svg,
+    .wb-cell-tools [data-cell-action="menu"] svg {
+      flex: none;
+      transform: rotate(180deg);
+    }
+    .wb-cell-summary [data-cell-action="details"]:has(strong) {
+      max-width: 100%;
+      justify-content: flex-start;
+      gap: 0.65rem;
+    }
+    .wb-cell-summary [data-cell-action="details"]:not(:has(strong)) {
+      flex: none;
+    }
+    .wb-cell-tools {
+      gap: 0.2rem;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+    .wb-cell-strip .wb-btn {
+      min-height: var(--wb-control-height-compact);
+      padding: 0.3rem 0.5rem;
+      font-size: inherit;
+    }
+    .wb-cell-strip .wb-btn:is([aria-pressed="true"], [aria-expanded="true"]) {
+      background: var(--wb-accent-soft);
+      color: var(--wb-accent);
+    }
+    .wb-cell-feedback:empty,
+    .wb-cell-tools [data-cell-action="extend"] {
+      display: none;
+    }
+    .wb-cell-feedback,
+    .wb-cell-hint,
+    .wb-cell-stats,
+    .wb-cell-menu-label {
+      color: var(--wb-muted);
+    }
+    .wb-cell-hint {
+      flex: none;
+    }
+    .wb-cell-stats {
+      overflow: hidden;
+    }
+    .wb-cell-strip :is(b, strong) {
+      font-weight: 550;
+      color: var(--wb-foreground);
+    }
+    @container (max-width: 63rem) {
+      .wb-cell-stats span:nth-last-child(-n + 2) {
+        display: none;
+      }
+    }
+    @container (max-width: 52rem) {
+      .wb-cell-stats,
+      .wb-cell-hint {
+        display: none;
+      }
+    }
+    @container (max-width: 34rem) {
+      .wb-cell-summary {
+        flex-basis: 100%;
+        justify-content: space-between;
+      }
+      .wb-cell-tools {
+        margin-left: 0;
+      }
+      .wb-cell-tools [data-cell-action="clear"] {
+        margin-left: auto;
+      }
+    }
+    .wb-cell-popup {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      z-index: 20;
+      box-sizing: border-box;
+      max-width: calc(100vw - 1rem);
+      max-height: min(26rem, calc(100dvh - 1rem));
+      overflow: auto;
+      overscroll-behavior: contain;
+      background: var(--wb-surface);
+      color: var(--wb-foreground);
+      border: 1px solid var(--wb-border);
+      border-radius: var(--wb-radius);
+      box-shadow: var(--wb-popover-shadow);
+      padding: 0.3rem;
+    }
+    .wb-cell-details {
+      width: max-content;
+      min-width: min(18rem, calc(100vw - 1rem));
+      padding: 0.5rem 0.85rem 0.85rem;
+    }
+    .wb-cell-detail-heading {
+      justify-content: space-between;
+      overflow-wrap: anywhere;
+    }
+    .wb-cell-details pre {
+      max-width: min(45rem, 85vw);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: 0.35rem 0 0;
+    }
+    .wb-cell-details table {
+      border-collapse: collapse;
+      font-size: inherit;
+    }
+    .wb-cell-details :is(th, td) {
+      padding: 0.45rem 0.55rem;
+      border-bottom: 1px solid var(--wb-row-border);
+      text-align: right;
+      white-space: nowrap;
+    }
+    .wb-cell-details th {
+      font-weight: 550;
+    }
+    .wb-cell-details th:first-child {
+      text-align: left;
+    }
+    .wb-cell-menu {
+      width: min(17rem, calc(100vw - 1rem));
+    }
+    .wb-cell-menu-label {
+      padding: 0.4rem 0.65rem;
+      font-size: 0.77rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .wb-cell-menu button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      padding: 0.5rem 0.65rem;
+      font: inherit;
+      font-size: 0.8125rem;
+      line-height: 1.4;
+      color: inherit;
+      background: transparent;
+      border: 0;
+      border-radius: 0.375rem;
+      cursor: pointer;
+    }
+    .wb-cell-menu button:is(:hover, :focus-visible):not(:disabled) {
+      background: var(--wb-surface-hover);
+    }
+    .wb-cell-menu button:disabled {
+      color: var(--wb-muted);
+      cursor: default;
+    }
+    .wb-cell-actions,
+    .wb-cell-menu .wb-cell-columns {
+      border-top: 1px solid var(--wb-border);
+      margin-top: 0.25rem;
+      padding-top: 0.25rem;
+    }
+    .wb-cell-menu .wb-cell-columns {
+      padding-top: 0.6rem;
+    }
+    @media (any-pointer: coarse) {
+      .wb-cell-tools [data-cell-action="extend"] {
+        display: inline-flex;
+      }
+      .wb-cell-hint {
+        display: none;
+      }
+      .wb-cell-menu button {
+        min-height: var(--wb-control-height);
+      }
+    }
+  }
+}

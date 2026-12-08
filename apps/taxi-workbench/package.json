@@ -5,14 +5,14 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "start": "node --env-file-if-exists=.env dist/server/src/main.js",
-    "test:play": "node --conditions=development --conditions=workbench-source --import tsx --test client/test/*.play.test.ts",
-    "db:setup": "node --env-file-if-exists=.env --import tsx --conditions=workbench-source scripts/setup-lakebase.ts",
+    "test:play": "node --conditions=development --conditions=analytics-source --import tsx --test client/test/*.play.test.ts",
+    "db:setup": "node --env-file-if-exists=.env --import tsx --conditions=analytics-source scripts/setup-lakebase.ts",
     "test:browser": "playwright test",
     "test:browser:deployed": "playwright test --config client/test/deployed/playwright.config.ts",
     "build": "tsc -p tsconfig.build.json && vite build",
     "build:pages": "vite build --config vite.pages.config.mjs",
     "typecheck": "tsc --noEmit && tsc -p client",
-    "test": "node --conditions=development --conditions=workbench-source --import tsx --test server/test/*.test.ts test/*.test.ts client/test/*.test.ts",
+    "test": "node --conditions=development --conditions=analytics-source --import tsx --test server/test/*.test.ts test/*.test.ts client/test/*.test.ts",
     "test:dist": "node --test server/test/built/*.test.mjs"
   },
   "dependencies": {
@@ -21,7 +21,9 @@
     "@deck.gl/maplibre": "9.4.2",
     "@dsiem/genie-client": "workspace:*",
     "@dsiem/sql-warehouse": "workspace:*",
+    "@dsiem/table": "workspace:*",
     "@dsiem/taxi-contracts": "workspace:*",
+    "@dsiem/ui-controls": "workspace:*",
     "@dsiem/workbench-core": "workspace:*",
     "@dsiem/workbench-ui": "workspace:*",
     "@effect/platform-browser": "4.2.0",

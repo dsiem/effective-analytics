@@ -4,10 +4,10 @@ import { Html } from "effect/ui/html";
 import { Option, Schema } from "effect";
 import {
   interactiveTable,
-  tableSelect,
   emptyQuery,
+  type InteractiveTableColumn,
   type TableField,
-} from "@dsiem/workbench-ui";
+} from "@dsiem/table";
 import {
   defaultTripLimit,
   maxTripRefinementLength,
@@ -17,7 +17,7 @@ import {
   type TripSummary,
 } from "@dsiem/taxi-contracts/trips";
 import { money, formatInteger } from "../../lib/format";
-import { icon } from "../../ui/icons";
+import { icon, selectField } from "@dsiem/ui-controls";
 import { alert, badge, button, type Child, card } from "../../ui/primitives";
 import { type Model, previewRows, visibleRows, Sort } from "./model";
 import { Message as M } from "./messages";
@@ -116,13 +116,16 @@ function trips(
   const rows = visibleRows(model);
   const rules = refine || model.localQuery;
   const query = rules ? decodeRefinement(rules) : emptyQuery;
-  const fields: TableField[] = columns.map((column) => ({
-    ...column,
-    values:
-      model.draft?._tag === "Filter" && model.draft.rule.field === column.id
-        ? loaded.map((row) => String(row[column.id]))
-        : [],
-  }));
+  const fields = columns.map(
+    (column) =>
+      ({
+        ...column,
+        values:
+          model.draft?._tag === "Filter" && model.draft.rule.field === column.id
+            ? loaded.map((row) => String(row[column.id]))
+            : [],
+      }) satisfies TableField,
+  );
   const draft = model.draft;
   const preset =
     draft?._tag === "Sort" && draft.preset ? decodeSort(draft.preset) : sort;
@@ -133,19 +136,18 @@ function trips(
     change: (tools) => M.ChangeTools({ tools }),
     remote: !!refine,
     hideEmptyGrid: true,
-    columns: columns.flatMap(({ id, label }, i) =>
-      id === "dropoff_zip"
+    columns: fields.flatMap((field, i): InteractiveTableColumn<TripSummary>[] =>
+      field.id === "dropoff_zip"
         ? []
         : [
             {
-              id,
-              label: id === "pickup_zip" ? "Route · ZIP codes" : label,
+              id: field.id,
+              label:
+                field.id === "pickup_zip" ? "Route · ZIP codes" : field.label,
               fields:
-                id === "pickup_zip"
-                  ? [fields[i]!, fields[i + 1]!]
-                  : [fields[i]!],
+                field.id === "pickup_zip" ? [field, fields[i + 1]!] : [field],
               value: readField,
-              text: cellText[id],
+              text: cellText[field.id],
             },
           ],
     ),
@@ -201,7 +203,7 @@ function trips(
     sortExtra: h.div.class("trip-default-order").children(
       h.div.class("trip-default-choice").children(
         "Default order",
-        tableSelect(h, "Default order", preset, sortLabels, (value) =>
+        selectField(h, "Default order", preset, sortLabels, (value) =>
           draft?._tag === "Sort"
             ? M.EditTable({ draft: { ...draft, preset: value } })
             : undefined,
@@ -364,7 +366,7 @@ function trips(
         ]),
       ],
       "trip-records",
-    ),
+    ).attrs(controls.scope),
   ];
 }
 

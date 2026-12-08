@@ -1,0 +1,53 @@
+@layer components {
+  :where([data-analytics-ui]) {
+    .wb-select {
+      position: relative;
+      display: inline-flex;
+      min-width: 0;
+    }
+    .wb-select button.wb-input {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.8rem;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+    }
+    .wb-select button.wb-input > span {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .wb-select button.wb-input > svg {
+      width: 1rem;
+      height: 1rem;
+      flex: none;
+      color: var(--wb-secondary);
+    }
+    .wb-select button[aria-expanded="true"] {
+      border-color: var(--wb-accent);
+    }
+    .wb-select-positioner {
+      margin: 0;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      overflow: visible;
+    }
+    .wb-select-positioner .wb-select-options {
+      min-width: max(10rem, var(--anchor-width, 0px));
+      max-width: min(28rem, calc(100vw - 1rem));
+      max-height: min(19rem, var(--available-height, 60vh));
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    .wb-select-options .wb-action-menu-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      overflow-wrap: anywhere;
+    }
+  }
+}

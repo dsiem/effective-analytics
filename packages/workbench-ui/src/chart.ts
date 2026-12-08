@@ -321,7 +321,7 @@ export const chart = <Message>(
   return frame.onMount(ChartHover({ readings })).children(
     svg,
     h.input
-      .class("wb-chart-inspector")
+      .class("wb-chart-inspector wb-visually-hidden")
       .attr("type", "range")
       .attr("min", "0")
       .attr("max", String(readings.length - 1))
