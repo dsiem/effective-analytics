@@ -1,5 +1,5 @@
 @layer components {
-  :where([data-workbench]) {
+  :where([data-analytics-ui]) {
     .wb-filter-bar {
       container: wb-filters / inline-size;
       display: grid;

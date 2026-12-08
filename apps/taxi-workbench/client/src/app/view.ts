@@ -17,7 +17,7 @@ import {
 import type { Component, Router } from "effect/ui";
 import type { ApiClient } from "../lib/api-client";
 import type { GenieContext } from "@dsiem/taxi-contracts/genie";
-import { icon } from "../ui/icons";
+import { icon } from "@dsiem/ui-controls";
 import { badge, button, card, type Child, title } from "../ui/primitives";
 import { Message } from "./message";
 import { type Model, navigation } from "./model";

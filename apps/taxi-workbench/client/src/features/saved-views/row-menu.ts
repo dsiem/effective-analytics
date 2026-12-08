@@ -2,7 +2,7 @@ import { Schema, Struct } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
-import { icon } from "../../ui/icons";
+import { icon } from "@dsiem/ui-controls";
 
 const icons = { Edit: "pencil", CopyView: "copy", Delete: "trash-2" } as const;
 const Action = Schema.Literals(Struct.keys(icons));

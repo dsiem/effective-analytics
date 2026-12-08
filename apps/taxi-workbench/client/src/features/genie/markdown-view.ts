@@ -1,6 +1,7 @@
 import type { Html } from "effect/ui/html";
 import type { MarkedToken, Token } from "marked";
-import { type Child, table } from "../../ui/primitives";
+import { recordGrid } from "@dsiem/table";
+import type { Child } from "../../ui/primitives";
 
 // Render Markdown as VNodes. Raw HTML is text and link protocols are constrained.
 export function markdown<Message>(
@@ -62,16 +63,12 @@ export function markdown<Message>(
         return [h.hr];
       case "table":
         return [
-          table(h, {
+          recordGrid(h, [...token.rows.entries()], {
             caption: "Genie answer table",
             headers: token.header.map((cell) => cell.text),
-            // Markdown and query results are immutable snapshots without row IDs.
-            rows: token.rows.map((row, index) => ({
-              key: String(index),
-              cells: row.map((cell) =>
-                h.span.children(markdown(h, cell.tokens)),
-              ),
-            })),
+            key: ([index]) => String(index),
+            cells: ([, row]) =>
+              row.map((cell) => h.span.children(markdown(h, cell.tokens))),
           }),
         ];
       default:

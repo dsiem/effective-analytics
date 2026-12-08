@@ -3,7 +3,7 @@ import { answerResult } from "./result-view";
 import { Lexer } from "marked";
 import type { GenieContext } from "@dsiem/taxi-contracts/genie";
 import { filterSummary } from "../../domain/filter-summary";
-import { icon } from "../../ui/icons";
+import { icon } from "@dsiem/ui-controls";
 import { alert, button, type Child } from "../../ui/primitives";
 import { markdown } from "./markdown-view";
 import { type Model, resultId, stoppableOperation, type Turn } from "./model";

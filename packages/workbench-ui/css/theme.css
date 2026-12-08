@@ -1,66 +1,17 @@
-@layer theme, base, components;
-
 @layer theme {
-  :where([data-workbench]:not([data-workbench] *)) {
-    --wb-font:
-      "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  :where([data-analytics-ui]:not([data-analytics-ui] *)) {
     --wb-chart-color: light-dark(#5265df, #95a3ff);
-    --wb-surface: light-dark(#fff, #232323);
-    --wb-foreground: light-dark(#211f1e, #ededed);
-    --wb-muted: light-dark(#686762, #b6b6b6);
-    --wb-border: light-dark(#dfdfdc, #404040);
-    --wb-subtle: light-dark(#ebeae7, #313131);
     --wb-workspace-highlight: light-dark(#e95132, #ff8266);
-    --wb-radius: 0.625rem;
-    --wb-control-height: 2.25rem;
-    --wb-control-height-compact: 2rem;
-    --wb-control-padding: 0.375rem 0.75rem;
-    --wb-control-line-height: 1.25rem;
-    --wb-popover-shadow:
-      0 12px 38px rgb(0 0 0 / 0.17), 0 2px 6px rgb(0 0 0 / 0.08);
-    --wb-accent: light-dark(#2459d3, #79a4ff);
-    --wb-accent-soft: color-mix(
-      in srgb,
-      var(--wb-accent) 10%,
-      var(--wb-surface)
-    );
-    --wb-focus-ring: 0 0 0 3px
-      color-mix(in srgb, var(--wb-accent) 20%, transparent);
-    --wb-success: light-dark(#187343, #7cdda5);
-    --wb-success-surface: light-dark(#e6f5ec, #173728);
-    --wb-neutral: light-dark(#f2f2f2, #303030);
-    --wb-neutral-border: light-dark(#dfdfdc, #474747);
-    --wb-primary: light-dark(#272525, #e3e3e3);
-    --wb-primary-hover: light-dark(#111, #fafafa);
-    --wb-on-primary: light-dark(#fff, #191919);
-    --wb-secondary: light-dark(#53534f, #ccc);
-    --wb-placeholder: light-dark(#666, #a6a6a6);
-    --wb-border-strong: light-dark(#777, #858585);
-    --wb-input-border: light-dark(#c9c9c5, #62625f);
-    --wb-border-hover: light-dark(#92918d, #9c9c9c);
-    --wb-surface-soft: light-dark(#f7f7f5, #292929);
-    --wb-surface-hover: light-dark(#f1f1ee, #303030);
-    --wb-panel-border: light-dark(#e9e8e5, #303030);
-    --wb-row-border: light-dark(#efefed, #303030);
-    --wb-warning: light-dark(#8a5b1e, #e2b76f);
-    --wb-danger: light-dark(#b42332, #ff9ca6);
-    --wb-danger-border: light-dark(#efbfc4, #804149);
-    --wb-danger-surface: light-dark(#fff0f1, #402327);
-    --wb-danger-hover-border: light-dark(#df929b, #ae5863);
-    --wb-danger-hover-surface: light-dark(#ffe2e5, #512b30);
   }
 
-  :where([data-workbench]:not([data-workbench] *), [data-workbench="light"]) {
-    color-scheme: light;
-    --wb-canvas: #f7f7f7;
-    --wb-shadow: 0 1px 3px rgb(34 30 24 / 0.07);
+  :where(
+    [data-analytics-ui]:not([data-analytics-ui] *),
+    [data-analytics-ui="light"]
+  ) {
     --wb-workspace-shadow: 0 1px 5px rgb(34 30 24 / 0.07);
   }
 
-  :where(html[data-workbench=""].dark, [data-workbench="dark"]) {
-    color-scheme: dark;
-    --wb-canvas: #191919;
-    --wb-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  :where(html[data-analytics-ui=""].dark, [data-analytics-ui="dark"]) {
     --wb-workspace-shadow:
       0 0 6px rgb(255 255 255 / 0.018), 0 1px 4px rgb(0 0 0 / 0.16);
   }

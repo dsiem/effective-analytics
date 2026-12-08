@@ -32,11 +32,9 @@ async function openConsumer(t, root, configFile = false) {
   return { page, url };
 }
 
-test("external applications can use the packed workbench modules", async (t) => {
-  const consumer = await mkdtemp(join(tmpdir(), "workbench-consumer-"));
-  t.after(() => rm(consumer, { recursive: true, force: true }));
+async function installPacked(consumer, names) {
   // Use the completed build while the server smoke test reads the same files.
-  for (const name of ["workbench-core", "workbench-ui"]) {
+  for (const name of names) {
     execFileSync("pnpm", [
       "--filter",
       "@dsiem/" + name,
@@ -46,17 +44,114 @@ test("external applications can use the packed workbench modules", async (t) => 
       join(consumer, name + ".tgz"),
     ]);
   }
-  await cp(new URL("./browser/", import.meta.url), consumer, {
-    recursive: true,
-  });
   await writeFile(
     join(consumer, "pnpm-workspace.yaml"),
-    'overrides:\n  "@dsiem/workbench-core": file:./workbench-core.tgz\n',
+    [
+      "overrides:",
+      ...names.map((name) => `  "@dsiem/${name}": file:./${name}.tgz`),
+      "",
+    ].join("\n"),
   );
   execFileSync("pnpm", ["install", "--strict-peer-dependencies"], {
     cwd: consumer,
     stdio: "inherit",
   });
+}
+
+test("an external application can use the packed table with Effect", async (t) => {
+  const consumer = await mkdtemp(join(tmpdir(), "table-consumer-"));
+  t.after(() => rm(consumer, { recursive: true, force: true }));
+  const playground = new URL("../../apps/table-playground/", import.meta.url);
+  for (const name of ["index.html", "main.ts", "style.css"]) {
+    await copyFile(new URL(name, playground), join(consumer, name));
+  }
+  const { dependencies } = JSON.parse(
+    await readFile(new URL("package.json", playground), "utf8"),
+  );
+  await writeFile(
+    join(consumer, "package.json"),
+    JSON.stringify({
+      private: true,
+      type: "module",
+      dependencies: {
+        "@dsiem/table": "file:./table.tgz",
+        effect: dependencies.effect,
+      },
+    }),
+  );
+  await installPacked(consumer, ["ui-controls", "table"]);
+  const installed = execFileSync(
+    "pnpm",
+    ["list", "--prod", "--depth", "Infinity", "--json"],
+    { cwd: consumer, encoding: "utf8" },
+  );
+  assert.doesNotMatch(installed, /"@dsiem\/workbench-/);
+
+  const { compilerOptions } = JSON.parse(
+    await readFile(new URL("./browser/tsconfig.json", import.meta.url), "utf8"),
+  );
+  await writeFile(join(consumer, "styles.d.ts"), 'declare module "*.css";');
+  await writeFile(
+    join(consumer, "tsconfig.json"),
+    JSON.stringify({ compilerOptions, include: ["main.ts", "styles.d.ts"] }),
+  );
+  execFileSync(resolve("node_modules/.bin/tsc"), ["-p", consumer], {
+    stdio: "inherit",
+  });
+
+  const { page } = await openConsumer(t, consumer);
+  const readings = page.getByRole("table", {
+    name: "Daily rooftop solar readings",
+  });
+  const rows = readings.getByRole("row");
+  await readings.getByRole("button", { name: "Sort by Energy (kWh)" }).click();
+  await expect(rows.nth(1).getByRole("cell", { name: "136" })).toBeVisible();
+
+  await page.evaluate(() => {
+    const hostButton = document.createElement("button");
+    hostButton.className = "wb-btn";
+    hostButton.textContent = "Host button";
+    document.body.prepend(hostButton);
+  });
+  await page.locator("#table").evaluate((root) => {
+    root.setAttribute("data-analytics-ui", "dark");
+  });
+  const hostButton = page.getByRole("button", { name: "Host button" });
+  await expect(hostButton).toHaveCSS("border-top-style", "outset");
+  await expect(hostButton).toHaveCSS("color-scheme", "normal");
+  await readings
+    .getByRole("button", { name: "Filter Date", exact: true })
+    .click();
+  const filter = page.getByRole("dialog", { name: "Filter rows" });
+  const openCalendar = filter.getByRole("button", { name: "Choose Date date" });
+  await openCalendar.press("Enter");
+  const calendar = page.getByRole("dialog", { name: "Choose Date date" });
+  await expect(calendar).toHaveCSS("background-color", "rgb(35, 35, 35)");
+  await expect(calendar).toHaveCSS("color-scheme", "dark");
+  await calendar.getByRole("button", { name: /June 4, 2026/ }).click();
+  await expect(openCalendar).toBeFocused();
+  await filter.getByRole("button", { name: "Apply filter" }).click();
+  await expect(rows).toHaveCount(4);
+  const first = rows.nth(1);
+  const date = first.getByRole("cell", { name: "2026-06-04" });
+  await page.getByRole("button", { name: "Select table cells" }).press("Enter");
+  await expect(date).toBeFocused();
+  await date.press("ArrowRight");
+  await expect(first.getByRole("cell", { name: "Market" })).toBeFocused();
+});
+
+test("external applications can use the packed workbench modules", async (t) => {
+  const consumer = await mkdtemp(join(tmpdir(), "workbench-consumer-"));
+  t.after(() => rm(consumer, { recursive: true, force: true }));
+  await cp(new URL("./browser/", import.meta.url), consumer, {
+    recursive: true,
+  });
+  await installPacked(consumer, [
+    "ui-controls",
+    "table",
+    "workbench-core",
+    "workbench-ui",
+  ]);
   await t.test("runs the packed report in Node", async () => {
     await copyFile(
       new URL("./external-report.mjs", import.meta.url),
@@ -95,7 +190,7 @@ test("external applications can use the packed workbench modules", async (t) => 
       await expect(card).toHaveCSS("border-top-color", "rgb(233, 232, 229)");
       const workbench = page.locator("#app");
       await workbench.evaluate((root) =>
-        root.setAttribute("data-workbench", "dark"),
+        root.setAttribute("data-analytics-ui", "dark"),
       );
       await expect(card).toHaveCSS("background-color", "rgb(35, 35, 35)");
       await expect(card).toHaveCSS("border-top-color", "rgb(48, 48, 48)");
@@ -338,21 +433,21 @@ async function checkStyles(page) {
     "stroke",
     "rgb(149, 163, 255)",
   );
-  await root.evaluate((el) => el.setAttribute("data-workbench", "light"));
+  await root.evaluate((el) => el.setAttribute("data-analytics-ui", "light"));
   await expect(metric).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await root.evaluate((el) => {
     el.style.setProperty("--wb-surface", "teal");
-    el.querySelector("section").setAttribute("data-workbench", "");
+    el.querySelector("section").setAttribute("data-analytics-ui", "");
   });
   await expect(metric).toHaveCSS("background-color", "rgb(0, 128, 128)");
   const nested = root.locator("section").first();
-  await nested.evaluate((el) => el.setAttribute("data-workbench", "dark"));
+  await nested.evaluate((el) => el.setAttribute("data-analytics-ui", "dark"));
   await expect(nested).toHaveCSS("background-color", "rgb(25, 25, 25)");
   await expect(metric).toHaveCSS("background-color", "rgb(0, 128, 128)");
-  await nested.evaluate((el) => el.removeAttribute("data-workbench"));
+  await nested.evaluate((el) => el.removeAttribute("data-analytics-ui"));
   await root.evaluate((el) => {
     el.style.removeProperty("--wb-surface");
-    el.setAttribute("data-workbench", "dark");
+    el.setAttribute("data-analytics-ui", "dark");
   });
   await expect(metric).toHaveCSS("background-color", "rgb(35, 35, 35)");
   await root.evaluate((el) => {

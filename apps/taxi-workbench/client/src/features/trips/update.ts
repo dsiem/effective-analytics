@@ -1,4 +1,4 @@
-import { resetTableResult } from "@dsiem/workbench-ui";
+import { resetTableResult } from "@dsiem/table";
 import { Equal, Option, Result } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { UiStruct } from "effect/ui";

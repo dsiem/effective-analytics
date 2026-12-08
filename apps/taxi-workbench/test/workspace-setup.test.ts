@@ -32,7 +32,7 @@ const api = new URL("../server/src/main.ts", import.meta.url);
 const tsxPackage = new URL("../node_modules/tsx/", import.meta.url);
 const buildWorkspaces = "--filter @dsiem/taxi-workbench^... run build";
 const watchServer =
-  "--conditions=development --conditions=workbench-source --import tsx --watch server/src/main.ts --dev";
+  "--conditions=development --conditions=analytics-source --import tsx --watch server/src/main.ts --dev";
 const startClient = "node_modules/vite/bin/vite.js --host 127.0.0.1";
 
 async function writeDevFixture(directory: string) {
@@ -213,7 +213,7 @@ async function setup(
 }
 
 const lakebaseCommand =
-  "--import tsx --conditions=workbench-source scripts/setup-lakebase.ts";
+  "--import tsx --conditions=analytics-source scripts/setup-lakebase.ts";
 const summaryCommand = "bundle summary -t prod --force-pull -o json";
 const lakebaseCalls = [
   "current-user me -o json",

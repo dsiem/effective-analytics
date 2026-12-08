@@ -7,7 +7,9 @@ const server = await preview({
   preview: { host: "127.0.0.1", port: 0 },
 });
 try {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({
+    channel: process.env.PLAYWRIGHT_CHANNEL,
+  });
   try {
     const page = await browser.newPage();
     for (const [name, content] of [

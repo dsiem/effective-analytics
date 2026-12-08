@@ -5,7 +5,7 @@ import { AsyncResult } from "effect/reactivity";
 import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
 import { filterSummary } from "../../domain/filter-summary";
 import { dateLabel } from "../../lib/format";
-import { icon } from "../../ui/icons";
+import { icon } from "@dsiem/ui-controls";
 import { alert, button, type Child, error, loading } from "../../ui/primitives";
 import { viewOption, viewPicker } from "../../ui/view-picker";
 import type { Model } from "./browser-model";

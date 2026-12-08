@@ -44,7 +44,7 @@ export function initializeLakebase({ env, principal }) {
     [
       "--import",
       "tsx",
-      "--conditions=workbench-source",
+      "--conditions=analytics-source",
       "scripts/setup-lakebase.ts",
     ],
     {

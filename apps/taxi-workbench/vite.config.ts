@@ -5,7 +5,7 @@ export default defineConfig({
   root: "client",
   plugins: [tailwindcss()],
   resolve: {
-    conditions: [...defaultClientConditions, "workbench-source"],
+    conditions: [...defaultClientConditions, "analytics-source"],
     alias: { "@": fileURLToPath(new URL("./client/src", import.meta.url)) },
   },
   server: {

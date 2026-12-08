@@ -1,19 +1,12 @@
 import { card, type H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import type { Notice } from "../lib/request-state";
-import { icon } from "./icons";
+import { icon } from "@dsiem/ui-controls";
 export {
   button,
   type ButtonOptions,
 } from "@dsiem/workbench-ui/workspace-frame";
-export {
-  card,
-  metric,
-  panelHeader,
-  table,
-  title,
-  type H,
-} from "@dsiem/workbench-ui";
+export { card, metric, panelHeader, title, type H } from "@dsiem/workbench-ui";
 
 export const badge = <Message>(h: H<Message>, text: string) =>
   h.span.class("wb-badge").children(text);

@@ -1,3 +1,26 @@
+body {
+  margin: 0;
+  background: #f7f7f7;
+  color: #211f1e;
+  font:
+    0.875rem/1.5 system-ui,
+    sans-serif;
+}
+
+main {
+  max-width: 72rem;
+  margin: auto;
+  padding: clamp(1rem, 3%, 2rem);
+}
+
+#table {
+  min-width: 0;
+  border: 1px solid var(--wb-panel-border);
+  border-radius: var(--wb-radius);
+  background: var(--wb-surface);
+  box-shadow: var(--wb-shadow);
+}
+
 main > header {
   margin-block: 1rem 1.5rem;
   max-width: 65ch;
@@ -5,7 +28,8 @@ main > header {
 }
 
 main > header p:first-child {
-  color: var(--wb-accent);
+  margin: 0;
+  color: #2459d3;
   font-weight: 600;
 }
 
@@ -23,9 +47,9 @@ main > footer {
   gap: 0.5rem;
   margin-top: 1rem;
   font-size: 0.8125rem;
-  color: var(--wb-muted);
+  color: #686762;
 }
 
 main > footer a {
-  color: var(--wb-accent);
+  color: #2459d3;
 }

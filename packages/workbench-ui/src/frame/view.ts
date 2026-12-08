@@ -2,7 +2,7 @@ import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { DialogTrigger, Tooltip } from "effect/ui/kit";
 import type { H } from "../primitives.js";
-import { icon, type IconName } from "./icons.js";
+import { icon, type IconName } from "@dsiem/ui-controls";
 import { button } from "./button.js";
 import { dialog } from "./dialog.js";
 import { Profile } from "./profile.js";
