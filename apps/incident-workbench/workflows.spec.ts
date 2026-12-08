@@ -105,34 +105,36 @@ test("save a description, find instances, catch a pipeline mismatch and enable d
   page,
 }) => {
   await page.goto("/#rules");
-  await page.getByRole("button", { name: "New rule" }).click();
+  await page.getByRole("link", { name: "New rule" }).click();
   const d = page.getByRole("dialog");
-  await d.getByLabel("Rule name").fill("Lost session");
-  await expect(d.getByRole("button", { name: "Create rule" })).toBeDisabled();
+  const form = page.locator(".iw-rule-editor");
+  await form.getByLabel("Rule name").fill("Lost session");
+  await expect(form.getByRole("button", { name: "Save draft" })).toBeDisabled();
   const description =
     "A device logs SESSION_EXPIRED anywhere in the line, ignoring case.";
-  await d.getByLabel("Description").fill(description);
-  await expect(d.getByLabel("Configure pipeline")).toBeDisabled();
-  await d.getByRole("button", { name: "Create rule" }).click();
+  await form.getByLabel("Description").fill(description);
+  await expect(form.getByLabel("Configure pipeline")).toBeDisabled();
+  await form.getByRole("button", { name: "Save draft" }).click();
   await expect(d).toHaveCount(0);
   const sample = async () => {
     await page.getByRole("button", { name: "Submit telemetry" }).click();
     await d.getByLabel("Signal").selectOption("Log");
     await d.getByLabel("Log line").fill("session_expired on node 5");
   };
+  await page.getByRole("link", { name: "All rules", exact: true }).click();
   await sample();
   await expect(d).toContainText("No enabled rules match");
   await d.getByRole("button", { name: "Submit telemetry" }).click();
   await expect(d).toHaveCount(0);
   await page.reload();
   await page.getByRole("link", { name: /^Lost session/ }).click();
-  const edit = page.getByRole("button", { name: "Edit rule" });
-  const save = d.getByRole("button", { name: "Save changes" });
+  const edit = page.getByRole("link", { name: "Edit rule" });
+  const save = form.getByRole("button", { name: "Save draft" });
   await edit.click();
-  await expect(d.getByLabel("Description")).toHaveValue(description);
+  await expect(form.getByLabel("Description")).toHaveValue(description);
   const sql =
     "SELECT id FROM observations\nWHERE strpos(lower(line), 'session_expired') > 0";
-  await d.getByLabel("Reference SQL").fill(sql);
+  await form.getByLabel("Reference SQL").fill(sql);
   await save.click();
   await page.getByRole("button", { name: "Find instances" }).click();
   const results = page.getByRole("region", {
@@ -144,18 +146,18 @@ test("save a description, find instances, catch a pipeline mismatch and enable d
   await expect(results).toContainText("session_expired on node 5");
   await expect(results).toContainText("No pipeline");
   await edit.click();
-  await expect(d.getByLabel("Reference SQL")).toHaveValue(sql);
-  await d.getByLabel("Configure pipeline").check();
-  await d.getByLabel("Signal").selectOption("Log");
-  await d.getByLabel("Log contains").fill("WRONG_PATTERN");
+  await expect(form.getByLabel("Reference SQL")).toHaveValue(sql);
+  await form.getByLabel("Configure pipeline").check();
+  await form.getByLabel("Signal").selectOption("Log");
+  await form.getByLabel("Log contains").fill("WRONG_PATTERN");
   await save.click();
-  await expect(d).toHaveCount(0);
+  await expect(form).toHaveCount(0);
   await page.goto("/#rules");
   await page.getByRole("button", { name: "Check all rules" }).click();
   await expect(results).toContainText("1 missing · 0 extra", {
     timeout: 15000,
   });
-  await page.goto("/#rule/lost-session");
+  await page.goto("/#rule/lost-session?view=review");
   await page.getByRole("button", { name: "Submit for review" }).click();
   await page.getByLabel("Reviewer name").fill("Alex");
   await page
@@ -164,11 +166,12 @@ test("save a description, find instances, catch a pipeline mismatch and enable d
   await page.getByRole("button", { name: "Request changes" }).click();
   await expect(page.getByText(/Changes requested · Alex/)).toBeVisible();
   await edit.click();
-  await d.getByLabel("Log contains").fill("SESSION_EXPIRED");
+  await form.getByLabel("Log contains").fill("SESSION_EXPIRED");
   await save.click();
   await page.getByRole("button", { name: "Find instances" }).click();
   await expect(results).toContainText("Pipeline agrees", { timeout: 15000 });
   await page.reload();
+  await page.getByRole("link", { name: "Review", exact: true }).click();
   await page.getByRole("button", { name: "Compare v3 with v4" }).click();
   await expect(results).toContainText(
     "Pipeline · 1 added · 0 removed · 0 unchanged",
@@ -229,7 +232,7 @@ test("late context reclassifies one restart, reopens it and preserves the resolu
     .selectOption("False positive");
   await d.getByRole("button", { name: "Save changes" }).click();
   await expect(d).toHaveCount(0);
-  await page.goto("/#rule/restart");
+  await page.goto("/#rule/restart?view=incidents");
   await page.getByRole("link", { name: /^False positive/ }).click();
   await page.getByLabel("Search incidents").fill("edge-correlation");
   await expect(page.locator("tbody tr")).toHaveCount(1);
@@ -240,8 +243,8 @@ test("author a nested rule and combine a restart, configuration change and CPU r
   page,
 }) => {
   await page.goto("/#rule/restart-config");
-  await page.getByRole("button", { name: "Add subrule" }).click();
-  const d = page.getByRole("dialog");
+  await page.getByRole("link", { name: "Add subrule" }).click();
+  const d = page.locator(".iw-rule-editor");
   await expect(d.getByLabel("Parent rule")).toHaveValue("restart-config");
   await d.getByLabel("Rule name").fill("Busy during rollout");
   await d
@@ -258,35 +261,39 @@ test("author a nested rule and combine a restart, configuration change and CPU r
   await d.getByLabel("Configure pipeline").check();
   await d.getByLabel("Severity").selectOption("High");
   await d.getByLabel("Automatic resolution").selectOption("Other");
-  await d.getByRole("button", { name: "Create rule" }).click();
+  await d.getByRole("button", { name: "Save draft" }).click();
   await expect(d).toHaveCount(0);
+  await page.getByRole("link", { name: "Review", exact: true }).click();
+  const dialog = page.getByRole("dialog");
   await publish(page);
   await page.goto("/#rules");
   await page.getByRole("button", { name: "Submit telemetry" }).click();
-  await d.getByLabel("Device").fill("edge-rollout");
-  await d.getByLabel("Signal").selectOption("Log");
-  await d
+  await dialog.getByLabel("Device").fill("edge-rollout");
+  await dialog.getByLabel("Signal").selectOption("Log");
+  await dialog
     .getByLabel("Log line")
     .fill("configuration changed and app restarted");
-  await d.getByRole("button", { name: "Submit telemetry" }).click();
-  await expect(d).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Submit telemetry" }).click();
+  await expect(dialog).toHaveCount(0);
   await page.getByRole("button", { name: "Submit telemetry" }).click();
-  await d.getByLabel("Device").fill("edge-rollout");
-  await expect(d).toContainText("Busy during rollout");
-  await d.getByRole("button", { name: "Submit telemetry" }).click();
-  await expect(d).toHaveCount(0);
+  await dialog.getByLabel("Device").fill("edge-rollout");
+  await expect(dialog).toContainText("Busy during rollout");
+  await dialog.getByRole("button", { name: "Submit telemetry" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: /Open INC-.*High CPU utilization/ }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: /Open INC-.*Busy during rollout/ })
     .click();
-  await expect(d.getByLabel("Resolution", { exact: true })).toHaveValue(
+  await expect(dialog.getByLabel("Resolution", { exact: true })).toHaveValue(
     "Other",
   );
-  await d.getByRole("link", { name: "Busy during rollout" }).click();
-  await page.getByRole("button", { name: "Edit rule" }).click();
-  await expect(d.getByLabel("Parent rule")).toBeDisabled();
+  await dialog.getByRole("link", { name: "Busy during rollout" }).click();
+  await page.getByRole("link", { name: "Edit rule" }).click();
+  await expect(
+    d.getByText("Parent rule · Restart after configuration change"),
+  ).toBeVisible();
   await expect(d.getByLabel("Automatic resolution")).toHaveValue("Other");
 });
 
@@ -385,18 +392,65 @@ test("a description alone names a draft without starting detection", async ({
   page,
 }) => {
   await page.goto("/#rules");
-  await page.getByRole("button", { name: "New rule" }).click();
-  const dialog = page.getByRole("dialog");
+  await page.getByRole("link", { name: "New rule" }).click();
+  const dialog = page.locator(".iw-rule-editor");
   await dialog
     .getByLabel("Description")
     .fill("Repeated reconnects\nA device reconnects twice in one minute.");
-  await dialog.getByRole("button", { name: "Create rule" }).click();
-  await page.getByRole("link", { name: /^Repeated reconnects/ }).click();
+  await dialog.getByRole("button", { name: "Save draft" }).click();
+
   await expect(
     page.getByRole("heading", { level: 1, name: "Repeated reconnects" }),
   ).toBeVisible();
-  await expect(page.getByText(/No version is live/)).toBeVisible();
+  await expect(page.getByText(/Not live/)).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Find instances" }),
   ).toHaveCount(0);
+});
+
+test("test an unsaved threshold, keep it across navigation and discard without versioning", async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/#rule/cpu");
+  const revision = async () =>
+    ((await (await request.get("/api/incidents")).json()) as Snapshot).revision;
+  const before = await revision();
+  const edit = page.getByRole("link", { name: "Edit rule" });
+  await edit.focus();
+  await edit.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const sql = page.getByLabel("Reference SQL", { exact: true });
+  await sql.fill("SELECT id FROM observations WHERE false");
+  await page.getByRole("button", { name: "Test draft" }).click();
+  await expect(page.getByText(/0 missing · [1-9]\d* extra/)).toBeVisible({
+    timeout: 15000,
+  });
+  const extra = page.getByRole("list", {
+    name: "Extra in pipeline observations",
+  });
+  await extra.focus();
+  await extra.press("End");
+  await expect
+    .poll(() =>
+      extra.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop),
+    )
+    .toBeLessThan(2);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByLabel(/Threshold/).fill("95");
+  await expect(page.getByRole("region", { name: /Results for/ })).toHaveCount(
+    0,
+  );
+  await page.goBack();
+  await edit.click();
+  await expect(sql).toHaveValue("SELECT id FROM observations WHERE false");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await edit.click();
+  await expect(sql).not.toHaveValue("SELECT id FROM observations WHERE false");
+  expect(await revision()).toBe(before);
 });

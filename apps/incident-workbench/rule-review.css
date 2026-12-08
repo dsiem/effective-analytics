@@ -1,0 +1,209 @@
+.ir-review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
+  gap: 1.25rem;
+  align-items: start;
+}
+.ir-review-main {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.ir-review-card,
+.ir-review-main .ir-reference {
+  min-width: 0;
+}
+.ir-decision {
+  position: sticky;
+  top: calc(var(--wb-workspace-header-height) + 1rem);
+}
+.ir-decision-body,
+.ir-definitions,
+.ir-history-entry,
+.ir-result-section {
+  padding: 1rem;
+}
+.ir-decision-body > p {
+  margin-top: 0;
+}
+.ir-decision-actions,
+.ir-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: start;
+}
+.ir-decision-actions {
+  margin-top: 1rem;
+}
+.ir-review {
+  display: grid;
+  gap: 0.75rem;
+}
+.ir-review textarea {
+  min-height: 6rem;
+}
+.ir-result-pair,
+.ir-change-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.ir-result-pair > div {
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius);
+  padding: 0.8rem;
+  min-width: 0;
+}
+.ir-history-entry p {
+  margin: 0.25rem 0;
+  color: var(--wb-muted);
+  font-size: 0.8rem;
+}
+.ir-definition {
+  border-top: 1px solid var(--wb-border);
+  padding: 0.7rem 0;
+}
+.ir-definition:first-child {
+  border-top: 0;
+}
+.ir-definition summary,
+.ir-history-actions summary,
+.ir-result-section summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ir-definition p {
+  color: var(--wb-muted);
+}
+.ir-definition pre,
+.ir-field-change pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--wb-surface-soft);
+  padding: 0.75rem;
+  border-radius: var(--wb-radius);
+}
+.ir-history-entry {
+  border-top: 1px solid var(--wb-border);
+}
+.ir-history-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.ir-history-actions {
+  margin-top: 0.7rem;
+}
+.ir-history-actions details {
+  flex: 1;
+  min-width: 12rem;
+}
+.ir-result-section {
+  border-top: 1px solid var(--wb-border);
+}
+.ir-result-section > strong {
+  font-size: 1rem;
+}
+.ir-delta {
+  background: var(--wb-surface-soft);
+  border-radius: var(--wb-radius);
+  padding: 0.7rem;
+  margin: 0.7rem 0;
+}
+.ir-result-pair {
+  margin-top: 0.8rem;
+}
+.ir-result-section li {
+  overflow-wrap: anywhere;
+}
+.ir-field-change {
+  margin: 0.75rem 0;
+}
+.ir-field-change pre {
+  margin: 0.4rem 0;
+}
+.ir-run-report p {
+  margin: 0.5rem 0;
+}
+.ir-run-report details {
+  margin: 0.5rem 0;
+}
+@media (max-width: 850px) {
+  .ir-review-layout {
+    grid-template-columns: 1fr;
+  }
+  .ir-decision {
+    position: static;
+  }
+}
+@media (max-width: 550px) {
+  .ir-result-pair,
+  .ir-change-pair {
+    grid-template-columns: 1fr;
+  }
+  .ir-history-heading {
+    display: block;
+  }
+}
+#row-reference-results {
+  scroll-margin-top: calc(var(--wb-workspace-header-height) + 1rem);
+}
+.iw-rule-editor #row-reference-results {
+  scroll-margin-top: calc(var(--wb-workspace-header-height) + 9rem);
+}
+.ir-agreement {
+  color: var(--wb-success);
+  font-weight: 550;
+}
+.ir-reference .ir-observations {
+  padding: 0;
+  margin: 0.6rem 0;
+  list-style: none;
+  border-block: 1px solid var(--wb-border);
+}
+.ir-observations li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem 1rem;
+  flex-wrap: wrap;
+  padding: 0.55rem 0.25rem;
+  font-size: 0.81rem;
+}
+.ir-observations li + li {
+  border-top: 1px solid var(--wb-row-border);
+}
+.ir-observations li > div {
+  flex: 1 1 9rem;
+}
+.ir-observations li > span {
+  flex: 2 1 9rem;
+}
+.ir-observations small,
+.ir-observations time {
+  display: block;
+  color: var(--wb-muted);
+  font-size: 0.74rem;
+}
+.ir-observations time {
+  font-variant-numeric: tabular-nums;
+}
+
+.ir-history-heading .wb-caption {
+  display: block;
+}
+.ir-history-heading {
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+}
+.ir-decision :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+.ir-report .ir-result-link {
+  color: var(--wb-accent);
+  font-weight: 600;
+}
+.ir-report .ir-result-link:hover {
+  text-decoration: underline;
+}

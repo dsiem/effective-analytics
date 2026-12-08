@@ -2,6 +2,7 @@ import { card, panelHeader, type H } from "@dsiem/workbench-ui";
 import {
   describe,
   telemetry,
+  units,
   versions,
   type Rule,
   type Workspace,
@@ -25,11 +26,17 @@ function definitionChanges<M>(h: H<M>, before: Rule, after: Rule) {
     return old === value
       ? []
       : [
-          h.div.children(
-            h.strong.children(label),
-            h.pre.children("Earlier\n" + old),
-            h.pre.children("Latest\n" + value),
-          ),
+          h.div
+            .class("ir-field-change")
+            .children(
+              h.strong.children(label),
+              h.div
+                .class("ir-change-pair")
+                .children(
+                  h.pre.children("Earlier\n" + old),
+                  h.pre.children("Latest\n" + value),
+                ),
+            ),
         ];
   });
   return changes.length
@@ -59,33 +66,43 @@ export function referenceResults<M>(
       .attr("role", "alert")
       .children(run.outcome);
   const samples = telemetry(w);
-  const instances = (label: string, ids: readonly number[]) =>
-    h.details.children(
+  const instances = (label: string, ids: readonly number[], expand = false) =>
+    h.details.attr("open", expand ? "" : undefined).children(
       h.summary.children(label + " (" + ids.length + ")"),
-      h.ul.children(
-        ids.map((id) => {
-          const {
-            at,
-            observation: { device, version, signal },
-          } = samples[id]!;
-          const evidence =
-            signal.kind === "log"
-              ? signal.line
-              : signal.metric + " " + signal.previous + " → " + signal.value;
-          return h.li.children(
-            "#" +
-              id +
-              " · " +
-              new Date(at).toISOString() +
-              " · " +
-              device +
-              " · " +
-              version +
-              " · " +
-              evidence,
-          );
-        }),
-      ),
+      h.ul
+        .class("ir-observations")
+        .attr("tabindex", "0")
+        .attr("aria-label", label + " observations")
+        .children(
+          ids.map((id) => {
+            const {
+              at,
+              observation: { device, version, signal },
+            } = samples[id]!;
+            const evidence =
+              signal.kind === "log"
+                ? signal.line
+                : signal.metric +
+                  " " +
+                  signal.previous +
+                  " → " +
+                  signal.value +
+                  units[signal.metric];
+            return h.li.children(
+              h.div.children(
+                h.strong.children(device),
+                h.small.children("#" + id + (version ? " · " + version : "")),
+              ),
+              h.span.children(evidence),
+              h.time.children(
+                new Date(at)
+                  .toISOString()
+                  .replace("T", " ")
+                  .replace(/\.\d+Z$/, " UTC"),
+              ),
+            );
+          }),
+        ),
     );
   function changes(
     label: string,
@@ -95,45 +112,70 @@ export function referenceResults<M>(
     if (!before || !after)
       return h.p.children(label + " comparison unavailable");
     const { added, removed, common } = delta(before, after);
-    return h.div.children(
-      h.strong.children(
-        label +
-          " · " +
-          added.length +
-          " added · " +
-          removed.length +
-          " removed · " +
-          common +
-          " unchanged",
-      ),
-      added.length > 0 && instances("Added", added),
-      removed.length > 0 && instances("Removed", removed),
-    );
+    return h.div
+      .class("ir-delta")
+      .children(
+        h.strong.children(
+          label +
+            " · " +
+            added.length +
+            " added · " +
+            removed.length +
+            " removed · " +
+            common +
+            " unchanged",
+        ),
+        added.length > 0 && instances("Added", added, label === "Reference"),
+        removed.length > 0 &&
+          instances("Removed", removed, label === "Reference"),
+      );
   }
   function report(result: RuleRun) {
     const { error, matches, missing, extra } = result;
     if (error) return h.p.class("iw-error").children(error);
     const mismatch =
       missing && extra && (missing.length > 0 || extra.length > 0);
-    return h.div.children(
-      h.p
-        .class(!!mismatch && "iw-error")
-        .children(
-          !missing || !extra
-            ? "No pipeline for this rule or an ancestor"
-            : mismatch
-              ? missing.length + " missing · " + extra.length + " extra"
-              : matches.length
-                ? "Pipeline agrees on these observations"
-                : "Neither found a match. No positive examples to check.",
+    return h.div
+      .class("ir-run-report")
+      .children(
+        h.p
+          .class(
+            !!mismatch && "iw-error",
+            !!missing && !mismatch && matches.length > 0 && "ir-agreement",
+          )
+          .children(
+            !missing || !extra
+              ? "No pipeline for this rule or an ancestor"
+              : mismatch
+                ? missing.length + " missing · " + extra.length + " extra"
+                : matches.length
+                  ? "Pipeline agrees on these observations"
+                  : "Neither found a match. No positive examples to check.",
+          ),
+        instances(
+          "Reference matches",
+          matches,
+          !!run?.id && !run.baseline && matches.length > 0,
         ),
-      instances("Reference matches", matches),
-      missing &&
-        missing.length > 0 &&
-        instances("Missing from pipeline", missing),
-      extra && extra.length > 0 && instances("Extra in pipeline", extra),
-    );
+        missing &&
+          missing.length > 0 &&
+          instances("Missing from pipeline", missing, true),
+        extra &&
+          extra.length > 0 &&
+          instances("Extra in pipeline", extra, true),
+      );
   }
+  const issues = run.outcome.filter(
+    (r) =>
+      r.error ||
+      !r.missing ||
+      r.missing.length ||
+      r.extra?.length ||
+      !r.matches.length,
+  );
+  const ordered = run.id
+    ? run.outcome
+    : [...issues, ...run.outcome.filter((r) => !issues.includes(r))];
   const history = run.id ? versions(w, run.id) : [];
   const latest = history.at(-1)?.number;
   const baseline = history.find((v) => v.number === run.baseline);
@@ -143,17 +185,31 @@ export function referenceResults<M>(
       panelHeader(h, {
         title: run.baseline
           ? `Family v${run.baseline} → v${latest}`
-          : "Reference results",
-        description: `Checked the latest definitions on ${samples.length} retained observations, including paused rules. Matches identify opening observations before ticket classification. The reporting period only filters tickets.`,
+          : run.candidate
+            ? "Draft test"
+            : run.id
+              ? "Reference results"
+              : ordered.length -
+                issues.length +
+                " of " +
+                ordered.length +
+                " rules agree on observed matches",
+        description: `${samples.length} retained observations · Matches before ticket classification · Includes paused rules`,
       }),
-      ...run.outcome.map((result) => {
+      ...ordered.map((result) => {
         const rule = w.rules.find((r) => r.id === result.id)!;
         const before = result.previous;
         const previousRule = baseline?.rules.find((r) => r.id === result.id);
         return h.section
           .attr("aria-label", "Results for " + rule.name)
+          .class("ir-result-section")
           .children(
-            h.strong.children(rule.name),
+            run.id
+              ? h.strong.children(rule.name)
+              : h.a
+                  .class("ir-result-link")
+                  .attr("href", "#rule/" + rule.id)
+                  .children(rule.name),
             previousRule && definitionChanges(h, previousRule, rule),
             before === null && h.p.children("New since v" + run.baseline),
             before &&
@@ -164,13 +220,20 @@ export function referenceResults<M>(
               ),
             before &&
               changes("Pipeline", pipelineIds(before), pipelineIds(result)),
-            before &&
-              h.details.children(
-                h.summary.children("Earlier results · v" + run.baseline),
-                report(before),
-              ),
-            before && h.strong.children("Latest · v" + latest),
-            report(result),
+            before
+              ? h.div
+                  .class("ir-result-pair")
+                  .children(
+                    h.div.children(
+                      h.strong.children("Earlier · v" + run.baseline),
+                      report(before),
+                    ),
+                    h.div.children(
+                      h.strong.children("Latest · v" + latest),
+                      report(result),
+                    ),
+                  )
+              : report(result),
           );
       }),
     ],

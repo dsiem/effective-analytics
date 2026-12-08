@@ -18,6 +18,7 @@ import {
   severities,
   Severity,
   units,
+  versions,
   type Condition,
   type Observation,
   type Rule,
@@ -171,6 +172,10 @@ export function editor<M>(
   actions: {
     now: number;
     saving?: boolean;
+    checking?: boolean;
+    stale?: boolean;
+    results?: View.Content<M> | null;
+    preview?: (rule: Rule) => M;
     error?: string;
     change: (draft: Draft) => M;
     close: M;
@@ -217,8 +222,6 @@ export function editor<M>(
   const signal = select("Signal", signals, draft.signal, (value) =>
     actions.change({ ...draft, signal: value }),
   );
-  const status = (text: string) =>
-    h.p.class("wb-caption").attr("role", "status").children(text);
 
   const frame = (
     title: string,
@@ -305,9 +308,14 @@ export function editor<M>(
           : draft.pipeline && !referenceSql
             ? "Add reference SQL or uncheck Configure pipeline."
             : undefined;
-    const send =
+    const stored = workspace.rules.find((rule) => rule.id === draft.id);
+    const history = versions(workspace, draft.id || draft.parentId || "");
+    const published = history.findLast((version) => version.published);
+    const deployed = published?.rules.find((rule) => rule.id === draft.id);
+    const draftVersion = (history.at(-1)?.number ?? 0) + 1;
+    const validRule: Rule | undefined =
       !problem && typeof condition !== "string"
-        ? actions.save({
+        ? {
             id: draft.id || ruleId(name, workspace.rules),
             name,
             description,
@@ -315,51 +323,73 @@ export function editor<M>(
             parentId: draft.parentId,
             autoResolve: draft.autoResolve,
             severity: draft.severity,
-            enabled:
-              workspace.rules.find((r) => r.id === draft.id)?.enabled ?? true,
+            enabled: stored?.enabled ?? true,
             condition,
-          })
+          }
         : undefined;
-    return frame(
-      draft.id ? "Edit rule" : "New rule",
-      "Save after any step. Each save creates a draft for the whole rule family. Detection changes when a reviewer publishes it.",
-      draft.id ? "Save changes" : "Create rule",
-      send,
-      [
-        h.strong.children("1. Describe the event"),
-        field(
-          h,
-          "Description",
-          h.textarea
-            .class("wb-input")
-            .attr("rows", "3")
-            .attr(
-              "placeholder",
-              "What happens, on which device, and in what order or time window?",
+    const locked = actions.saving || actions.stale;
+    const save = validRule && !locked ? actions.save(validRule) : undefined;
+    const test =
+      validRule?.referenceSql && !locked
+        ? actions.preview?.(validRule)
+        : undefined;
+    const section = (
+      number: number,
+      title: string,
+      explanation: string | null,
+      controls: View.Children<M, never>,
+    ) =>
+      h.section
+        .class("iw-rule-editor-card")
+        .children(
+          h.header
+            .class("iw-rule-editor-card-heading")
+            .children(
+              h.span
+                .class("iw-rule-editor-step")
+                .attr("aria-hidden", "true")
+                .children(String(number)),
+              h.div.children(
+                h.h2.children(title),
+                explanation && h.p.class("wb-caption").children(explanation),
+              ),
+            ),
+          h.div.class("iw-rule-editor-fields").children(controls),
+        );
+    const definition = section(1, "Describe the event", null, [
+      field(
+        h,
+        "Description",
+        h.textarea
+          .class("wb-input")
+          .attr("rows", "3")
+          .attr(
+            "placeholder",
+            "What happens, on which device, and in what order or time window?",
+          )
+          .value(draft.description)
+          .on("input", (e) =>
+            actions.change({ ...draft, description: e.value }),
+          ),
+      ),
+      input("Rule name (defaults to the first line)", draft.name, (name) =>
+        actions.change({ ...draft, name }),
+      ),
+      draft.id
+        ? h.p
+            .class("wb-caption")
+            .children(
+              draft.parentId
+                ? "Parent rule · " + parents.at(-1)?.name
+                : "Root rule",
             )
-            .value(draft.description)
-            .on("input", (e) =>
-              actions.change({ ...draft, description: e.value }),
-            ),
-        ),
-        input("Rule name (defaults to the first line)", draft.name, (name) =>
-          actions.change({ ...draft, name }),
-        ),
-        field(h, parentLabel, parent),
-        draft.id &&
-          h.p
-            .class("wb-caption")
-            .children(
-              "The parent stays fixed so historical counts remain comparable.",
-            ),
-        h.div.children(
-          h.strong.children("2. Find instances"),
-          h.p
-            .class("wb-caption")
-            .children(
-              "Optional. Write a PostgreSQL query that returns one distinct id per matching event. For a sequence, return the opening event’s id and include all parent conditions.",
-            ),
-        ),
+        : field(h, parentLabel, parent),
+    ]);
+    const reference = section(
+      2,
+      "Find instances",
+      "Optional. Return one id per matching opening observation. Include any inherited conditions.",
+      [
         field(
           h,
           "Reference SQL",
@@ -371,7 +401,7 @@ export function editor<M>(
               "placeholder",
               "SELECT id FROM observations\nWHERE metric = 'CPU' AND value > 90",
             )
-            .style({ fontFamily: "ui-monospace, monospace" })
+            .class("iw-rule-editor-sql")
             .value(draft.referenceSql)
             .on("input", (e) =>
               actions.change({ ...draft, referenceSql: e.value }),
@@ -385,15 +415,19 @@ export function editor<M>(
             ),
             " contains retained submissions. Times are Unix milliseconds. IDs start at zero within each snapshot.",
           ),
-        h.div.children(
-          h.strong.children("3. Implement detection"),
-          h.p
-            .class("wb-caption")
-            .children(
-              "Optional. Add reference SQL first. The pipeline uses a separate condition on incoming telemetry. Check it against the SQL from Rules.",
-            ),
-        ),
-        h.label.children(
+        actions.results &&
+          h.section
+            .class("iw-rule-editor-result")
+            .attr("aria-label", "Draft check results")
+            .children(actions.results),
+      ],
+    );
+    const pipeline = section(
+      3,
+      "Implement detection",
+      "Optional. Configure a separate condition on incoming telemetry after adding reference SQL.",
+      [
+        h.label.class("iw-rule-editor-toggle").children(
           h.input
             .attr("type", "checkbox")
             .checked(draft.pipeline)
@@ -402,7 +436,7 @@ export function editor<M>(
               "change",
               actions.change({ ...draft, pipeline: !draft.pipeline }),
             ),
-          " Configure pipeline",
+          "Configure pipeline",
         ),
         !draft.pipeline &&
           workspace.rules.some(
@@ -511,17 +545,76 @@ export function editor<M>(
                 ),
             ]
           : []),
-        status(
-          problem ??
-            (typeof condition === "string"
-              ? condition
-              : condition
-                ? describe(condition)
-                : referenceSql
-                  ? "Save to find instances without creating incidents."
-                  : "Save the description without running detection."),
-        ),
       ],
+    );
+    const liveContext = !published
+      ? "No version has been published for this family."
+      : !deployed?.condition
+        ? `Family v${published.number} is published. This rule has no live pipeline.`
+        : `Published v${published.number} · ${stored?.enabled ? "Enabled" : "Paused"} · ${describe(deployed.condition)}`;
+    const validation =
+      problem ?? (typeof condition === "string" ? condition : undefined);
+    return h.section.class("iw-rule-editor").children(
+      h.header
+        .class("iw-rule-editor-heading")
+        .children(
+          h.div
+            .class("iw-rule-editor-title")
+            .children(
+              h.h1.children(stored?.name ?? "New rule"),
+              h.span
+                .class("iw-rule-editor-version")
+                .children(`Draft v${draftVersion}`),
+            ),
+          h.p.class("wb-caption").children(liveContext),
+        ),
+      h.div.class("iw-rule-editor-bar").children(
+        h.p
+          .class("wb-caption")
+          .attr("role", "status")
+          .children(
+            validation ?? "Each save creates a draft for the whole family.",
+          ),
+        h.div.class("iw-rule-editor-actions").children(
+          button(h, {
+            label: "Cancel",
+            onClick: actions.close,
+            disabled: !!actions.saving,
+          }),
+          actions.preview &&
+            button(h, {
+              label: "Test draft",
+              ...(test === undefined ? {} : { onClick: test }),
+              busy: !!actions.checking,
+              disabled: test === undefined,
+            }),
+          button(h, {
+            label: "Save draft",
+            variant: "primary",
+            ...(save === undefined ? {} : { onClick: save }),
+            busy: !!actions.saving,
+            disabled: save === undefined,
+          }),
+        ),
+      ),
+      actions.stale &&
+        h.p
+          .class("iw-error", "iw-rule-editor-feedback")
+          .attr("role", "alert")
+          .children(
+            "The rule family changed while this editor was open. Copy any edits you want to keep, then cancel and reopen the editor.",
+          ),
+      actions.error &&
+        h.p
+          .class("iw-error", "iw-rule-editor-feedback")
+          .attr("role", "alert")
+          .children(actions.error),
+      h.div
+        .class("iw-rule-editor-grid")
+        .children(
+          h.div.class("iw-rule-editor-column").children(definition, reference),
+          pipeline,
+        ),
     );
   }
 

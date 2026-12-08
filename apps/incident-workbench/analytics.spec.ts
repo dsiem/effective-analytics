@@ -66,6 +66,10 @@ test("parent totals count each restart once and outcomes lead to the matching ti
 }) => {
   await page.goto("/#rules");
   await page.getByRole("link", { name: /^App restart/ }).click();
+  await page
+    .getByRole("navigation", { name: "Rule views" })
+    .getByRole("link", { name: "Incidents" })
+    .click();
   await page.getByRole("button", { name: "30 days" }).click();
   const number = async (name: RegExp) =>
     Number(
@@ -83,12 +87,17 @@ test("parent totals count each restart once and outcomes lead to the matching ti
   await page
     .getByRole("link", { name: /^Restart after configuration change/ })
     .click();
+  await page.getByRole("link", { name: "Definition", exact: true }).click();
   await expect(
-    page.getByRole("link", { name: "App restart", exact: true }),
+    page.getByRole("link", { name: "App restart", exact: true }).first(),
   ).toBeVisible();
   await expect(
     page.getByText("Auto-resolves as Expected behavior"),
   ).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Rule views" })
+    .getByRole("link", { name: "Incidents" })
+    .click();
   expect(await number(/^Total incidents/)).toBe(expected);
   const resolved = await number(/^Expected behavior/);
   expect(resolved).toBeGreaterThan(0);
@@ -106,6 +115,10 @@ test("find a rule by condition and keep the reporting period through reload and 
   await page.reload();
   await expect(page.getByLabel("Search rules")).toHaveValue("CPU above");
   await page.getByRole("link", { name: /High CPU utilization/ }).click();
+  await page
+    .getByRole("navigation", { name: "Rule views" })
+    .getByRole("link", { name: "Incidents" })
+    .click();
   await page.reload();
   await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute(
     "aria-pressed",

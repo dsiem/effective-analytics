@@ -16,7 +16,7 @@ The demo runs on synthetic trips in your browser. Deploy the app to Databricks t
 
 ## Incident Workbench
 
-[![App restart incidents by day, subrule and resolution in Incident Workbench](.github/assets/incident-restart.png)](https://dsiem.github.io/effective-analytics/incidents/#rule/restart)
+[![App restart incidents by day, subrule and resolution in Incident Workbench](.github/assets/incident-restart.png)](https://dsiem.github.io/effective-analytics/incidents/#rule/restart?view=incidents)
 
 Open **Investigation** to trace a rollout across 120 devices. Explore 10,320 metric series, find an earlier configuration change in noisy logs, test competing explanations and save evidence to the ticket.
 

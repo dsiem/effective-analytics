@@ -1,0 +1,149 @@
+.iw-rule-editor {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.iw-rule-editor-heading,
+.iw-rule-editor-card-heading h2,
+.iw-rule-editor-heading p,
+.iw-rule-editor-bar p,
+.iw-rule-editor-card p {
+  margin: 0;
+}
+
+.iw-rule-editor-title,
+.iw-rule-editor-bar,
+.iw-rule-editor-actions,
+.iw-rule-editor-card-heading,
+.iw-rule-editor-toggle {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.iw-rule-editor-title {
+  flex-wrap: wrap;
+  margin-bottom: 0.2rem;
+}
+
+.iw-rule-editor-title h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  line-height: 1.18;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.iw-rule-editor-version,
+.iw-rule-editor-step {
+  border-radius: 0.375rem;
+  color: var(--wb-secondary);
+  background: var(--wb-neutral);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.iw-rule-editor-version {
+  padding: 0.2rem 0.45rem;
+}
+
+.iw-rule-editor-bar {
+  position: sticky;
+  top: var(--wb-workspace-header-height, 0);
+  z-index: 2;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius);
+  background: var(--wb-surface);
+  box-shadow: var(--wb-shadow);
+}
+
+.iw-rule-editor-actions {
+  flex-wrap: wrap;
+}
+
+.iw-rule-editor-grid,
+.iw-rule-editor-column {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.iw-rule-editor-grid {
+  grid-template-columns: minmax(0, 1.55fr) minmax(17rem, 1fr);
+}
+
+.iw-rule-editor-card {
+  min-width: 0;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius);
+  background: var(--wb-surface);
+}
+
+.iw-rule-editor-card-heading {
+  align-items: flex-start;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--wb-panel-border);
+}
+
+.iw-rule-editor-card-heading h2 {
+  font-size: 0.95rem;
+  line-height: 1.5rem;
+}
+
+.iw-rule-editor-step {
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.5rem;
+  height: 1.5rem;
+}
+
+.iw-rule-editor-fields {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+  min-width: 0;
+}
+
+.iw-rule-editor-fields :is(.wb-field, .wb-input) {
+  min-width: 0;
+}
+
+.iw-rule-editor-fields code,
+.iw-rule-editor-feedback {
+  overflow-wrap: anywhere;
+}
+
+.iw-rule-editor-feedback {
+  margin: 0;
+}
+
+.iw-rule-editor :is(.iw-rule-editor-sql, .iw-rule-editor-fields code) {
+  font-family: ui-monospace, monospace;
+}
+
+.iw-rule-editor-result {
+  min-width: 0;
+  border-top: 1px solid var(--wb-border);
+  padding-top: 0.75rem;
+}
+
+@media (max-width: 850px) {
+  .iw-rule-editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 851px) and (min-height: 780px) {
+  .iw-rule-editor-grid > .iw-rule-editor-card {
+    position: sticky;
+    top: calc(var(--wb-workspace-header-height) + 5.5rem);
+  }
+}
+.iw-rule-editor :is(input, textarea, select, button) {
+  scroll-margin-top: calc(var(--wb-workspace-header-height) + 9rem);
+}

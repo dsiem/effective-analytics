@@ -1,4 +1,5 @@
 import { Effect, Stream } from "effect";
+import { withCandidate } from "./rule-workspace";
 import { Subscription } from "effect/ui";
 import { M, type Model, type Msg } from "./model";
 import type { Outcome } from "./rule-results";
@@ -48,7 +49,10 @@ export function referenceSubscriptions(model: Model) {
               worker.onmessageerror = () =>
                 finish("Could not read the rule results.");
               worker.postMessage({
-                workspace: model.snapshot.workspace,
+                workspace: withCandidate(
+                  model.snapshot.workspace,
+                  run.candidate,
+                ),
                 id,
                 baseline,
               });

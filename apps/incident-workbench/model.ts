@@ -3,7 +3,7 @@ import { UiSchema } from "effect/ui";
 import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { Change, Report, Patch, Snapshot } from "./changes";
-import { Finding } from "./domain";
+import { Finding, Rule } from "./domain";
 import { Outcome } from "./rule-results";
 import { Draft } from "./rule-editor";
 
@@ -46,12 +46,14 @@ export const Model = S.Struct({
   now: S.Number,
   path: S.String,
   investigation: S.NullOr(answer),
+  ruleEdits: S.Record(S.String, S.Struct({ draft: Draft, version: S.Int })),
   reviewer: S.String,
   reviewNote: S.String,
   referenceRun: S.NullOr(
     S.Struct({
       revision: S.Int,
       id: S.NullOr(S.String),
+      candidate: S.optionalKey(Rule),
       baseline: S.NullOr(S.Int),
       outcome: S.NullOr(Outcome),
     }),
@@ -72,6 +74,7 @@ export const Model = S.Struct({
   filtering: S.Boolean,
   modal: S.NullOr(Modal),
   saving: S.Boolean,
+  savingRuleKey: S.NullOr(S.String),
   confirmingDiscard: S.Boolean,
   error: S.String,
   notice: S.NullOr(
@@ -103,6 +106,10 @@ export const M = UiSchema.TaggedEnum({
   Filter: { filters: Filters, keepSelection: S.optionalKey(S.Boolean) },
   Investigated: { answer },
   ReviewInput: { reviewer: S.String, reviewNote: S.String },
+  EditDefinition: { draft: Draft },
+  CancelDefinition: {},
+  CloseChecks: {},
+  PreviewDefinition: { rule: Rule },
   RunReferences: { id: S.NullOr(S.String), baseline: S.NullOr(S.Int) },
   ReferencesDone: {
     revision: S.Int,

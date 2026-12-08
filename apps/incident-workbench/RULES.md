@@ -5,8 +5,8 @@ A rule starts as a description of an event or sequence. Its reference query defi
 ## Review a change
 
 1. Open **Rules**, create or edit a rule, and save. Leave the name blank to use the first line. You can stop after the description or the reference query. Each save creates a draft version. Existing detection keeps using the published version.
-2. Use **Find instances** to run the saved SQL. Use **Check all rules** to check every latest definition, including paused rules. Expand a result to inspect the opening observations.
-3. In the version history, compare an earlier version with the latest. Check both the SQL and the pipeline. If only the pipeline changes, the reference matches should stay the same. If the intended behavior changes, inspect which instances each version adds or removes.
+2. In the full-page editor, use **Test draft** to check changes without saving a version. Edits survive navigation within the open app. **Cancel** discards them. Save before reloading or closing the tab. Use **Find instances** to run the saved SQL. Use **Check all rules** to check every latest definition, including paused rules. Expand a result to inspect the opening observations.
+3. Open **Review**. In the version history, compare an earlier version with the latest. Check both the SQL and the pipeline. If only the pipeline changes, the reference matches should stay the same. If the intended behavior changes, inspect which instances each version adds or removes.
 4. Submit the family for review. A reviewer can request changes with a note or approve and publish. Editing creates a fresh draft and leaves the decision attached to the reviewed version. Pausing detection is independent of publication. Late evidence uses the version that opened the incident and respects current pauses.
 
 ## Why versions cover a family

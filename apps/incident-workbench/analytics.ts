@@ -37,11 +37,13 @@ type Actions<M> = {
   period: (days: Days) => M;
   query: string;
   search: (q: string) => M;
-  edit: (id: string) => M;
-  child: (id: string) => M;
+  section: string;
+  scope: string;
+  filterScope: (key: string) => M;
   observe: M;
   toggle: (id: string) => M;
   reviewPanel: (id: string) => View.Content<M>;
+  dismissResults: M;
   run: (id: string | null) => M;
   referenceRun: Model["referenceRun"];
 };
@@ -111,13 +113,15 @@ function families(rules: readonly Rule[], rows: readonly Incident[]) {
   return { branch, path, hits, ordered };
 }
 
-function state<M>(h: H<M>, path: readonly Rule[]) {
+function state<M>(h: H<M>, path: readonly Rule[], version: number | undefined) {
   const paused = path.find((r) => !r.enabled);
   const own = path.at(-1);
   return h.span
     .class("ir-state", !paused && "ir-enabled")
     .attr("title", paused ? "Paused by " + paused.name : undefined)
-    .children(!paused ? "Enabled" : own?.enabled ? "Parent paused" : "Paused");
+    .children(
+      !paused ? "Live v" + version : own?.enabled ? "Parent paused" : "Paused",
+    );
 }
 
 function context<M>(h: H<M>, path: readonly Rule[], days: Days) {
@@ -163,6 +167,17 @@ function sparkline<M>(h: H<M>, points: ReturnType<typeof daily>) {
     );
 }
 
+function actionLink<M>(h: H<M>, label: string, href: string, primary = false) {
+  return h.a
+    .class(
+      "wb-btn",
+      "wb-btn-default",
+      primary ? "wb-btn-primary" : "wb-btn-outline",
+    )
+    .attr("href", href)
+    .children(label);
+}
+
 function rules<M>(
   h: H<M>,
   w: Workspace,
@@ -172,141 +187,264 @@ function rules<M>(
   actions: Actions<M>,
 ) {
   const live = liveRules(w);
-  const active = live.filter((r) =>
-    lineage(live, r.id).every((a) => a.enabled),
-  ).length;
+  const histories = new Map(
+    tree.branch(null).map((root) => [root.id, versions(w, root.id)]),
+  );
+  const rows = tree.ordered(null).map((rule) => {
+    const path = tree.path(rule.id);
+    const history = histories.get(path[0]!.id)!;
+    const latest = history.at(-1)!;
+    const running = lineage(live, rule.id);
+    const paused = running.some((r) => !r.enabled);
+    return {
+      rule,
+      path,
+      latest,
+      liveVersion: history.findLast((v) => v.published)?.number,
+      running,
+      paused,
+      active: running.length > 0 && !paused,
+      review: latest.reviews.at(-1)?.action === "submit",
+    };
+  });
+  const scopes = [
+    { key: "all", label: "All rules", items: rows },
+    {
+      key: "draft",
+      label: "Drafts",
+      items: rows.filter((r) => !r.latest.published && !r.review),
+    },
+    { key: "review", label: "In review", items: rows.filter((r) => r.review) },
+    { key: "paused", label: "Paused", items: rows.filter((r) => r.paused) },
+  ];
+  const selected = scopes.find((s) => s.key === actions.scope) ?? scopes[0]!;
   const query = actions.query.trim().toLowerCase();
-  const visible = tree
-    .ordered(null)
-    .filter(
-      (rule) =>
-        !query ||
-        tree
-          .path(rule.id)
-          .some((r) =>
-            [
-              r.name,
-              r.description,
-              r.condition && describe(r.condition),
-              r.severity,
-              r.autoResolve,
-            ]
-              .join(" ")
-              .toLowerCase()
-              .includes(query),
-          ),
-    );
+  const visible = selected.items.filter(
+    ({ path }) =>
+      !query ||
+      path.some((r) =>
+        [
+          r.name,
+          r.description,
+          r.condition && describe(r.condition),
+          r.severity,
+          r.autoResolve,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(query),
+      ),
+  );
   return h.div.children(
     title(
       h,
       "Rules",
-      "Describe an event, find examples with reference SQL, then check the detection pipeline against those examples.",
+      rows.filter((r) => r.active).length +
+        " active rules across " +
+        histories.size +
+        " families",
       [
+        button(h, { label: "Submit telemetry", onClick: actions.observe }),
         button(h, {
           label: "Check all rules",
           onClick: actions.run(null),
           disabled: actions.referenceRun?.outcome === null,
         }),
-        button(h, { label: "Submit telemetry", onClick: actions.observe }),
-        button(h, {
-          label: h.span
-            .class("ir-inline")
-            .children(icon(h, "plus"), "New rule"),
-          variant: "primary",
-          onClick: actions.edit(""),
-        }),
+        actionLink(h, "New rule", "#rules?view=edit&days=" + days, true),
       ],
     ),
+    actions.referenceRun &&
+      button(h, { label: "Close checks", onClick: actions.dismissResults }),
     referenceResults(h, w, actions.referenceRun),
+    h.div
+      .class("ir-tabs")
+      .attr("role", "group")
+      .attr("aria-label", "Rule status")
+      .children(
+        scopes.map((s) =>
+          h.button
+            .attr("type", "button")
+            .attr("aria-pressed", s === selected ? "true" : "false")
+            .on("click", actions.filterScope(s.key))
+            .children(s.label, h.span.children(String(s.items.length))),
+        ),
+      ),
     card(h, [
-      panelHeader(h, {
-        title: "Detection rules",
-        description:
-          active +
-          " of " +
-          w.rules.length +
-          " active · Counts include subrules. Trends show daily incidents in UTC.",
-        actions: [
-          h.label.class("iw-search").children(
-            icon(h, "search"),
-            h.input
-              .attr("type", "search")
-              .attr("aria-label", "Search rules")
-              .attr("placeholder", "Search rules and conditions")
-              .value(actions.query)
-              .on("input", (e) => actions.search(e.value)),
-          ),
-          periodPicker(h, days, actions),
-        ],
-      }),
-      w.rules.length === 0 &&
-        h.p
-          .class("ir-empty")
-          .children("Create a rule to start matching observations."),
-      w.rules.length > 0 &&
-        !visible.length &&
+      h.div.class("ir-tools").children(
+        h.label.class("iw-search").children(
+          icon(h, "search"),
+          h.input
+            .attr("type", "search")
+            .attr("aria-label", "Search rules")
+            .attr("placeholder", "Search rules and conditions")
+            .value(actions.query)
+            .on("input", (e) => actions.search(e.value)),
+        ),
+        periodPicker(h, days, actions),
+      ),
+      h.div
+        .class("ir-rule ir-columns")
+        .attr("aria-hidden", "true")
+        .children(
+          [
+            "Rule",
+            "Severity",
+            "Latest version",
+            "Detection",
+            "Daily trend",
+            "Incidents",
+            "",
+          ].map((label) => h.span.children(label)),
+        ),
+      !visible.length &&
         h.p
           .class("ir-empty")
           .children(
-            "No matching rules. ",
-            button(h, { label: "Clear search", onClick: actions.search("") }),
+            rows.length
+              ? "No rules match these filters."
+              : "Create a rule to describe an event.",
           ),
-      ...visible.map((rule) => {
+      ...visible.map(({ rule, path, latest, liveVersion, running, review }) => {
         const matches = tree.hits(rule.id);
-        const path = tree.path(rule.id);
         const parent = path.at(-2);
-        const latest = versions(w, rule.id).at(-1)!;
-        const running = lineage(live, rule.id);
+        const deployed = running.at(-1);
         return h.a
           .key(rule.id)
-          .attr("href", ruleLink(rule.id, days))
+          .attr(
+            "href",
+            ruleLink(rule.id, days) + (review ? "&view=review" : ""),
+          )
           .class("ir-rule")
           .children(
             h.div
               .class("ir-rule-name", parent && "ir-nested")
               .style({
-                marginInlineStart:
-                  Math.min(4, Math.max(0, path.length - 1)) + "rem",
+                marginInlineStart: Math.min(4, path.length - 1) + "rem",
               })
               .children(
                 parent &&
                   h.span.class("ir-parent").children("Under " + parent.name),
                 h.strong.children(rule.name),
-                h.p.children(rule.description),
-                h.p
-                  .class("ir-parent")
-                  .children(
-                    "v" +
-                      latest.number +
-                      " · " +
-                      stage(latest) +
-                      " · " +
-                      (rule.condition
-                        ? "Pipeline"
-                        : rule.referenceSql
-                          ? "SQL only"
-                          : "Description only"),
-                  ),
-                rule.autoResolve &&
+                h.p.attr("title", rule.description).children(rule.description),
+                !latest.published &&
+                  deployed?.condition &&
                   h.p
-                    .class("ir-auto")
-                    .children("Auto-resolves as " + rule.autoResolve),
+                    .class("ir-parent")
+                    .children("Published · " + describe(deployed.condition)),
               ),
-            rule.condition ? severityBadge(h, rule.severity) : h.span,
+            rule.condition
+              ? severityBadge(h, rule.severity)
+              : h.span.children("—"),
+            h.span
+              .class("ir-version", !latest.published && "is-draft")
+              .children(
+                "v" +
+                  latest.number +
+                  " · " +
+                  (review ? "In review" : stage(latest)),
+              ),
             running.length
-              ? state(h, running)
+              ? state(h, running, liveVersion)
               : h.span.class("ir-state").children("Not live"),
             sparkline(h, daily(matches, start, days)),
             h.span
               .class("ir-count")
-              .children(
-                matches.length.toLocaleString() +
-                  (matches.length === 1 ? " incident" : " incidents"),
-              ),
+              .attr("aria-label", matches.length + " incidents")
+              .children(matches.length.toLocaleString()),
             icon(h, "chevron-right"),
           );
       }),
+      h.p
+        .class("ir-foot")
+        .children("Incident counts include subrules. Daily trends use UTC."),
     ]),
+  );
+}
+
+function definition<M>(
+  h: H<M>,
+  w: Workspace,
+  rule: Rule,
+  days: Days,
+  actions: Actions<M>,
+) {
+  const path = lineage(w.rules, rule.id);
+
+  const family = versions(w, rule.id).at(-1)!;
+  const section = (n: string, label: string, content: Child<M>) =>
+    h.section
+      .class("ir-step")
+      .children(h.h2.children(h.span.children(n), label), content);
+  return h.div.class("ir-definition-layout").children(
+    h.div.children(
+      card(h, [
+        section("1", "Event", h.p.class("ir-prose").children(rule.description)),
+        section(
+          "2",
+          "Reference SQL",
+          rule.referenceSql
+            ? h.div.children(
+                h.pre.children(rule.referenceSql),
+                button(h, {
+                  label: "Find instances",
+                  onClick: actions.run(rule.id),
+                  disabled: actions.referenceRun?.outcome === null,
+                }),
+              )
+            : h.p.children(
+                "Add a query to find examples in retained observations.",
+              ),
+        ),
+        section(
+          "3",
+          "Detection pipeline",
+          rule.condition
+            ? h.div.children(
+                h.strong.children(describe(rule.condition)),
+                h.div
+                  .class("ir-policy")
+                  .children(
+                    severityBadge(h, rule.severity),
+                    rule.autoResolve
+                      ? "Auto-resolves as " + rule.autoResolve
+                      : "Manual triage",
+                  ),
+                path.length > 1 && context(h, path, days),
+              )
+            : h.p.children("No pipeline configured."),
+        ),
+      ]),
+      referenceResults(h, w, actions.referenceRun),
+    ),
+    h.aside.class("ir-family").children(
+      card(h, [
+        panelHeader(h, {
+          title: "Rule family",
+          description: "These rules are reviewed and published together.",
+        }),
+        ...families(family.rules, [])
+          .ordered(null)
+          .map((r) =>
+            h.a
+              .attr("href", ruleLink(r.id, days))
+              .attr("aria-current", r.id === rule.id ? "page" : undefined)
+              .style({
+                paddingInlineStart:
+                  1.2 + Math.min(4, lineage(w.rules, r.id).length - 1) + "rem",
+              })
+              .children(r.name, icon(h, "chevron-right")),
+          ),
+        h.div
+          .class("ir-foot")
+          .children(
+            actionLink(
+              h,
+              "Add subrule",
+              "#rules?view=edit&parent=" + rule.id + "&days=" + days,
+            ),
+          ),
+      ]),
+    ),
   );
 }
 
@@ -396,7 +534,6 @@ export function analytics<M>(
       "Rule unavailable. ",
       h.a.attr("href", "#rules?days=" + days).children("View rules"),
     );
-  const path = rule ? tree.path(rule.id) : [];
   const running = rule ? lineage(liveRules(w), rule.id) : [];
   const rows = rule ? tree.hits(rule.id) : recent;
   const inbox = (filter: Record<string, string> = {}) => {
@@ -413,7 +550,7 @@ export function analytics<M>(
     .map((r) => ({
       label: r.name,
       count: tree.hits(r.id).length,
-      href: ruleLink(r.id, days),
+      href: ruleLink(r.id, days) + "&view=incidents",
     }))
     .sort((a, b) => b.count - a.count);
   const stat = (
@@ -446,18 +583,30 @@ export function analytics<M>(
     "Current status",
     counts(rows, "status", inbox, statuses),
   );
-  return h.div.class("ir-report").children(
-    rule &&
+  const section = ["review", "incidents"].includes(actions.section)
+    ? actions.section
+    : "definition";
+  function header(rule: Rule) {
+    const history = versions(w, rule.id);
+    const latest = history.at(-1)!;
+    const published = history.findLast((v) => v.published);
+    const status = running.length
+      ? (running.every((r) => r.enabled) ? "Live" : "Paused") +
+        " · v" +
+        published?.number
+      : "Not live";
+    return h.div.children(
       h.a
         .class("ir-back ir-inline")
         .attr("href", "#rules?days=" + days)
         .children(icon(h, "chevron-left"), "All rules"),
-    rule
-      ? title(h, rule.name, rule.description, [
-          button(h, {
-            label: "Add subrule",
-            onClick: actions.child(rule.id),
-          }),
+      title(
+        h,
+        rule.name,
+        latest.published && running.length
+          ? status
+          : "v" + latest.number + " · " + stage(latest) + "   /   " + status,
+        [
           ...(running.length
             ? [
                 button(h, {
@@ -466,12 +615,43 @@ export function analytics<M>(
                 }),
               ]
             : []),
-          button(h, {
-            label: "Edit rule",
-            variant: "primary",
-            onClick: actions.edit(rule.id),
-          }),
-        ])
+          actionLink(
+            h,
+            "Edit rule",
+            ruleLink(rule.id, days) + "&view=edit",
+            true,
+          ),
+        ],
+      ),
+      h.nav
+        .class("ir-tabs")
+        .attr("aria-label", "Rule views")
+        .children(
+          [
+            ["definition", "Definition"],
+            ["review", "Review"],
+            ["incidents", "Incidents"],
+          ].map(([key, label]) =>
+            h.a
+              .attr("href", ruleLink(rule.id, days) + "&view=" + key)
+              .attr("aria-current", section === key ? "page" : undefined)
+              .children(label),
+          ),
+        ),
+    );
+  }
+  if (rule && section !== "incidents")
+    return h.div
+      .class("ir-report")
+      .children(
+        header(rule),
+        section === "review"
+          ? actions.reviewPanel(rule.id)
+          : definition(h, w, rule, days, actions),
+      );
+  return h.div.class("ir-report").children(
+    rule
+      ? header(rule)
       : title(
           h,
           "Incident overview",
@@ -481,55 +661,9 @@ export function analytics<M>(
           [picker],
         ),
     rule &&
-      card(
-        h,
-        [
-          panelHeader(h, {
-            title: "Reference SQL",
-            description: rule.referenceSql
-              ? "Search retained observations and compare any configured pipeline."
-              : "Edit this rule to add a query.",
-            actions: rule.referenceSql
-              ? [
-                  button(h, {
-                    label: "Find instances",
-                    onClick: actions.run(rule.id),
-                    disabled: actions.referenceRun?.outcome === null,
-                  }),
-                ]
-              : [],
-          }),
-          rule.referenceSql && h.pre.children(rule.referenceSql),
-          h.p.children(
-            h.strong.children("Pipeline · "),
-            rule.condition
-              ? describe(rule.condition)
-              : "No pipeline configured",
-          ),
-        ],
-        "ir-reference",
-      ),
-    rule && actions.reviewPanel(rule.id),
-    rule && referenceResults(h, w, actions.referenceRun),
-    rule &&
-      path.length > 1 &&
-      rule.condition !== null &&
-      context(h, path, days),
-    rule &&
       h.div
         .class("ir-context")
-        .children(
-          running.length ? state(h, running) : h.span.children("Not live"),
-          rule.condition !== null && severityBadge(h, rule.severity),
-          rule.condition !== null && h.span.children("Default severity"),
-          rule.condition !== null &&
-            h.span.children(
-              rule.autoResolve
-                ? "Auto-resolves as " + rule.autoResolve
-                : "Manual triage",
-            ),
-          picker,
-        ),
+        .children("Historical incidents across all versions", picker),
     h.div
       .class("ir-totals")
       .children(

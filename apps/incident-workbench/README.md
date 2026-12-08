@@ -59,11 +59,11 @@ The workspace retains up to 2,000 observations, including signals that match no 
 
 ## Develop a detection rule
 
-In **Rules → New rule**, describe an event or sequence. Save it, add reference SQL to find examples, then configure a pipeline when ready. **Check all rules** compares pipeline matches against their queries. See [How rule versions work](RULES.md) for a sequence query, review and publication, and the limits of replay.
+In **Rules → New rule**, describe an event or sequence. Add reference SQL to find examples, then configure a pipeline when ready. **Test draft** runs the current inputs without creating a version. **Save draft** keeps a version for review. **Check all rules** compares pipeline matches against their queries. See [How rule versions work](RULES.md) for a sequence query, review and publication, and the limits of replay.
 
 ## Follow one restart
 
-In **Rules → App restart**, compare the total with **Subrule matches**. A parent includes every descendant. **This rule only** counts incidents that matched the parent without a more specific classification. The dashboard ranks root rules so a restart contributes once. Counts use the current classification and resolution, grouped by the day the incident opened in UTC.
+In **Rules → App restart → Incidents**, compare the total with **Subrule matches**. A parent includes every descendant. **This rule only** counts incidents that matched the parent without a more specific classification. The dashboard ranks root rules so a restart contributes once. Counts use the current classification and resolution, grouped by the day the incident opened in UTC.
 
 Try the following in **Rules → Submit telemetry**. Select **Log**, use the same device each time and submit these lines within ten minutes.
 

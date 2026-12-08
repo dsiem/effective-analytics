@@ -8,7 +8,9 @@ import {
   type Rule,
 } from "./domain";
 import { M, type Model, type Msg } from "./model";
+import { referenceResults } from "./rule-check-view";
 import { date, field } from "./ui";
+import "./rule-review.css";
 
 const decisions = {
   submit: "Submitted for review",
@@ -23,20 +25,24 @@ export function stage(version: FamilyVersion) {
 }
 
 function definition(h: H<Msg>, rule: Rule) {
-  return h.details.children(
-    h.summary.children(rule.name),
-    h.p.children(rule.description),
-    h.pre.children(rule.referenceSql ?? "No reference SQL"),
-    h.p.children(
-      rule.condition
-        ? [
-            describe(rule.condition),
-            rule.severity,
-            rule.autoResolve ?? "Manual triage",
-          ].join(" · ")
-        : "No pipeline",
-    ),
-  );
+  return h.details
+    .class("ir-definition")
+    .children(
+      h.summary.children(rule.name),
+      h.p.children(rule.description || "No description"),
+      h.strong.children("Reference SQL"),
+      h.pre.children(rule.referenceSql ?? "No reference SQL"),
+      h.strong.children("Pipeline and classification"),
+      h.p.children(
+        rule.condition
+          ? [
+              describe(rule.condition),
+              rule.severity,
+              rule.autoResolve ?? "Manual triage",
+            ].join(" · ")
+          : "No pipeline",
+      ),
+    );
 }
 
 export function reviewPanel(h: H<Msg>, m: Model, id: string) {
@@ -45,6 +51,15 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
   const live = history.findLast((v) => v.published);
   const root = latest.rules.find((r) => r.parentId === null)!;
   const action = latest.reviews.at(-1)?.action;
+  const run =
+    m.referenceRun?.revision === m.snapshot.revision &&
+    m.referenceRun.id === id &&
+    !m.referenceRun.candidate
+      ? m.referenceRun
+      : null;
+  const busy =
+    m.referenceRun?.revision === m.snapshot.revision &&
+    m.referenceRun.outcome === null;
   const decide = (action: "submit" | "changes" | "publish") =>
     M.Save({
       change: {
@@ -57,108 +72,174 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
       },
     });
   const problem = publicationProblem(latest.rules);
-  return card(
-    h,
-    [
-      panelHeader(h, {
-        title: `Family v${latest.number} · ${stage(latest)}`,
-        description: `${root.name} and its subrules publish together. ${live ? "Detection uses v" + live.number + " for enabled rules." : "No version is live."}`,
-      }),
-      h.section.children(
-        h.details.children(
-          h.summary.children(`Review all ${latest.rules.length} definitions`),
-          latest.rules.map((r) => definition(h, r)),
-        ),
-        !latest.published &&
-          !action &&
-          button(h, {
-            label: "Submit for review",
-            disabled: m.saving,
-            onClick: decide("submit"),
+  const baseline =
+    live && live.number !== latest.number ? live : history.at(-2);
+  return h.div.class("ir-review-layout").children(
+    h.div.class("ir-review-main").children(
+      card(
+        h,
+        [
+          panelHeader(h, {
+            title: baseline ? "Compare versions" : "Check this version",
+            description: baseline
+              ? "Run both versions on the same observations. Choose older comparisons in version history."
+              : "Check the saved rule against retained observations. Save a new version to compare changes.",
+            actions: [
+              button(h, {
+                label: baseline
+                  ? `Compare v${baseline.number} with v${latest.number}`
+                  : "Find instances",
+                disabled:
+                  busy ||
+                  (!baseline &&
+                    !latest.rules.find((r) => r.id === id)?.referenceSql),
+                onClick: M.RunReferences({
+                  id,
+                  baseline: baseline?.number ?? null,
+                }),
+              }),
+            ],
           }),
-        action === "changes" &&
-          h.p.children("Save a revised draft to submit it again."),
-        action === "submit" &&
-          h.div.class("ir-review").children(
-            field(
-              h,
-              "Reviewer name",
-              h.input
-                .class("wb-input")
-                .value(m.reviewer)
-                .on("input", (e) =>
-                  M.ReviewInput({
-                    reviewer: e.value,
-                    reviewNote: m.reviewNote,
-                  }),
-                ),
-            ),
-            field(
-              h,
-              "Review note",
-              h.textarea
-                .class("wb-input")
-                .value(m.reviewNote)
-                .on("input", (e) =>
-                  M.ReviewInput({ reviewer: m.reviewer, reviewNote: e.value }),
-                ),
-            ),
-            problem && h.p.children(problem),
-            h.p
-              .class("wb-caption")
-              .children(
-                "Review the definitions and check the results before publishing. The workbench records your decision even if checks are missing or disagree.",
-              ),
-            h.div.class("iw-actions").children(
-              button(h, {
-                label: "Request changes",
-                disabled:
-                  m.saving || !m.reviewer.trim() || !m.reviewNote.trim(),
-                onClick: decide("changes"),
-              }),
-              button(h, {
-                label: "Approve and publish",
-                variant: "primary",
-                disabled: m.saving || !!problem || !m.reviewer.trim(),
-                onClick: decide("publish"),
-              }),
-            ),
-          ),
+        ],
+        "ir-review-card",
       ),
-      ...history.toReversed().map((v) =>
-        h.section.children(
-          h.strong.children(
-            `v${v.number} · ${stage(v)}${v.at === null ? "" : " · " + date(v.at)}`,
-          ),
-          v.reviews.map((review) =>
-            h.p.children(
-              [
-                decisions[review.action],
-                review.reviewer,
-                date(review.at),
-                review.note,
-              ]
-                .filter(Boolean)
-                .join(" · "),
+      run && referenceResults(h, m.snapshot.workspace, run),
+      card(
+        h,
+        [
+          panelHeader(h, {
+            title: "Family definitions",
+            description: `${root.name} and its subrules publish together. Open each definition to inspect its reference and pipeline.`,
+          }),
+          h.div
+            .class("ir-definitions")
+            .children(latest.rules.map((r) => definition(h, r))),
+        ],
+        "ir-review-card",
+      ),
+      card(
+        h,
+        [
+          panelHeader(h, {
+            title: "Version history",
+            description: "Decisions are attached to a specific family version.",
+          }),
+          ...history.toReversed().map((v) =>
+            h.section.class("ir-history-entry").children(
+              h.div
+                .class("ir-history-heading")
+                .children(
+                  h.strong.children(`v${v.number} · ${stage(v)}`),
+                  h.span
+                    .class("wb-caption")
+                    .children(v.at === null ? "" : date(v.at)),
+                ),
+              v.reviews.map((review) =>
+                h.p.children(
+                  [
+                    decisions[review.action],
+                    review.reviewer,
+                    date(review.at),
+                    review.note,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                ),
+              ),
+              v !== latest &&
+                h.div.class("ir-history-actions").children(
+                  h.details.children(
+                    h.summary.children("Saved definitions"),
+                    v.rules.map((r) => definition(h, r)),
+                  ),
+                  v.number !== baseline?.number &&
+                    button(h, {
+                      label: `Compare v${v.number} with v${latest.number}`,
+                      disabled: busy,
+                      onClick: M.RunReferences({ id, baseline: v.number }),
+                    }),
+                ),
             ),
           ),
-          v !== latest &&
-            h.div.children(
-              h.details.children(
-                h.summary.children("Saved definitions"),
-                v.rules.map((r) => definition(h, r)),
+        ],
+        "ir-review-card",
+      ),
+    ),
+    card(
+      h,
+      [
+        panelHeader(h, {
+          title: "Review decision",
+          description: `Family v${latest.number} · ${stage(latest)}`,
+        }),
+        h.div.class("ir-decision-body").children(
+          h.p.children(
+            live
+              ? `Detection uses v${live.number} for enabled rules.`
+              : "No version is live.",
+          ),
+          !latest.published &&
+            !action &&
+            button(h, {
+              label: "Submit for review",
+              variant: "primary",
+              disabled: m.saving,
+              onClick: decide("submit"),
+            }),
+          action === "changes" &&
+            h.p.children("Save a revised draft to submit it again."),
+          action === "submit" &&
+            h.div.class("ir-review").children(
+              field(
+                h,
+                "Reviewer name",
+                h.input
+                  .class("wb-input")
+                  .value(m.reviewer)
+                  .on("input", (e) =>
+                    M.ReviewInput({
+                      reviewer: e.value,
+                      reviewNote: m.reviewNote,
+                    }),
+                  ),
               ),
-              button(h, {
-                label: `Compare v${v.number} with v${latest.number}`,
-                disabled:
-                  m.referenceRun?.revision === m.snapshot.revision &&
-                  m.referenceRun.outcome === null,
-                onClick: M.RunReferences({ id, baseline: v.number }),
-              }),
+              field(
+                h,
+                "Review note",
+                h.textarea
+                  .class("wb-input")
+                  .value(m.reviewNote)
+                  .on("input", (e) =>
+                    M.ReviewInput({
+                      reviewer: m.reviewer,
+                      reviewNote: e.value,
+                    }),
+                  ),
+              ),
+              problem && h.p.children(problem),
+              h.p
+                .class("wb-caption")
+                .children(
+                  "Review the definitions and check the results before publishing. The workbench records your decision even if checks are missing or disagree.",
+                ),
+              h.div.class("ir-decision-actions").children(
+                button(h, {
+                  label: "Request changes",
+                  disabled:
+                    m.saving || !m.reviewer.trim() || !m.reviewNote.trim(),
+                  onClick: decide("changes"),
+                }),
+                button(h, {
+                  label: "Approve and publish",
+                  variant: "primary",
+                  disabled: m.saving || !!problem || !m.reviewer.trim(),
+                  onClick: decide("publish"),
+                }),
+              ),
             ),
         ),
-      ),
-    ],
-    "ir-reference",
+      ],
+      "ir-review-card ir-decision",
+    ),
   );
 }

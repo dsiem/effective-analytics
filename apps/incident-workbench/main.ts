@@ -15,6 +15,8 @@ import * as Layout from "@dsiem/workbench-ui/frame-layout";
 import * as Theme from "@dsiem/workbench-ui/frame-theme";
 import { reviewPanel } from "./rule-review";
 import { referenceSubscriptions } from "./rule-run";
+import { ruleLocation, familyNumber, withCandidate } from "./rule-workspace";
+import { referenceResults } from "./rule-check-view";
 import { analytics } from "./analytics";
 import { plane } from "./plane";
 import { capture, study } from "./study";
@@ -28,6 +30,7 @@ import { affected, Change, Snapshot } from "./changes";
 import { Destination, Filters, M, Model, route, type Msg } from "./model";
 import { read, write } from "./storage";
 import "./style.css";
+import "./rule-editor.css";
 
 const themeStorageKey = "incident-workbench.theme";
 const layout = (message: Layout.Message) => M.Layout({ message });
@@ -47,16 +50,18 @@ class RememberFilters extends Command.Service<RememberFilters>()(
       path: S.String,
       filters: Filters,
       push: S.optionalKey(S.Boolean),
+      top: S.optionalKey(S.Boolean),
       destination: S.optionalKey(Destination),
     },
   },
 ) {}
 const remember = RememberFilters.toLayer(
-  Effect.succeed(({ path, filters, push, destination }) =>
+  Effect.succeed(({ path, filters, push, destination, top }) =>
     Effect.sync(() => {
       const hash = "#" + path + "?" + new URLSearchParams(filters);
       if (push) history.pushState(null, "", hash);
       else history.replaceState(null, "", hash);
+      if (top) window.scrollTo(0, 0);
       if (destination)
         requestAnimationFrame(() => {
           const target = document.getElementById("study-" + destination);
@@ -79,9 +84,11 @@ class RevealRow extends Command.Service<RevealRow>()("RevealRow", {
 const revealRow = RevealRow.toLayer(
   Effect.succeed(({ id }) =>
     Effect.sync(() => {
-      document
-        .getElementById("row-" + id)
-        ?.scrollIntoView({ block: "nearest" });
+      requestAnimationFrame(() =>
+        document.getElementById("row-" + id)?.scrollIntoView({
+          block: id === "reference-results" ? "start" : "nearest",
+        }),
+      );
     }),
   ),
 );
@@ -134,6 +141,37 @@ function view(h: Html.H<Msg>, m: Model) {
   const edit = (draft: ReturnType<typeof newRule>) =>
     M.Open({ modal: { kind: "editor", draft } });
   const modal = m.modal;
+  const location = ruleLocation(m);
+  const run =
+    m.referenceRun?.revision === m.snapshot.revision ? m.referenceRun : null;
+  function author() {
+    const { id, parent, key } = location;
+    const existing = w.rules.find((r) => r.id === id);
+    if (id && !existing) return h.p.children("Rule unavailable.");
+    const saved = m.ruleEdits[key];
+    const draft = saved?.draft ?? newRule(existing, parent);
+    const family = id || (draft.kind === "rule" ? draft.parentId : null) || "";
+    const back = id || parent;
+    return h.div.children(
+      h.a
+        .class("ir-back ir-inline")
+        .attr("href", (back ? "#rule/" + back : "#rules") + "?days=" + days)
+        .children(icon(h, "chevron-left"), back ? "Back to rule" : "All rules"),
+      editor(h, draft, w, {
+        now: m.now,
+        saving: m.saving,
+        stale: !!saved && saved.version !== familyNumber(w, family),
+        change: (draft) => M.EditDefinition({ draft }),
+        close: M.CancelDefinition(),
+        save: (rule) => M.Save({ change: { kind: "rule", rule } }),
+        preview: (rule) => M.PreviewDefinition({ rule }),
+        checking: run?.outcome === null,
+        results: referenceResults(h, withCandidate(w, run?.candidate), run),
+        submit: (observation) =>
+          M.Save({ change: { kind: "observe", observation } }),
+      }),
+    );
+  }
 
   const open = w.incidents.filter((i) => i.status !== "Resolved");
   const queues = [
@@ -255,22 +293,25 @@ function view(h: Html.H<Msg>, m: Model) {
           ? plane(h, m, edit(newObservation()))
           : page === "observations"
             ? investigation(h, m, edit(newObservation()))
-            : analytics(h, w, page, m.path.slice(5), days, m.now, {
-                run: (id) => M.RunReferences({ id, baseline: null }),
-                reviewPanel: (id) => reviewPanel(h, m, id),
-                referenceRun:
-                  m.referenceRun?.revision === m.snapshot.revision
-                    ? m.referenceRun
-                    : null,
-                child: (id) => edit(newRule(undefined, id)),
-                period: (days) =>
-                  M.Filter({ filters: { ...m.filters, days: String(days) } }),
-                query: m.filters.q ?? "",
-                search: (q) => M.Filter({ filters: { ...m.filters, q } }),
-                edit: (id) => edit(newRule(w.rules.find((r) => r.id === id))),
-                observe: edit(newObservation()),
-                toggle: (id) => M.Save({ change: { kind: "toggleRule", id } }),
-              }),
+            : location.editing
+              ? author()
+              : analytics(h, w, page, m.path.slice(5), days, m.now, {
+                  dismissResults: M.CloseChecks(),
+                  run: (id) => M.RunReferences({ id, baseline: null }),
+                  reviewPanel: (id) => reviewPanel(h, m, id),
+                  referenceRun: run,
+                  section: m.filters.view ?? "definition",
+                  scope: m.filters.scope ?? "all",
+                  filterScope: (scope) =>
+                    M.Filter({ filters: { ...m.filters, scope } }),
+                  period: (days) =>
+                    M.Filter({ filters: { ...m.filters, days: String(days) } }),
+                  query: m.filters.q ?? "",
+                  search: (q) => M.Filter({ filters: { ...m.filters, q } }),
+                  observe: edit(newObservation()),
+                  toggle: (id) =>
+                    M.Save({ change: { kind: "toggleRule", id } }),
+                }),
     ],
     overlays: modal
       ? [
@@ -306,6 +347,7 @@ const App = Html.component({
         snapshot: $.props.snapshot,
         now: Date.now(),
         investigation: null,
+        ruleEdits: {},
         reviewer: "",
         reviewNote: "",
         referenceRun: null,
@@ -327,6 +369,7 @@ const App = Html.component({
         modal: null,
         confirmingDiscard: false,
         saving: false,
+        savingRuleKey: null,
         error: "",
         notice: null,
         offline: false,
@@ -349,6 +392,51 @@ const App = Html.component({
           return $.evolve({ scopeSearch: msg.text });
         case "ViewName":
           return $.evolve({ viewName: msg.name });
+        case "EditDefinition": {
+          if (msg.draft.kind !== "rule" || m.saving) return m;
+          const { key, id } = ruleLocation(m);
+          const previous = m.ruleEdits[key];
+          const version =
+            previous?.draft.kind === "rule" &&
+            previous.draft.parentId === msg.draft.parentId
+              ? previous.version
+              : familyNumber(
+                  m.snapshot.workspace,
+                  id || msg.draft.parentId || "",
+                );
+          return $.evolve({
+            ruleEdits: { ...m.ruleEdits, [key]: { draft: msg.draft, version } },
+            referenceRun: null,
+            error: "",
+          });
+        }
+        case "CancelDefinition": {
+          const { key, id, parent } = ruleLocation(m);
+          const edits = { ...m.ruleEdits };
+          delete edits[key];
+          const target = {
+            path: id || parent ? "rule/" + (id || parent) : "rules",
+            filters: { days: m.filters.days ?? "30" },
+          };
+          return $.evolve({
+            ...target,
+            ruleEdits: edits,
+            referenceRun: null,
+            error: "",
+          }).run(RememberFilters.make({ ...target, top: true }));
+        }
+        case "CloseChecks":
+          return $.evolve({ referenceRun: null });
+        case "PreviewDefinition":
+          return $.evolve({
+            referenceRun: {
+              revision: m.snapshot.revision,
+              id: msg.rule.id,
+              baseline: null,
+              candidate: msg.rule,
+              outcome: null,
+            },
+          });
         case "ReviewInput":
           return $.evolve({
             reviewer: msg.reviewer,
@@ -368,12 +456,7 @@ const App = Html.component({
             m.referenceRun.id === msg.id &&
             m.referenceRun.baseline === msg.baseline
             ? $.evolve({
-                referenceRun: {
-                  revision: msg.revision,
-                  id: msg.id,
-                  baseline: msg.baseline,
-                  outcome: msg.outcome,
-                },
+                referenceRun: { ...m.referenceRun, outcome: msg.outcome },
               }).run(RevealRow.make({ id: "reference-results" }))
             : m;
         case "Navigate":
@@ -511,7 +594,12 @@ const App = Html.component({
         case "Save":
           return m.saving
             ? m
-            : $.evolve({ saving: true, error: "" }).run(
+            : $.evolve({
+                saving: true,
+                savingRuleKey:
+                  msg.change.kind === "rule" ? ruleLocation(m).key : null,
+                error: "",
+              }).run(
                 Save.make({
                   revision: m.snapshot.revision,
                   change: msg.change,
@@ -520,6 +608,7 @@ const App = Html.component({
         case "Failed":
           return $.evolve({
             saving: false,
+            savingRuleKey: null,
             error: msg.error,
             snapshot: msg.latest ?? m.snapshot,
             selected: msg.latest ? [] : m.selected,
@@ -585,10 +674,25 @@ const App = Html.component({
             },
             modal: null,
             saving: false,
+            savingRuleKey: null,
             error: "",
             selected: [],
             ...(showAll ? { filters: {}, preview: ids[0] ?? null } : {}),
           });
+          if (change.kind === "rule") {
+            const edits = { ...m.ruleEdits };
+            if (m.savingRuleKey) delete edits[m.savingRuleKey];
+            const current = ruleLocation(m);
+            if (!current.editing || current.key !== m.savingRuleKey)
+              return step.evolve({ ruleEdits: edits });
+            const target = {
+              path: "rule/" + change.rule.id,
+              filters: { days: m.filters.days ?? "30" },
+            };
+            return step
+              .evolve({ ...target, ruleEdits: edits, referenceRun: null })
+              .run(RememberFilters.make({ ...target, top: true }));
+          }
           return showAll
             ? step.run(RememberFilters.make({ path: "inbox", filters: {} }))
             : step;
@@ -596,6 +700,25 @@ const App = Html.component({
       }
     },
     subscriptions: ({ model }) => [
+      ...(Object.keys(model.ruleEdits).length
+        ? [
+            Subscription.make(
+              "unsaved-rule",
+              Stream.fromEffect(
+                Effect.callback<never>(() => {
+                  const warn = (event: BeforeUnloadEvent) => {
+                    event.preventDefault();
+                    event.returnValue = true;
+                  };
+                  window.addEventListener("beforeunload", warn);
+                  return Effect.sync(() =>
+                    window.removeEventListener("beforeunload", warn),
+                  );
+                }),
+              ),
+            ),
+          ]
+        : []),
       ...investigationSubscriptions(model),
       ...referenceSubscriptions(model),
       ...frameSubscriptions<Msg>(layout, theme),

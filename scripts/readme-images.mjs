@@ -15,7 +15,7 @@ try {
     deviceScaleFactor: 1.5,
   });
 
-  await page.goto("/incidents/#rule/restart");
+  await page.goto("/incidents/#rule/restart?view=incidents");
   await page.getByRole("heading", { name: "Subrule matches" }).waitFor();
   await page.screenshot({
     path: ".github/assets/incident-restart.png",
