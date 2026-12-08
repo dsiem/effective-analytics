@@ -210,7 +210,10 @@ test("returning from a rule restores the filtered list across tabs, editing and 
   await page.reload();
   await page.getByRole("link", { name: "Edit rule", exact: true }).click();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.getByRole("link", { name: "All rules", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Detection rules", exact: true })
+    .click();
   await expect(search).toHaveValue("CPU above");
   await expect(pending).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "7 days" })).toHaveAttribute(

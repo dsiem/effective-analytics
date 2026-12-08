@@ -479,10 +479,6 @@ export function rulePage(h: H<Msg>, m: Model, id: string) {
     ? `Local demo v${delivery.published} · ${running.every((r) => r.enabled) ? "Enabled" : "Paused"}`
     : "No local demo matcher";
   return h.div.class("ir-report").children(
-    h.a
-      .class("ir-back ir-inline")
-      .attr("href", ruleLink(filters))
-      .children(icon(h, "chevron-left"), "All rules"),
     title(h, rule.name, demo, [
       ...(running.length
         ? [

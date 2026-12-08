@@ -277,7 +277,7 @@ input[type="checkbox"] {
 .ir-ranks a:is(:hover, :focus-visible) strong,
 .ir-rule:is(:hover, :focus-visible) .ir-rule-name strong,
 .ir-report
-  :is(.ir-back, .ir-sources a, .wb-panel-actions a:not(.wb-btn)):is(
+  :is(.ir-sources a, .wb-panel-actions a:not(.wb-btn)):is(
     :hover,
     :focus-visible
   ),
