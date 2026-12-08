@@ -66,6 +66,7 @@ test("follow a spike, compare peers, inspect the grouped plan and save evidence"
   await expect(details.getByLabel("Activity note")).toHaveValue(
     "Separate inbox draft",
   );
+  await details.getByText("Activity", { exact: true }).press("Enter");
   await details.getByRole("link", { name: "Reopen telemetry window" }).click();
   await expect(page).toHaveURL(/from=\d+/);
   await expect(table).toContainText("restored route");

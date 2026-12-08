@@ -7,7 +7,16 @@ test("follow a version match outside the filtered queue and return to it", async
   const queue = "#inbox?status=Open&q=INC-1113";
   await page.goto("/" + queue);
   const match = /INC-1112 .*Same version 4\.8\.2 .*9 min earlier/;
-  await expect(page.getByRole("link", { name: match })).toBeVisible();
+  const sidebar = page.getByRole("complementary", { name: "Incident details" });
+  const sidebarRelated = sidebar.getByText("Related incidents", {
+    exact: true,
+  });
+  const sidebarMatch = sidebar.getByRole("link", { name: match });
+  await expect(sidebarMatch).toBeHidden();
+  await sidebarRelated.press("Enter");
+  await expect(sidebarMatch).toBeVisible();
+  await sidebarRelated.press("Enter");
+  await expect(sidebarMatch).toBeHidden();
   await page
     .getByRole("row")
     .filter({ hasText: "INC-1113" })

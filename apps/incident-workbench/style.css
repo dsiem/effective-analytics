@@ -548,8 +548,7 @@ input[type="checkbox"] {
 .iw-evidence dd {
   margin-top: 0.22rem;
 }
-.iw-evidence h3,
-.iw-related h3 {
+.iw-evidence h3 {
   font-size: var(--iw-body-size);
   font-weight: 600;
   margin: 0 0 0.55rem;
@@ -558,10 +557,17 @@ input[type="checkbox"] {
   margin: 0.55rem 0 0;
   line-height: 1.55;
 }
-.iw-details .dc-activity {
-  margin-top: 1.25rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--wb-border);
+.iw-details-disclosure {
+  margin-block-start: 0.85rem;
+  border-block-start: 1px solid var(--wb-border);
+}
+.iw-details-disclosure:not([open]) + .iw-details-disclosure {
+  margin-block-start: 0;
+}
+.iw-details-disclosure > summary {
+  padding-block: 0.55rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 .iw-review {
   display: grid;
@@ -903,22 +909,11 @@ input[type="checkbox"] {
     font-size: 0.76rem;
   }
 }
-.iw-related {
-  margin-top: 1.25rem;
-}
 .iw-history p {
   margin: 0.25rem 0 0;
 }
 .iw-details-body .iw-evidence summary {
   padding-bottom: 0;
-}
-.iw-related {
-  padding-top: 1rem;
-  border-top: 1px solid var(--wb-border);
-}
-.iw-related small {
-  display: block;
-  color: var(--wb-muted);
 }
 .iw-related-link {
   font-size: 0.875rem;

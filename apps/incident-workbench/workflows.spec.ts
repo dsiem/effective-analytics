@@ -84,6 +84,7 @@ test("report in free text, assign to an agent, and resolve via the API", async (
   await expect(page).toHaveURL(/q=night\+shift/);
   await page.reload();
   await ticket.click();
+  await details.getByText("Activity", { exact: true }).press("Enter");
   await expect(details).toContainText("Diagnostics Agent verified recovery");
   await expect(details).toContainText("Confirmed on two devices");
 });
@@ -304,6 +305,7 @@ test("late context reclassifies one restart, reopens it and preserves the resolu
   await open.click();
   await expect(details.getByLabel("Severity")).toHaveText("Critical");
   await expect(details.getByLabel("Status")).not.toHaveText("Resolved");
+  await details.getByText("Activity", { exact: true }).press("Enter");
   await expect(details).toContainText("Expected behavior");
   await choose(page, "Status", "Resolved");
   await choose(page, "Resolution", "False positive");
@@ -456,6 +458,8 @@ test("a staged update follows its incident across rows, investigation and reload
   await expect(
     details.getByRole("button", { name: "Save changes" }),
   ).toBeInViewport();
+  const activity = details.getByText("Activity", { exact: true });
+  await activity.press("Enter");
   await details
     .getByRole("textbox", { name: "Comment", exact: true })
     .fill("Checking the certificate chain");
@@ -463,6 +467,13 @@ test("a staged update follows its incident across rows, investigation and reload
   await expect(
     details.getByText("Checking the certificate chain", { exact: true }),
   ).toBeVisible();
+  const comment = page.getByRole("article").filter({
+    hasText: "Checking the certificate chain",
+  });
+  const permalink = await comment
+    .getByRole("link", { name: "Link to comment" })
+    .getAttribute("href");
+  if (!permalink) throw new Error("Missing comment permalink");
   await expect(note).toHaveValue("Check certificate rotation");
   await select("INC-1113");
   await expect(
@@ -504,6 +515,11 @@ test("a staged update follows its incident across rows, investigation and reload
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await expect(comment).toBeHidden();
+  await page.goto("/" + permalink);
+  await expect(page).toHaveURL(/[#&?]comment=\d+/);
+  await expect(comment).toBeVisible();
+  await expect(comment).toHaveClass(/dc-selected/);
 });
 
 test("a description alone names a draft without starting detection", async ({

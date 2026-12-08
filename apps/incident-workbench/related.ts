@@ -23,7 +23,7 @@ export function relatedLinks(
   current: Incident,
   incidents: readonly Incident[],
   inbox: Filters | undefined,
-  placement: "preview" | "workspace",
+  placement: "sidebar" | "workspace",
 ) {
   const related = relatedIncidents(current, incidents);
   if (!related.length) return null;
@@ -54,12 +54,10 @@ export function relatedLinks(
       ),
       links,
     );
-  return placement === "workspace"
-    ? h.details
-        .key("related:" + current.id)
-        .class("iw-related-menu")
-        .children(h.summary.children("Related incidents"), list)
-    : h.section
-        .class("iw-related")
-        .children(h.h3.children("Related incidents"), list);
+  return h.details
+    .key("related:" + current.id)
+    .class(
+      placement === "workspace" ? "iw-related-menu" : "iw-details-disclosure",
+    )
+    .children(h.summary.children("Related incidents"), list);
 }

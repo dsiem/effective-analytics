@@ -87,10 +87,9 @@ test("follow the early change, compare signals, pin evidence and reopen it from 
   await choose(page, "Assign INC-1113", "Unassigned");
   await expect(page.getByLabel("Assign INC-1113")).toHaveText("Unassigned");
   await button("Incident details").click();
-  await page
-    .getByRole("complementary", { name: "Incident details" })
-    .locator(`a[href="${original}"]`)
-    .click();
+  const details = page.getByRole("complementary", { name: "Incident details" });
+  await details.getByText("Activity", { exact: true }).press("Enter");
+  await details.locator(`a[href="${original}"]`).click();
   await expect(page.getByLabel("Evidence inspector")).toContainText(
     "previous=32 limit=8",
   );

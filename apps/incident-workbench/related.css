@@ -13,6 +13,7 @@
 .iw-related-menu a.iw-related-link {
   display: block;
 }
-.iw-related-menu small {
+.iw-related-list small {
   display: block;
+  color: var(--wb-muted);
 }

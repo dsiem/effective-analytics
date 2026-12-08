@@ -326,7 +326,12 @@ function timelineEntry(
     );
 }
 
-export function activity(h: H<Msg>, m: Model, i: Incident) {
+export function activity(
+  h: H<Msg>,
+  m: Model,
+  i: Incident,
+  placement: "sidebar" | "workspace",
+) {
   const key = "activity:" + i.id;
   const filter = m.commentDrafts[key] || "All";
   const threads = (m.snapshot.workspace.threads ?? []).filter(
@@ -370,9 +375,9 @@ export function activity(h: H<Msg>, m: Model, i: Incident) {
             ),
         ),
       });
-  return h.section.class("iw-history", "dc-activity").children(
+  const panel = h.section.class("iw-history", "dc-activity").children(
     h.header.class("dc-row", "dc-heading").children(
-      h.h3.children("Activity"),
+      placement === "workspace" && h.h3.children("Activity"),
       h.nav
         .class("dc-row", "dc-filters")
         .attr("aria-label", "Activity filters")
@@ -401,6 +406,12 @@ export function activity(h: H<Msg>, m: Model, i: Incident) {
             filter === "Comments" ? "No comments yet." : "No updates yet.",
           ),
   );
+  return placement === "sidebar"
+    ? h.details
+        .key(key)
+        .class("iw-details-disclosure")
+        .children(h.summary.children("Activity"), panel)
+    : panel;
 }
 
 export function ruleDiscussion(h: H<Msg>, m: Model, id: string) {

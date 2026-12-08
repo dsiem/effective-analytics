@@ -338,7 +338,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
     const content = () => {
       switch (lens) {
         case "activity":
-          return s.ticket && activity(h, m, s.ticket);
+          return s.ticket && activity(h, m, s.ticket, "workspace");
         case "signals":
           return finder(h, s, actions);
         case "checks":

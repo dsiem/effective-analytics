@@ -520,9 +520,10 @@ export function ticketEditor(
               one,
               m.snapshot.workspace.incidents,
               m.path === "inbox" ? m.filters : undefined,
-              "preview",
+              "sidebar",
             ),
-            !(here && m.filters.lens === "activity") && activity(h, m, one),
+            !(here && m.filters.lens === "activity") &&
+              activity(h, m, one, "sidebar"),
           ),
         error,
         changed && h.footer.class("iw-details-save").children(save),

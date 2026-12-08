@@ -26,21 +26,24 @@ test("the inbox page scrolls to incident activity and reveals details for a lowe
   await page.setViewportSize({ width: 1440, height: 720 });
   await page.goto("/#inbox");
   const details = page.getByRole("complementary", { name: "Incident details" });
-  const activity = details.getByRole("heading", {
-    name: "Activity",
+  const comment = details.getByRole("textbox", {
+    name: "Comment",
     exact: true,
   });
-  await expect(activity).toBeAttached();
-  await expect(activity).not.toBeInViewport();
-  const distance = await activity.evaluate(
-    (heading) => heading.getBoundingClientRect().top - window.innerHeight / 2,
+  await expect(comment).toBeHidden();
+  await details.getByText("Activity", { exact: true }).press("Enter");
+  await expect(comment).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(comment).not.toBeInViewport();
+  const distance = await comment.evaluate(
+    (input) => input.getBoundingClientRect().top - window.innerHeight / 2,
   );
   await details.getByRole("combobox", { name: "Status", exact: true }).hover();
   await page.mouse.wheel(0, distance);
   await expect
     .poll(() => page.evaluate(() => window.scrollY))
     .toBeGreaterThan(0);
-  await expect(activity).toBeInViewport();
+  await expect(comment).toBeInViewport();
 
   const lastIncident = page
     .getByRole("table", { name: "Incidents" })
@@ -358,6 +361,7 @@ test("incident details separate readable evidence from Activity and keeps severi
   expect(
     await evidence.evaluate((e) => getComputedStyle(e).fontFamily),
   ).toEqual(await preview.evaluate((e) => getComputedStyle(e).fontFamily));
+  await preview.getByText("Activity", { exact: true }).click();
   const filters = preview.getByRole("navigation", { name: "Activity filters" });
   const box = (await evidence.boundingBox())!;
   expect((await filters.boundingBox())!.y - box.y - box.height).toBeGreaterThan(
