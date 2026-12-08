@@ -160,13 +160,11 @@ test("landscape keeps the navigation compact and supports jumping between the fi
     await page.goto("/#telemetry?incident=INC-1113");
     await expect(page.locator(".ip")).toBeVisible();
     await expect(page.locator(".wb-workspace > .wb-sidebar")).not.toBeVisible();
-    expect(
-      await page.evaluate(() =>
-        getComputedStyle(document.documentElement).getPropertyValue(
-          "-webkit-text-size-adjust",
-        ),
-      ),
-    ).toBe("100%");
+    for (const property of ["text-size-adjust", "-webkit-text-size-adjust"]) {
+      if (await page.evaluate((name) => CSS.supports(name, "100%"), property)) {
+        await expect(page.locator("html")).toHaveCSS(property, "100%");
+      }
+    }
     const toggle = page.getByRole("button", { name: "Filters", exact: true });
     await toggle.click();
     const device = page.getByLabel("Device scope");
