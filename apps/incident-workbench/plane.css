@@ -416,3 +416,19 @@
     margin-left: 0;
   }
 }
+.ip-path {
+  font-size: 0.77rem;
+  color: var(--wb-secondary);
+}
+.ip-path a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  text-decoration: none;
+}
+.ip-path a:hover {
+  text-decoration: underline;
+}
+.ip-path a:last-child {
+  margin-left: auto;
+}

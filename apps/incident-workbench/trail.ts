@@ -3,6 +3,7 @@ import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { M, type Model, type Msg } from "./model";
 import type { Finding } from "./domain";
 import { scopeText, stamp, type Investigation } from "./study";
+import { select } from "./ui";
 import { hypotheses } from "./hypotheses";
 
 export const pinsFor = (m: Model, s: Investigation) =>
@@ -117,7 +118,12 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
         }),
     ),
     h.p.children(
-      "Pins preserve the values and selection at capture. Revisit runs that selection on the current workspace. Save interpretations before drafting a handoff.",
+      s.ticket
+        ? "These pins belong to " +
+            s.ticket.id +
+            ". Save interpretations before drafting a handoff."
+        : "Fleet pins are shared across explorations. Draft a report or handoff from an individual pin. Nothing is sent to an incident until you save.",
+      " Revisit opens the original selection against current data.",
     ),
     !pins.length &&
       h.p
@@ -127,7 +133,10 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
         ),
     pins.map((p) => {
       const id = String(p.id),
-        draft = m.drafts[id] ?? p.note;
+        draft = m.drafts[id] ?? p.note,
+        description = [p.title, p.body, p.scope, draft, link(p)]
+          .filter(Boolean)
+          .join("\n");
       return h.article
         .key(id)
         .class("ip-pin", "ip-stack")
@@ -162,6 +171,51 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
               .value(draft)
               .on("input", (e) => M.DraftNote({ id, note: e.value })),
           ),
+          !s.ticket &&
+            h.div.class("ip-row").children(
+              button(h, {
+                size: "small",
+                label: "Draft new incident",
+                onClick: M.Open({
+                  modal: {
+                    kind: "report",
+                    fields: {
+                      title: p.title,
+                      description,
+                      device:
+                        p.filters.scope === "device"
+                          ? (p.filters.device ?? "")
+                          : "",
+                      version: p.filters.version ?? "",
+                      severity: "Unrated",
+                      owner: "",
+                    },
+                  },
+                }),
+              }),
+              select<Msg>(
+                h,
+                "Draft handoff for an existing incident",
+                "",
+                [
+                  ["", "Draft handoff for…"],
+                  ...m.snapshot.workspace.incidents.map(
+                    (i) => [i.id, i.id + " · " + i.title] as const,
+                  ),
+                ],
+                (id) =>
+                  M.Open({
+                    modal: id
+                      ? {
+                          kind: "triage",
+                          ids: [id],
+                          patch: {},
+                          note: description,
+                        }
+                      : null,
+                  }),
+              ),
+            ),
           h.div.class("ip-row").children(
             button(h, {
               label: "Save interpretation",

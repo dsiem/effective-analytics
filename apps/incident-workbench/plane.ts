@@ -1,6 +1,12 @@
 import type { H } from "@dsiem/workbench-ui";
 import { button, icon } from "@dsiem/workbench-ui/workspace-frame";
-import { M, type Destination, type Model, type Msg } from "./model";
+import {
+  investigationLink,
+  M,
+  type Destination,
+  type Model,
+  type Msg,
+} from "./model";
 import { field, options, select } from "./ui";
 import { openTickets } from "./tickets";
 import {
@@ -15,6 +21,7 @@ import {
   type Investigation,
 } from "./study";
 import { filterToggle, viewBar } from "./views";
+import { launch } from "./launch";
 import { tracks } from "./tracks";
 import { changes } from "./patterns";
 import { finder } from "./finder";
@@ -134,8 +141,29 @@ function comparison(h: H<Msg>, s: Investigation, a: Actions) {
 }
 export function plane(h: H<Msg>, m: Model, observe: Msg) {
   const w = m.snapshot.workspace,
-    f = m.filters,
-    s = study(w, f);
+    f = m.filters;
+  if (!Object.keys(f).length || f.start === "1") return launch(h, m, observe);
+  const s = study(w, f);
+  if (f.incident && !s.ticket)
+    return h.div
+      .class("ip")
+      .children(
+        h.h1.children("Incident unavailable"),
+        h.a.attr("href", "#telemetry").children("Choose another investigation"),
+      );
+  const origin = s.ticket
+    ? {
+        incident: s.ticket.id,
+        ...(f.inbox !== undefined ? { inbox: f.inbox } : {}),
+      }
+    : {
+        incident: "",
+        source: s.synthetic ? "recording" : "records",
+        center: String(s.pivot),
+        windowStart: String(s.start),
+        windowEnd: String(s.end),
+      };
+
   const lens = tabs.find(([id]) => id === f.lens)?.[0] ?? "changes";
   const go = (
     filters: Record<string, string>,
@@ -186,22 +214,43 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
         },
       }),
   };
-  const presets = [
-    {
-      id: "spike",
-      label: "Spike",
-      from: s.pivot - (s.synthetic ? 20000 : 2 * minute),
-      to: s.pivot + (s.synthetic ? 220_000 : 3 * minute),
-    },
-    {
-      id: "onset",
-      label: "Onset",
-      from: s.pivot - 2 * minute,
-      to: s.pivot + minute,
-    },
-    { id: "recovery", label: "Recovery", from: s.pivot + minute, to: s.end },
-    { id: "full", label: "Full window", from: s.start, to: s.end },
-  ];
+  const presets = s.ticket
+    ? [
+        {
+          id: "spike",
+          label: "Spike",
+          from: s.pivot - (s.synthetic ? 20000 : 2 * minute),
+          to: s.pivot + (s.synthetic ? 220_000 : 3 * minute),
+        },
+        {
+          id: "onset",
+          label: "Onset",
+          from: s.pivot - 2 * minute,
+          to: s.pivot + minute,
+        },
+        {
+          id: "recovery",
+          label: "Recovery",
+          from: s.pivot + minute,
+          to: s.end,
+        },
+        { id: "full", label: "Full window", from: s.start, to: s.end },
+      ]
+    : [
+        {
+          id: "later",
+          label: "Second half",
+          from: Math.floor((s.start + s.end) / 2),
+          to: s.end,
+        },
+        {
+          id: "earlier",
+          label: "First half",
+          from: s.start,
+          to: Math.floor((s.start + s.end) / 2),
+        },
+        { id: "full", label: "Full window", from: s.start, to: s.end },
+      ];
   const preset = presets.find((p) => p.from === s.from && p.to === s.to);
   const devices = [
     ...new Set([...s.inventory.map((d) => d.device), s.target].filter(Boolean)),
@@ -220,14 +269,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
   };
   const allLogs = [...s.logs, ...s.peerLogs];
   const saved = pinsFor(m, s).find((p) => String(p.id) === f.pin);
-  const cohort =
-    s.selected === "device"
-      ? s.target
-      : s.selected === "affected"
-        ? "Affected canaries"
-        : s.selected === "peers"
-          ? "Unaffected peers"
-          : "All devices";
+  const cohort = s.label;
   const chip = (label: string, patch: Record<string, string>) =>
     button(h, {
       size: "small",
@@ -240,17 +282,55 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
     ? devices.filter((d) => d.toLowerCase().includes(scopeQuery))
     : [];
   return h.div.class("ip").children(
+    h.nav
+      .class("ip-row", "ip-path")
+      .attr("aria-label", "Investigation context")
+      .children(
+        s.ticket &&
+          f.inbox !== undefined &&
+          h.a
+            .attr("href", "#inbox?" + new URLSearchParams(f.inbox))
+            .children(icon(h, "chevron-left"), "Back to inbox"),
+        h.a.attr("href", "#telemetry").children("All investigations"),
+        h.span.children(
+          s.ticket
+            ? "Incident · " + s.ticket.id
+            : "Fleet exploration · No linked incident",
+        ),
+        s.ticket &&
+          h.a
+            .attr(
+              "href",
+              investigationLink({
+                ...studyFilters(s),
+                incident: "",
+                source: s.synthetic ? "recording" : "records",
+                windowStart: String(s.start),
+                windowEnd: String(s.end),
+                pin: "",
+              }),
+            )
+            .children(
+              "Explore this window separately",
+              icon(h, "arrow-up-right"),
+            ),
+      ),
     h.header.class("ip-head", "ip-row").children(
       h.div.children(
-        h.h1.children(s.ticket?.title ?? "Fleet investigation"),
+        h.h1.children(
+          s.ticket?.title ??
+            (s.synthetic ? "Fleet recording" : "Submitted telemetry"),
+        ),
         h.div
           .class("ip-meta")
           .children(
             h.small.children(
-              (s.ticket ? s.ticket.id + " · " : "") +
+              (s.ticket?.device ? s.ticket.device + " · " : "") +
                 stamp(s.start) +
                 " – " +
-                clock(s.end) +
+                (stamp(s.start).slice(0, 10) === stamp(s.end).slice(0, 10)
+                  ? clock(s.end)
+                  : stamp(s.end)) +
                 " UTC",
             ),
             h.span
@@ -313,7 +393,11 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
             chip(f.lookback + " min earlier", { lookback: "0" }),
           h.span
             .class("ip-summary")
-            .children(s.anchor + " · " + (preset?.label ?? "Custom interval")),
+            .children(
+              [s.anchor, preset?.label ?? "Custom interval"]
+                .filter(Boolean)
+                .join(" · "),
+            ),
           h.div.class("iw-spacer"),
           button(h, {
             label: "Undo",
@@ -325,28 +409,12 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
             label: "Reset",
             size: "small",
             variant: "ghost",
-            onClick: go({ incident: s.ticket?.id ?? "" }),
+            onClick: go(origin),
           }),
           viewBar(h, m, "telemetry", studyFilters(s)),
         ),
         m.scopeOpen &&
           h.div.class("ip-scope-fields").children(
-            field(
-              h,
-              "Investigation",
-              select(
-                h,
-                "Investigation",
-                s.ticket?.id ?? "",
-                [
-                  ["", "Latest fleet activity"],
-                  ...w.incidents.map(
-                    (i) => [i.id, i.id + " · " + i.title] as const,
-                  ),
-                ],
-                (incident) => go({ incident }),
-              ),
-            ),
             field(
               h,
               "Starting symptom",

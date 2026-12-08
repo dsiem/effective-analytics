@@ -44,6 +44,10 @@ try {
         await page
           .getByRole("link", { name: "Telemetry", exact: true })
           .click();
+        await page
+          .getByRole("link", { name: /Request latency spike/ })
+          .first()
+          .click();
         await page.getByRole("button", { name: "Pin readings" }).click();
         await page.getByRole("button", { name: "Evidence · 1" }).click();
         await page.reload();

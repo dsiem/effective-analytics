@@ -109,3 +109,11 @@ export function route(hash: string) {
           : { status: "Open" },
   };
 }
+
+export const investigationLink = (filters: Filters) =>
+  "#telemetry?" + new URLSearchParams(filters);
+export const incidentLink = (incident: string, inbox?: Filters) =>
+  investigationLink({
+    incident,
+    ...(inbox ? { inbox: new URLSearchParams(inbox).toString() } : {}),
+  });

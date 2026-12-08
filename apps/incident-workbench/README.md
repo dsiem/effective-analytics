@@ -4,11 +4,21 @@ Use the same Effect UI workspace, theme, dialogs and charts as NYC Taxi Workbenc
 
 From the repository root, install the workspace dependencies with `corepack pnpm install`, then run `corepack pnpm dev:incidents`. Open the local URL printed by Vite.
 
+## Start an investigation
+
+![Choose an incident or explore fleet telemetry](../../.github/assets/incident-investigations.png)
+
+**From an incident** opens a window around the ticket’s creation time. The device or affected group is already selected. Changing filters keeps evidence with that ticket. Use **All investigations** to choose a different incident, or **Explore this window separately** to keep the selection and start pinning to the fleet trail.
+
+**Explore without an incident** opens the sample fleet recording or a window of submitted telemetry. The device is optional. Submissions default to the latest hour of available data. The first half supplies a baseline for the second half. Adjust either interval in the timeline. Fleet pins can populate a new incident report or a handoff for an existing ticket. Review and save the draft to change the inbox.
+
+**Saved views** and **Reopen pinned evidence** on the Telemetry page return to earlier work.
+
 ## Investigate a latency spike
 
 ![Shared tracks, peer comparison and the earlier configuration change](../../.github/assets/incident-telemetry.png)
 
-Open **Telemetry** or choose **Investigate telemetry** on the newest **Request latency spike**. The sample case follows a collector rollout across 120 devices. Eight canaries show the symptom.
+Open **Telemetry → From an incident → Request latency spike**, or choose **Investigate telemetry** on that ticket in the inbox. The sample case follows a collector rollout across 120 devices. Eight canaries show the symptom.
 
 1. Drag across the timeline to change the focus, or use **Edit focus and baseline**. The slider reads all tracks at the same time. **Undo** restores the previous selection and leaves saved evidence intact.
 2. In **Changes**, switch to **Most events** to see how routine traffic dominates. Return to **Investigative leads** and choose **Look 2 min earlier**. The focus stays fixed. Select **Connection pool configuration** to see eight earlier INFO events and the change from 32 to 8 connections.

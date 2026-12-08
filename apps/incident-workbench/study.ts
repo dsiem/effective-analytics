@@ -101,32 +101,51 @@ export function rise(
   )?.points.find((p) => p.value > threshold)?.at;
 }
 
-function source(
-  w: Workspace,
-  id: string | undefined,
-  scope: string | undefined,
-  version: string | undefined,
-  device: string | undefined,
-  chosen: string | undefined,
-  symptom: string | undefined,
-  center: string | undefined,
-) {
+const sourceSelection = (f: Filters) => ({
+  id: f.incident,
+  scope: f.scope,
+  version: f.version,
+  device: f.device,
+  chosen: f.tracks,
+  symptom: f.anchor,
+  center: f.center,
+  sourceKind: f.source,
+  windowStart: f.windowStart,
+  windowEnd: f.windowEnd,
+});
+function source(w: Workspace, selection: ReturnType<typeof sourceSelection>) {
+  const {
+    id,
+    scope,
+    version,
+    device,
+    chosen,
+    symptom,
+    center,
+    sourceKind,
+    windowStart,
+    windowEnd,
+  } = selection;
   const data = recording(w);
-  const ticket =
-    id === undefined
-      ? (w.incidents.find((i) => i.created === data.anchor) ?? w.incidents[0])
-      : w.incidents.find((i) => i.id === id);
+  const ticket = w.incidents.find((i) => i.id === id);
   const samples = telemetry(w);
   const opened = ticket?.created;
-  const pivot = valid(center, opened ?? samples.at(-1)?.at ?? 0, 0, 8e15);
-  const demo = data.anchor === pivot;
-  const start = pivot - 10 * minute,
-    end = pivot + (demo ? 5 : 10) * minute;
+  const retained = !ticket && sourceKind === "records";
+  const latest = (samples.at(-1)?.at ?? 0) + 1;
+  const until = valid(windowEnd, latest, 1, 8e15);
+  const since = valid(windowStart, until - 60 * minute, 0, until - 1);
+  const pivot = retained
+    ? Math.floor((since + until) / 2)
+    : valid(center, opened ?? samples.at(-1)?.at ?? 0, 0, 8e15);
+  const demo = !retained && data.anchor === pivot;
+  const start = retained ? since : pivot - 10 * minute,
+    end = retained ? until : pivot + (demo ? 5 : 10) * minute;
   const available = demo
     ? data.signals
     : data.signals.filter((s) =>
         samples.some(
           (e) =>
+            within(e.at, start, end) &&
             e.observation.signal.kind === "metric" &&
             e.observation.signal.metric === s.name,
         ),
@@ -153,7 +172,13 @@ function source(
   );
   const selected =
     scope ??
-    (device ? "device" : demo ? "affected" : ticket?.device ? "device" : "all");
+    (device
+      ? "device"
+      : demo && ticket
+        ? "affected"
+        : ticket?.device
+          ? "device"
+          : "all");
   const target = device || ticket?.device || "";
   const cohort = (d: string) =>
     selected === "affected"
@@ -264,39 +289,38 @@ let last:
   | { workspace: Workspace; key: string; value: ReturnType<typeof source> }
   | undefined;
 export function study(w: Workspace, f: Filters) {
-  const args = [
-    f.incident,
-    f.scope,
-    f.version,
-    f.device,
-    f.tracks,
-    f.anchor,
-    f.center,
-  ] as const;
+  const args = sourceSelection(f);
   const key = JSON.stringify(args);
   if (!last || last.workspace !== w || last.key !== key)
-    last = { workspace: w, key, value: source(w, ...args) };
+    last = { workspace: w, key, value: source(w, args) };
   const src = last.value;
   const { start, end, pivot } = src;
   const from = valid(
     f.from,
-    pivot - (src.synthetic ? 20_000 : 2 * minute),
+    src.ticket
+      ? pivot - (src.synthetic ? 20_000 : 2 * minute)
+      : Math.floor((start + end) / 2),
     start,
     end - 1,
   );
   const to = valid(
     f.to,
-    Math.min(
-      end,
-      Math.max(from + 1, pivot + (src.synthetic ? 220_000 : 3 * minute)),
-    ),
+    !src.ticket
+      ? end
+      : Math.min(
+          end,
+          Math.max(from + 1, pivot + (src.synthetic ? 220_000 : 3 * minute)),
+        ),
     from + 1,
     end,
   );
   const baselineFrom = valid(f.baselineFrom, start, start, end - 1);
   const baselineTo = valid(
     f.baselineTo,
-    Math.max(baselineFrom + 1, start + 5 * minute),
+    Math.max(
+      baselineFrom + 1,
+      src.ticket ? start + 5 * minute : Math.floor((start + end) / 2),
+    ),
     baselineFrom + 1,
     end,
   );

@@ -10,7 +10,7 @@ import { recording } from "./recording";
 
 const w = seed(Date.UTC(2026, 11, 8, 14, 10));
 test("the fleet recording offers real selectable series, gaps and weighted log coverage", () => {
-  const s = study(w, { scope: "all" });
+  const s = study(w, { incident: "INC-1113", scope: "all" });
   assert.equal(s.deviceCount, 120);
   assert.ok(s.signals.length >= 80);
   assert.ok(new Set(s.logs.map((l) => l.pattern)).size >= 160);
@@ -22,13 +22,16 @@ test("the fleet recording offers real selectable series, gaps and weighted log c
   }
   assert.ok(s.series("Temperature").length < s.series("Memory").length);
   assert.equal(
-    study(w, { tracks: s.signals.map((m) => m.name).join(",") }).tracks.length,
+    study(w, {
+      incident: "INC-1113",
+      tracks: s.signals.map((m) => m.name).join(","),
+    }).tracks.length,
     10,
   );
 });
 test("lookback exposes a rare configuration event and a stable template retains changed values", () => {
-  const s = study(w, {}),
-    expanded = study(w, { lookback: "2" });
+  const s = study(w, { incident: "INC-1113" }),
+    expanded = study(w, { incident: "INC-1113", lookback: "2" });
   assert.equal(expanded.from, s.from);
   assert.equal(expanded.baselineFrom, s.baselineFrom);
   const name = "Connection pool configuration";
@@ -45,12 +48,13 @@ test("lookback exposes a rare configuration event and a stable template retains 
   assert.equal(config.first.fields.limit, "8");
   assert.equal(config.first.fields.previous, "32");
   assert.equal(
-    rankPatterns(study(w, { order: "volume" })).visible[0]?.name,
+    rankPatterns(study(w, { incident: "INC-1113", order: "volume" })).visible[0]
+      ?.name,
     "Sample accepted",
   );
 });
 test("checks depend on measured timing and refuse an unsupported explanation", () => {
-  const s = study(w, {});
+  const s = study(w, { incident: "INC-1113" });
   assert.equal(s.deviceCount, 8);
   assert.equal(s.peerCount, 112);
   assert.deepEqual(
@@ -66,10 +70,14 @@ test("checks depend on measured timing and refuse an unsupported explanation", (
     { to: String(s.baselineTo), from: String(s.start) },
   ])
     for (const h of hypotheses)
-      assert.equal(check(study(w, filters), h).title, "Insufficient evidence");
+      assert.equal(
+        check(study(w, { ...filters, incident: "INC-1113" }), h).title,
+        "Insufficient evidence",
+      );
 });
 test("pins preserve the absolute query and values through ingest, annotation and reload", () => {
   const s = study(w, {
+    incident: "INC-1113",
     lookback: "2",
     pattern: "Connection pool configuration",
   });
@@ -117,7 +125,7 @@ test("ordinary workspaces never acquire the generated recording", () => {
 });
 
 test("log filters count only matching records and combine alternatives within a field", () => {
-  const s = study(w, { lookback: "2" });
+  const s = study(w, { incident: "INC-1113", lookback: "2" });
   const one = logFilters({}).toggle("Device", "edge-fra-02");
   const config = (f: Record<string, string>) =>
     rankPatterns({ ...s, filters: f }).visible.find(
@@ -147,4 +155,39 @@ test("log filters count only matching records and combine alternatives within a 
   );
   assert.equal(config(logFilters(two).toggle("limit", "8", true)), undefined);
   assert.equal(config({ level: "ERROR" }), undefined);
+});
+
+test("the fleet recording works without a ticket or device, and a submissions window excludes generated data", () => {
+  const anchor = recording(w).anchor!;
+  const fleet = study(w, {
+    incident: "",
+    source: "recording",
+    center: String(anchor),
+  });
+  assert.equal(fleet.ticket, undefined);
+  assert.equal(fleet.opened, undefined);
+  assert.equal(fleet.deviceCount, 120);
+  assert.equal(fleet.selected, "all");
+  assert.equal(fleet.baselineTo, fleet.from);
+  assert.ok(
+    rankPatterns(fleet).visible.some(
+      (p) => p.name === "Collector request timeout",
+    ),
+  );
+  const submitted = study(w, {
+    incident: "",
+    source: "records",
+    windowStart: String(anchor - 60000),
+    windowEnd: String(anchor + 60000),
+  });
+  assert.equal(submitted.pivot, anchor);
+  assert.equal(submitted.synthetic, false);
+  assert.equal(submitted.start, anchor - 60000);
+  assert.equal(submitted.end, anchor + 60000);
+  assert.ok(submitted.readings.length);
+  assert.ok(
+    [...submitted.readings, ...submitted.logs].every(
+      (r) => !r.synthetic && r.at >= submitted.start && r.at < submitted.end,
+    ),
+  );
 });

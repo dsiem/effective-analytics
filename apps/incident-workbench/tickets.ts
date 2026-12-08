@@ -12,7 +12,7 @@ import {
   lineage,
   type Incident,
 } from "./domain";
-import { M, type Model, type Msg, type Modal } from "./model";
+import { incidentLink, M, type Model, type Msg, type Modal } from "./model";
 import { date, field, options, select, severityBadge } from "./ui";
 
 const close = M.Open({ modal: null });
@@ -155,13 +155,14 @@ export function ticketDialog(
       h.div.class("iw-form").children(
         one && evidence(h, one, m),
         one &&
+          !(m.path === "telemetry" && m.filters.incident === one.id) &&
           !changed &&
           !m.saving &&
           h.a
             .class("wb-btn wb-btn-outline wb-btn-default")
             .attr(
               "href",
-              "#telemetry?" + new URLSearchParams({ incident: one.id }),
+              incidentLink(one.id, m.path === "inbox" ? m.filters : undefined),
             )
             .on("click", close)
             .children("Investigate telemetry"),
@@ -289,7 +290,22 @@ function evidence(h: H<Msg>, i: Incident, m: Model) {
       .class("iw-line")
       .children(severityBadge(h, i.severity), h.time.children(date(i.created))),
     h.h2.children(i.title),
-    i.description && h.p.children(i.description),
+    i.description &&
+      h.p.children(
+        i.description
+          .split("\n")
+          .map((line, index) =>
+            h.span.children(
+              index ? "\n" : "",
+              line.startsWith("#telemetry?")
+                ? h.a
+                    .attr("href", line)
+                    .on("click", close)
+                    .children("Reopen telemetry window")
+                : line,
+            ),
+          ),
+      ),
     h.dl.children(
       [
         ["Device", i.device],

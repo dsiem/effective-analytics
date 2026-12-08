@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("follow the early change, compare signals, pin and reopen evidence in a handoff", async ({
   page,
 }) => {
-  await page.goto("/#telemetry");
+  await page.goto("/#telemetry?incident=INC-1113");
   const button = (name: string | RegExp) => page.getByRole("button", { name });
   await expect(page.getByText(/10,320 series/)).toBeVisible();
   await button("Look 2 min earlier").click();
@@ -62,7 +62,7 @@ test("follow the early change, compare signals, pin and reopen evidence in a han
 test("drag updates the focus, undo restores it and signal search works on mobile", async ({
   page,
 }) => {
-  await page.goto("/#telemetry");
+  await page.goto("/#telemetry?incident=INC-1113");
   const brush = page.locator(".tr-brush");
   const box = await brush.boundingBox();
   if (!box) throw Error("Timeline missing");
@@ -102,7 +102,7 @@ test("drag updates the focus, undo restores it and signal search works on mobile
 test("field filters narrow the timeline and a saved view restores them", async ({
   page,
 }) => {
-  await page.goto("/#telemetry");
+  await page.goto("/#telemetry?incident=INC-1113");
   await page.getByRole("button", { name: "Look 2 min earlier" }).click();
   await page.getByText("Filter by field", { exact: true }).click();
   await page.getByLabel("Filter field").selectOption("limit");
@@ -117,7 +117,7 @@ test("field filters narrow the timeline and a saved view restores them", async (
   await page.getByLabel("View name").fill("Pool changes");
   await page.getByRole("button", { name: "Save view", exact: true }).click();
   await expect(page.getByText("View saved to this workspace.")).toBeVisible();
-  await page.goto("/#telemetry");
+  await page.goto("/#telemetry?incident=INC-1113");
   await page.reload();
   await page.getByRole("link", { name: "Pool changes" }).click();
   await page.getByRole("button", { name: "Remove limit = 8" }).click();
@@ -135,7 +135,7 @@ test("landscape keeps the navigation compact and supports jumping between the fi
     isMobile: true,
   });
   try {
-    await page.goto("/#telemetry");
+    await page.goto("/#telemetry?incident=INC-1113");
     await expect(page.locator(".ip")).toBeVisible();
     await expect(page.locator(".wb-workspace > .wb-sidebar")).not.toBeVisible();
     expect(
@@ -156,4 +156,82 @@ test("landscape keeps the navigation compact and supports jumping between the fi
   } finally {
     await page.close();
   }
+});
+
+test("incident context stays fixed, and a separate fleet pin only reaches a ticket through a draft", async ({
+  page,
+}) => {
+  await page.goto("/#telemetry");
+  await page.getByLabel("Find an incident").fill("INC-1113");
+  await page.getByRole("link", { name: /Request latency spike/ }).click();
+  await expect(page.getByLabel("Investigation context")).toContainText(
+    "Incident · INC-1113",
+  );
+  await expect(
+    page.getByRole("button", { name: "Remove Affected canaries" }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: "Explore this window separately" })
+    .click();
+  await expect(page.getByLabel("Investigation context")).toContainText(
+    "No linked incident",
+  );
+  await expect(
+    page.getByRole("button", { name: "Remove Affected canaries" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Pin readings" }).click();
+  await page.getByRole("button", { name: /Evidence · 1/ }).click();
+  await page
+    .getByLabel("Draft handoff for an existing incident")
+    .selectOption("INC-1113");
+  await expect(page.getByLabel("Handoff note")).toHaveValue(/#telemetry\?/);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Draft new incident" }).click();
+  await expect(page.getByLabel("Description")).toHaveValue(/#telemetry\?/);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("link", { name: "All investigations" }).click();
+  const summary = await page
+    .getByText(/^\d+ devices · \d+ metrics/)
+    .innerText();
+  await page.getByRole("link", { name: "Explore fleet recording" }).click();
+  await expect(page.getByLabel("Investigation scope")).toContainText(
+    summary.split(" · ")[0]!,
+  );
+  await expect(page.getByRole("button", { name: "Open incident" })).toHaveCount(
+    0,
+  );
+});
+
+test("mobile exploration offers a default window and accepts an optional device", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#telemetry");
+  await page.getByRole("button", { name: "Explore fleet" }).click();
+  await expect(page.getByLabel("Device (optional)")).toHaveValue("");
+  await page.getByLabel("Device (optional)").selectOption("edge-fra-02");
+  await page.getByRole("link", { name: "Explore submissions" }).click();
+  await expect(page.getByLabel("Investigation scope")).toContainText(
+    "edge-fra-02",
+  );
+  await expect(page.getByLabel("Investigation context")).toContainText(
+    "No linked incident",
+  );
+  await page.reload();
+  await expect(page.getByLabel("Investigation scope")).toContainText(
+    "edge-fra-02",
+  );
+});
+
+test("returning from an incident restores the filtered inbox", async ({
+  page,
+}) => {
+  await page.goto("/#inbox?status=Open&q=INC-1113");
+  await page
+    .getByRole("button", { name: "Request latency spike", exact: true })
+    .click();
+  await page.getByRole("link", { name: "Investigate telemetry" }).click();
+  await page.getByRole("button", { name: "Remove Affected canaries" }).click();
+  await page.getByRole("link", { name: "Back to inbox" }).click();
+  await expect(page.getByLabel("Search incidents")).toHaveValue("INC-1113");
 });
