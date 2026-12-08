@@ -5,7 +5,6 @@ import { assignee } from "./people";
 import { icon, selectField } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { compareIncidents } from "./inbox-order";
-import { relatedLinks } from "./related";
 import { periodStart } from "./analytics";
 import {
   statuses,
@@ -15,7 +14,7 @@ import {
   type Incident,
 } from "./domain";
 import { incidentLink, M, type Model, type Msg } from "./model";
-import { openTickets, inspection } from "./tickets";
+import { openTickets, incidentDetails } from "./tickets";
 import { age, date, menuField, options, ownerBadge, severityBadge } from "./ui";
 
 const inStatus = (i: Incident, status: string | undefined) =>
@@ -309,8 +308,21 @@ export function inbox(h: H<Msg>, m: Model) {
   const ordered = sections.flatMap((group) =>
     group.collapsed ? [] : group.items,
   );
-  const current = ordered.find((i) => i.id === m.preview) ?? ordered[0];
+  const current = ordered.find((i) => i.id === m.details?.id) ?? ordered[0];
+  const single = selected.length === 1 ? selected[0] : undefined;
+  const selectedGroup =
+    single &&
+    sections.find((group) => group.items.some((i) => i.id === single));
   const index = current ? ordered.indexOf(current) : -1;
+  const drafts = new Set(
+    Object.values(m.ticketDrafts).flatMap(({ modal }) =>
+      modal.kind === "triage" &&
+      modal.ids.length === 1 &&
+      modal.source === undefined
+        ? modal.ids
+        : [],
+    ),
+  );
   const row = (i: Incident) => {
     const active = selected.includes(i.id);
     return h.tr
@@ -327,13 +339,17 @@ export function inbox(h: H<Msg>, m: Model) {
         ),
         h.td.children(severityBadge(h, i.severity)),
         h.td.children(
-          h.a
+          h.button
             .class("iw-ticket")
-            .attr("href", incidentLink(i.id, f))
+            .attr("type", "button")
+            .attr("aria-expanded", m.split && current === i ? "true" : "false")
+            .attr("aria-controls", m.split ? "incident-details" : undefined)
+            .on("click", M.ShowDetails({ id: i.id }))
             .children(i.title),
           h.div
             .class("iw-meta")
             .children(
+              drafts.has(i.id) && h.span.class("iw-draft").children("Draft"),
               h.span.class("iw-id").children(i.id),
               " · ",
               i.device || (i.ruleId ? "Unknown device" : "Human report"),
@@ -349,26 +365,12 @@ export function inbox(h: H<Msg>, m: Model) {
           h.time.attr("title", date(i.created)).children(age(i.created, now)),
         ),
         h.td.children(
-          m.split &&
-            button(h, {
-              className: "iw-preview-trigger",
-              label: icon(h, "panel-right"),
-              size: "icon",
-              variant: "ghost",
-              onClick: M.Preview({ id: i.id }),
-            }).attrs({
-              "aria-label": "Preview " + i.id,
-              title: "Preview " + i.id,
-              "aria-controls": "incident-preview",
-              "aria-pressed": current === i ? "true" : "false",
-            }),
-          button(h, {
-            className: "iw-open-trigger",
-            label: icon(h, "pencil"),
-            size: "icon",
-            variant: "ghost",
-            onClick: openTickets([i.id]),
-          }).attrs({ "aria-label": "Triage " + i.id, title: "Triage " + i.id }),
+          h.a
+            .class("wb-btn wb-btn-ghost wb-btn-icon iw-investigate-link")
+            .attr("href", incidentLink(i.id, f))
+            .attr("aria-label", "Investigate " + i.id)
+            .attr("title", "Investigate " + i.id)
+            .children(icon(h, "activity")),
         ),
       );
   };
@@ -397,10 +399,14 @@ export function inbox(h: H<Msg>, m: Model) {
       size: "icon",
       variant: "ghost",
       disabled: !next,
-      ...(next && { onClick: M.Preview({ id: next.id }) }),
+      ...(next && { onClick: M.ShowDetails({ id: next.id }) }),
     }).attrs({ "aria-label": label, title: label });
   };
   return h.div.class("iw-inbox", m.split && "iw-split").children(
+    !m.modal &&
+      (!current || !m.split) &&
+      m.error &&
+      h.p.class("iw-error").attr("role", "alert").children(m.error),
     title(
       h,
       "Incident inbox",
@@ -480,11 +486,11 @@ export function inbox(h: H<Msg>, m: Model) {
         label: icon(h, "panel-right"),
         size: "icon",
         className: "iw-toggle",
-        onClick: M.TogglePreview(),
+        onClick: M.ToggleDetails(),
       }).attrs({
-        "aria-label": "Incident preview",
+        "aria-label": "Incident details",
         "aria-pressed": m.split ? "true" : "false",
-        title: m.split ? "Show full table" : "Show incident preview",
+        title: m.split ? "Show full table" : "Show incident details",
       }),
     ),
     (applied.length > 0 || f.q) &&
@@ -523,10 +529,13 @@ export function inbox(h: H<Msg>, m: Model) {
             h.div.class("iw-tools iw-bulk").children(
               selected.length + " selected",
               button(h, {
-                label: "Triage selected",
+                label: single ? "Show details" : "Triage selected",
                 variant: "primary",
                 size: "small",
-                onClick: openTickets(selected),
+                onClick:
+                  single && selectedGroup
+                    ? M.ShowDetails({ id: single, expand: selectedGroup.key })
+                    : openTickets(selected),
               }),
               button(h, {
                 label: "Deselect",
@@ -586,34 +595,13 @@ export function inbox(h: H<Msg>, m: Model) {
         ),
       current &&
         m.split &&
-        h.aside
-          .id("incident-preview")
-          .class("wb-card iw-preview")
-          .attr("aria-label", "Incident preview")
-          .children(
-            h.div.class("iw-preview-nav").children(
-              h.span.class("iw-id").children(current.id),
-              button(h, {
-                label: h.span
-                  .class("iw-line")
-                  .children(icon(h, "pencil"), "Triage incident"),
-                variant: "primary",
-                size: "small",
-                onClick: openTickets([current.id]),
-              }),
-              h.div.class("iw-spacer"),
-              index + 1 + " of " + ordered.length,
-              step(-1),
-              step(1),
-            ),
-            h.div
-              .key(current.id)
-              .class("iw-preview-body")
-              .children(
-                ...inspection(h, current, m),
-                relatedLinks(h, current, incidents, f, "preview"),
-              ),
-          ),
+        incidentDetails(h, m, current, [
+          h.span
+            .class("iw-position")
+            .children(index + 1 + " of " + ordered.length),
+          step(-1),
+          step(1),
+        ]),
     ),
   );
 }

@@ -6,10 +6,18 @@ test("follow a spike, compare peers, inspect the grouped plan and save evidence"
   page,
 }) => {
   await page.goto("/#inbox");
+  const details = page.getByRole("complementary", { name: "Incident details" });
   await page
     .getByRole("row")
     .filter({ hasText: "INC-1113" })
-    .getByRole("link", { name: "Request latency spike" })
+    .getByRole("button", { name: "Request latency spike" })
+    .click();
+  await details.locator("summary").filter({ hasText: "Activity note" }).click();
+  await details.getByLabel("Activity note").fill("Separate inbox draft");
+  await page
+    .getByRole("row")
+    .filter({ hasText: "INC-1113" })
+    .getByRole("link", { name: /Investigate/ })
     .click();
   await page.getByText("Data sources", { exact: true }).click();
   await page.getByRole("link", { name: "Submitted observations" }).click();
@@ -42,16 +50,23 @@ test("follow a spike, compare peers, inspect the grouped plan and save evidence"
     .getByRole("checkbox")
     .check();
   await page.getByRole("button", { name: "Add activity note (2)" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Activity note")).toHaveValue(
+  await expect(details.getByLabel("Activity note")).toHaveValue(
     /restored route[\s\S]*743 ms/,
   );
-  await dialog.getByRole("button", { name: "Save changes" }).click();
-  await expect(dialog).toHaveCount(0);
+  await details.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    details.getByRole("button", { name: "Save changes" }),
+  ).toBeHidden();
+  await details
+    .getByRole("button", { name: "Close incident details", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Open incident", exact: true })
     .click();
-  await dialog.getByRole("link", { name: "Reopen telemetry window" }).click();
+  await expect(details.getByLabel("Activity note")).toHaveValue(
+    "Separate inbox draft",
+  );
+  await details.getByRole("link", { name: "Reopen telemetry window" }).click();
   await expect(page).toHaveURL(/from=\d+/);
   await expect(table).toContainText("restored route");
 });
@@ -128,8 +143,8 @@ test("a conflicting update keeps the activity note and clears snapshot-relative 
   const check = page.getByRole("checkbox").first();
   await check.check();
   await page.getByRole("button", { name: "Add activity note (1)" }).click();
-  const dialog = page.getByRole("dialog");
-  const note = dialog.getByLabel("Activity note");
+  const details = page.getByRole("complementary", { name: "Incident details" });
+  const note = details.getByLabel("Activity note");
   const draft = await note.inputValue();
   const response = await request.post("/api/incidents", {
     data: {
@@ -145,11 +160,11 @@ test("a conflicting update keeps the activity note and clears snapshot-relative 
     },
   });
   expect(response.ok()).toBe(true);
-  await dialog.getByRole("button", { name: "Save changes" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("workspace changed");
+  await details.getByRole("button", { name: "Save changes" }).click();
+  await expect(details.getByRole("alert")).toContainText("workspace changed");
   await expect(note).toHaveValue(draft);
-  await dialog
-    .getByRole("button", { name: "Close draft", exact: true })
+  await details
+    .getByRole("button", { name: "Close incident details", exact: true })
     .click();
   await expect(check).toBeVisible();
   await expect(check).not.toBeChecked();

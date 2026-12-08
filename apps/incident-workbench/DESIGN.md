@@ -14,9 +14,19 @@ The demo keeps the previously saved responder when available and otherwise uses 
 
 Saved conclusions belong to the incident. Each edit records the revision it started from. A newer shared conclusion requires the author to review it before replacing it. The original evidence and prior conclusions remain available through the evidence trail and activity history.
 
+### Shared incident details
+
+Selecting a row opens the incident beside the queue. Checkboxes still control bulk selection. The activity icon on each row links directly to the investigation. **Investigate** in the sidebar goes to the same destination. **Incident details** in the investigator docks the same editor beside the current telemetry selection.
+
+We tried three working layouts. The independent reviewer and implementer chose A’s docked editor because the queue and investigation remain usable. We kept B’s visible evidence and shared sidebar component. B required a separate edit step. C’s floating form covered row actions and pushed the incident title below the fields. All three kept bulk review separate.
+
+The final sidebar shows editable properties immediately. The activity note starts collapsed and opens when a change is staged. Save and discard appear only for a draft. Posting a comment is independent. A successful save clears the submitted draft by key, so another incident’s draft survives. Notes prepared from selected observations or fleet evidence keep their separate draft keys.
+
+We checked the docked editor in Chromium and WebKit at desktop widths of 1024, 1216 and 1440 pixels. Save and discard stayed visible at each width. The choice of layout reflects design judgment without a user study.
+
 ### Inbox controls
 
-We compared four working desktop layouts with the same grouped queue and incident. All four used separate **Expand all** and **Collapse all** actions. Both are useful when only some groups are open. Checked incidents survive either action. Collapsing the last group hides the preview so its arrows always follow visible rows.
+We compared four working desktop layouts with the same grouped queue and incident. All four used separate **Expand all** and **Collapse all** actions. Both are useful when only some groups are open. Checked incidents survive either action. Collapsing the last group hides the sidebar so its arrows always follow visible rows.
 
 The independent reviewer preferred A for its compact toolbar. We used D as the base because its field labels remain visible after selection, its group actions stay with the queue, and metric incidents keep the original report under **Recorded evidence**. We took A’s live count and reset action, B’s placement over the queue and C’s narrower panel. Putting **Filters** before search keeps the preview readable without wrapping the status tabs as B did.
 
@@ -32,7 +42,7 @@ Mentions lists the demo responders who can read and write comments. Assignment a
 
 We tried three discussion layouts with the same incident, rule and mentions. The independent reviewer and the implementer chose the compact timeline. It keeps recent operational updates visible and puts the rule version beside the author as they write. Narrow previews drop the timeline markers to leave more room for text.
 
-The thread list contributed explicit thread status in Mentions and a way to fold earlier replies. Sorting open questions first pushed recent operational updates down, so Activity orders threads by their latest message alongside dated updates. In long threads we kept the opening and latest reply visible. A direct link expands any hidden reply. The third layout repeated **Link to comment** on every message. The comment header now groups the direct link and **Discuss on rule**. These actions appear on hover or keyboard focus and stay visible on the linked message. The narrow inbox preview uses icons with accessible names.
+The thread list contributed explicit thread status in Mentions and a way to fold earlier replies. Sorting open questions first pushed recent operational updates down, so Activity orders threads by their latest message alongside dated updates. In long threads we kept the opening and latest reply visible. A direct link expands any hidden reply. The third layout repeated **Link to comment** on every message. The comment header now groups the direct link and **Discuss on rule**. These actions appear on hover or keyboard focus and stay visible on the linked message. The narrow inbox sidebar uses icons with accessible names.
 
 We checked all three builds with the same desktop browser fixture. The selected layout also passed a dark WebKit check for posting, reloading and opening a folded reply. These comparisons reflect design judgment without a user study.
 

@@ -2,18 +2,20 @@ import type { H, Child } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import { severities, type Severity } from "./domain";
 
-export function severityBadge<M>(h: H<M>, value: Severity) {
-  return h.span.class("iw-sev", "iw-" + value).children(
-    h.span
-      .class("iw-bars")
-      .attr("aria-hidden", "true")
-      .children(
-        [0, 1, 2, 3].map((n) =>
-          h.span.class(n < 4 - severities.indexOf(value) && "on"),
-        ),
+export function severityBars<M>(h: H<M>, value: Severity) {
+  return h.span
+    .class("iw-bars", "iw-" + value)
+    .attr("aria-hidden", "true")
+    .children(
+      [0, 1, 2, 3].map((n) =>
+        h.span.class(n < 4 - severities.indexOf(value) && "on"),
       ),
-    value,
-  );
+    );
+}
+export function severityBadge<M>(h: H<M>, value: Severity) {
+  return h.span
+    .class("iw-sev", "iw-" + value)
+    .children(severityBars(h, value), value);
 }
 export function ownerBadge<M>(h: H<M>, value: string) {
   const agent = value.endsWith("Agent");

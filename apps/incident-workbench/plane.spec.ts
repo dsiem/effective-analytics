@@ -67,6 +67,9 @@ test("follow the early change, compare signals, pin evidence and reopen it from 
   );
   await button("Discard draft").click();
   await button("Discard changes").click();
+  await page
+    .getByRole("button", { name: "Close incident details", exact: true })
+    .click();
   await includeCheck.check();
   await choose(page, "Assign INC-1113", "Alex Rivera");
   await button("Include investigation summary").click();
@@ -77,11 +80,17 @@ test("follow the early change, compare signals, pin evidence and reopen it from 
   )?.[1];
   expect(original).toBeTruthy();
   await button("Save changes").click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Updated 1 incident.")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Close incident details", exact: true })
+    .click();
   await choose(page, "Assign INC-1113", "Unassigned");
   await expect(page.getByLabel("Assign INC-1113")).toHaveText("Unassigned");
-  await button("Update incident").click();
-  await page.getByRole("dialog").locator(`a[href="${original}"]`).click();
+  await button("Incident details").click();
+  await page
+    .getByRole("complementary", { name: "Incident details" })
+    .locator(`a[href="${original}"]`)
+    .click();
   await expect(page.getByLabel("Evidence inspector")).toContainText(
     "previous=32 limit=8",
   );
@@ -192,7 +201,7 @@ test("incident context stays fixed, and a separate fleet pin only reaches a tick
   await page
     .getByRole("row")
     .filter({ hasText: "INC-1113" })
-    .getByRole("link", { name: "Request latency spike" })
+    .getByRole("link", { name: /Investigate/ })
     .click();
   await expect(page.getByLabel("Investigation context")).toContainText(
     "Incident · INC-1113",
@@ -277,6 +286,8 @@ test("returning from an incident restores the filtered inbox", async ({
     .boundingBox();
   if (!owner) throw Error("Missing owner");
   await page.mouse.click(owner.x + owner.width / 2, owner.y + owner.height / 2);
+  await expect(page).toHaveURL(/#inbox/);
+  await incident.getByRole("link", { name: /Investigate/ }).click();
   await page.getByRole("button", { name: "Remove Affected canaries" }).click();
   await page.getByRole("link", { name: "Back to inbox" }).click();
   await expect(page.getByLabel("Search incidents")).toHaveValue("INC-1113");
@@ -334,7 +345,7 @@ test("queue counts preserve search and a comparison survives a round trip", asyn
   await page
     .getByRole("row")
     .filter({ hasText: "INC-1113" })
-    .getByRole("link", { name: "Request latency spike" })
+    .getByRole("link", { name: /Investigate/ })
     .click();
   await page.getByRole("button", { name: "Compare & test" }).click();
   const table = page.getByRole("table", { name: "Signal comparison" });
@@ -349,7 +360,7 @@ test("queue counts preserve search and a comparison survives a round trip", asyn
   await page
     .getByRole("row")
     .filter({ hasText: "INC-1113" })
-    .getByRole("link", { name: "Request latency spike" })
+    .getByRole("link", { name: /Investigate/ })
     .click();
   await page.getByRole("button", { name: /Evidence ·/ }).click();
   await page.reload();
@@ -501,12 +512,12 @@ test("the desktop inbox opens an investigation with its timeline and sequence", 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#inbox");
   await expect(
-    page.getByRole("complementary", { name: "Incident preview" }),
+    page.getByRole("complementary", { name: "Incident details" }),
   ).toBeVisible();
   await page
     .getByRole("row")
     .filter({ hasText: "INC-1113" })
-    .getByRole("link", { name: "Request latency spike" })
+    .getByRole("link", { name: /Investigate/ })
     .click();
   await expect(page.getByLabel("Shared timeline")).toBeVisible();
   await expect(page.getByLabel("Event sequence")).toBeVisible();

@@ -27,22 +27,19 @@ test("report in free text, assign to an agent, and resolve via the API", async (
   await dialog.getByLabel("Assignee", { exact: true }).click();
   await page.getByRole("option", { name: "Diagnostics Agent" }).click();
   await dialog.getByRole("button", { name: "Create incident" }).click();
-  const ticket = page.getByRole("table").getByRole("link", {
+  const details = page.getByRole("complementary", { name: "Incident details" });
+  const ticket = page.getByRole("table").getByRole("button", {
     name: "Screen freezes after login",
     exact: true,
   });
   await expect(ticket).toBeVisible();
   await page.reload();
-  await page
-    .getByRole("row")
-    .filter({ hasText: "Screen freezes after login" })
-    .getByRole("button", { name: /^Preview INC-/ })
-    .click();
-  await page.getByRole("button", { name: "Triage incident" }).click();
-  await expect(dialog.getByLabel("Assignee", { exact: true })).toHaveText(
+  await ticket.click();
+  await expect(details.getByLabel("Assignee", { exact: true })).toHaveText(
     "Diagnostics Agent",
   );
-  await dialog.getByLabel("Activity note").fill("Confirmed on two devices");
+  await details.getByText("Activity note", { exact: true }).first().click();
+  await details.getByLabel("Activity note").fill("Confirmed on two devices");
   const url = "/api/incidents";
   const { workspace, revision }: Snapshot = await (
     await request.get(url)
@@ -64,30 +61,25 @@ test("report in free text, assign to an agent, and resolve via the API", async (
   };
   expect((await request.post(url, { data })).ok()).toBe(true);
   expect((await request.post(url, { data })).status()).toBe(409);
-  const save = dialog.getByRole("button", { name: "Save changes" });
+  const save = details.getByRole("button", { name: "Save changes" });
   await save.click();
   await expect(
-    dialog.getByRole("alert").filter({ hasText: "workspace changed" }),
+    details.getByRole("alert").filter({ hasText: "workspace changed" }),
   ).toBeVisible();
   await expect(save).toBeDisabled();
-  await dialog
+  await details
     .getByRole("button", { name: "Use draft with current incident" })
     .click();
-  await expect(dialog.getByLabel("Status")).toHaveText("Resolved");
+  await expect(details.getByLabel("Status")).toHaveText("Resolved");
   await save.click();
-  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Updated 1 incident.")).toBeVisible();
   await page.getByRole("button", { name: /^Resolved/ }).click();
   await page.getByLabel("Search incidents").fill("night shift");
   await expect(page).toHaveURL(/q=night\+shift/);
   await page.reload();
-  await page
-    .getByRole("row")
-    .filter({ hasText: "Screen freezes after login" })
-    .getByRole("button", { name: /^Preview INC-/ })
-    .click();
-  await page.getByRole("button", { name: "Triage incident" }).click();
-  await expect(dialog).toContainText("Diagnostics Agent verified recovery");
-  await expect(dialog).toContainText("Confirmed on two devices");
+  await ticket.click();
+  await expect(details).toContainText("Diagnostics Agent verified recovery");
+  await expect(details).toContainText("Confirmed on two devices");
 });
 
 test("group and rank the backlog, then bulk assign and investigate", async ({
@@ -111,8 +103,12 @@ test("group and rank the backlog, then bulk assign and investigate", async ({
   await expect(page.locator(".iw-bulk")).toContainText("2 selected");
   await page.getByRole("button", { name: "Triage selected" }).click();
   const d = page.getByRole("dialog");
-  await choose(page, "Status", "Investigating");
-  await choose(page, "Severity", "High");
+  await d.getByRole("combobox", { name: "Status", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Investigating", exact: true })
+    .click();
+  await d.getByRole("combobox", { name: "Severity", exact: true }).click();
+  await page.getByRole("option", { name: "High", exact: true }).click();
   await expect(d.getByLabel("Assignee", { exact: true })).toHaveText(
     "Keep current",
   );
@@ -287,20 +283,23 @@ test("late context reclassifies one restart, reopens it and preserves the resolu
   await send("configuration changed");
   await expect(open).toContainText(id);
   await open.click();
-  await expect(d.getByLabel("Resolution", { exact: true })).toHaveText(
+  const details = page.getByRole("complementary", { name: "Incident details" });
+  await expect(details.getByLabel("Resolution", { exact: true })).toHaveText(
     "Expected behavior",
   );
-  await d.getByRole("button", { name: "Close draft", exact: true }).click();
+  await details
+    .getByRole("button", { name: "Close incident details", exact: true })
+    .click();
   await send("security alert");
   await expect(open).toContainText(id);
   await open.click();
-  await expect(d.getByLabel("Severity")).toHaveText("Critical");
-  await expect(d.getByLabel("Status")).not.toHaveText("Resolved");
-  await expect(d).toContainText("Expected behavior");
+  await expect(details.getByLabel("Severity")).toHaveText("Critical");
+  await expect(details.getByLabel("Status")).not.toHaveText("Resolved");
+  await expect(details).toContainText("Expected behavior");
   await choose(page, "Status", "Resolved");
   await choose(page, "Resolution", "False positive");
-  await d.getByRole("button", { name: "Save changes" }).click();
-  await expect(d).toHaveCount(0);
+  await details.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Updated 1 incident.")).toBeVisible();
   await page.goto("/#rule/restart?view=incidents");
   await page.getByRole("link", { name: /^False positive/ }).click();
   await page.getByLabel("Search incidents").fill("edge-correlation");
@@ -363,15 +362,13 @@ test("author a nested rule and combine a restart, configuration change and CPU r
   await expect(d.getByLabel("Automatic resolution")).toHaveText("Other");
 });
 
-test("hover keeps the preview stripe visible in the wide inbox", async ({
+test("hover keeps the active incident stripe visible in the wide inbox", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 2100, height: 900 });
   await page.goto("/#inbox");
-  const row = page.getByRole("row").filter({
-    has: page.getByRole("button", { name: /^Preview INC-/, pressed: true }),
-  });
-  await row.scrollIntoViewIfNeeded();
+  const row = page.getByRole("row").filter({ hasText: "INC-1113" });
+  await row.getByRole("button", { name: "Request latency spike" }).click();
   const { x, y } = await row.evaluate((element) => {
     const rect = element.getBoundingClientRect();
     return {
@@ -381,49 +378,45 @@ test("hover keeps the preview stripe visible in the wide inbox", async ({
   });
   const strip = (offset: number) =>
     page.screenshot({ clip: { x: x + offset, y, width: 1, height: 8 } });
+  await page.mouse.move(1, 1);
   const stripe = await strip(1);
   expect(stripe).not.toEqual(await strip(8));
-  await row.getByRole("link").hover();
-  expect(await strip(1)).toEqual(stripe);
+  await row.getByRole("button", { name: "Request latency spike" }).hover();
+  await expect.poll(() => strip(1)).toEqual(stripe);
 });
 
-test("inspect the queue, narrow it without losing search, and return to the table", async ({
+test("rows open details, checkboxes stay independent and investigation is an explicit link", async ({
   page,
-  browserName,
 }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   await page.goto("/#inbox");
-  const preview = page.getByRole("complementary", { name: "Incident preview" });
+  const details = page.getByRole("complementary", { name: "Incident details" });
+  const row = page.getByRole("row").filter({ hasText: "INC-1110" });
   await page
-    .getByRole("row")
-    .filter({ hasText: "INC-1113" })
-    .getByRole("button", { name: "Preview INC-1113" })
+    .getByRole("button", { name: "Incident details", exact: true })
     .click();
-  await expect(preview).toContainText("Request latency spike");
-  await expect(preview).toContainText("743 ms");
-  await page
-    .getByRole("row")
-    .filter({ hasText: "INC-1113" })
-    .getByRole("link", { name: "Request latency spike" })
-    .focus();
-  // macOS WebKit uses Option-Tab to include buttons in keyboard navigation.
-  await page.keyboard.press(
-    browserName === "webkit" && process.platform === "darwin"
-      ? "Alt+Tab"
-      : "Tab",
+  await expect(details).toBeHidden();
+  await row.getByRole("checkbox").check();
+  await expect(details).toBeHidden();
+  await row
+    .getByRole("button", { name: "TLS handshake failure" })
+    .press("Enter");
+  await expect(page).toHaveURL(/#inbox/);
+  await expect(details).toContainText("INC-1110");
+  await expect(row.getByRole("checkbox")).toBeChecked();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(row.getByRole("link", { name: /Investigate/ })).toHaveAttribute(
+    "href",
+    /#telemetry\?incident=INC-1110/,
   );
+  await details.getByRole("button", { name: "Previous incident" }).click();
   await expect(
-    page.getByRole("button", { name: "Preview INC-1113" }),
-  ).toBeFocused();
-  await page.keyboard.press("Enter");
-  await preview.getByRole("button", { name: "Triage incident" }).click();
-  await expect(page.getByRole("dialog")).toContainText("743 ms");
-  await page.keyboard.press("Escape");
-  const queue = await page.locator("tbody .iw-id").allTextContents();
-  const next = queue[queue.indexOf("INC-1113") + 1];
-  if (!next) throw Error("Expected another incident in the queue");
-  await preview.getByRole("button", { name: "Next incident" }).click();
-  await expect(preview.getByText(next, { exact: true })).toBeVisible();
+    details.getByRole("heading", { name: "TLS handshake failure" }),
+  ).toBeHidden();
+  await details.getByRole("button", { name: "Next incident" }).click();
+  await expect(
+    details.getByRole("heading", { name: "TLS handshake failure" }),
+  ).toBeVisible();
   await page.getByLabel("Search incidents").fill("edge-ber-04");
   await page.getByRole("button", { name: /^Investigating/ }).click();
   await expect(page.getByLabel("Search incidents")).toHaveValue("edge-ber-04");
@@ -431,55 +424,72 @@ test("inspect the queue, narrow it without losing search, and return to the tabl
   await choose(page, "All severities", "High");
   await page.reload();
   await expect(page.getByRole("button", { name: "Remove High" })).toBeVisible();
-  await expect(preview).toContainText("High CPU utilization");
-  await page.getByRole("button", { name: "Remove High" }).click();
-  await page.getByRole("button", { name: "Incident preview" }).click();
-  await expect(preview).toBeHidden();
-  await page
-    .getByRole("row")
-    .filter({ hasText: "High CPU utilization" })
-    .getByRole("button", { name: /^Triage INC-/ })
-    .first()
-    .click();
-  await expect(
-    page.getByRole("dialog").getByLabel("Activity note"),
-  ).toBeVisible();
+  await expect(details).toContainText("High CPU utilization");
 });
 
-test("a narrow window supports quick triage and keeps its save action reachable", async ({
+test("a staged update follows its incident across rows, investigation and reload", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 720, height: 700 });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#inbox");
+  const details = page.getByRole("complementary", { name: "Incident details" });
+  const select = (id: string) =>
+    page
+      .getByRole("row")
+      .filter({ hasText: id })
+      .getByRole("button")
+      .first()
+      .click();
+  await select("INC-1110");
+  await choose(page, "Status", "Resolved");
+  const note = details.getByLabel("Activity note");
+  await note.fill("Check certificate rotation");
   await expect(
-    page.getByRole("complementary", { name: "Incident preview" }),
-  ).toBeHidden();
-  await page.getByRole("row").nth(1).getByRole("button").click();
-  const dialog = page.getByRole("dialog");
-  const investigate = dialog.getByRole("link", {
-    name: "Investigate telemetry",
-  });
-  await expect(investigate).toHaveCSS("text-decoration-line", "none");
-  const reported = dialog.getByText(/^Reported /);
-  expect(
-    await investigate.evaluate((el) => el.getBoundingClientRect().top),
-  ).toBeGreaterThan(
-    await reported.evaluate((el) => el.getBoundingClientRect().bottom),
-  );
-  await dialog.getByLabel("Activity note").fill("Check the rollout");
-  await expect(
-    dialog.getByRole("button", { name: "Save changes" }),
+    details.getByRole("button", { name: "Save changes" }),
   ).toBeInViewport();
-  await expect(dialog).toContainText("Add activity note");
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await page.getByRole("row").nth(1).getByRole("button").click();
-  await expect(dialog.getByLabel("Activity note")).toHaveValue(
-    "Check the rollout",
+  await details
+    .getByRole("textbox", { name: "Comment", exact: true })
+    .fill("Checking the certificate chain");
+  await details.getByRole("button", { name: "Post comment" }).click();
+  await expect(
+    details.getByText("Checking the certificate chain", { exact: true }),
+  ).toBeVisible();
+  await expect(note).toHaveValue("Check certificate rotation");
+  await select("INC-1113");
+  await expect(
+    page.getByRole("row").filter({ hasText: "INC-1110" }),
+  ).toContainText("Draft");
+  await expect(details).toContainText("Request latency spike");
+  await expect(
+    details.getByRole("button", { name: "Save changes" }),
+  ).toBeHidden();
+  await select("INC-1110");
+  await expect(note).toHaveValue("Check certificate rotation");
+  await details.getByRole("link", { name: /Investigate/ }).click();
+  await page.getByRole("button", { name: "Log changes", exact: true }).click();
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Incident details", exact: true })
+    .click();
+  await expect(note).toHaveValue("Check certificate rotation");
+  await expect(details.getByLabel("Status", { exact: true })).toHaveText(
+    "Resolved",
   );
-  await dialog.getByRole("button", { name: "Discard draft" }).click();
-  await dialog.getByRole("button", { name: "Discard changes" }).click();
-  await expect(dialog).toHaveCount(0);
+  await details.getByRole("button", { name: "Discard draft" }).click();
+  await details.getByRole("button", { name: "Discard changes" }).click();
+  await expect(
+    page.getByRole("button", { name: "Log changes", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: "Back to inbox" }).click();
+  await expect(
+    details.getByRole("heading", { name: "TLS handshake failure" }),
+  ).toBeVisible();
+  await expect(
+    details.getByRole("button", { name: "Save changes" }),
+  ).toBeHidden();
+  await expect(details.getByLabel("Status", { exact: true })).toHaveText(
+    "Triaged",
+  );
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

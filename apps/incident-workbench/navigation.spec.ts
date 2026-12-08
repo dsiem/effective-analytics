@@ -49,15 +49,20 @@ test("claim records the existing responder in activity", async ({
     await owner.press("a");
     await expect(owner).toHaveText("Unassigned");
     await choose(page, "Assign INC-1113", "Alex Rivera");
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByLabel("Assignee", { exact: true })).toHaveText(
+    const details = page.getByRole("complementary", {
+      name: "Incident details",
+    });
+    await expect(details.getByLabel("Assignee", { exact: true })).toHaveText(
       "Alex Rivera",
     );
     await expect(
-      dialog.getByRole("button", { name: "Include investigation summary" }),
+      details.getByRole("button", { name: "Include investigation summary" }),
     ).toBeVisible();
-    await expect(dialog.getByLabel("Activity note")).toHaveValue("");
-    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(details.getByLabel("Activity note")).toHaveValue("");
+    await details.getByRole("button", { name: "Save changes" }).click();
+    await details
+      .getByRole("button", { name: "Close incident details", exact: true })
+      .click();
     await expect(owner).toHaveText("Alex Rivera");
     await page.reload();
     await expect(owner).toHaveText("Alex Rivera");
@@ -126,7 +131,7 @@ test("personal pins reopen queue and investigation filters and can be removed", 
   await expect(nav.getByText("Pinned views")).toHaveCount(0);
 });
 
-test("collapsing a group preserves selection and skips hidden previews", async ({
+test("collapsing a group preserves selection and skips hidden incidents", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -140,7 +145,7 @@ test("collapsing a group preserves selection and skips hidden previews", async (
     exact: true,
   });
   await selected.check();
-  const preview = page.getByRole("complementary", { name: "Incident preview" });
+  const preview = page.getByRole("complementary", { name: "Incident details" });
   await expect(preview).toContainText("INC-1113");
   const row = page.getByRole("row").filter({ has: selected });
   expect(
@@ -167,6 +172,11 @@ test("collapsing a group preserves selection and skips hidden previews", async (
   await expect(collapse).toBeDisabled();
   await expect(preview).toBeHidden();
   await expect(group).toContainText("1 selected");
+  await page.getByRole("button", { name: "Show details", exact: true }).click();
+  await expect(preview).toContainText("INC-1113");
+  await expect(selected).toBeChecked();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await collapse.click();
   await choose(page, "Group by", "Group by rule");
   await expect(selected).toBeChecked();
   await choose(page, "Group by", "Group by status");
@@ -178,13 +188,8 @@ test("collapsing a group preserves selection and skips hidden previews", async (
   await group.press("Space");
   await expect(group).toHaveAttribute("aria-expanded", "true");
   await expect(selected).toBeChecked();
-  await page
-    .getByRole("button", { name: "Triage incident", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByRole("dialog")).not.toContainText(
-    "Edits stay in this tab",
-  );
+  await expect(preview).toContainText("INC-1113");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("Evidence and Activity keep the investigation controls aligned", async ({
@@ -211,7 +216,7 @@ test("Evidence and Activity keep the investigation controls aligned", async ({
     await nav.getByRole("button", { name: "Activity" }).click();
     expect(await positions()).toEqual(before);
     await expect(
-      page.getByRole("button", { name: "Update incident" }),
+      page.getByRole("button", { name: "Incident details" }),
     ).toBeVisible();
   }
 });
@@ -283,15 +288,17 @@ test("filter counts update in place and Reset preserves the queue search", async
   await expect(search).toHaveValue("INC-1113");
 });
 
-test("the preview separates readable evidence from Activity and keeps severity bars evenly spaced", async ({
+test("incident details separate readable evidence from Activity and keeps severity bars evenly spaced", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#inbox");
   await page
-    .getByRole("button", { name: "Preview INC-1110", exact: true })
+    .getByRole("row")
+    .filter({ hasText: "INC-1110" })
+    .getByText("TLS handshake failure", { exact: true })
     .click();
-  const preview = page.getByRole("complementary", { name: "Incident preview" });
+  const preview = page.getByRole("complementary", { name: "Incident details" });
   const evidence = preview
     .getByText(/ERROR uplink TLS handshake failed/)
     .first();
@@ -379,7 +386,9 @@ test("searches hundreds of owners and keeps cancellation separate from assignmen
   await expect(filter).toHaveText("Responder 499");
   await choose(page, "All assignees", "All assignees");
   await page.getByRole("button", { name: "Report incident" }).click();
-  const owner = page.getByRole("combobox", { name: "Assignee", exact: true });
+  const owner = page
+    .getByRole("dialog")
+    .getByRole("combobox", { name: "Assignee", exact: true });
   await owner.click();
   await expect(search).toBeFocused();
   await search.fill("Responder 499");
@@ -390,7 +399,8 @@ test("searches hundreds of owners and keeps cancellation separate from assignmen
   await search.fill("499");
   await search.press("Enter");
   await expect(owner).toHaveText("Responder 499");
-  await choose(page, "Assignee", "Unassigned");
+  await owner.click();
+  await page.getByRole("option", { name: "Unassigned", exact: true }).click();
   await expect(owner).toHaveText("Unassigned");
 });
 

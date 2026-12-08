@@ -3,7 +3,6 @@ import type { Incident } from "./domain";
 import { relatedIncidents } from "./inbox-order";
 import { incidentLink, type Filters, type Msg } from "./model";
 import { date } from "./ui";
-import "./related.css";
 
 function relativeOpening(delta: number) {
   const minutes = Math.floor(Math.abs(delta) / 60_000);

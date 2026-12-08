@@ -204,13 +204,7 @@ function discussAction(
   };
 }
 
-function conversation(
-  h: H<Msg>,
-  m: Model,
-  t: Thread,
-  incident?: Incident,
-  readOnly = false,
-) {
+function conversation(h: H<Msg>, m: Model, t: Thread, incident?: Incident) {
   const expanded = "expanded:" + t.id;
   const replying = m.commentDrafts[expanded] === "yes";
   const scope =
@@ -221,17 +215,16 @@ function conversation(
       : null;
   const comments = t.comments.map((comment, index) => {
     const href = commentHref(t, comment.id);
-    const discussion =
-      !readOnly && incident
-        ? discussAction(h, m, incident, comment)
-        : undefined;
-    const selected = !readOnly && m.filters.comment === String(comment.id);
+    const discussion = incident
+      ? discussAction(h, m, incident, comment)
+      : undefined;
+    const selected = m.filters.comment === String(comment.id);
     return h.article
       .key(String(comment.id))
       .class("dc-comment", index > 0 && "dc-reply", selected && "dc-selected")
       .attrs({
-        id: readOnly ? undefined : "comment-" + comment.id,
-        tabindex: readOnly ? undefined : "-1",
+        id: "comment-" + comment.id,
+        tabindex: "-1",
       })
       .children(
         h.header
@@ -245,20 +238,19 @@ function conversation(
               h.strong
                 .class("dc-resolved")
                 .children(icon(h, "check"), "Resolved"),
-            !readOnly &&
-              h.div
-                .class("dc-tools")
-                .children(
-                  discussion?.action,
-                  h.a
-                    .class("dc-tool")
-                    .attr("href", href)
-                    .attr("aria-label", "Link to comment")
-                    .attr("title", "Link to comment")
-                    .children(icon(h, "link")),
-                ),
+            h.div
+              .class("dc-tools")
+              .children(
+                discussion?.action,
+                h.a
+                  .class("dc-tool")
+                  .attr("href", href)
+                  .attr("aria-label", "Link to comment")
+                  .attr("title", "Link to comment")
+                  .children(icon(h, "link")),
+              ),
           ),
-        h.p.children(linkedText(h, comment.text, !readOnly)),
+        h.p.children(linkedText(h, comment.text, true)),
         discussion?.chooser,
       );
   });
@@ -268,7 +260,7 @@ function conversation(
     .key("thread:" + t.id)
     .class("dc-thread", t.resolved && "dc-thread-resolved")
     .children(
-      earlier.length < 2 || readOnly
+      earlier.length < 2
         ? comments
         : [
             comments[0],
@@ -282,33 +274,29 @@ function conversation(
               ),
             comments.at(-1),
           ],
-      !readOnly &&
-        h.footer.class("dc-row", "dc-thread-actions").children(
-          !t.resolved &&
-            button(h, {
-              label: replying ? "Close reply" : "Reply",
-              size: "small",
-              onClick: draft(expanded, replying ? "" : "yes"),
-            }).attr("aria-expanded", replying ? "true" : "false"),
-          button(h, {
-            label: t.resolved ? "Reopen thread" : "Resolve thread",
-            size: "small",
-            variant: "ghost",
-            disabled: m.saving,
-            onClick: M.Save({
-              change: {
-                kind: "resolveThread",
-                thread: t.id,
-                resolved: !t.resolved,
-                actor: m.responder,
-              },
-            }),
-          }),
-        ),
-      !readOnly &&
-        replying &&
+      h.footer.class("dc-row", "dc-thread-actions").children(
         !t.resolved &&
-        composer(h, m, t.target, { reply: t.id }),
+          button(h, {
+            label: replying ? "Close reply" : "Reply",
+            size: "small",
+            onClick: draft(expanded, replying ? "" : "yes"),
+          }).attr("aria-expanded", replying ? "true" : "false"),
+        button(h, {
+          label: t.resolved ? "Reopen thread" : "Resolve thread",
+          size: "small",
+          variant: "ghost",
+          disabled: m.saving,
+          onClick: M.Save({
+            change: {
+              kind: "resolveThread",
+              thread: t.id,
+              resolved: !t.resolved,
+              actor: m.responder,
+            },
+          }),
+        }),
+      ),
+      replying && !t.resolved && composer(h, m, t.target, { reply: t.id }),
     );
 }
 
@@ -332,15 +320,9 @@ function timelineEntry(
     );
 }
 
-export function activity(
-  h: H<Msg>,
-  m: Model,
-  i: Incident,
-  readOnly = false,
-  links = true,
-) {
+export function activity(h: H<Msg>, m: Model, i: Incident) {
   const key = "activity:" + i.id;
-  const filter = readOnly ? "All" : m.commentDrafts[key] || "All";
+  const filter = m.commentDrafts[key] || "All";
   const threads = (m.snapshot.workspace.threads ?? []).filter(
     (t) => t.target.kind === "incident" && t.target.id === i.id,
   );
@@ -353,7 +335,7 @@ export function activity(
           h,
           "thread:" + t.id,
           "thread",
-          conversation(h, m, t, i, readOnly),
+          conversation(h, m, t, i),
         ),
       });
   if (filter !== "Comments")
@@ -379,46 +361,41 @@ export function activity(
                       .class("dc-scope")
                       .children("Evidence update " + item.detectionUpdateId),
                 ),
-              h.p.children(linkedText(h, item.text, links && !m.saving)),
+              h.p.children(linkedText(h, item.text, !m.saving)),
             ),
         ),
       });
-  return h.section
-    .class("iw-history", "dc-activity", readOnly && "dc-preview")
-    .children(
-      h.header.class("dc-row", "dc-heading").children(
-        h.h3.children("Activity"),
-        !readOnly &&
-          h.nav
-            .class("dc-row", "dc-filters")
-            .attr("aria-label", "Activity filters")
-            .children(
-              ["All", "Comments", "Updates"].map((value) =>
-                button(h, {
-                  label: value,
-                  size: "small",
-                  variant: "ghost",
-                  onClick: draft(key, value),
-                }).attr("aria-pressed", filter === value ? "true" : "false"),
-              ),
-            ),
-      ),
-      !readOnly &&
-        filter !== "Updates" &&
-        composer(h, m, { kind: "incident", id: i.id }),
-      entries.length
-        ? h.ol
-            .class("dc-timeline")
-            .attr("role", "list")
-            .children(
-              entries.sort((a, b) => b.at - a.at).map((item) => item.body),
-            )
-        : h.p
-            .class("dc-empty")
-            .children(
-              filter === "Comments" ? "No comments yet." : "No updates yet.",
-            ),
-    );
+  return h.section.class("iw-history", "dc-activity").children(
+    h.header.class("dc-row", "dc-heading").children(
+      h.h3.children("Activity"),
+      h.nav
+        .class("dc-row", "dc-filters")
+        .attr("aria-label", "Activity filters")
+        .children(
+          ["All", "Comments", "Updates"].map((value) =>
+            button(h, {
+              label: value,
+              size: "small",
+              variant: "ghost",
+              onClick: draft(key, value),
+            }).attr("aria-pressed", filter === value ? "true" : "false"),
+          ),
+        ),
+    ),
+    filter !== "Updates" && composer(h, m, { kind: "incident", id: i.id }),
+    entries.length
+      ? h.ol
+          .class("dc-timeline")
+          .attr("role", "list")
+          .children(
+            entries.sort((a, b) => b.at - a.at).map((item) => item.body),
+          )
+      : h.p
+          .class("dc-empty")
+          .children(
+            filter === "Comments" ? "No comments yet." : "No updates yet.",
+          ),
+  );
 }
 
 export function ruleDiscussion(h: H<Msg>, m: Model, id: string) {

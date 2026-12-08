@@ -37,13 +37,15 @@ test("a conclusion draft survives reload and its saved version can be included i
   await reader
     .getByRole("button", { name: "Include investigation summary" })
     .click();
-  const note = reader.getByRole("dialog").getByLabel("Activity note");
+  const note = reader
+    .getByRole("complementary", { name: "Incident details" })
+    .getByLabel("Activity note");
   await expect(note).toHaveValue(
     /Contradictory observations\nOne spike predates the rollout/,
   );
   await expect(note).toHaveValue(/Did peer CPU change/);
   await reader
-    .getByRole("button", { name: "Close draft", exact: true })
+    .getByRole("button", { name: "Close incident details", exact: true })
     .click();
   await reader
     .locator("summary")

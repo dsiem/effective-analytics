@@ -105,9 +105,9 @@ test("assignment stages an editable summary and restores it with the assignee af
   await expect(page.getByText("Interpretation saved.")).toBeVisible();
 
   await choose(page, "Assign INC-1104", "Diagnostics Agent");
-  const dialog = page.getByRole("dialog");
-  const note = dialog.getByLabel("Activity note");
-  const summary = dialog.getByRole("button", {
+  const details = page.getByRole("complementary", { name: "Incident details" });
+  const note = details.getByLabel("Activity note");
+  const summary = details.getByRole("button", {
     name: "Include investigation summary",
   });
   await note.fill("Please verify recovery.");
@@ -124,18 +124,23 @@ test("assignment stages an editable summary and restores it with the assignee af
     "Compare the next rollout.",
   );
   await note.fill(edited);
-  await dialog.getByRole("button", { name: "Close draft" }).click();
+  await details.getByRole("button", { name: "Close incident details" }).click();
   await expect(page.getByLabel("Assign INC-1104")).toHaveText("Unassigned");
   await page.goto("/#telemetry?incident=INC-1113");
   await page.goBack();
   await page.reload();
-  await page.getByRole("button", { name: "Update incident" }).click();
+  await page.getByRole("button", { name: "Incident details" }).click();
   await expect(note).toHaveValue(edited);
-  await expect(dialog.getByLabel("Assignee", { exact: true })).toHaveText(
+  await expect(details.getByLabel("Assignee", { exact: true })).toHaveText(
     "Diagnostics Agent",
   );
-  await dialog.getByRole("button", { name: "Save changes" }).click();
-  await expect(dialog).toHaveCount(0);
+  await details.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    details.getByRole("button", { name: "Save changes" }),
+  ).toBeHidden();
+  await details
+    .getByRole("button", { name: "Close incident details", exact: true })
+    .click();
   await page.reload();
   await expect(page.getByLabel("Assign INC-1104")).toHaveText(
     "Diagnostics Agent",
@@ -147,7 +152,7 @@ test("assignment stages an editable summary and restores it with the assignee af
   await expect(saved).toHaveCount(1);
   await expect(saved).toContainText(included);
   await expect(saved).not.toContainText(excluded);
-  await page.getByRole("button", { name: "Update incident" }).click();
+  await page.getByRole("button", { name: "Incident details" }).click();
   await expect(note).toHaveValue("");
   await expect(summary).toHaveCount(0);
 });

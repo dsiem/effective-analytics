@@ -427,14 +427,20 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
             ),
         ),
         h.div.class("ip-head-actions", "ip-row").children(
-          s.ticket && assignmentControl(h, m, s.ticket),
-          s.ticket && claim(h, m, s.ticket),
+          s.ticket && !m.details && assignmentControl(h, m, s.ticket),
+          s.ticket && !m.details && claim(h, m, s.ticket),
           s.ticket &&
             button(h, {
-              label: "Update incident",
+              label: "Incident details",
               variant: "primary",
-              onClick: openTickets([s.ticket.id]),
-            }),
+              onClick:
+                m.details?.id === s.ticket.id
+                  ? M.ToggleDetails()
+                  : openTickets([s.ticket.id]),
+            }).attr(
+              "aria-expanded",
+              m.details?.id === s.ticket.id ? "true" : "false",
+            ),
           h.details.class("ip-sources").children(
             h.summary
               .class("wb-btn", "wb-btn-outline")

@@ -42,7 +42,7 @@ test("external delivery retries leave one ticket with its release and follow-up 
   await page.getByLabel("Search incidents").fill(detection.device);
   const rows = page.getByRole("row").filter({ hasText: detection.device });
   await expect(rows).toHaveCount(1);
-  await rows.getByRole("button", { name: /^Preview INC-/ }).click();
+  await rows.getByRole("button").first().click();
   await expect(page.getByText("External detection · family v1")).toBeVisible();
   await expect(page.getByText("build-81", { exact: true })).toBeVisible();
   await expect(page.getByText(source.sourceId, { exact: true })).toBeVisible();

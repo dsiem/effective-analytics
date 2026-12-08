@@ -32,7 +32,12 @@ import { context, investigationSubscriptions } from "./investigation-source";
 import { inbox } from "./inbox";
 import { prepareExample } from "./rule-example-editor";
 import { editor, newRule, newObservation } from "./rule-editor";
-import { ticketDialog, openTickets, newReport } from "./tickets";
+import {
+  incidentDetails,
+  ticketEditor,
+  openTickets,
+  newReport,
+} from "./tickets";
 import { ruleDiscussion } from "./discussion-view";
 import { discussionDrafts } from "./discussion-navigation";
 import { mentionInbox } from "./mentions";
@@ -61,6 +66,7 @@ import {
 import { navigation, readResponder } from "./navigation";
 import "./style.css";
 import "./discussion.css";
+import "./related.css";
 import "./rule-editor.css";
 
 const themeStorageKey = "incident-workbench.theme";
@@ -196,14 +202,15 @@ const download = ExportRules.toLayer(
   ),
 );
 class Save extends Command.Service<Save>()("Save", {
-  args: { revision: S.Int, change: Change },
+  args: { revision: S.Int, change: Change, draftKey: S.NullOr(S.String) },
   success: S.Union([M.cases.Saved, M.cases.Failed]),
 }) {}
 const saves = Save.toLayer(
-  Effect.succeed(({ revision, change }) =>
+  Effect.succeed(({ revision, change, draftKey }) =>
     Effect.tryPromise(() => write(revision, change)).pipe(
       Effect.matchEffect({
-        onSuccess: (snapshot) => Effect.succeed(M.Saved({ snapshot, change })),
+        onSuccess: (snapshot) =>
+          Effect.succeed(M.Saved({ snapshot, change, draftKey })),
         onFailure: (e) =>
           Effect.tryPromise(read).pipe(
             Effect.match({
@@ -254,6 +261,10 @@ function view(h: Html.H<Msg>, m: Model) {
   const edit = (draft: ReturnType<typeof newRule>) =>
     M.Open({ modal: { kind: "editor", draft } });
   const modal = m.modal;
+  const detail =
+    page !== "inbox" && m.details
+      ? w.incidents.find((i) => i.id === m.details?.id)
+      : undefined;
   const location = ruleLocation(m);
   const run =
     m.referenceRun?.revision === checkRevision(m.snapshot)
@@ -331,7 +342,9 @@ function view(h: Html.H<Msg>, m: Model) {
           .children(
             "Could not refresh the workspace. Showing the last saved data.",
           ),
-      !modal &&
+      page !== "inbox" &&
+        !detail &&
+        !modal &&
         !nav.editor &&
         m.error &&
         h.p.class("iw-error").attr("role", "alert").children(m.error),
@@ -366,38 +379,44 @@ function view(h: Html.H<Msg>, m: Model) {
               onClick: M.Dismiss(),
             }),
           ),
-      page === "mentions"
-        ? mentionInbox(h, m)
-        : page === "inbox"
-          ? inbox(h, m)
-          : page === "telemetry"
-            ? plane(h, m, edit(newObservation()))
-            : page === "observations"
-              ? investigation(h, m, edit(newObservation()))
-              : location.editing
-                ? author()
-                : analytics(h, w, page, m.path.slice(5), days, m.now, {
-                    dismissResults: M.CloseChecks(),
-                    run: (id) => M.RunReferences({ id, baseline: null }),
-                    fingerprint: currentFingerprint(m),
-                    pipelinePanel: (id) => pipelinePanel(h, m, id),
-                    discussionPanel: (id) => ruleDiscussion(h, m, id),
-                    reviewPanel: (id) => reviewPanel(h, m, id),
-                    referenceRun: run,
-                    section: m.filters.view ?? "definition",
-                    scope: m.filters.scope ?? "all",
-                    filterScope: (scope) =>
-                      M.Filter({ filters: { ...m.filters, scope } }),
-                    period: (days) =>
-                      M.Filter({
-                        filters: { ...m.filters, days: String(days) },
+      h.div.class("iw-workspace", !!detail && "iw-docked").children(
+        h.div.class("iw-main").children(
+          page === "mentions"
+            ? mentionInbox(h, m)
+            : page === "inbox"
+              ? inbox(h, m)
+              : page === "telemetry"
+                ? plane(h, m, edit(newObservation()))
+                : page === "observations"
+                  ? investigation(h, m, edit(newObservation()))
+                  : location.editing
+                    ? author()
+                    : analytics(h, w, page, m.path.slice(5), days, m.now, {
+                        dismissResults: M.CloseChecks(),
+                        run: (id) => M.RunReferences({ id, baseline: null }),
+                        fingerprint: currentFingerprint(m),
+                        pipelinePanel: (id) => pipelinePanel(h, m, id),
+                        discussionPanel: (id) => ruleDiscussion(h, m, id),
+                        reviewPanel: (id) => reviewPanel(h, m, id),
+                        referenceRun: run,
+                        section: m.filters.view ?? "definition",
+                        scope: m.filters.scope ?? "all",
+                        filterScope: (scope) =>
+                          M.Filter({ filters: { ...m.filters, scope } }),
+                        period: (days) =>
+                          M.Filter({
+                            filters: { ...m.filters, days: String(days) },
+                          }),
+                        query: m.filters.q ?? "",
+                        search: (q) =>
+                          M.Filter({ filters: { ...m.filters, q } }),
+                        observe: edit(newObservation()),
+                        toggle: (id) =>
+                          M.Save({ change: { kind: "toggleRule", id } }),
                       }),
-                    query: m.filters.q ?? "",
-                    search: (q) => M.Filter({ filters: { ...m.filters, q } }),
-                    observe: edit(newObservation()),
-                    toggle: (id) =>
-                      M.Save({ change: { kind: "toggleRule", id } }),
-                  }),
+        ),
+        detail && incidentDetails(h, m, detail),
+      ),
     ],
     overlays: nav.editor
       ? [nav.editor]
@@ -414,7 +433,7 @@ function view(h: Html.H<Msg>, m: Model) {
                   submit: (observation) =>
                     M.Save({ change: { kind: "observe", observation } }),
                 })
-              : ticketDialog(h, m, modal),
+              : ticketEditor(h, m, modal),
           ]
         : [],
   });
@@ -458,14 +477,14 @@ const App = Html.component({
         visibleEvents: 40,
         attempt: 0,
         selected: [],
-        preview: null,
+        details: null,
         split: true,
         collapsedGroups: [],
         filtering: false,
         layout: Layout.restore(Layout.init(), prefs),
         theme: restored.model,
         modal: null,
-        confirmingDiscard: false,
+        confirmingDiscard: null,
         saving: false,
         savingRuleKey: null,
         error: "",
@@ -655,8 +674,13 @@ const App = Html.component({
             scopeOpen: false,
             back: [],
             visibleEvents: 40,
-            confirmingDiscard: false,
-            preview: null,
+            confirmingDiscard: null,
+            details:
+              target.path === "inbox" &&
+              m.path === "telemetry" &&
+              m.filters.incident
+                ? { id: m.filters.incident }
+                : null,
             filtering: false,
             selected: [],
             modal: null,
@@ -749,45 +773,49 @@ const App = Html.component({
         }
         case "EditTicket": {
           if (m.saving) return m;
-          const next = hasTicketEdits(msg.modal)
-            ? editTicket(m, msg.modal, m.snapshot)
-            : clearTicket(m, msg.modal);
+          const next = hasTicketEdits(msg.draft)
+            ? editTicket(m, msg.draft, m.snapshot)
+            : clearTicket(m, msg.draft);
           const recoveredNotes = { ...m.recoveredNotes };
           if (msg.recovered !== undefined) delete recoveredNotes[msg.recovered];
           const updated = { ...next, recoveredNotes };
-          return $.evolve({ ...updated, modal: msg.modal }).run(
-            persist(updated),
-          );
+          return $.evolve({
+            ...updated,
+            modal: m.modal ? msg.draft : null,
+          }).run(persist(updated));
         }
         case "DiscardTicket": {
-          if (m.saving || !m.modal || m.modal.kind === "editor") return m;
-          const next = clearTicket(m, m.modal);
+          if (m.saving) return m;
+          const next = clearTicket(m, msg.draft);
           return $.evolve({
             ...next,
             modal: null,
-            confirmingDiscard: false,
+            confirmingDiscard: null,
+            error: "",
           }).run(persist(next));
         }
         case "ResolveEvidence": {
-          if (m.saving || !m.modal || m.modal.kind === "editor") return m;
-          const modal = resolveEvidence(m.modal, msg.regenerate);
-          const next = editTicket(m, modal, m.snapshot);
-          return $.evolve({ ...next, modal }).run(persist(next));
+          if (m.saving) return m;
+          const draft = resolveEvidence(msg.draft, msg.regenerate);
+          const next = editTicket(m, draft, m.snapshot);
+          return $.evolve({ ...next, modal: m.modal ? draft : null }).run(
+            persist(next),
+          );
         }
         case "RebaseTicket": {
-          if (!m.modal || m.modal.kind === "editor") return m;
-          const key = ticketDraftKey(m.modal);
+          if (m.saving) return m;
+          const key = ticketDraftKey(msg.draft);
           const next = {
             ...m,
             ticketDrafts: {
               ...m.ticketDrafts,
               [key]: {
-                modal: m.modal,
-                baseline: ticketBaseline(m.modal, m.snapshot),
+                modal: msg.draft,
+                baseline: ticketBaseline(msg.draft, m.snapshot),
               },
             },
           };
-          return $.evolve(next).run(persist(next));
+          return $.evolve({ ...next, error: "" }).run(persist(next));
         }
         case "DraftStored":
           return m;
@@ -818,24 +846,34 @@ const App = Html.component({
                 m.filters.search === msg.filters.search,
             }),
           );
-        case "Preview":
-          return $.evolve({ preview: msg.id }).run(
-            RevealRow.make({ id: msg.id }),
-          );
-        case "TogglePreview":
-          return $.evolve({ split: !m.split });
+        case "ShowDetails":
+          return $.evolve({
+            details: { id: msg.id },
+            collapsedGroups: msg.expand
+              ? m.collapsedGroups.filter((key) => key !== msg.expand)
+              : m.collapsedGroups,
+            split: true,
+            confirmingDiscard: null,
+            error: "",
+          }).run(RevealRow.make({ id: msg.id }));
+        case "ToggleDetails":
+          return $.evolve({
+            ...(m.path === "inbox" ? { split: !m.split } : { details: null }),
+            confirmingDiscard: null,
+            error: "",
+          });
         case "ShowFilters":
           return $.evolve({ filtering: msg.open });
         case "Select":
           return $.evolve({ selected: msg.ids });
         case "ConfirmDiscard":
-          return m.saving ? m : $.evolve({ confirmingDiscard: msg.show });
+          return m.saving ? m : $.evolve({ confirmingDiscard: msg.key });
         case "Open": {
           if (m.saving) return m;
           if (!msg.modal || msg.modal.kind === "editor")
             return $.evolve({
               modal: msg.modal,
-              confirmingDiscard: false,
+              confirmingDiscard: null,
               error: "",
             });
           const modal = openTicket(m, msg.modal);
@@ -844,8 +882,17 @@ const App = Html.component({
             : clearTicket(m, modal);
           return $.evolve({
             ...next,
-            modal,
-            confirmingDiscard: false,
+            ...(modal.kind === "triage" && modal.ids.length === 1
+              ? {
+                  modal: null,
+                  details: {
+                    id: modal.ids[0]!,
+                    ...(modal.source !== undefined && { source: modal.source }),
+                  },
+                  split: true,
+                }
+              : { modal }),
+            confirmingDiscard: null,
             error: "",
           }).run(persist(next));
         }
@@ -881,6 +928,7 @@ const App = Html.component({
                 error: "",
               }).run(
                 Save.make({
+                  draftKey: msg.draftKey ?? null,
                   revision: m.snapshot.revision,
                   change:
                     msg.change.kind === "triage" ||
@@ -1022,12 +1070,10 @@ const App = Html.component({
             draftBases[change.id] = change.note;
           }
           draftState = { ...draftState, drafts, draftBases };
-          if (
-            (change.kind === "triage" || change.kind === "report") &&
-            m.modal &&
-            m.modal.kind !== "editor"
-          ) {
-            draftState = clearTicket(draftState, m.modal);
+          if (msg.draftKey) {
+            const ticketDrafts = { ...draftState.ticketDrafts };
+            delete ticketDrafts[msg.draftKey];
+            draftState = { ...draftState, ticketDrafts };
           }
           const step = $.evolve({
             ...draftState,
@@ -1049,7 +1095,14 @@ const App = Html.component({
             savingRuleKey: null,
             error: "",
             selected: [],
-            ...(showAll ? { filters: {}, preview: ids[0] ?? null } : {}),
+            confirmingDiscard: null,
+            ...(showAll
+              ? {
+                  filters: {},
+                  split: true,
+                  details: ids[0] ? { id: ids[0] } : null,
+                }
+              : {}),
           }).run(persist(draftState));
           if (change.kind === "rule") {
             const edits = { ...m.ruleEdits };

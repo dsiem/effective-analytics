@@ -12,13 +12,17 @@ From the repository root, install the workspace dependencies with `corepack pnpm
 
 The app opens on **Reports**. Select a chart or count to inspect the matching incidents, or open **Inbox** under **Operations**. The Incidents logo returns to Reports.
 
-**Assigned to me** lists your open incidents. **Assign to me** claims an unassigned open incident from its preview or workspace. The demo uses Maya Chen unless this browser previously saved another responder. Activity records that name on reports, triage changes and conclusions.
+**Assigned to me** lists your open incidents. **Assign to me** claims an unassigned open incident from its details or investigation. The demo uses Maya Chen unless this browser previously saved another responder. Activity records that name on reports, triage changes and conclusions.
 
-**Needs attention** sorts open incidents by severity, then puts unassigned and new incidents first within each severity. Click a row to investigate. The panel icon previews the report and related incidents without leaving the queue. Use **Triage incident** to assign someone or stage several changes together. With the preview hidden, the pencil opens triage directly. Select a group heading to collapse or expand its rows. **Expand all** and **Collapse all** apply to every group in the current results. Collapsed groups retain checked incidents and show how many remain selected. The preview arrows skip collapsed rows.
+**Needs attention** sorts open incidents by severity, then puts unassigned and new incidents first within each severity. Select a row to open **Incident details** beside the queue. Checkboxes select incidents for bulk updates independently. Choose **Investigate** in the sidebar to explore telemetry, or use the investigation shortcut on a row to go there directly.
+
+Select a group heading to collapse or expand its rows. **Expand all** and **Collapse all** apply to every group in the current results. Collapsed groups retain checked incidents and show how many remain selected. The sidebar arrows skip collapsed rows.
 
 Open a long dropdown and type to narrow the list. In **Filters → Device scope**, search by device name. Rule pickers match names and IDs, including the inbox **All sources** filter. **Add to existing incident** matches incident titles and IDs. Use the arrow keys to highlight a result, Enter to select it or Escape to keep the current selection.
 
-The incident workspace keeps the owner picker in its header. Claiming or clearing an incident there saves immediately. Choosing another responder or agent opens triage for review. **Back to inbox** restores the queue. The opening reading stays fixed as you change the selected devices, metric and focus interval. **Activity** shows saved updates. **Update incident** opens the triage form.
+The incident workspace keeps the owner picker in its header. Claiming or clearing an incident there saves immediately. Choosing another responder or agent opens the details sidebar for review. **Back to inbox** restores the queue. The opening reading stays fixed as you change the selected devices, metric and focus interval. **Activity** shows saved updates. Open **Incident details** to review the report, comment or update the incident without leaving the investigation.
+
+![A staged resolution beside the incident timeline](../../.github/assets/incident-details.png)
 
 **Related incidents** lists up to five matches and explains each one. An incident qualifies if it shares a device or rule, or if it has the same software version and opened within an hour. Follow a match and use **Back to inbox** to return to the original queue.
 
@@ -32,11 +36,11 @@ The timeline starts with the metric that triggered the ticket when available. Ot
 
 ![Activity showing an open discussion, two earlier replies and a resolved thread](../../.github/assets/incident-discussion.png)
 
-Open **Activity** in an incident or its inbox preview. Post a comment, reply in a thread, or switch between **Comments** and **Updates**. You can discuss a resolved incident without reopening it. Resolving a thread closes replies until someone reopens the thread. In longer threads, expand the earlier replies between the opening comment and the latest response. Hover over a comment or tab to its chain icon to get a direct link. Opening the link reveals and highlights the message.
+Open **Activity** in an incident or its details sidebar. Post a comment, reply in a thread, or switch between **Comments** and **Updates**. You can discuss a resolved incident without reopening it. Resolving a thread closes replies until someone reopens the thread. In longer threads, expand the earlier replies between the opening comment and the latest response. Hover over a comment or tab to its chain icon to get a direct link. Opening the link reveals and highlights the message.
 
 - Choose **Reference pinned evidence** when the incident has pins. You can also paste a workbench link starting with `#`.
 - Under **Investigation conclusion**, choose **Quote an incident comment** to cite a message in a specific field.
-- Hover over a comment or focus its actions and choose **Discuss on rule** beside the chain icon. In the inbox preview, use the speech bubble. If the incident has no linked rule, choose one and select **Open draft**. Review the quoted comment and its link before posting. To carry comments into a test case, choose **Evidence → Draft a detection rule → Include incident comments**. Select the observations to label separately.
+- Hover over a comment or focus its actions and choose **Discuss on rule** beside the chain icon. In the inbox sidebar, use the speech bubble. If the incident has no linked rule, choose one and select **Open draft**. Review the quoted comment and its link before posting. To carry comments into a test case, choose **Evidence → Draft a detection rule → Include incident comments**. Select the observations to label separately.
 - In **Detection rules → Discussion**, choose the entire rule or a specific family version. Comments stay visible across versions. A comment leaves publication, review decisions and the current comparison unchanged.
 
 ![Searchable responder picker in Mentions](../../.github/assets/incident-mentions.png)
@@ -115,11 +119,11 @@ Metric rules compare CPU or memory percentages and latency in milliseconds. Rela
 
 The inbox starts with open incidents. Choose **All** to include closed tickets. Open **Filters** beside search to narrow the queue by severity, assignee, source or resolution. The matching count updates as you choose. **Reset** clears those four fields and keeps your search. Press Escape to close an open picker and again to close Filters. Status counts follow your search and filters. The sidebar shortcuts always start a fresh queue across the fleet. Search report text, device IDs, versions, rule names and activity notes.
 
-Click a row to open its incident workspace. Use the preview button to inspect evidence and activity beside the queue. The arrows move through the results. **Triage incident** opens the editor. Hide the preview to see the full table.
+Select a row to read the report and activity. Selecting a row also reopens a hidden sidebar. Use the arrows to move between incidents. Changes to status, severity and assignment in the sidebar stay in a draft until you choose **Save changes**. Resolving an incident reveals the resolution field. A comment posts separately from these changes.
 
-**Triggering evidence** keeps the original line breaks and links. The divider below it marks the start of **Activity**, where you can show all entries, comments or updates. For new metric incidents, the preview compares the opening reading with the previous reading. Expand **Recorded evidence** for the original text. Older tickets without structured readings show the text directly.
+**Triggering evidence** keeps the original line breaks and links. The divider below it marks the start of **Activity**, where you can show all entries, comments or updates. For new metric incidents, the sidebar compares the opening reading with the previous reading. Expand **Recorded evidence** for the original text. Older tickets without structured readings show the text directly.
 
-Reopen **Update incident** to resume a draft. Drafts, unsaved interpretations and pin selections survive reloads in the same tab. If you have notes from the previous handoff panel, look for **Insert previous draft notes** in triage or the report form.
+Reopen **Incident details** to resume a draft. Drafts, unsaved interpretations and pin selections survive reloads in the same tab. If you have notes from the previous handoff panel, look for **Insert previous draft notes** in triage or the report form.
 
 Use the checkboxes to assign or update several tickets together. Review the selected incidents and pending changes before saving. Choose **Resolved** to record why work ended. Reopening clears the current resolution and keeps the history. Select a resolution, device or version in a report to see the underlying tickets.
 
@@ -192,7 +196,7 @@ Send this change inside `{ revision, change }`. Replace `occurredAt` with the op
 }
 ```
 
-Choose a rule with reference SQL in a published family version. Older publications are valid. The selected version supplies the title, severity and automatic resolution. A current pause on the rule or an ancestor blocks new tickets. Open the ticket preview to inspect its source and evidence.
+Choose a rule with reference SQL in a published family version. Older publications are valid. The selected version supplies the title, severity and automatic resolution. A current pause on the rule or an ancestor blocks new tickets. Open incident details to inspect its source and evidence.
 
 Use one stable `sourceId` per detection within a pipeline, including across job upgrades. Snapshot row numbers expire with the export. An identical retry with the current workspace revision returns the unchanged workspace, even after triage or a pause. After HTTP 409, fetch the current revision before retrying. Reusing the same key with changed fields returns HTTP 400 and identifies the original ticket.
 
