@@ -175,9 +175,7 @@ export function navigation(h: H<Msg>, m: Model, active: string, days: number) {
           title: title.children("Pin current view"),
           onClose: close,
           description:
-            "Save these filters in " +
-            m.responder +
-            "’s sidebar. The view reopens with current workspace data.",
+            "Save these filters in your sidebar. The view reopens with current workspace data.",
         }),
         h.div.class("iw-form").children(
           field(
