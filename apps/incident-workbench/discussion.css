@@ -78,7 +78,7 @@
 }
 .dc-compose-heading select,
 .dc-compose-actions select,
-.dc-actions select {
+.dc-chooser select {
   min-height: 1.75rem;
   padding-block: 0.2rem;
   font-size: 0.75rem;
@@ -189,25 +189,40 @@
   text-decoration: underline;
   text-underline-offset: 0.18em;
 }
-.dc-comment .dc-link {
-  display: inline-grid;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
+.dc-tools {
+  display: flex;
+  gap: 0.15rem;
   margin-inline-start: auto;
-  border-radius: 0.25rem;
-  color: var(--wb-muted);
 }
-.dc-link .wb-icon {
+.dc-comment .dc-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--wb-muted);
+  font: inherit;
+  font-size: 0.75rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.dc-tool .wb-icon,
+.dc-chooser .wb-icon {
   width: 0.875rem;
   height: 0.875rem;
 }
 @media (hover: hover) {
-  .dc-comment:not(:hover, :focus-within, .dc-selected) .dc-link {
+  .dc-comment:not(:hover, :focus-within, .dc-selected)
+    .dc-tool:not([aria-expanded="true"]) {
     opacity: 0;
   }
 }
-.dc-comment .dc-link:is(:hover, :focus-visible) {
+.dc-comment .dc-tool:is(:hover, :focus-visible, [aria-expanded="true"]) {
   color: var(--wb-accent);
   background: var(--wb-accent-soft);
 }
@@ -218,15 +233,14 @@
   font-size: 0.8rem;
   color: var(--wb-accent);
 }
-.dc-actions {
-  gap: 0.25rem 0.65rem;
-  margin-top: 0.4rem;
-  font-size: 0.75rem;
+.dc-chooser {
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
 }
-.dc-actions .wb-btn {
-  min-height: 1.5rem;
-  padding: 0 0.3rem;
-  margin-inline-start: -0.3rem;
+.dc-chooser a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
 }
 .dc-reply {
   padding-block: 0.45rem;
@@ -267,6 +281,9 @@
   background: var(--wb-accent-soft);
 }
 @container discussion (width < 30rem) {
+  .dc-tool span {
+    display: none;
+  }
   .dc-entry {
     --dc-gutter: 0rem;
     --dc-inset: 0.55rem;

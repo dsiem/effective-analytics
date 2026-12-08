@@ -45,7 +45,12 @@ test("a resolved incident keeps its resolution while responders discuss it and f
   await expect(
     thread.getByRole("button", { name: "Resolve thread" }),
   ).toBeVisible();
-  await opening.getByRole("link", { name: "Start discussion on rule" }).click();
+  const discuss = opening.getByRole("link", { name: "Discuss on rule" });
+  await link.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(discuss).toBeFocused();
+  await expect(discuss).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp("#rule/" + incident.ruleId + "\\?"));
   const body = page.getByLabel("Comment", { exact: true });
   await expect(body).toHaveValue(
@@ -223,4 +228,29 @@ test("a link to an earlier reply opens it in a long rule discussion", async ({
   await page.reload();
   await expect(earlier).toBeVisible();
   await expect(earlier).toBeInViewport();
+});
+
+test("a manual incident offers a rule picker only when starting a discussion", async ({
+  page,
+  request,
+}) => {
+  const { workspace } = await read(request);
+  const incident = workspace.incidents.find((i) => !i.ruleId)!;
+  const rule = workspace.rules[0]!;
+  await page.goto("/#telemetry?incident=" + incident.id + "&lens=activity");
+  const text = "Compare this report with a rule";
+  await page.getByLabel("Comment", { exact: true }).fill(text);
+  await page.getByRole("button", { name: "Post comment" }).click();
+  const comment = page.getByRole("article").filter({ hasText: text });
+  const choose = comment.getByRole("combobox", { name: "Discussion rule" });
+  await expect(choose).toBeHidden();
+  await comment.getByRole("button", { name: "Discuss on rule" }).click();
+  await choose.selectOption(rule.id);
+  await comment.getByRole("link", { name: "Open draft" }).click();
+  await expect(page).toHaveURL(
+    new RegExp("#rule/" + rule.id + "[?]view=discussion&fromComment="),
+  );
+  await expect(page.getByLabel("Comment", { exact: true })).toHaveValue(
+    /Compare this report with a rule[\s\S]*comment=/,
+  );
 });

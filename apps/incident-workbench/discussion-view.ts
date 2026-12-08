@@ -141,39 +141,64 @@ function composer(
     );
 }
 
-function incidentActions(
+function discussAction(
   h: H<Msg>,
   m: Model,
   incident: Incident,
   comment: Comment,
 ) {
-  const ruleKey = "destination:" + comment.id;
   const rules = m.snapshot.workspace.rules;
+  if (!rules.length) return;
   const source = rules.find((rule) => rule.id === incident.ruleId);
-  const ruleId = source?.id ?? m.commentDrafts[ruleKey];
-  return h.div
-    .class("dc-row", "dc-actions")
-    .children(
-      !source &&
-        rules.length > 0 &&
+  const href = (id: string) =>
+    "#rule/" + id + "?view=discussion&fromComment=" + comment.id;
+  const label = "Discuss on rule";
+  const content = [icon(h, "message-square"), h.span.children(label)];
+  if (source)
+    return {
+      action: h.a
+        .class("dc-tool")
+        .attrs({
+          href: href(source.id),
+          "aria-label": label,
+          title: "Start discussion on " + source.name,
+        })
+        .children(...content),
+    };
+  const key = "destination:" + comment.id;
+  const toggle = "choose-rule:" + comment.id;
+  const open = m.commentDrafts[toggle] === "yes";
+  const id = m.commentDrafts[key] ?? "";
+  return {
+    action: h.button
+      .class("dc-tool")
+      .attrs({
+        type: "button",
+        "aria-label": label,
+        title: "Choose a rule to discuss this comment",
+        "aria-expanded": open ? "true" : "false",
+      })
+      .on("click", draft(toggle, open ? "" : "yes"))
+      .children(...content),
+    chooser:
+      open &&
+      h.div.class("dc-row", "dc-chooser").children(
         select(
           h,
           "Discussion rule",
-          ruleId ?? "",
+          id,
           [
             ["", "Choose a rule…"],
             ...rules.map((r) => [r.id, r.name] as const),
           ],
-          (value) => draft(ruleKey, value),
+          (value) => draft(key, value),
         ),
-      ruleId &&
-        h.a
-          .attr(
-            "href",
-            "#rule/" + ruleId + "?view=discussion&fromComment=" + comment.id,
-          )
-          .children("Start discussion on rule"),
-    );
+        id &&
+          h.a
+            .attr("href", href(id))
+            .children("Open draft", icon(h, "arrow-up-right")),
+      ),
+  };
 }
 
 function conversation(
@@ -193,6 +218,10 @@ function conversation(
       : null;
   const comments = t.comments.map((comment, index) => {
     const href = commentHref(t, comment.id);
+    const discussion =
+      !readOnly && incident
+        ? discussAction(h, m, incident, comment)
+        : undefined;
     const selected = !readOnly && m.filters.comment === String(comment.id);
     return h.article
       .key(String(comment.id))
@@ -214,15 +243,20 @@ function conversation(
                 .class("dc-resolved")
                 .children(icon(h, "check"), "Resolved"),
             !readOnly &&
-              h.a
-                .class("dc-link")
-                .attr("href", href)
-                .attr("aria-label", "Link to comment")
-                .attr("title", "Link to comment")
-                .children(icon(h, "link")),
+              h.div
+                .class("dc-tools")
+                .children(
+                  discussion?.action,
+                  h.a
+                    .class("dc-tool")
+                    .attr("href", href)
+                    .attr("aria-label", "Link to comment")
+                    .attr("title", "Link to comment")
+                    .children(icon(h, "link")),
+                ),
           ),
         h.p.children(linkedText(h, comment.text, !readOnly)),
-        !readOnly && incident && incidentActions(h, m, incident, comment),
+        discussion?.chooser,
       );
   });
   const earlier = t.comments.slice(1, -1);

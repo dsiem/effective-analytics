@@ -34,7 +34,7 @@ Open **Activity** in an incident or its inbox preview. Post a comment, reply in 
 
 - Choose **Reference pinned evidence** when the incident has pins. You can also paste a workbench link starting with `#`.
 - Under **Investigation conclusion**, choose **Quote an incident comment** to cite a message in a specific field.
-- **Start discussion on rule** prepares a draft with a link back to the incident comment. Review it before posting. To carry comments into a test case, choose **Evidence → Draft a detection rule → Include incident comments**. Select the observations to label separately.
+- Hover over a comment or focus its actions and choose **Discuss on rule** beside the chain icon. In the inbox preview, use the speech bubble. If the incident has no linked rule, choose one and select **Open draft**. Review the quoted comment and its link before posting. To carry comments into a test case, choose **Evidence → Draft a detection rule → Include incident comments**. Select the observations to label separately.
 - In **Detection rules → Discussion**, choose the entire rule or a specific family version. Comments stay visible across versions. A comment leaves publication, review decisions and the current comparison unchanged.
 
 Type `@` and choose a responder. **Mentions** shows messages addressed to the selected demo responder. Mark them read or unread, switch responder, or select **All comments** to search across incidents and rules. Changing responder also changes the name used for new activity and the personal queues and views you see.
