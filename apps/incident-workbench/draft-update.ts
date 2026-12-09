@@ -1,5 +1,5 @@
 import { Workbench } from "./workbench";
-import { persist } from "./workbench-effects";
+import { persist, FocusContext } from "./workbench-effects";
 import {
   editTicket,
   clearTicket,
@@ -17,7 +17,15 @@ export const draftUpdates = {
     if (msg.draft) conclusionDrafts[msg.id] = msg.draft;
     else delete conclusionDrafts[msg.id];
     const next = { ...m, conclusionDrafts };
-    return $.evolve(next).run(persist(next));
+    const step = $.evolve(next).run(persist(next));
+    return msg.discard
+      ? step
+          .evolve({
+            contextPanel: { kind: "conclusion", editing: false },
+            conclusionError: null,
+          })
+          .run(FocusContext.make({ id: "conclusion-heading" }))
+      : step;
   }),
   TogglePin: Workbench.update("TogglePin", ($, msg) => {
     const m = $.model;
@@ -133,6 +141,7 @@ export const draftUpdates = {
       ...(modal.kind === "triage" && modal.ids.length === 1
         ? {
             modal: null,
+            contextPanel: null,
             details: {
               id: modal.ids[0]!,
               ...(modal.source !== undefined && { source: modal.source }),

@@ -106,10 +106,12 @@ test("drag updates the focus, undo restores it and signal search works in a narr
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.65, box.y + 30, { steps: 5 });
   await page.mouse.up();
-  await page.getByRole("button", { name: /^Filters(?: \(\d+\))?$/ }).click();
+  const time = page.getByRole("button", { name: "Time windows", exact: true });
+  await time.click();
   await expect(page.getByLabel("Focus interval")).toHaveText("Custom interval");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Undo" }).click();
-  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await time.click();
   await expect(page.getByLabel("Focus interval")).toHaveText("Spike");
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 720, height: 844 });
@@ -206,15 +208,18 @@ test("the desktop workspace supports jumping between the finder and timeline", a
   await expect(device).toHaveText("Affected canaries");
   await expect(page).toHaveURL(/logSearch=pool/);
   await expect(page).not.toHaveURL(/device=edge-fra-02/);
-  await panel
-    .getByText("Edit focus and baseline · UTC", { exact: true })
-    .click();
-  await expect(panel.getByLabel("Baseline end")).toBeVisible();
-  await panel.getByLabel("Baseline end").scrollIntoViewIfNeeded();
-  await expect(panel.getByLabel("Baseline end")).toBeInViewport();
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(toggle).toBeFocused();
+  const time = page.getByRole("button", { name: "Time windows", exact: true });
+  await time.press("Enter");
+  const windows = page.getByRole("dialog", { name: "Time windows" });
+  await expect(windows.getByLabel("Baseline end")).toBeVisible();
+  await windows.getByLabel("Baseline end").scrollIntoViewIfNeeded();
+  await expect(windows.getByLabel("Baseline end")).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(windows).toBeHidden();
+  await expect(time).toBeFocused();
   await toggle.click();
   await panel.getByRole("button", { name: "Close filters" }).click();
   await expect(panel).toBeHidden();
@@ -231,6 +236,52 @@ test("the desktop workspace supports jumping between the finder and timeline", a
   await page.getByRole("button", { name: "Timeline", exact: true }).click();
   await expect(page.getByLabel("Shared timeline")).toBeInViewport();
   await expectNoHorizontalOverflow(page);
+});
+
+test("time windows and applied filters reset independently", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#telemetry?incident=INC-1113&scope=affected&lookback=2");
+  const applied = page.getByRole("group", { name: "Applied filters" });
+  await expect(applied.getByRole("button")).toHaveCount(2);
+  const time = page.getByRole("button", { name: "Time windows", exact: true });
+  const panel = page.getByRole("dialog", { name: "Time windows" });
+  const caption = page.locator(".ip-window-readout");
+  const original = await caption.innerText();
+  await time.click();
+  await choose(page, "Focus interval", "Onset");
+  await expect(caption).not.toHaveText(original);
+  const onset = await caption.innerText();
+  await expect(applied.getByRole("button")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  await filters.click();
+  await page
+    .getByRole("dialog", { name: "Investigation filters" })
+    .getByRole("button", { name: "Reset", exact: true })
+    .click();
+  await expect(applied).toHaveCount(0);
+  await expect(caption).toHaveText(onset);
+  await choose(page, "Device scope", "edge-fra-02");
+  await page.keyboard.press("Escape");
+
+  await time.click();
+  await panel.getByRole("button", { name: "Reset windows" }).click();
+  await expect(caption).toHaveText(original);
+  await expect(
+    applied.getByRole("button", { name: "Remove edge-fra-02" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const peers = await page
+    .getByRole("checkbox", { name: "Compare peers" })
+    .boundingBox();
+  const signals = await page
+    .getByRole("button", { name: /^Choose signals/ })
+    .boundingBox();
+  expect(peers?.x).toBeLessThan(signals?.x ?? 0);
 });
 
 test("standalone telemetry links open the inbox and ticket investigations retain their data sources", async ({
@@ -256,6 +307,9 @@ test("standalone telemetry links open the inbox and ticket investigations retain
   await expect(
     page.getByRole("heading", { name: "Request latency spike" }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Applied filters" }),
+  ).toHaveCount(0);
   await page.getByText("Data sources", { exact: true }).click();
   await expect(
     page.getByRole("link", { name: "Explore this window separately" }),
@@ -289,7 +343,10 @@ test("returning from an incident restores the filtered inbox", async ({
   await page.mouse.click(owner.x + owner.width / 2, owner.y + owner.height / 2);
   await expect(page).toHaveURL(/#inbox/);
   await incident.getByRole("link", { name: /Investigate/ }).click();
-  await page.getByRole("button", { name: "Remove Affected canaries" }).click();
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  await filters.click();
+  await choose(page, "Device scope", "All devices");
+  await page.keyboard.press("Escape");
   await page
     .getByRole("navigation", { name: "Breadcrumb" })
     .getByRole("link", { name: "Inbox", exact: true })
@@ -400,7 +457,7 @@ test("a log lead locates its first sample without changing focus", async ({
   page,
 }) => {
   await page.goto("/#telemetry?incident=INC-1113&lookback=2");
-  const focus = page.locator(".ip-range strong");
+  const focus = page.locator(".ip-window-readout");
   const interval = await focus.innerText();
   await page
     .getByRole("button", { name: /^Connection pool configuration/ })
@@ -420,14 +477,14 @@ test("the sequence connects an earlier log to the chart and survives pinning", a
   const sequence = page.getByRole("region", { name: "Event sequence" });
   await expect(sequence).toContainText("before the rise in Latency");
   await sequence.getByRole("button", { name: "View sequence" }).click();
-  const focus = await page.locator(".ip-range strong").innerText();
+  const focus = await page.locator(".ip-window-readout").innerText();
   await sequence
     .getByRole("button", { name: /Connection pool configuration/ })
     .click();
   await expect(page.getByLabel("Evidence inspector")).toContainText(
     "previous=32 limit=8",
   );
-  await expect(page.locator(".ip-range strong")).toHaveText(focus);
+  await expect(page.locator(".ip-window-readout")).toHaveText(focus);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await sequence.getByRole("button", { name: "Pin sequence" }).click();
   await page.getByRole("button", { name: "Review evidence" }).click();
@@ -482,7 +539,10 @@ test("the incident keeps its opening reading while the cohort and view change", 
     .getByText(/Latency · \d+ other devices/)
     .innerText();
   const total = 8 + Number(peers.match(/\d+/)?.[0]);
-  await page.getByRole("button", { name: "Remove Affected canaries" }).click();
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  await filters.click();
+  await choose(page, "Device scope", "All devices");
+  await page.keyboard.press("Escape");
   await expect(brief).toContainText("743 ms");
   await expect(brief).toContainText(total + " selected devices");
   await expect(page.getByLabel("Shared timeline")).toBeVisible();

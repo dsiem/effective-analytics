@@ -1,5 +1,6 @@
 import { icon } from "@dsiem/ui-controls";
 import type { H } from "@dsiem/workbench-ui";
+import { button } from "@dsiem/workbench-ui/workspace-frame";
 import type { Incident } from "./domain";
 import { relatedIncidents } from "./inbox-order";
 import { incidentLink, type Filters, type Msg } from "./model";
@@ -19,40 +20,55 @@ function relativeOpening(delta: number) {
   return duration + (delta < 0 ? " earlier" : " later");
 }
 
-export function relatedLinks(
+export function relatedList(
   h: H<Msg>,
   current: Incident,
-  incidents: readonly Incident[],
+  related: ReturnType<typeof relatedIncidents>,
   inbox: Filters | undefined,
-  placement: "sidebar" | "workspace",
+  preview?: (id: string) => Msg,
 ) {
-  const related = relatedIncidents(current, incidents);
-  if (!related.length) return null;
+  if (!related.length) return h.p.children("No related incidents found.");
   const links = related.map(({ incident, matches }) =>
-    h.a
+    h.div
       .key(incident.id)
-      .class("iw-related-link")
-      .attr("href", incidentLink(incident.id, inbox))
+      .class("iw-related-row")
       .children(
-        h.span.children(
-          h.span
-            .class("iw-related-title")
-            .children(incident.id + " · " + incident.title),
-          h.small.children(
-            [incident.device, incident.status].filter(Boolean).join(" · "),
+        h.a
+          .class("iw-related-link")
+          .attr("href", incidentLink(incident.id, inbox))
+          .children(
+            h.span.children(
+              h.span
+                .class("iw-related-title")
+                .children(incident.id + " · " + incident.title),
+              h.small.children(
+                [incident.device, incident.status].filter(Boolean).join(" · "),
+              ),
+              h.small.children(
+                matches.join(" · "),
+                " · ",
+                h.time
+                  .attr("title", date(incident.created))
+                  .children(
+                    relativeOpening(incident.created - current.created),
+                  ),
+              ),
+            ),
+            !preview && icon(h, "chevron-right"),
           ),
-          h.small.children(
-            matches.join(" · "),
-            " · ",
-            h.time
-              .attr("title", date(incident.created))
-              .children(relativeOpening(incident.created - current.created)),
-          ),
-        ),
-        icon(h, "chevron-right"),
+        preview &&
+          button(h, {
+            label: "Preview",
+            variant: "ghost",
+            size: "small",
+            onClick: preview(incident.id),
+          }).attrs({
+            id: "related-preview-" + incident.id,
+            "aria-label": "Preview " + incident.id,
+          }),
       ),
   );
-  const list = h.div
+  return h.div
     .class("iw-related-list")
     .children(
       h.small.children(
@@ -60,10 +76,21 @@ export function relatedLinks(
       ),
       links,
     );
+}
+
+export function relatedLinks(
+  h: H<Msg>,
+  current: Incident,
+  incidents: readonly Incident[],
+  inbox: Filters | undefined,
+) {
+  const related = relatedIncidents(current, incidents);
+  if (!related.length) return null;
   return h.details
     .key("related:" + current.id)
-    .class(
-      placement === "workspace" ? "iw-related-menu" : "iw-details-disclosure",
-    )
-    .children(h.summary.children("Related incidents"), list);
+    .class("iw-details-disclosure")
+    .children(
+      h.summary.children("Related incidents"),
+      relatedList(h, current, related, inbox),
+    );
 }

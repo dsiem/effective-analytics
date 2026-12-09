@@ -62,10 +62,8 @@ test("turn an investigation into a rule with frozen openings and sequence contex
     });
   }
   await page.goto("/#telemetry?incident=" + incident + "&lens=evidence");
-  await page
-    .locator("summary")
-    .filter({ hasText: "Investigation conclusion" })
-    .click();
+  await page.getByRole("button", { name: /^Investigation conclusion/ }).click();
+  await page.getByRole("button", { name: "Edit conclusion" }).click();
   await page.getByText("Quote an incident comment").click();
   await page.getByLabel("Choose a comment").click();
   await page
@@ -77,6 +75,9 @@ test("turn an investigation into a rule with frozen openings and sequence contex
     /device clock[\s\S]*comment=\d+/,
   );
   await page.getByRole("button", { name: "Discard conclusion draft" }).click();
+  await page
+    .getByRole("button", { name: "Close investigation context" })
+    .click();
   await page.getByLabel("Include Omit this finding").uncheck();
   await page.getByText("Draft a detection rule", { exact: true }).click();
   await page.getByText("Include incident comments").click();

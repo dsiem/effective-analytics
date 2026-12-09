@@ -336,6 +336,14 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
       h.div.class("tr-tools").children(
         s.opened === undefined ? symptom(h, s) : h.h2.children("Signals"),
         h.div.class("iw-spacer"),
+        s.peers.length > 0 &&
+          h.label.class("wb-btn", "wb-btn-ghost").children(
+            h.input
+              .attr("type", "checkbox")
+              .checked(compare)
+              .on("change", a.set({ compare: compare ? "0" : "1" })),
+            "Compare peers",
+          ),
         button(h, {
           label: h.span
             .class("ip-action")
@@ -345,14 +353,6 @@ export function tracks(h: H<Msg>, s: Study, a: Actions) {
             ),
           onClick: a.set({ lens: "signals" }, "finder"),
         }),
-        s.peers.length > 0 &&
-          h.label.class("wb-btn", "wb-btn-ghost").children(
-            h.input
-              .attr("type", "checkbox")
-              .checked(compare)
-              .on("change", a.set({ compare: compare ? "0" : "1" })),
-            "Compare peers",
-          ),
         button(h, {
           label: h.span
             .class("ip-action")

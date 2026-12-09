@@ -1,5 +1,15 @@
 import { choose } from "./picker-test";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+const trigger = (page: Page) =>
+  page.getByRole("button", { name: /^Investigation conclusion/ });
+const inspector = (page: Page) =>
+  page.getByRole("dialog", { name: "Investigation context" });
+const openConclusion = async (page: Page, action?: string) => {
+  await trigger(page).click();
+  if (action)
+    await inspector(page).getByRole("button", { name: action }).click();
+};
 
 test("a conclusion draft survives reload and its saved version can be included in an assignment", async ({
   page,
@@ -7,10 +17,12 @@ test("a conclusion draft survives reload and its saved version can be included i
 }) => {
   const url = "/#telemetry?incident=INC-1112&lens=evidence";
   await page.goto(url);
-  const open = page
-    .locator("summary")
-    .filter({ hasText: "Investigation conclusion" });
-  await open.click();
+  await openConclusion(page);
+  await expect(inspector(page).getByText("No conclusion saved.")).toBeVisible();
+  await expect(page.getByLabel("Likely cause")).toBeHidden();
+  await inspector(page)
+    .getByRole("button", { name: "Write conclusion" })
+    .click();
   const cause = page.getByLabel("Likely cause", { exact: true });
   await cause.fill("A new collector may have saturated the CPU");
   await page
@@ -18,8 +30,8 @@ test("a conclusion draft survives reload and its saved version can be included i
     .fill("One spike predates the rollout");
   await page.getByLabel("Open questions").fill("Did peer CPU change?");
   await page.reload();
-  await expect(open).toContainText("Draft in this tab");
-  await open.click();
+  await expect(trigger(page)).toContainText("Draft");
+  await openConclusion(page, "Resume draft");
   await expect(cause).toHaveValue("A new collector may have saturated the CPU");
   await page
     .getByRole("button", { name: "Save conclusion", exact: true })
@@ -30,9 +42,12 @@ test("a conclusion draft survives reload and its saved version can be included i
 
   const reader = await context.newPage();
   await reader.goto(url);
-  await expect(
-    reader.locator("summary").filter({ hasText: "Investigation conclusion" }),
-  ).toContainText("A new collector");
+  await openConclusion(reader);
+  await expect(inspector(reader)).toContainText("A new collector");
+  await expect(reader.getByLabel("Likely cause")).toBeHidden();
+  await inspector(reader)
+    .getByRole("button", { name: "Close investigation context" })
+    .click();
   await choose(reader, "Assign INC-1112", "Alex Rivera");
   await reader
     .getByRole("button", { name: "Include investigation summary" })
@@ -47,13 +62,22 @@ test("a conclusion draft survives reload and its saved version can be included i
   await reader
     .getByRole("button", { name: "Close incident details", exact: true })
     .click();
-  await reader
-    .locator("summary")
-    .filter({ hasText: "Investigation conclusion" })
-    .click();
+  await openConclusion(reader, "Edit conclusion");
   await reader.getByLabel("Open questions").fill("Which version was running?");
+  await reader
+    .getByRole("navigation", { name: "Investigation context views" })
+    .getByRole("button", { name: "Related incidents" })
+    .click();
+  await reader
+    .getByRole("navigation", { name: "Investigation context views" })
+    .getByRole("button", { name: "Conclusion", exact: true })
+    .click();
+  await inspector(reader).getByRole("button", { name: "Resume draft" }).click();
+  await expect(reader.getByLabel("Open questions")).toHaveValue(
+    "Which version was running?",
+  );
   await page.reload();
-  await open.click();
+  await openConclusion(page, "Edit conclusion");
   await page.getByLabel("Open questions").fill("How many devices recovered?");
   await page
     .getByRole("button", { name: "Save conclusion", exact: true })
@@ -61,12 +85,9 @@ test("a conclusion draft survives reload and its saved version can be included i
   await expect(
     page.getByText("Investigation conclusion saved.", { exact: true }),
   ).toBeVisible();
-  await expect(open).not.toContainText("Draft in this tab");
+  await expect(trigger(page)).not.toContainText("Draft");
   await reader.reload();
-  await reader
-    .locator("summary")
-    .filter({ hasText: "Investigation conclusion" })
-    .click();
+  await openConclusion(reader, "Resume draft");
   await expect(
     reader.getByText("The shared conclusion changed.", { exact: false }),
   ).toBeVisible();

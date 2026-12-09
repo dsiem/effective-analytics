@@ -2,6 +2,7 @@ import { assignee } from "./people";
 import { claim } from "./assignment";
 import { activity, linkedText } from "./discussion-view";
 import { relatedLinks } from "./related";
+import { incidentMetricReading } from "./incident-brief";
 import type { Child, H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import {
@@ -10,7 +11,6 @@ import {
   dialogHeader,
 } from "@dsiem/workbench-ui/workspace-frame";
 import {
-  units,
   severities,
   statuses,
   resolutions,
@@ -522,7 +522,6 @@ export function ticketEditor(
               one,
               m.snapshot.workspace.incidents,
               m.path === "inbox" ? m.filters : undefined,
-              "sidebar",
             ),
             !(here && m.filters.lens === "activity") &&
               activity(h, m, one, "sidebar"),
@@ -569,39 +568,6 @@ export function ticketEditor(
       save,
     ],
   });
-}
-function reading(h: H<Msg>, signal: NonNullable<Incident["openingMetric"]>) {
-  const { metric, value, previous } = signal;
-  const max = Math.max(value, previous, 1);
-  const delta = previous ? (value - previous) / previous : null;
-  return h.div.class("iw-reading").children(
-    h.div.class("iw-line").children(
-      h.strong.children(metric),
-      delta !== null &&
-        h.span.children(
-          new Intl.NumberFormat(undefined, {
-            style: "percent",
-            maximumFractionDigits: 1,
-            signDisplay: "exceptZero",
-          }).format(delta) + " from previous",
-        ),
-    ),
-    (
-      [
-        ["At opening", value],
-        ["Previous", previous],
-      ] as const
-    ).map(([label, n]) =>
-      h.div.class("iw-measure").children(
-        h.span.children(label),
-        h.span
-          .class("iw-track")
-          .attr("aria-hidden", "true")
-          .children(h.span.style({ width: (100 * n) / max + "%" })),
-        h.strong.children(n + units[metric]),
-      ),
-    ),
-  );
 }
 function evidence(h: H<Msg>, i: Incident, m: Model) {
   const links = (text: string) => linkedText(h, text, !m.saving);
@@ -657,7 +623,7 @@ function evidence(h: H<Msg>, i: Incident, m: Model) {
       ),
     ),
     i.description && h.h3.children(i.ruleId ? "Triggering evidence" : "Report"),
-    i.openingMetric && reading(h, i.openingMetric),
+    i.openingMetric && incidentMetricReading(h, i.openingMetric),
     i.description &&
       (i.openingMetric
         ? h.details.children(

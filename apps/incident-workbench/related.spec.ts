@@ -32,11 +32,29 @@ test("follow a version match outside the filtered queue and return to it", async
     "Inbox",
     "INC-1113",
   ]);
-  const related = page.locator("details").filter({
-    has: page.getByText("Related incidents", { exact: true }),
+  const timeline = page.getByRole("region", { name: "Shared timeline" });
+  const position = () =>
+    timeline.evaluate((node) => node.getBoundingClientRect().top + scrollY);
+  const original = await position();
+  const related = page.getByRole("button", { name: /^Related incidents \d+$/ });
+  await related.press("Enter");
+  const inspector = page.getByRole("dialog", { name: "Investigation context" });
+  await expect(inspector).toBeVisible();
+  expect(await position()).toBe(original);
+  const preview = inspector.getByRole("button", { name: "Preview INC-1112" });
+  await preview.click();
+  const inspected = inspector.getByRole("heading", {
+    name: /INC-1112.*High CPU/,
   });
-  await related.getByText("Related incidents", { exact: true }).press("Enter");
-  await related.getByRole("link", { name: match }).click();
+  await expect(inspected).toBeFocused();
+  await expect(page).toHaveURL(/incident=INC-1113/);
+  await inspector.getByRole("button", { name: "Back to matches" }).click();
+  await expect(preview).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(related).toBeFocused();
+  await expect(inspector).toBeHidden();
+  await related.press("Enter");
+  await inspector.getByRole("link", { name: match }).click();
   await expect(
     page.getByRole("heading", { name: "High CPU utilization" }),
   ).toBeVisible();

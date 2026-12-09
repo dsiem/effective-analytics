@@ -13,6 +13,11 @@ import { ConclusionEdit } from "./conclusion";
 
 export const Filters = S.Record(S.String, S.String);
 export type Filters = typeof Filters.Type;
+const ScopeMenu = S.Literals(["filters", "time"]);
+const ContextPanel = S.Union([
+  S.Struct({ kind: S.Literal("related"), preview: S.NullOr(S.String) }),
+  S.Struct({ kind: S.Literal("conclusion"), editing: S.Boolean }),
+]);
 export const Destination = S.Literals([
   "panel",
   "finder",
@@ -59,7 +64,9 @@ export const Model = S.Struct({
   back: S.Array(Filters),
   checks: S.Record(S.String, Finding),
   ...DraftState.fields,
-  scopeOpen: S.Boolean,
+  scopeMenu: S.NullOr(ScopeMenu),
+  contextPanel: S.NullOr(ContextPanel),
+  conclusionError: S.NullOr(S.Struct({ id: S.String, text: S.String })),
   visibleEvents: S.Int,
   attempt: S.Int,
   filters: Filters,
@@ -97,8 +104,16 @@ export const M = UiSchema.TaggedEnum({
     replace: S.Boolean,
     destination: S.optionalKey(Destination),
   },
-  ShowScope: { open: S.Boolean },
-  EditConclusion: { id: S.String, draft: S.NullOr(ConclusionEdit) },
+  ShowScope: { menu: ScopeMenu, open: S.Boolean },
+  ShowContext: {
+    panel: S.NullOr(ContextPanel),
+    focus: S.optionalKey(S.String),
+  },
+  EditConclusion: {
+    id: S.String,
+    draft: S.NullOr(ConclusionEdit),
+    discard: S.optionalKey(S.Boolean),
+  },
   Undo: {},
   RunCheck: { id: HypothesisId },
   TogglePin: { id: S.Int },
@@ -150,7 +165,11 @@ export const M = UiSchema.TaggedEnum({
     draftKey: S.NullOr(S.String),
     ruleKey: S.NullOr(S.String),
   },
-  Failed: { error: S.String, latest: S.NullOr(Snapshot) },
+  Failed: {
+    error: S.String,
+    latest: S.NullOr(Snapshot),
+    conclusionId: S.optionalKey(S.String),
+  },
   Refresh: { snapshot: Snapshot, now: S.Number },
   Offline: {},
   Dismiss: {},

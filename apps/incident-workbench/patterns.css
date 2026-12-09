@@ -192,7 +192,7 @@
   align-items: center;
   gap: 0.4rem;
 }
-.pl-facets :is(.pl-chip, [aria-pressed="true"]),
+.pl-facets [aria-pressed="true"],
 .pl-field[aria-pressed="true"] {
   color: var(--wb-accent);
   background: var(--wb-accent-soft);

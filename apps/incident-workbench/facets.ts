@@ -1,6 +1,6 @@
 import { searchSelect } from "./search-picker";
 import type { H } from "@dsiem/workbench-ui";
-import { icon } from "@dsiem/ui-controls";
+import { filterChip } from "./filter-popover";
 import type { Msg } from "./model";
 import type { Study } from "./study";
 import { options, searchField } from "./ui";
@@ -44,11 +44,7 @@ export function facets(
     )
     .sort((a, b) => b[1] - a[1]);
   const chip = (label: string, patch: Record<string, string>) =>
-    h.button
-      .class("wb-btn", "pl-chip")
-      .attr("aria-label", "Remove " + label)
-      .on("click", update(patch))
-      .children(label, icon(h, "x"));
+    filterChip(h, label, update(patch));
   return h.div.class("pl-facets").children(
     h.div.class("pl-levels").children(
       [...levels]

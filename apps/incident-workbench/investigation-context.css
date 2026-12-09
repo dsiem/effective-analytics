@@ -1,0 +1,141 @@
+.ip-context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.ip-context-trigger .iw-section-count {
+  color: var(--wb-secondary);
+}
+.ip-context-status {
+  color: var(--wb-muted);
+}
+.ip-context-panel {
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-border);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ip-context-panel:not(.ip-context-mobile) {
+  inset: calc(var(--wb-workspace-header-height) + 1rem) 1rem 1rem auto;
+  width: min(27rem, calc(100vw - 2rem));
+  height: auto;
+  border-radius: var(--wb-radius);
+  box-shadow: var(--wb-popover-shadow);
+}
+.ip-context-panel:not(.ip-context-mobile):has(.ip-context-preview) {
+  inset-block-end: auto;
+  max-height: calc(100dvh - var(--wb-workspace-header-height) - 2rem);
+}
+.ip-context-tabs.iw-section-nav {
+  flex: none;
+  padding-inline: 1.25rem;
+  margin-block-end: 0;
+}
+.ip-context-body {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  width: 100%;
+  gap: 0.8rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.ip-context-body h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.ip-context-body small {
+  color: var(--wb-muted);
+  font-size: 0.75rem;
+}
+.ip-context-body .iw-related-list {
+  width: 100%;
+}
+.ip-context-body .iw-related-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem;
+  padding-block: 0.3rem;
+  border-block-end: 1px solid var(--wb-row-border);
+}
+.ip-context-body .iw-related-link {
+  display: block;
+}
+.ip-context-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.ip-conclusion-read dd {
+  white-space: pre-wrap;
+}
+.ip-conclusion-read {
+  display: grid;
+  gap: 0.8rem;
+  width: 100%;
+  margin: 0;
+}
+.ip-conclusion-read dt {
+  color: var(--wb-secondary);
+  font-weight: 600;
+}
+.ip-conclusion-read dd {
+  margin: 0.15rem 0 0;
+}
+.ib-conclusion-fields {
+  display: grid;
+  gap: 0.65rem;
+  width: 100%;
+}
+.ib-conclusion-fields textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+}
+.ip-context-body .ip-stack {
+  gap: 0.5rem;
+  width: 100%;
+}
+.ip-conclusion-actions .iw-error {
+  flex-basis: 100%;
+  margin-block: 0;
+}
+
+.ip-context-preview {
+  --iw-meta-size: 0.75rem;
+  --iw-body-size: 0.875rem;
+}
+.ip-context-preview > :is(header, dl, .iw-reading) {
+  width: 100%;
+}
+.ip-preview-back.wb-btn {
+  padding-inline: 0.1rem 0.45rem;
+}
+.ip-context-preview-heading {
+  display: grid;
+  gap: 0.45rem;
+}
+.ip-context-preview .ip-context-preview-heading h3 {
+  font-size: 1.2rem;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.ip-context-preview-heading .iw-id {
+  display: block;
+  margin-block-end: 0.25rem;
+  letter-spacing: normal;
+}
+.ip-context-preview.iw-evidence dl {
+  margin: 0;
+  gap: 0.65rem 1rem;
+}
+.ip-context-preview dl > :first-child {
+  grid-column: 1 / -1;
+}
+.ip-context-preview dt {
+  color: var(--wb-muted);
+  font-size: var(--iw-meta-size);
+}

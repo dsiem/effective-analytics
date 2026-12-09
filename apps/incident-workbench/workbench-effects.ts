@@ -84,6 +84,19 @@ const remember = RememberFilters.toLayer(
     }),
   ),
 );
+export class FocusContext extends Command.Service<FocusContext>()(
+  "FocusContext",
+  {
+    args: { id: S.String },
+  },
+) {}
+const focusContext = FocusContext.toLayer(
+  Effect.succeed(({ id }) =>
+    Effect.sync(() => {
+      requestAnimationFrame(() => document.getElementById(id)?.focus());
+    }),
+  ),
+);
 export class RevealRow extends Command.Service<RevealRow>()("RevealRow", {
   args: { id: S.String },
 }) {}
@@ -180,7 +193,13 @@ const saves = Save.toLayer(
           Effect.tryPromise(read).pipe(
             Effect.orElseSucceed(() => null),
             Effect.map((latest) =>
-              M.Failed({ error: errorText(e.cause), latest }),
+              M.Failed({
+                error: errorText(e.cause),
+                latest,
+                ...(change.kind === "conclusion"
+                  ? { conclusionId: change.id }
+                  : {}),
+              }),
             ),
           ),
       }),
@@ -233,6 +252,7 @@ export const commands = Layer.mergeAll(
   TelemetryWorker.layer,
   saves,
   remember,
+  focusContext,
   revealRow,
   revealComment,
   rememberResponder,

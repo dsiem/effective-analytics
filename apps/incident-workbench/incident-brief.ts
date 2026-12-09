@@ -75,3 +75,40 @@ export function incidentBrief(h: H<Msg>, i: Incident, s: Investigation) {
         ),
     );
 }
+
+export function incidentMetricReading(
+  h: H<Msg>,
+  signal: NonNullable<Incident["openingMetric"]>,
+) {
+  const { metric, value, previous } = signal;
+  const max = Math.max(value, previous, 1);
+  const delta = previous ? (value - previous) / previous : null;
+  return h.div.class("iw-reading").children(
+    h.div.class("iw-line").children(
+      h.strong.children(metric),
+      delta !== null &&
+        h.span.children(
+          new Intl.NumberFormat(undefined, {
+            style: "percent",
+            maximumFractionDigits: 1,
+            signDisplay: "exceptZero",
+          }).format(delta) + " from previous",
+        ),
+    ),
+    (
+      [
+        ["At opening", value],
+        ["Previous", previous],
+      ] as const
+    ).map(([label, n]) =>
+      h.div.class("iw-measure").children(
+        h.span.children(label),
+        h.span
+          .class("iw-track")
+          .attr("aria-hidden", "true")
+          .children(h.span.style({ width: (100 * n) / max + "%" })),
+        h.strong.children(n + units[metric]),
+      ),
+    ),
+  );
+}

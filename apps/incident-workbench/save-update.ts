@@ -1,7 +1,12 @@
 import { Record } from "effect";
 import type { DiscussionChange } from "./discussion";
 import { Workbench } from "./workbench";
-import { persist, Save, RememberFilters } from "./workbench-effects";
+import {
+  persist,
+  Save,
+  RememberFilters,
+  FocusContext,
+} from "./workbench-effects";
 import { ruleLocation, ruleListFilters } from "./rule-workspace";
 import {
   affected,
@@ -100,7 +105,11 @@ export const saveUpdates = {
     const m = $.model;
     if (m.saving) return m;
     const { change } = msg;
-    return $.evolve({ saving: true, error: "" }).run(
+    return $.evolve({
+      saving: true,
+      error: "",
+      ...(change.kind === "conclusion" ? { conclusionError: null } : {}),
+    }).run(
       Save.make({
         revision: m.snapshot.revision,
         ruleKey: change.kind === "rule" ? ruleLocation(m).key : null,
@@ -118,7 +127,10 @@ export const saveUpdates = {
     const m = $.model;
     return $.evolve({
       saving: false,
-      error: msg.error,
+      error: msg.conclusionId ? "" : msg.error,
+      ...(msg.conclusionId
+        ? { conclusionError: { id: msg.conclusionId, text: msg.error } }
+        : {}),
       snapshot: msg.latest ?? m.snapshot,
       selected: msg.latest ? [] : m.selected,
     });
@@ -178,6 +190,10 @@ export const saveUpdates = {
         ? affected(m.snapshot.workspace, snapshot.workspace).map((i) => i.id)
         : [];
     const showAll = change.kind === "report" && m.path === "inbox";
+    const showConclusion =
+      change.kind === "conclusion" &&
+      m.filters.incident === change.id &&
+      m.contextPanel?.kind === "conclusion";
     const draftState = remainingDrafts(m, change, msg.draftKey);
     const step = saved
       .evolve({
@@ -196,6 +212,9 @@ export const saveUpdates = {
         modal: null,
         selected: [],
         confirmingDiscard: null,
+        ...(showConclusion
+          ? { contextPanel: { kind: "conclusion", editing: false } }
+          : {}),
         ...(showAll
           ? {
               filters: {},
@@ -204,7 +223,12 @@ export const saveUpdates = {
             }
           : {}),
       })
-      .run(...(draftState ? [persist({ ...m, ...draftState })] : []));
+      .run(
+        ...(draftState ? [persist({ ...m, ...draftState })] : []),
+        ...(showConclusion
+          ? [FocusContext.make({ id: "conclusion-heading" })]
+          : []),
+      );
     if (change.kind === "rule") {
       const edits = msg.ruleKey
         ? Record.remove(m.ruleEdits, msg.ruleKey)

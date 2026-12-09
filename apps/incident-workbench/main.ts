@@ -15,6 +15,7 @@ import {
   subscriptions,
   RememberResponder,
   RememberFilters,
+  FocusContext,
   RevealRow,
   reveal,
 } from "./workbench-effects";
@@ -56,6 +57,9 @@ function changeStudy(
 
   return $.evolve({
     filters,
+    scopeMenu: m.filters.lens === filters.lens ? m.scopeMenu : null,
+    contextPanel:
+      m.filters.incident === filters.incident ? m.contextPanel : null,
     back: undo
       ? m.back.slice(0, -1)
       : replace
@@ -96,7 +100,9 @@ const App = Workbench.make({
       back: [],
       checks: {},
       ...readDrafts(sessionStorage),
-      scopeOpen: false,
+      scopeMenu: null,
+      contextPanel: null,
+      conclusionError: null,
       visibleEvents: 40,
       attempt: 0,
       selected: [],
@@ -156,7 +162,17 @@ const App = Workbench.make({
       const next = Theme.update(m.theme, msg.message);
       return $.evolve({ theme: next.model }).run(...(next.commands ?? []));
     },
-    ShowScope: ($, msg) => $.evolve({ scopeOpen: msg.open }),
+    ShowScope: ($, msg) =>
+      msg.open
+        ? $.evolve({ scopeMenu: msg.menu })
+        : $.model.scopeMenu === msg.menu
+          ? $.evolve({ scopeMenu: null })
+          : $.model,
+    ShowContext: ($, msg) =>
+      $.evolve({
+        contextPanel: msg.panel,
+        ...(msg.panel ? { details: null, scopeMenu: null } : {}),
+      }).run(...(msg.focus ? [FocusContext.make({ id: msg.focus })] : [])),
     Navigate: ($, msg) => {
       const m = $.model;
       const target = route(msg.hash);
@@ -178,7 +194,8 @@ const App = Workbench.make({
         checkerJson: "",
         reviewNote: sameRule ? m.reviewNote : "",
         referenceRun: sameRule ? m.referenceRun : null,
-        scopeOpen: false,
+        scopeMenu: null,
+        contextPanel: null,
         back: [],
         visibleEvents: 40,
         confirmingDiscard: null,
@@ -243,6 +260,7 @@ const App = Workbench.make({
       const m = $.model;
       return $.evolve({
         details: { id: msg.id },
+        contextPanel: null,
         collapsedGroups: msg.expand
           ? m.collapsedGroups.filter((key) => key !== msg.expand)
           : m.collapsedGroups,

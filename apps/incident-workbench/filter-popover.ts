@@ -15,6 +15,7 @@ export function filterPopover(
     fields,
     summary,
     reset,
+    kind = "filters",
   }: {
     id: string;
     title: string;
@@ -24,8 +25,11 @@ export function filterPopover(
     fields: () => Child<Msg>[];
     summary: string;
     reset: { message: Msg; disabled: boolean; title: string };
+    kind?: "filters" | "time";
   },
 ) {
+  const time = kind === "time";
+  const label = time ? "Time windows" : "Filters";
   return Popover(h, {
     key: id,
     props: {
@@ -49,36 +53,47 @@ export function filterPopover(
             ),
           })
           .children(
-            icon(h, "filter"),
-            count ? "Filters (" + count + ")" : "Filters",
+            icon(h, time ? "calendar-days" : "filter"),
+            count ? label + " (" + count + ")" : label,
           ),
         popup.portal(h.div)?.children(
           popup.positioner(h.div).children(
-            popup.popup(h.div.class("wb-action-menu iw-filters")).children(
-              h.div
-                .class("iw-filter-heading")
-                .children(
-                  popup.title(h.h2).children(title),
-                  popup
-                    .close(
-                      h.button
-                        .class("wb-btn wb-btn-ghost wb-btn-icon")
-                        .attr("aria-label", "Close filters"),
-                    )
-                    .children(icon(h, "x")),
+            popup
+              .popup(
+                h.div.class(
+                  "wb-action-menu",
+                  "iw-filters",
+                  time && "ip-time-popup",
                 ),
-              ...fields(),
-              h.div.class("iw-filter-footer").children(
-                h.span.attr("role", "status").children(summary),
-                button(h, {
-                  label: "Reset",
-                  variant: "ghost",
-                  size: "small",
-                  disabled: reset.disabled,
-                  onClick: reset.message,
-                }).attr("title", reset.title),
+              )
+              .children(
+                h.div
+                  .class("iw-filter-heading")
+                  .children(
+                    popup.title(h.h2).children(title),
+                    popup
+                      .close(
+                        h.button
+                          .class("wb-btn wb-btn-ghost wb-btn-icon")
+                          .attr(
+                            "aria-label",
+                            time ? "Close time windows" : "Close filters",
+                          ),
+                      )
+                      .children(icon(h, "x")),
+                  ),
+                ...fields(),
+                h.div.class("iw-filter-footer").children(
+                  h.span.attr("role", "status").children(summary),
+                  button(h, {
+                    label: time ? "Reset windows" : "Reset",
+                    variant: "ghost",
+                    size: "small",
+                    disabled: reset.disabled,
+                    onClick: reset.message,
+                  }).attr("title", reset.title),
+                ),
               ),
-            ),
           ),
         ),
       ),

@@ -1,30 +1,21 @@
 import { filterChip, filterPopover } from "./filter-popover";
 import { searchSelect } from "./search-picker";
+import { timeReadout, timeWindows } from "./time-windows";
 import type { H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { M, type Destination, type Model, type Msg } from "./model";
-import {
-  field,
-  menuField,
-  options,
-  select,
-  severityBadge,
-  navCount,
-} from "./ui";
+import { menuField, options, select, severityBadge, navCount } from "./ui";
 import { assignmentControl, claim } from "./assignment";
 import { incidentBrief } from "./incident-brief";
-import { conclusionPanel } from "./conclusion-panel";
-import { relatedLinks } from "./related";
+import { investigationContext } from "./investigation-context";
 import { openTickets } from "./tickets";
 import { activity } from "./discussion-view";
 import {
   study,
   capture,
-  clock,
   stamp,
   total,
-  minute,
   type Actions,
   type Investigation,
 } from "./study";
@@ -47,61 +38,6 @@ const tabs = [
   ["activity", "Activity"],
   ["evidence", "Evidence"],
 ] as const;
-function intervals(h: H<Msg>, s: Investigation, a: Actions) {
-  const iso = (at: number) => new Date(at).toISOString().slice(0, -1);
-  const edit = (
-    label: string,
-    key: string,
-    value: number,
-    min: number,
-    max: number,
-  ) =>
-    field(
-      h,
-      label,
-      h.input
-        .class("wb-input")
-        .attrs({
-          type: "datetime-local",
-          step: "0.001",
-          min: iso(min),
-          max: iso(max),
-        })
-        .value(iso(value))
-        .on("change", (e) => {
-          const time = Date.parse(e.value + "Z");
-          if (time >= min && time <= max) return a.set({ [key]: String(time) });
-        }),
-    );
-  return h.details
-    .class("ip-precise")
-    .children(
-      h.summary.children("Edit focus and baseline · UTC"),
-      h.div
-        .class("ip-interval-fields")
-        .children(
-          edit("Focus start", "from", s.from, s.start, s.to - 1),
-          edit("Focus end", "to", s.to, s.from + 1, s.end),
-          edit(
-            "Baseline start",
-            "baselineFrom",
-            s.baselineFrom,
-            s.start,
-            s.baselineTo - 1,
-          ),
-          edit(
-            "Baseline end",
-            "baselineTo",
-            s.baselineTo,
-            s.baselineFrom + 1,
-            s.end,
-          ),
-        ),
-      h.small.children(
-        "End times are exclusive. Choose a baseline before focus for hypothesis checks.",
-      ),
-    );
-}
 function comparison(h: H<Msg>, s: Investigation, a: Actions) {
   if (!s.synthetic)
     return h.div
@@ -162,21 +98,19 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
           .attr("href", "#inbox")
           .children("Choose another investigation"),
       );
-  const scopeFields = [
-    { keys: ["anchor"], active: f.anchor !== undefined },
-    { keys: ["scope", "device"], active: Boolean(f.scope || f.device) },
-    { keys: ["version"], active: Boolean(f.version) },
+  const applied = [
     {
-      keys: ["from", "to", "baselineFrom", "baselineTo"],
-      active: Boolean(f.from || f.to || f.baselineFrom || f.baselineTo),
+      keys: ["anchor"],
+      label: f.anchor === undefined ? "" : s.anchor || "Incident opening",
     },
-    { keys: ["lookback"], active: s.contextFrom < s.from },
+    { keys: ["scope", "device"], label: f.scope || f.device ? s.label : "" },
+    { keys: ["version"], label: s.version },
+    {
+      keys: ["lookback"],
+      label: s.contextFrom < s.from ? f.lookback + " min earlier" : "",
+    },
   ];
-  const scopeCount = scopeFields.filter((field) => field.active).length;
-  const reset = { ...f };
-  for (const { keys } of scopeFields) for (const key of keys) delete reset[key];
-  for (const key of ["cursor", "zoom", "pin", "patternPage", "samplePage"])
-    delete reset[key];
+  const scopeCount = applied.filter(({ label }) => label).length;
   const lens =
     f.lens === "signals"
       ? "signals"
@@ -187,6 +121,18 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
     replace = false,
     destination?: typeof Destination.Type,
   ) => M.Study({ filters, replace, ...(destination ? { destination } : {}) });
+  const clearScope = (keys: string[]) => {
+    const next = { ...f };
+    for (const key of [...keys, "pin", "patternPage", "samplePage"])
+      delete next[key];
+    return go(next);
+  };
+  const timeKeys = ["from", "to", "baselineFrom", "baselineTo"];
+  const offersTimeEditor =
+    lens === "timeline" ||
+    lens === "signals" ||
+    lens === "changes" ||
+    lens === "checks";
   const set: Actions["set"] = (patch, destination) => {
     if (destination && !Object.keys(patch).length)
       return go(f, true, destination);
@@ -232,28 +178,6 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
         },
       }),
   };
-  const presets = [
-    {
-      id: "spike",
-      label: "Spike",
-      from: s.pivot - (s.synthetic ? 20000 : 2 * minute),
-      to: s.pivot + (s.synthetic ? 220_000 : 3 * minute),
-    },
-    {
-      id: "onset",
-      label: "Onset",
-      from: s.pivot - 2 * minute,
-      to: s.pivot + minute,
-    },
-    {
-      id: "recovery",
-      label: "Recovery",
-      from: s.pivot + minute,
-      to: s.end,
-    },
-    { id: "full", label: "Full window", from: s.start, to: s.end },
-  ];
-  const preset = presets.find((p) => p.from === s.from && p.to === s.to);
   const devices = [
     ...new Set([...s.inventory.map((d) => d.device), s.target].filter(Boolean)),
   ].sort();
@@ -272,9 +196,6 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
   const allLogs = [...s.logs, ...s.peerLogs];
   const pins = pinsFor(m, s);
   const saved = pins.find((p) => String(p.id) === f.pin);
-  const cohort = s.label;
-  const chip = (label: string, patch: Record<string, string>) =>
-    filterChip(h, label, set(patch));
   const showSequence = lens === "timeline" && s.deviceCount > 0;
   const events = () =>
     sequence(
@@ -400,20 +321,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
       ),
     ),
     incidentBrief(h, ticket, s),
-    h.div
-      .class("ip-context-disclosures")
-      .children(
-        relatedLinks(
-          h,
-          ticket,
-          w.incidents,
-          f.inbox === undefined
-            ? undefined
-            : Object.fromEntries(new URLSearchParams(f.inbox)),
-          "workspace",
-        ),
-        conclusionPanel(h, m, ticket),
-      ),
+    investigationContext(h, m, ticket),
     h.section
       .class("wb-card", "ip-controls")
       .attr("aria-label", "Investigation scope")
@@ -422,9 +330,9 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
           filterPopover(h, {
             id: "investigation-filters",
             title: "Investigation filters",
-            open: m.scopeOpen,
+            open: m.scopeMenu === "filters",
             count: scopeCount,
-            onOpenChange: (open) => M.ShowScope({ open }),
+            onOpenChange: (open) => M.ShowScope({ menu: "filters", open }),
             fields: () => [
               menuField(
                 h,
@@ -488,30 +396,6 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
               ),
               menuField(
                 h,
-                "Focus interval",
-                select(
-                  h,
-                  "Focus interval",
-                  preset?.id ?? "custom",
-                  [
-                    ...(!preset
-                      ? [["custom", "Custom interval"] as const]
-                      : []),
-                    ...presets.map((p) => [p.id, p.label] as const),
-                  ],
-                  (id) => {
-                    const p = presets.find((x) => x.id === id) ?? presets[0]!;
-                    return set({
-                      from: String(p.from),
-                      to: String(p.to),
-                      zoom: "0",
-                      cursor: String(p.from),
-                    });
-                  },
-                ),
-              ),
-              menuField(
-                h,
                 "Preceding context",
                 select(
                   h,
@@ -526,7 +410,6 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                   (lookback) => set({ lookback }),
                 ),
               ),
-              intervals(h, s, actions),
             ],
             summary:
               fmt(s.deviceCount) +
@@ -534,37 +417,49 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
               fmt(count) +
               (count === 1 ? " log event in focus" : " log events in focus"),
             reset: {
-              message: go(reset),
+              message: clearScope(applied.flatMap(({ keys }) => keys)),
               disabled: scopeCount === 0,
               title: "Reset investigation filters",
             },
           }),
-          s.selected === "all"
-            ? h.span.children(cohort + " · " + fmt(s.deviceCount) + " devices")
-            : chip(cohort, { scope: "all", device: "" }),
-          s.version && chip(s.version, { version: "" }),
-          s.contextFrom < s.from &&
-            chip(f.lookback + " min earlier", { lookback: "0" }),
-          h.span
-            .class("ip-summary")
-            .children(
-              [s.anchor, preset?.label ?? "Custom interval"]
-                .filter(Boolean)
-                .join(" · "),
-            ),
-          h.span
-            .class("ip-range")
-            .children(
-              h.strong.children(clock(s.from) + "–" + clock(s.to) + " UTC"),
-            ),
+          offersTimeEditor &&
+            timeWindows(h, {
+              s,
+              actions,
+              open: m.scopeMenu === "time",
+              reset: clearScope([...timeKeys, "cursor", "zoom"]),
+              canReset: timeKeys.some((key) => Boolean(f[key])),
+            }),
           h.div.class("iw-spacer"),
+          offersTimeEditor
+            ? timeReadout(h, s)
+            : h.small.children(
+                [
+                  s.anchor,
+                  fmt(s.deviceCount) +
+                    (s.deviceCount === 1 ? " device" : " devices"),
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              ),
           !!m.back.length &&
             button(h, {
               label: "Undo",
-              disabled: !m.back.length,
+              className: "ip-time-undo",
               onClick: M.Undo(),
             }),
         ),
+        scopeCount > 0 &&
+          h.div
+            .class("ip-applied")
+            .attr("role", "group")
+            .attr("aria-label", "Applied filters")
+            .children(
+              applied.map(
+                ({ keys, label }) =>
+                  label && filterChip(h, label, clearScope(keys)),
+              ),
+            ),
       ),
     saved &&
       h.details
