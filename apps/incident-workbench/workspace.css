@@ -33,11 +33,6 @@ html[data-incident-workbench] {
   cursor: pointer;
 }
 
-[data-incident-workbench] .wb-workspace-content {
-  width: 100%;
-  max-width: 105rem;
-  margin-inline: auto;
-}
 [data-incident-workbench] .wb-workspace-content h1 {
   margin: 0;
   font-size: clamp(1.75rem, 2.55vw, 2.5rem);
