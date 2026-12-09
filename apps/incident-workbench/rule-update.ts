@@ -115,10 +115,7 @@ export const ruleUpdates = {
     return $.evolve({}).run(ExportRules.make({ snapshot: m.snapshot }));
   }),
   ReviewInput: Workbench.update("ReviewInput", ($, msg) => {
-    return $.evolve({
-      reviewer: msg.reviewer,
-      reviewNote: msg.reviewNote,
-    });
+    return $.evolve({ reviewNote: msg.reviewNote });
   }),
   RunReferences: Workbench.update("RunReferences", ($, msg) => {
     const m = $.model;

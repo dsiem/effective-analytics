@@ -44,7 +44,6 @@ export const Model = S.Struct({
   releaseForm: S.NullOr(ReleaseForm),
   checkerJson: S.String,
   fingerprint: S.NullOr(S.Struct({ revision: S.Int, hash: S.String })),
-  reviewer: S.String,
   reviewNote: S.String,
   openReviewCheck: S.NullOr(S.String),
   referenceRun: S.NullOr(
@@ -117,7 +116,7 @@ export const M = UiSchema.TaggedEnum({
   ExportRules: {},
   CheckerInput: { json: S.String },
   Fingerprinted: { revision: S.Int, hash: S.String },
-  ReviewInput: { reviewer: S.String, reviewNote: S.String },
+  ReviewInput: { reviewNote: S.String },
   StartDefinition: { id: S.String },
   EditDefinition: { draft: RuleDraft },
   CancelDefinition: {},

@@ -59,7 +59,7 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
         id,
         version: latest.number,
         action,
-        reviewer: m.reviewer,
+        reviewer: m.responder,
         note: m.reviewNote,
         ...(run?.outcome != null && {
           check: {
@@ -119,31 +119,16 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
                 .class("wb-btn", "wb-btn-primary")
                 .children("Review decision"),
               h.div.class("ir-review").children(
-                field(
-                  h,
-                  "Reviewer name",
-                  h.input
-                    .class("wb-input")
-                    .value(m.reviewer)
-                    .on("input", (e) =>
-                      M.ReviewInput({
-                        reviewer: e.value,
-                        reviewNote: m.reviewNote,
-                      }),
-                    ),
-                ),
+                h.span
+                  .class("wb-caption")
+                  .children("Reviewer · " + m.responder),
                 field(
                   h,
                   "Review note",
                   h.textarea
                     .class("wb-input")
                     .value(m.reviewNote)
-                    .on("input", (e) =>
-                      M.ReviewInput({
-                        reviewer: m.reviewer,
-                        reviewNote: e.value,
-                      }),
-                    ),
+                    .on("input", (e) => M.ReviewInput({ reviewNote: e.value })),
                 ),
                 problem && h.p.children(problem),
                 h.p
@@ -154,18 +139,13 @@ export function reviewPanel(h: H<Msg>, m: Model, id: string) {
                 h.div.class("ir-decision-actions").children(
                   button(h, {
                     label: "Request changes",
-                    disabled:
-                      m.saving ||
-                      busy ||
-                      !m.reviewer.trim() ||
-                      !m.reviewNote.trim(),
+                    disabled: m.saving || busy || !m.reviewNote.trim(),
                     onClick: decide("changes"),
                   }),
                   button(h, {
                     label: "Approve and publish",
                     variant: "primary",
-                    disabled:
-                      m.saving || busy || !!problem || !m.reviewer.trim(),
+                    disabled: m.saving || busy || !!problem,
                     onClick: decide("publish"),
                   }),
                 ),

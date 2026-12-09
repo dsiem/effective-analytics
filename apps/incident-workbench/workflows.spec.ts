@@ -4,9 +4,8 @@ import type { Snapshot } from "./changes";
 
 async function publish(page: Page) {
   await page.getByRole("button", { name: "Submit for review" }).click();
-  await expect(page.getByLabel("Reviewer name")).toBeHidden();
+  await expect(page.getByLabel("Review note")).toBeHidden();
   await page.getByText("Review decision", { exact: true }).click();
-  await page.getByLabel("Reviewer name").fill("Sam Patel");
   await page.getByRole("button", { name: "Approve and publish" }).click();
   await expect(
     page.getByText("Rule family published.", { exact: true }),
@@ -186,11 +185,26 @@ test("publish a reference, report an external implementation and keep detection 
   await expect(results).toContainText("session_expired on node 5");
   await page.goto("/#rule/lost-session?view=review");
   await page.getByRole("button", { name: "Submit for review" }).click();
+  await expect(
+    page.getByText(/Submitted for review · Maya Chen/),
+  ).toBeVisible();
+  await page.goto("/#mentions");
+  await choose(page, "Demo responder", "Alex Rivera");
+  await page.goto("/#rule/lost-session?view=review");
   await page.getByText("Review decision", { exact: true }).click();
-  await page.getByLabel("Reviewer name").fill("Alex");
+  const decision = page.getByRole("region", { name: "Review actions" });
+  await expect(decision.getByText("Reviewer · Alex Rivera")).toBeVisible();
+  await expect(decision.getByRole("textbox")).toHaveCount(1);
+  await expect(
+    decision.getByRole("button", { name: "Request changes" }),
+  ).toBeDisabled();
   await page.getByLabel("Review note").fill("Clarify the opening observation.");
   await page.getByRole("button", { name: "Request changes" }).click();
-  await expect(page.getByText(/Changes requested · Alex/)).toBeVisible();
+  await expect(
+    page.getByText(
+      /Changes requested · Alex Rivera.*Clarify the opening observation/,
+    ),
+  ).toBeVisible();
   await edit.click();
   await form
     .getByLabel("Description")
@@ -207,6 +221,9 @@ test("publish a reference, report an external implementation and keep detection 
     results.getByText(/Latest.*Count each line once/s).first(),
   ).toBeVisible();
   await publish(page);
+  await expect(
+    page.getByText(/Approved and published · Alex Rivera/),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Pipeline", exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download test snapshot" }).click();

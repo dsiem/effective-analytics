@@ -93,7 +93,6 @@ export const saveUpdates = {
       ...(checkRevision(msg.snapshot) !== checkRevision(m.snapshot) && {
         selected: [],
         reviewNote: "",
-        reviewer: "",
       }),
     });
   }),
@@ -185,7 +184,6 @@ export const saveUpdates = {
         ...draftState,
         releaseForm: null,
         reviewNote: "",
-        reviewer: "",
         now: Date.now(),
         notice: {
           text: noticeText(change, ids.length),
