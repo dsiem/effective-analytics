@@ -18,7 +18,7 @@ The app opens on **Reports**. Select a chart or count to inspect the matching in
 
 Select a group heading to collapse or expand its rows. **Expand all** and **Collapse all** apply to every group in the current results. Collapsed groups retain checked incidents and show how many remain selected. The sidebar arrows skip collapsed rows.
 
-Open a long dropdown and type to narrow the list. In **Filters → Device scope**, search by device name. Rule pickers match names and IDs, including the inbox **All sources** filter. **Add to existing incident** matches incident titles and IDs. Use the arrow keys to highlight a result, Enter to select it or Escape to keep the current selection.
+Open a long dropdown and type to narrow the list. In **Filters → Device scope**, search by device name. Rule pickers match names and IDs, including the inbox **All sources** filter. Use the arrow keys to highlight a result, Enter to select it or Escape to keep the current selection.
 
 The incident workspace keeps the owner picker in its header. Claiming or clearing an incident there saves immediately. Choosing another responder or agent opens the details sidebar for review. Select **Inbox** in the breadcrumb to restore the queue. The opening reading stays fixed as you change the selected devices, metric and focus interval. **Activity** shows saved updates. Open **Incident details** to review the report, comment or update the incident without leaving the investigation.
 
@@ -27,8 +27,6 @@ The incident workspace keeps the owner picker in its header. Claiming or clearin
 **Related incidents** lists up to five matches and explains each one. An incident qualifies if it shares a device or rule, or if it has the same software version and opened within an hour. Follow a match and select **Inbox** in the breadcrumb to return to the original queue.
 
 **Investigation conclusion** records the likely cause, supporting and contradictory observations, recovery and open questions. An unfinished draft stays in the current tab. **Save conclusion** updates the shared incident and its activity. An assignment summary includes the saved conclusion, even without pinned evidence. If someone else changes it, review their version before keeping or discarding your draft.
-
-**Fleet explorer** starts a separate investigation from a recording or submitted telemetry. From an incident, **Data sources → Explore this window separately** carries the current selection into fleet exploration. Fleet pins can populate a new incident report or an activity note on an existing ticket. Select the sources together and review the draft before saving.
 
 The timeline starts with the metric that triggered the ticket when available. Other tickets use the opening time as a reference. Open the matching log or read the report, then choose a metric under **Filters → Starting symptom** if one would help. When there are too few baseline readings, inspect individual submissions for gaps.
 

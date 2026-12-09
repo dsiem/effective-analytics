@@ -21,13 +21,13 @@ The desktop views share search fields, status filters and empty states. Each scr
 
 ## Desktop workspace
 
-The inbox owns queue selection. Each incident has a linkable workspace with its opening evidence, live selection, event sequence and activity. When assigning an incident, a responder can add the saved investigation and selected evidence to the same activity note. Fleet exploration has a separate entry point. Existing investigation links still open their saved scope.
+The inbox owns queue selection. Each incident has a linkable workspace with its opening evidence, live selection, event sequence and activity. When assigning an incident, a responder can add the saved investigation and selected evidence to the same activity note. Existing investigation links still open their saved scope.
 
 Incident Workbench supports desktop browsers only. Container queries adapt the queue and charts when desktop panels shrink. The earlier prototypes below document how the design evolved.
 
 ### Navigation and ownership
 
-Reports opens first and sits above Operations. Operations groups the inbox, its open queues and fleet exploration. Configuration contains detection rules. Queue links stay available in the collapsed sidebar. An incident link carries its originating inbox filters so related investigations can return to the same queue.
+Reports opens first and sits above Operations. Operations groups the inbox and its open queues. Configuration contains detection rules. Queue links stay available in the collapsed sidebar. An incident link carries its originating inbox filters so related investigations can return to the same queue.
 
 The demo keeps the previously saved responder when available and otherwise uses Maya Chen. It supplies the name for new incident activity and selects which personal shortcuts to display. The workspace stores these shortcuts with the existing view format. Older views without a responder remain shared. This separation is for convenience. The demo has no access controls.
 

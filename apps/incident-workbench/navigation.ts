@@ -34,7 +34,10 @@ export function navigation(h: H<Msg>, m: Model, active: string, days: number) {
       ? Object.fromEntries(new URLSearchParams(m.filters.inbox))
       : m.filters;
   const views = (w.views ?? []).filter(
-    (v) => !v.responder || v.responder === m.responder,
+    (v) =>
+      (!v.responder || v.responder === m.responder) &&
+      (v.page !== "telemetry" ||
+        (Boolean(v.filters.incident) && v.filters.start !== "1")),
   );
   const here = href(m.path, m.filters);
   const pinned = views.find(
@@ -122,13 +125,6 @@ export function navigation(h: H<Msg>, m: Model, active: string, days: number) {
       href: "#mentions",
       current: active === "mentions",
       count: unreadMentions(w, m.responder),
-    },
-    {
-      id: "telemetry",
-      label: "Fleet explorer",
-      icon: "search",
-      href: "#telemetry",
-      current: active === "telemetry" && !selectedView,
     },
     {
       section: "Configuration",

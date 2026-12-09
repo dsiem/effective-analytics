@@ -233,107 +233,43 @@ test("the desktop workspace supports jumping between the finder and timeline", a
   await expectNoHorizontalOverflow(page);
 });
 
-test("incident context stays fixed, and a separate fleet pin only reaches a ticket through a draft", async ({
+test("standalone telemetry links open the inbox and ticket investigations retain their data sources", async ({
   page,
 }) => {
-  await page.goto("/#inbox");
+  for (const hash of [
+    "#telemetry",
+    "#telemetry?start=1",
+    "#telemetry?scope=all",
+  ]) {
+    await page.goto("/" + hash);
+    await expect(page.getByRole("table", { name: "Incidents" })).toBeVisible();
+  }
+  await expect(page.getByRole("link", { name: "Fleet explorer" })).toHaveCount(
+    0,
+  );
   await page
     .getByRole("row")
     .filter({ hasText: "INC-1113" })
     .getByRole("link", { name: /Investigate/ })
     .click();
+  const investigation = page.url();
   await expect(
-    page.getByRole("navigation", { name: "Breadcrumb" }),
-  ).toContainText("INC-1113");
-  await expect(
-    page.getByRole("button", { name: "Remove Affected canaries" }),
+    page.getByRole("heading", { name: "Request latency spike" }),
   ).toBeVisible();
   await page.getByText("Data sources", { exact: true }).click();
-  await page
-    .getByRole("link", { name: "Explore this window separately" })
-    .click();
   await expect(
-    page.getByText("No linked incident", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Remove Affected canaries" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Pin readings" }).click();
-  await page.getByRole("button", { name: /Evidence · 1/ }).click();
-  await page
-    .getByRole("combobox", { name: "Add to existing incident" })
-    .click();
-  const search = page.getByRole("combobox", { name: "Search incidents" });
-  await search.fill("request latency");
-  await expect(
-    page.getByRole("option", { name: "INC-1113 · Request latency spike" }),
-  ).toBeVisible();
-  await search.fill("inc-1113");
-  await search.press("Enter");
-  await expect(page.getByLabel("Activity note")).toHaveValue(/#telemetry\?/);
-  await page.getByRole("button", { name: "Discard draft" }).click();
-  await page.getByRole("button", { name: "Discard changes" }).click();
-  await page.getByRole("button", { name: "Draft new incident" }).click();
-  await expect(page.getByLabel("Description")).toHaveValue(/#telemetry\?/);
-  await page.getByRole("button", { name: "Discard draft" }).click();
-  await page.getByRole("button", { name: "Discard changes" }).click();
-  await page
-    .getByRole("navigation", { name: "Breadcrumb" })
-    .getByRole("link", { name: "Fleet explorer", exact: true })
-    .click();
-  const summary = await page
-    .getByText(/^\d+ devices · \d+ metrics/)
-    .innerText();
-  await page.getByRole("link", { name: "Explore fleet recording" }).click();
-  await expect(page.getByLabel("Investigation scope")).toContainText(
-    summary.split(" · ")[0]!,
-  );
-  await expect(page.getByRole("button", { name: "Open incident" })).toHaveCount(
-    0,
-  );
-});
-
-test("Fleet explorer offers a default window and accepts an optional device", async ({
-  page,
-}) => {
-  await page.goto("/#telemetry");
-
-  await expect(page.getByLabel("Device (optional)")).toHaveText("All devices");
-  await choose(page, "Device (optional)", "edge-fra-02");
-  await page.getByRole("link", { name: "Explore submissions" }).click();
-  await expect(page.getByLabel("Investigation scope")).toContainText(
-    "edge-fra-02",
-  );
-  await expect(
-    page.getByText("No linked incident", { exact: true }),
-  ).toBeVisible();
-  await page.reload();
-  await expect(page.getByLabel("Investigation scope")).toContainText(
-    "edge-fra-02",
-  );
-  const scopeUrl = page.url();
+    page.getByRole("link", { name: "Explore this window separately" }),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "Submitted observations" }).click();
   const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
   await expect(breadcrumb.getByRole("listitem")).toHaveText([
     "Incidents",
-    "Fleet explorer",
-    "Investigation",
-  ]);
-  await page.getByText("Data sources", { exact: true }).click();
-  await page.getByRole("link", { name: "Submitted observations" }).click();
-  await expect(breadcrumb.getByRole("listitem")).toHaveText([
-    "Incidents",
-    "Fleet explorer",
-    "Investigation",
+    "Inbox",
+    "INC-1113",
     "Submitted observations",
   ]);
-  await page.getByRole("button", { name: "Reset", exact: true }).click();
-  await breadcrumb
-    .getByRole("link", { name: "Investigation", exact: true })
-    .click();
-  await expect(page).toHaveURL(scopeUrl);
-  await expect(page.getByLabel("Investigation scope")).toContainText(
-    "edge-fra-02",
-  );
+  await breadcrumb.getByRole("link", { name: "INC-1113" }).click();
+  await expect(page).toHaveURL(investigation);
 });
 
 test("returning from an incident restores the filtered inbox", async ({
@@ -393,11 +329,6 @@ test("fields and actions follow the same workbench control height across screens
     ".iw-dialog input,.iw-dialog button.wb-input,.iw-dialog .iw-actions button",
   );
   await page.getByRole("button", { name: "Close draft", exact: true }).click();
-  await page.goto("/#telemetry");
-  await expect(
-    page.getByRole("heading", { name: "Fleet explorer" }),
-  ).toBeVisible();
-  await check(".il input,.il button.wb-input,.il .wb-btn");
   await page.goto("/#telemetry?incident=INC-1113");
   await page.getByRole("button", { name: /^Filters(?: \(\d+\))?$/ }).click();
   await check(
@@ -449,23 +380,6 @@ test("queue counts preserve search and a comparison survives a round trip", asyn
     "aria-pressed",
     "true",
   );
-});
-
-test("a ticket check does not follow the investigator into a separate fleet window", async ({
-  page,
-}) => {
-  await page.goto("/#telemetry?incident=INC-1113&lens=checks");
-  await page.getByRole("button", { name: "Run check" }).first().click();
-  await expect(page.getByRole("button", { name: "Pin check" })).toBeVisible();
-  await page.getByText("Data sources", { exact: true }).click();
-  await page
-    .getByRole("link", { name: "Explore this window separately" })
-    .click();
-  await expect(
-    page.getByText("No linked incident", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Run check" })).toHaveCount(3);
-  await expect(page.getByRole("button", { name: "Pin check" })).toHaveCount(0);
 });
 
 test("an empty device selection explains the gap and can be widened in place", async ({

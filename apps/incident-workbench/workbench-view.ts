@@ -29,7 +29,7 @@ import {
   newReport,
 } from "./tickets";
 import { mentionInbox } from "./mentions";
-import { isFleetExplorer, M, type Model, type Msg } from "./model";
+import { M, type Model, type Msg } from "./model";
 import { navigation } from "./navigation";
 import { layout, theme } from "./workbench-effects";
 
@@ -45,7 +45,7 @@ export function view(h: Html.H<Msg>, m: Model) {
       ? m.path
       : "inbox";
   const days = reportingDays(m.filters.days);
-  const studying = page === "telemetry" && !isFleetExplorer(m.filters);
+  const studying = page === "telemetry";
   const observations = page === "observations";
   const returnTo =
     observations && m.filters.returnTo !== undefined
@@ -56,13 +56,7 @@ export function view(h: Html.H<Msg>, m: Model) {
     ? w.incidents.find((i) => i.id === incidentId)
     : undefined;
   const active =
-    studying && incident
-      ? "inbox"
-      : page === "observations"
-        ? "telemetry"
-        : page === "rule"
-          ? "rules"
-          : page;
+    studying || observations ? "inbox" : page === "rule" ? "rules" : page;
   const close = M.Open({ modal: null });
   const edit = (modal: ObservationDraft) => M.Open({ modal });
   const modal = m.modal;
@@ -76,15 +70,13 @@ export function view(h: Html.H<Msg>, m: Model) {
   function breadcrumb(current: string) {
     if (studying || observations) {
       const inboxQuery = returnTo ? returnTo.get("inbox") : m.filters.inbox;
-      const parent = incident
-        ? {
-            label: "Inbox",
-            href:
-              typeof inboxQuery === "string"
-                ? "#inbox?" + new URLSearchParams(inboxQuery)
-                : "#inbox",
-          }
-        : { label: "Fleet explorer", href: "#telemetry" };
+      const parent = {
+        label: "Inbox",
+        href:
+          typeof inboxQuery === "string"
+            ? "#inbox?" + new URLSearchParams(inboxQuery)
+            : "#inbox",
+      };
       const label = incident?.id ?? "Investigation";
       if (!observations)
         return {
@@ -93,16 +85,18 @@ export function view(h: Html.H<Msg>, m: Model) {
         };
       return {
         current: "Submitted observations",
-        breadcrumbParents: [
-          parent,
-          {
-            label,
-            href:
-              "#telemetry?" +
-              (returnTo ??
-                new URLSearchParams({ incident: incident?.id ?? "" })),
-          },
-        ],
+        breadcrumbParents: incidentId
+          ? [
+              parent,
+              {
+                label,
+                href:
+                  "#telemetry?" +
+                  (returnTo ??
+                    new URLSearchParams({ incident: incident?.id ?? "" })),
+              },
+            ]
+          : [parent],
       };
     }
     if (page !== "rule" && !location.editing) return { current };

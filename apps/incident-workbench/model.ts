@@ -158,25 +158,23 @@ export const M = UiSchema.TaggedEnum({
 export type Msg = typeof M.Type;
 export function route(hash: string) {
   const [path, query] = hash.replace(/^#/, "").split(/\?(.*)/s);
+  const params = new URLSearchParams(query);
+  const filters = Object.fromEntries(params);
+  if (path === "telemetry") {
+    if (params.has("tab")) return { path: "observations", filters };
+    if (!filters.incident || filters.start === "1")
+      return { path: "inbox", filters: { status: "Open" } };
+  }
   return {
-    path:
-      path === "telemetry" && query && new URLSearchParams(query).has("tab")
-        ? "observations"
-        : path || "dashboard",
+    path: path || "dashboard",
     filters:
-      query !== undefined
-        ? Object.fromEntries(new URLSearchParams(query))
-        : path === "inbox"
-          ? { status: "Open" }
-          : {},
+      path === "inbox" && query === undefined ? { status: "Open" } : filters,
   };
 }
 
 export const investigationLink = (filters: Filters) =>
   "#telemetry?" + new URLSearchParams(filters);
 
-export const isFleetExplorer = (filters: Filters) =>
-  !Object.keys(filters).length || filters.start === "1";
 export const incidentLink = (incident: string, inbox?: Filters) =>
   investigationLink({
     incident,

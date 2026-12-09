@@ -3,14 +3,7 @@ import { searchSelect } from "./search-picker";
 import type { H } from "@dsiem/workbench-ui";
 import { icon } from "@dsiem/ui-controls";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
-import {
-  investigationLink,
-  isFleetExplorer,
-  M,
-  type Destination,
-  type Model,
-  type Msg,
-} from "./model";
+import { M, type Destination, type Model, type Msg } from "./model";
 import {
   field,
   menuField,
@@ -28,7 +21,6 @@ import { activity } from "./discussion-view";
 import {
   study,
   capture,
-  studyFilters,
   clock,
   stamp,
   total,
@@ -36,7 +28,6 @@ import {
   type Actions,
   type Investigation,
 } from "./study";
-import { launch } from "./launch";
 import { tracks } from "./tracks";
 import { changes, leadPreview } from "./patterns";
 import { sequence } from "./sequence";
@@ -159,16 +150,16 @@ function comparison(h: H<Msg>, s: Investigation, a: Actions) {
 export function plane(h: H<Msg>, m: Model, observe: Msg) {
   const w = m.snapshot.workspace,
     f = m.filters;
-  if (isFleetExplorer(f)) return launch(h, m, observe);
   const s = study(w, f);
-  if (f.incident && !s.ticket)
+  const ticket = s.ticket;
+  if (!ticket)
     return h.div
       .class("ip")
       .children(
         h.h1.children("Incident unavailable"),
         h.a
           .class("iw-text-link")
-          .attr("href", "#telemetry")
+          .attr("href", "#inbox")
           .children("Choose another investigation"),
       );
   const scopeFields = [
@@ -186,18 +177,10 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
   for (const { keys } of scopeFields) for (const key of keys) delete reset[key];
   for (const key of ["cursor", "zoom", "pin", "patternPage", "samplePage"])
     delete reset[key];
-  if (!s.ticket) {
-    reset.source = s.synthetic ? "recording" : "records";
-    reset.center = String(s.pivot);
-    reset.windowStart = String(s.start);
-    reset.windowEnd = String(s.end);
-  }
-
-  const availableTabs = tabs.filter(([id]) => id !== "activity" || s.ticket);
   const lens =
     f.lens === "signals"
       ? "signals"
-      : (availableTabs.find(([id]) => id === f.lens)?.[0] ??
+      : (tabs.find(([id]) => id === f.lens)?.[0] ??
         (f.pattern ? "changes" : "timeline"));
   const go = (
     filters: Record<string, string>,
@@ -249,43 +232,27 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
         },
       }),
   };
-  const presets = s.ticket
-    ? [
-        {
-          id: "spike",
-          label: "Spike",
-          from: s.pivot - (s.synthetic ? 20000 : 2 * minute),
-          to: s.pivot + (s.synthetic ? 220_000 : 3 * minute),
-        },
-        {
-          id: "onset",
-          label: "Onset",
-          from: s.pivot - 2 * minute,
-          to: s.pivot + minute,
-        },
-        {
-          id: "recovery",
-          label: "Recovery",
-          from: s.pivot + minute,
-          to: s.end,
-        },
-        { id: "full", label: "Full window", from: s.start, to: s.end },
-      ]
-    : [
-        {
-          id: "later",
-          label: "Second half",
-          from: Math.floor((s.start + s.end) / 2),
-          to: s.end,
-        },
-        {
-          id: "earlier",
-          label: "First half",
-          from: s.start,
-          to: Math.floor((s.start + s.end) / 2),
-        },
-        { id: "full", label: "Full window", from: s.start, to: s.end },
-      ];
+  const presets = [
+    {
+      id: "spike",
+      label: "Spike",
+      from: s.pivot - (s.synthetic ? 20000 : 2 * minute),
+      to: s.pivot + (s.synthetic ? 220_000 : 3 * minute),
+    },
+    {
+      id: "onset",
+      label: "Onset",
+      from: s.pivot - 2 * minute,
+      to: s.pivot + minute,
+    },
+    {
+      id: "recovery",
+      label: "Recovery",
+      from: s.pivot + minute,
+      to: s.end,
+    },
+    { id: "full", label: "Full window", from: s.start, to: s.end },
+  ];
   const preset = presets.find((p) => p.from === s.from && p.to === s.to);
   const devices = [
     ...new Set([...s.inventory.map((d) => d.device), s.target].filter(Boolean)),
@@ -295,7 +262,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
   ].sort();
   const count = total(s.logs, s.from, s.to);
   const raw = {
-    incident: s.ticket?.id ?? "",
+    incident: ticket.id,
     device: s.selected === "device" ? s.target : "",
     version: s.version,
     returnTo: new URLSearchParams(f).toString(),
@@ -320,7 +287,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
         to: String(Math.max(s.baselineTo, s.to) - 1),
       }),
     );
-  function panel() {
+  const panel = () => {
     if (lens === "timeline") {
       if (s.deviceCount)
         return [tracks(h, s, actions), leadPreview(h, s, actions)];
@@ -335,22 +302,17 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
               label: "Show all devices and versions",
               onClick: set({ scope: "all", device: "", version: "" }),
             }),
-          s.ticket &&
-            button(h, {
-              label: "Read incident report",
-              onClick: openTickets([s.ticket.id]),
-            }),
-          h.a
-            .class("iw-text-link")
-            .attr("href", "#telemetry?start=1&entry=fleet")
-            .children("Explore another window"),
+          button(h, {
+            label: "Read incident report",
+            onClick: openTickets([ticket.id]),
+          }),
         ),
       );
     }
     const content = () => {
       switch (lens) {
         case "activity":
-          return s.ticket && activity(h, m, s.ticket, "workspace");
+          return activity(h, m, ticket, "workspace");
         case "signals":
           return finder(h, s, actions);
         case "checks":
@@ -367,39 +329,26 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
         lens === "checks" && comparison(h, s, actions),
         h.div.class("ip-panel", "ip-stack").children(content()),
       );
-  }
+  };
   return h.div.class("ip").children(
     h.header.class("ib-header").children(
       h.div.class("ip-head", "ip-row").children(
         h.div.children(
-          h.h1.children(
-            s.ticket?.title ??
-              (s.synthetic ? "Fleet recording" : "Submitted telemetry"),
-          ),
+          h.h1.children(ticket.title),
           h.div
             .class("ip-meta")
             .children(
-              s.ticket && severityBadge(h, s.ticket.severity),
-              s.ticket &&
-                h.span
-                  .class("iw-status", "iw-" + s.ticket.status)
-                  .children(s.ticket.status),
-              s.ticket && s.ticket.resolution,
-              !s.ticket && h.small.children("No linked incident"),
+              severityBadge(h, ticket.severity),
+              h.span
+                .class("iw-status", "iw-" + ticket.status)
+                .children(ticket.status),
+              ticket.resolution,
               h.small
                 .class("ip-window")
                 .children(
                   [
-                    !s.ticket?.openingMetric && s.ticket?.device,
-                    s.ticket
-                      ? "Opened " + stamp(s.ticket.created) + " UTC"
-                      : stamp(s.start) +
-                        " – " +
-                        (stamp(s.start).slice(0, 10) ===
-                        stamp(s.end).slice(0, 10)
-                          ? clock(s.end)
-                          : stamp(s.end)) +
-                        " UTC",
+                    !ticket.openingMetric && ticket.device,
+                    "Opened " + stamp(ticket.created) + " UTC",
                   ]
                     .filter(Boolean)
                     .join(" · "),
@@ -412,20 +361,19 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
             ),
         ),
         h.div.class("ip-head-actions", "ip-row").children(
-          s.ticket && !m.details && assignmentControl(h, m, s.ticket),
-          s.ticket && !m.details && claim(h, m, s.ticket),
-          s.ticket &&
-            button(h, {
-              label: "Incident details",
-              variant: "primary",
-              onClick:
-                m.details?.id === s.ticket.id
-                  ? M.ToggleDetails()
-                  : openTickets([s.ticket.id]),
-            }).attr(
-              "aria-expanded",
-              m.details?.id === s.ticket.id ? "true" : "false",
-            ),
+          !m.details && assignmentControl(h, m, ticket),
+          !m.details && claim(h, m, ticket),
+          button(h, {
+            label: "Incident details",
+            variant: "primary",
+            onClick:
+              m.details?.id === ticket.id
+                ? M.ToggleDetails()
+                : openTickets([ticket.id]),
+          }).attr(
+            "aria-expanded",
+            m.details?.id === ticket.id ? "true" : "false",
+          ),
           h.details.class("ip-sources").children(
             h.summary
               .class("wb-btn", "wb-btn-outline")
@@ -446,45 +394,26 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                   .children(icon(h, "plus"), "Submit telemetry"),
                 onClick: observe,
               }),
-              s.ticket &&
-                h.a
-                  .class("iw-text-link")
-                  .attr(
-                    "href",
-                    investigationLink({
-                      ...studyFilters(s),
-                      incident: "",
-                      source: s.synthetic ? "recording" : "records",
-                      windowStart: String(s.start),
-                      windowEnd: String(s.end),
-                      pin: "",
-                    }),
-                  )
-                  .children(
-                    "Explore this window separately",
-                    icon(h, "arrow-up-right"),
-                  ),
             ),
           ),
         ),
       ),
     ),
-    s.ticket && incidentBrief(h, s.ticket, s),
-    s.ticket &&
-      h.div
-        .class("ip-context-disclosures")
-        .children(
-          relatedLinks(
-            h,
-            s.ticket,
-            w.incidents,
-            f.inbox === undefined
-              ? undefined
-              : Object.fromEntries(new URLSearchParams(f.inbox)),
-            "workspace",
-          ),
-          conclusionPanel(h, m, s.ticket),
+    incidentBrief(h, ticket, s),
+    h.div
+      .class("ip-context-disclosures")
+      .children(
+        relatedLinks(
+          h,
+          ticket,
+          w.incidents,
+          f.inbox === undefined
+            ? undefined
+            : Object.fromEntries(new URLSearchParams(f.inbox)),
+          "workspace",
         ),
+        conclusionPanel(h, m, ticket),
+      ),
     h.section
       .class("wb-card", "ip-controls")
       .attr("aria-label", "Investigation scope")
@@ -505,7 +434,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
                   "Starting symptom",
                   s.anchor,
                   [
-                    ["", s.ticket ? "Incident opening" : "No reference metric"],
+                    ["", "Incident opening"],
                     ...options(s.signals.map((x) => x.name)),
                   ],
                   (anchor) =>
@@ -656,7 +585,7 @@ export function plane(h: H<Msg>, m: Model, observe: Msg) {
       .class("ip-tabs iw-section-nav")
       .attr("aria-label", "Investigation views")
       .children(
-        availableTabs.map(([id, label]) => {
+        tabs.map(([id, label]) => {
           const count = id === "evidence" ? pins.length : null;
           return h.button
             .key(id)

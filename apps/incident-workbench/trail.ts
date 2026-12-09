@@ -3,8 +3,7 @@ import type { H } from "@dsiem/workbench-ui";
 import { button } from "@dsiem/workbench-ui/workspace-frame";
 import { M, type Model, type Msg } from "./model";
 import { incidentQuotes } from "./discussion-navigation";
-import type { Finding, Pin } from "./domain";
-import { evidenceText } from "./summary";
+import type { Finding } from "./domain";
 import { studyFilters, stamp, type Investigation } from "./study";
 import { checkKey, hypotheses } from "./hypotheses";
 
@@ -117,71 +116,6 @@ export function checks(h: H<Msg>, m: Model, s: Investigation) {
     ),
   );
 }
-function fleetActions(
-  h: H<Msg>,
-  m: Model,
-  s: Investigation,
-  included: readonly Pin[],
-  dirty: boolean,
-) {
-  const note = evidenceText(included);
-  const disabled = dirty || !included.length || m.saving;
-  return h.section.class("ip-stack").children(
-    h.div.class("ip-row").children(
-      button(h, {
-        label: "Draft new incident",
-        disabled,
-        variant: "primary",
-        onClick: M.Open({
-          modal: {
-            kind: "report",
-            source: "",
-            generated: note,
-            fields: {
-              title: included[0]?.title ?? "",
-              description: note,
-              device: s.selected === "device" ? s.target : "",
-              version: s.version,
-              severity: "Unrated",
-              owner: "",
-            },
-          },
-        }),
-      }),
-      searchSelect(
-        h,
-        "Add to existing incident",
-        "",
-        [
-          ["", "Add to existing incident…"],
-          ...m.snapshot.workspace.incidents.map(
-            (i) => [i.id, i.id + " · " + i.title] as const,
-          ),
-        ],
-        (id) =>
-          M.Open({
-            modal: id
-              ? {
-                  kind: "triage",
-                  ids: [id],
-                  patch: {},
-                  note,
-                  source: "",
-                  generated: note,
-                }
-              : null,
-          }),
-        { search: "incidents", disabled },
-      ),
-    ),
-    dirty &&
-      h.p
-        .class("ip-warning")
-        .children(
-          "Save the selected pins’ interpretations before adding them to an incident.",
-        ),
-  );
-}
 export function trail(h: H<Msg>, m: Model, s: Investigation) {
   const incident = s.ticket?.id ?? "";
   const quotes = incidentQuotes(m.snapshot.workspace, incident);
@@ -200,11 +134,8 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
             " of " +
             pins.length +
             (pins.length === 1 ? " pin selected for " : " pins selected for ") +
-            (s.ticket
-              ? "the assignment summary and rule examples."
-              : "incident reports, activity notes and rule examples."),
+            "the assignment summary and rule examples.",
         ),
-    !s.ticket && !!pins.length && fleetActions(h, m, s, included, dirty),
     h.details.class("ip-stack").children(
       h.summary.children("Draft a detection rule"),
       h.p.children(
@@ -256,9 +187,7 @@ export function trail(h: H<Msg>, m: Model, s: Investigation) {
       ),
     ),
     h.p.children(
-      s.ticket
-        ? "These pins belong to " + s.ticket.id + "."
-        : "Fleet pins are shared across explorations.",
+      "These pins belong to " + incident + ".",
       " Revisit opens the original selection against current data.",
     ),
     !pins.length &&
