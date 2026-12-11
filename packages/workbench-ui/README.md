@@ -187,12 +187,29 @@ See the [embedded report test](test/query-page.test.ts).
 
 Keep a stable key for each row. Cells can render links and buttons, and you can
 reuse `binColumns` in a [record explorer](#browse-and-annotate-individual-records).
-Keep the table if readers need exact values on touch screens.
+Hover, tap a point, or focus the chart and use the arrow keys to inspect a
+reading. Set `showDataTable: true` to let readers open the full values table.
+The chart adapts to its container when you omit `width`. Use `formatValue`
+and `formatTick` to supply unit-specific readings and axis labels.
 
-The chart adapts to its container when you omit `width`. Hover or use the
-keyboard to read long labels. For fractional values, supply `formatValue`
-for tooltips and `formatTick` for the axis. By default, tooltips round to integers
-and axis labels use compact notation. Use `kind: "area"` for a time series.
+### Compare measurements over time
+
+Pass `time: (row) => Date.parse(row.day)` for a time axis. Without `time`,
+the chart gives each category the same space. A value of `null` marks a
+missing measurement. Zero is a measured value. For a daily series, set
+`maxGapMs: 86_400_000` to break the line when observations skip a day.
+Supply two named entries in `series` to plot comparable measures on one axis.
+
+The [warehouse dashboard](examples/warehouse/app.ts) shows a searchable
+warehouse picker, a two-series stock chart and a KPI with its restock target.
+After building the packages, run it from the workspace root with
+`pnpm exec vite packages/workbench-ui/examples/warehouse`.
+
+Pass a comparison as a metric's `value` to display the current value,
+reference and signed change. Set `better` to `"higher"`, `"lower"`, or
+`"neutral"` according to the measure. An optional `formatValue` formats the
+current value, reference and absolute change in the same units. To show
+just the signed change in a table cell, call `metricChange(h, comparison)`.
 
 ## Interactive result tables
 
