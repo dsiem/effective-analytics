@@ -3,6 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
 import { icon } from "@effective-analytics/ui-controls";
+import { menuId, rowDialogId } from "./picker";
 
 const icons = { Edit: "pencil", CopyView: "copy", Delete: "trash-2" } as const;
 const Action = Schema.Literals(Struct.keys(icons));
@@ -15,6 +16,7 @@ const readerItems = ownerItems.filter(({ value }) => value === "CopyView");
 const Message = UiSchema.TaggedEnum({
   Opened: {},
   Closed: {},
+  Settled: {},
   Picked: { action: Action },
 });
 
@@ -22,22 +24,31 @@ export const SavedViewRowMenu = Html.component({
   name: "SavedViewRowMenu",
   restore: false,
   props: Schema.Struct({
-    id: Schema.String,
+    savedViewId: Schema.String,
     title: Schema.String,
     disabled: Schema.Boolean,
     isOwner: Schema.Boolean,
   }),
-  model: Schema.Boolean,
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    pending: Schema.NullOr(Action),
+  }),
   message: Message,
   events: Message.cases.Picked,
 }).make({
-  init: () => false,
+  init: () => ({ open: false, pending: null }),
   update: {
-    Opened: () => true,
-    Closed: () => false,
-    Picked: ($, event) => $.set(false).emit(event),
+    Opened: ($) => ($.model.pending ? $.model : $.evolve({ open: true })),
+    Closed: ($) => $.evolve({ open: false }),
+    Picked: ($, { action }) => $.evolve({ open: false, pending: action }),
+    Settled: ($) =>
+      $.model.pending
+        ? $.evolve({ pending: null }).emit(
+            Message.Picked({ action: $.model.pending }),
+          )
+        : $.model,
   },
-  view: (h, open) => {
+  view: (h, { open }) => {
     const items = h.props.isOwner ? ownerItems : readerItems;
     return Menu(h, {
       props: {
@@ -56,14 +67,15 @@ export const SavedViewRowMenu = Html.component({
           isAction(value) ? Message.Picked({ action: value }) : undefined,
         Highlighted: () => undefined,
         RequestedQuery: () => undefined,
-        Settled: () => undefined,
+        Settled: ({ open }) => (open ? undefined : Message.Settled()),
       },
       view: (menu) =>
         h.div.children(
           menu
             .trigger({
               element: h.button
-                .id(h.props.id)
+                .id(menuId(h.props.savedViewId))
+                .attr("data-final-focus", rowDialogId(h.props.savedViewId))
                 .class("wb-btn wb-btn-ghost wb-btn-icon")
                 .on("mousedown", () => undefined, { preventDefault: "always" })
                 .attr("aria-label", `More actions for ${h.props.title}`),
