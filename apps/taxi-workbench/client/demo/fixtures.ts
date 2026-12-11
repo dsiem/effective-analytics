@@ -5,6 +5,10 @@ import type {
   GpsEndpoint,
   TripMap,
 } from "@effective-analytics/taxi-contracts/map-dataset";
+import {
+  bandIndex,
+  type Pattern,
+} from "@effective-analytics/taxi-contracts/patterns";
 import type { Overview } from "@effective-analytics/taxi-contracts/overview";
 import type {
   RouteReliabilityReport,
@@ -88,6 +92,27 @@ const avgDistance = (rows: readonly Trip[]) =>
     rows.reduce((total, trip) => total + trip.distance, 0),
     rows.length,
   );
+
+export function patterns(rows: readonly Trip[]): Pattern[] {
+  const groups = new Map<string, Pattern>();
+  for (const { distance, fare, duration } of rows) {
+    const distanceBand = bandIndex("distance", distance);
+    const fareBand = bandIndex("fare", fare);
+    const durationBand = bandIndex("duration", duration);
+    const key = [distanceBand, fareBand, durationBand].join("-");
+    const previous = groups.get(key);
+    groups.set(key, {
+      distanceBand,
+      fareBand,
+      durationBand,
+      trips: (previous?.trips ?? 0) + 1,
+      revenue: (previous?.revenue ?? 0) + fare,
+      miles: (previous?.miles ?? 0) + distance,
+      minutes: (previous?.minutes ?? 0) + duration,
+    });
+  }
+  return [...groups.values()];
+}
 
 export function overview(rows: readonly Trip[]): Overview {
   return {

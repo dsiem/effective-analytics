@@ -5,6 +5,7 @@ import type {
   GpsSearch,
   TripMap,
 } from "@effective-analytics/taxi-contracts/map-dataset";
+import type { Pattern } from "@effective-analytics/taxi-contracts/patterns";
 import type { Overview } from "@effective-analytics/taxi-contracts/overview";
 import type {
   Trip,
@@ -19,6 +20,7 @@ import type {
 } from "../errors.js";
 import { Settings } from "../settings.js";
 import { Warehouse } from "../warehouse.js";
+import { makePatterns } from "./patterns.js";
 import { makeOverview } from "./overview.js";
 import { makeTaxiSnapshot } from "./snapshot.js";
 import { makeTripMap } from "./trip-map.js";
@@ -39,6 +41,9 @@ export class Analytics extends Context.Service<
     readonly overview: (
       filters: Filters,
     ) => Effect.Effect<Overview, WarehouseError>;
+    readonly patterns: (
+      filters: Filters,
+    ) => Effect.Effect<readonly Pattern[], WarehouseError>;
     readonly trips: (
       search: TripSearch,
     ) => Effect.Effect<Uint8Array, WarehouseError>;
@@ -62,7 +67,15 @@ export class Analytics extends Context.Service<
       const { metadata, overview } = yield* makeOverview(snapshot);
       const { trips, tripPage, tripDetails } = yield* makeTrips(snapshot);
       const tripMap = yield* makeTripMap(snapshot);
-      return { metadata, overview, trips, tripPage, tripDetails, tripMap };
+      return {
+        metadata,
+        overview,
+        patterns: makePatterns(snapshot),
+        trips,
+        tripPage,
+        tripDetails,
+        tripMap,
+      };
     }),
   );
 }

@@ -21,6 +21,11 @@ const questions = {
     "Compare weekday and weekend trip activity.",
     "Which pickup hours have the highest average fare?",
   ],
+  patterns: [
+    "How does the average fare for the selected trips compare with all matching trips?",
+    "Which pickup hours are most common in this selection?",
+    "Which routes account for the most revenue in this selection?",
+  ],
   trips: [
     "Summarize the visible trips and point out unusual fares or distances.",
     "Find unusually high fares in the filtered dataset.",

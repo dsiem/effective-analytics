@@ -49,6 +49,7 @@ const AnalyticsRoutes = HttpApiBuilder.group(AppApi, "analytics", (handlers) =>
         ),
       tripDetails: ({ query }) =>
         withApiErrors(analytics.tripDetails(query.tripId)),
+      patterns: ({ query }) => withApiErrors(analytics.patterns(query)),
       tripMap: ({ query }) => withApiErrors(analytics.tripMap(query)),
     });
   }),

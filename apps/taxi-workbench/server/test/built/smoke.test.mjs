@@ -75,7 +75,7 @@ try {
     assert.match(response.contentType ?? "", /javascript/);
     assert.ok(response.body.length > 0, `${asset} contains executable code`);
   }
-  for (const path of ["/trips", "/trip-map", "/analysis"]) {
+  for (const path of ["/patterns", "/trips", "/trip-map", "/analysis"]) {
     assert.equal((await request(path)).status, 200);
   }
   const savedViews = await request("/api/saved-views");

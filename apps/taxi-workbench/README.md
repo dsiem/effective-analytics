@@ -16,6 +16,18 @@ trips behind that number. Their fares were **$7** and **$8**.
 
 ![The taxi demo shows daily fare revenue, trips sorted by distance, a trip detail, and a route reliability report.](../../.github/assets/nyc-taxi-demo.webp)
 
+## Explore trip patterns
+
+Open **Trip patterns** with all dates and pickup ZIP codes. In the demo,
+select the heatmap cell for **4–5 miles** and **$15–18**. The duration chart
+shows how long those 44 trips took. Select a duration to narrow the results,
+then choose **View trips** to inspect the records in Trip explorer.
+
+Switch between **Trips** and **Revenue** to see how the same journeys
+contribute to volume and fares. Each range includes its lower bound and
+excludes its upper bound. Copy the page URL to share the chart selection.
+Saved views keep the pickup dates and ZIP.
+
 ## Run the demo locally
 
 The public demo uses synthetic trips and a sample analysis report. You can

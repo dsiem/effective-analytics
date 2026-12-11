@@ -134,6 +134,7 @@ const fixture = (
           Layer.succeed(Analytics, {
             metadata: Effect.succeed(metadata),
             overview: (input) => record("overview", input, overview),
+            patterns: (input) => record("patterns", input, []),
             tripMap: (input) =>
               record("gps", input, {
                 endpoint: input.endpoint ?? "pickup",
@@ -578,6 +579,7 @@ test("invalid query, path and JSON inputs never reach services", async (t) => {
   t.after(app.dispose);
   for (const [path, init] of [
     ["/api/overview?zip=invalid", undefined],
+    ["/api/patterns?zip=invalid", undefined],
     ["/api/overview?from=2016-02-01&to=2016-01-01", undefined],
     ["/api/trips?from=2016-02-01&to=2016-01-01", undefined],
     ["/api/trip-map?from=2016-02-01&to=2016-01-01", undefined],

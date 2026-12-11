@@ -10,6 +10,7 @@ import {
   TripRefinementText,
   TripSort,
 } from "@effective-analytics/taxi-contracts/trips";
+import { Settings as PatternSettings } from "../features/patterns/model";
 
 const searchValue = Schema.Union([Schema.String, Schema.Array(Schema.String)]);
 const field = Schema.optionalKey(searchValue);
@@ -19,6 +20,9 @@ const analysisRunLink = Schema.Union([JobRunIdFromString, searchValue]);
 const search = { from: field, to: field, zip: field };
 export const AppRoute = Route.union({
   Overview: Route.make(pagePaths.Overview, { search }),
+  Patterns: Route.make(pagePaths.Patterns, {
+    search: { ...search, ...PatternSettings.fields },
+  }),
   Trips: Route.make(pagePaths.Trips, {
     search: {
       ...search,
@@ -86,9 +90,16 @@ export function scopedRoute(
 export const restoreScope = (
   route: AppRoute,
   filters: Filters,
-  keepTable: boolean,
+  keepPageSettings: boolean,
 ) => {
-  if (route._tag === "Trips" && keepTable)
+  if (route._tag === "Patterns" && keepPageSettings)
+    return AppRoute.Patterns({
+      search: {
+        ...filters,
+        ...Struct.pick(route.search, Struct.keys(PatternSettings.fields)),
+      },
+    });
+  if (route._tag === "Trips" && keepPageSettings)
     return AppRoute.Trips({
       search: {
         ...filters,

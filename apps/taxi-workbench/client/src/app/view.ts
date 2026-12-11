@@ -1,7 +1,9 @@
 import type { UserIdentity } from "@effective-analytics/workbench-core/contracts";
 import type { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
 import { workspaceFrame } from "@effective-analytics/workbench-ui/workspace-frame";
-import { Option } from "effect";
+import { PatternsPage } from "../features/patterns/page";
+import { Settings as PatternSettings } from "../features/patterns/model";
+import { Option, Struct } from "effect";
 import { filterError } from "../domain/filters";
 import { FilterToolbar } from "../features/filters/toolbar";
 import type { SubmitAnalysisRun } from "../features/analysis-runs/commands";
@@ -43,6 +45,13 @@ function exploreHeading(h: H, route: AppRoute): Child[] {
         h,
         "Trip records",
         "Inspect individual journeys, fares, and trip comments.",
+      ),
+    ],
+    Patterns: () => [
+      title(
+        h,
+        "Trip patterns",
+        "Explore how fares, distances and travel times fit together.",
       ),
     ],
     TripMap: () => [
@@ -89,6 +98,16 @@ export function view(
       case "Overview":
         return OverviewPage(h, {
           props: { filters: filters ?? {}, mobile: layout.mobile },
+        });
+      case "Patterns":
+        return PatternsPage(h, {
+          props: {
+            filters: filters ?? {},
+            settings: Struct.pick(
+              route.search,
+              Struct.keys(PatternSettings.fields),
+            ),
+          },
         });
       case "TripMap":
         return GpsPage(h, {
@@ -195,7 +214,8 @@ export function view(
           ...item,
           id: item.path,
           href: AppRoute.print(
-            route._tag === "Trips" && item.page === "Trips"
+            (route._tag === "Trips" || route._tag === "Patterns") &&
+              item.page === route._tag
               ? route
               : scopedRoute(item.page, search),
           ),
@@ -250,6 +270,8 @@ function contextFor(route: AppRoute): GenieContext {
   switch (route._tag) {
     case "Overview":
       return { page: "overview", title: "Trip overview" };
+    case "Patterns":
+      return { page: "patterns", title: "Trip patterns" };
     case "Trips":
       return { page: "trips", title: "Trip records" };
     case "TripMap":

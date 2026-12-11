@@ -4,6 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { ConfigProvider, Effect, Layer, Schema } from "effect";
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import { TestClock } from "effect/testing";
+import { Patterns } from "@effective-analytics/taxi-contracts/patterns";
 import { Overview } from "@effective-analytics/taxi-contracts/overview";
 import { AnalysisRuns } from "../src/analysis-runs.js";
 import { Analytics } from "../src/taxi/analytics.js";
@@ -97,7 +98,7 @@ test("the overview API returns numeric aggregates and preserves ZIP strings from
         "HOUR(tpep_pickup_datetime)",
         "EXTRACT(HOUR FROM tpep_pickup_datetime)",
       )
-      .replace(
+      .replaceAll(
         "timestampdiff(SECOND, tpep_pickup_datetime, tpep_dropoff_datetime)",
         "EXTRACT(EPOCH FROM tpep_dropoff_datetime - tpep_pickup_datetime)",
       );
@@ -134,6 +135,60 @@ test("the overview API returns numeric aggregates and preserves ZIP strings from
         zones,
         queriedAt: start,
       });
+
+      const response = yield* Effect.promise(() =>
+        app.handler(
+          new Request(
+            "http://localhost/api/patterns?from=2016-01-01&to=2016-01-02&zip=01234",
+          ),
+          context,
+        ),
+      );
+      assert.equal(response.status, 200);
+      const groups = Schema.decodeUnknownSync(Patterns)(
+        yield* Effect.promise(() => response.json()),
+      );
+      assert.deepEqual(
+        groups.toSorted((a, b) => a.miles - b.miles),
+        [
+          {
+            distanceBand: 1,
+            fareBand: 2,
+            durationBand: 2,
+            trips: 1,
+            revenue: 10,
+            miles: 1,
+            minutes: 10,
+          },
+          {
+            distanceBand: 2,
+            fareBand: 5,
+            durationBand: 2,
+            trips: 1,
+            revenue: 20,
+            miles: 2,
+            minutes: 10,
+          },
+          {
+            distanceBand: 3,
+            fareBand: 4,
+            durationBand: 2,
+            trips: 1,
+            revenue: 15,
+            miles: 3,
+            minutes: 10,
+          },
+          {
+            distanceBand: 4,
+            fareBand: 6,
+            durationBand: 2,
+            trips: 1,
+            revenue: 25,
+            miles: 4,
+            minutes: 10,
+          },
+        ],
+      );
 
       yield* TestClock.adjust("59 seconds");
       assert.deepEqual(yield* load, first);

@@ -2,7 +2,7 @@ import { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Schema } from "effect";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
-import { Conversation, OverviewContext } from "../genie/conversation";
+import { Conversation, ReportContext } from "../genie/conversation";
 import { Actions } from "../genie/messages";
 import { overviewContext } from "./context";
 import { Message } from "./messages";
@@ -37,7 +37,7 @@ export const OverviewPage = Html.component({
         $.run(RefreshOverview.make({ filters: $.props.filters })),
     },
     view: (h, model) =>
-      OverviewContext(h, {
+      ReportContext(h, {
         props: {
           filters: h.props.filters,
           context: overviewContext(model, h.queries.overview),

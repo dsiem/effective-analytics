@@ -63,13 +63,13 @@ export const Workbench = Html.component({
       const model = $.model;
       switch (message._tag) {
         case "ChangedRoute": {
-          const sameTripScope =
-            model.route._tag === "Trips" &&
-            message.route._tag === "Trips" &&
+          const sameScope =
+            (model.route._tag === "Trips" || model.route._tag === "Patterns") &&
+            message.route._tag === model.route._tag &&
             Equal.equals(scopeSearch(model.route), scopeSearch(message.route));
           const step = $.evolve({
             route: message.route,
-            filterVisit: sameTripScope
+            filterVisit: sameScope
               ? model.filterVisit
               : message.navigationSequence,
             runAccessVisit: nextRunAccessVisit(

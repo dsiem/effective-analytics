@@ -28,6 +28,12 @@ export const navigation = [
     label: "Trip explorer",
     icon: "table-2",
   },
+  {
+    page: "Patterns",
+    path: pagePaths.Patterns,
+    label: "Trip patterns",
+    icon: "layers",
+  },
   { page: "TripMap", path: pagePaths.TripMap, label: "Trip map", icon: "map" },
   {
     page: "AnalysisRuns",
