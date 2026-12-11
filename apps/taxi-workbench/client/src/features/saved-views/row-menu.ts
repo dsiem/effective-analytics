@@ -16,6 +16,7 @@ const readerItems = ownerItems.filter(({ value }) => value === "CopyView");
 const Message = UiSchema.TaggedEnum({
   Opened: {},
   Closed: {},
+  Settled: {},
   Picked: { action: Action },
 });
 
@@ -28,17 +29,26 @@ export const SavedViewRowMenu = Html.component({
     disabled: Schema.Boolean,
     isOwner: Schema.Boolean,
   }),
-  model: Schema.Boolean,
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    pending: Schema.NullOr(Action),
+  }),
   message: Message,
   events: Message.cases.Picked,
 }).make({
-  init: () => false,
+  init: () => ({ open: false, pending: null }),
   update: {
-    Opened: () => true,
-    Closed: () => false,
-    Picked: ($, event) => $.set(false).emit(event),
+    Opened: ($) => ($.model.pending ? $.model : $.evolve({ open: true })),
+    Closed: ($) => $.evolve({ open: false }),
+    Picked: ($, { action }) => $.evolve({ open: false, pending: action }),
+    Settled: ($) =>
+      $.model.pending
+        ? $.evolve({ pending: null }).emit(
+            Message.Picked({ action: $.model.pending }),
+          )
+        : $.model,
   },
-  view: (h, open) => {
+  view: (h, { open }) => {
     const items = h.props.isOwner ? ownerItems : readerItems;
     return Menu(h, {
       props: {
@@ -57,7 +67,7 @@ export const SavedViewRowMenu = Html.component({
           isAction(value) ? Message.Picked({ action: value }) : undefined,
         Highlighted: () => undefined,
         RequestedQuery: () => undefined,
-        Settled: () => undefined,
+        Settled: ({ open }) => (open ? undefined : Message.Settled()),
       },
       view: (menu) =>
         h.div.children(
