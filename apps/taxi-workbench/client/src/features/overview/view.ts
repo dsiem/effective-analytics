@@ -11,6 +11,7 @@ import { recordGrid } from "@effective-analytics/table";
 import { ask } from "../../domain/analysis";
 import { AppRoute } from "../../app/route";
 import { money, formatInteger } from "../../lib/format";
+import { failure } from "../../lib/command-result";
 import { icon } from "@effective-analytics/ui-controls";
 import {
   button,
@@ -281,7 +282,7 @@ export const overviewView = (h: H, model: Model, inputs: ViewInputs) => {
   return h.div.class("contents").children(
     ...AsyncResult.matchWithError(inputs.overview, {
       onInitial: loadingOverview,
-      onError: loadError,
+      onError: (cause) => loadError(failure(cause)),
       onDefect: () => loadError("Unable to load the trip overview."),
       onSuccess: ({ value, waiting }) =>
         waiting ? loadingOverview() : overviewData(h, model, inputs, value),

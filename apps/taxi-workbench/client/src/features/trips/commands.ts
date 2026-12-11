@@ -1,42 +1,47 @@
-import { Result, Effect, Schema } from "effect";
-import { Command } from "effect/ui";
-import { TripSnapshot } from "@effective-analytics/taxi-contracts/trips";
-import { clientRequests } from "../../lib/api-client";
-import { result } from "../../lib/command-result";
+import { Layer, Result, Schema } from "effect";
+import { Command, UiHttpApi } from "effect/ui";
+import { AppApi } from "@effective-analytics/taxi-contracts/api";
+import { TripCommentCountSearch } from "@effective-analytics/taxi-contracts/trip-comments";
+import { ApiClient, withUiRequestDeadline } from "../../lib/api-client";
+import { failure } from "../../lib/command-result";
 import { Message as M } from "./messages";
-export class LoadCommentCounts extends Command.Service<LoadCommentCounts>()(
+
+export class LoadCommentCounts extends UiHttpApi.CommandService<LoadCommentCounts>()(
   "LoadCommentCounts",
   {
+    api: AppApi,
+    client: ApiClient,
+    group: "tripComments",
+    endpoint: "counts",
     args: {
-      tripIds: Schema.Array(TripSnapshot.fields.trip_id),
+      tripIds: Schema.toType(TripCommentCountSearch.fields.tripIds),
       version: Schema.Int,
     },
-    success: M.cases.LoadedCommentCounts,
+    request: ({ tripIds }) => ({ query: { tripIds } }),
   },
 ) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      clientRequests,
-      (request) =>
-        ({ tripIds, version }) =>
-          result(
-            request((client) =>
-              client.tripComments.counts({ query: { tripIds } }),
-            ),
-          ).pipe(
-            Effect.map((result) =>
-              M.LoadedCommentCounts({
-                version,
-                result:
-                  result._tag === "Success" &&
-                  !tripIds.every((id) => Object.hasOwn(result.success, id))
-                    ? Result.fail(
-                        "Some comment counts were missing from the response.",
-                      )
-                    : result,
-              }),
-            ),
-          ),
-    ),
+  static override readonly layer = this.toLayer(
+    withUiRequestDeadline(this),
+  ).pipe(Layer.provide(super.layer));
+}
+
+export function loadCommentCounts(
+  tripIds: TripCommentCountSearch["tripIds"],
+  version: number,
+) {
+  return LoadCommentCounts.make({ tripIds, version }).pipe(
+    Command.match({
+      onSuccess: (counts) =>
+        M.LoadedCommentCounts({
+          version,
+          result: tripIds.every((id) => Object.hasOwn(counts, id))
+            ? Result.succeed(counts)
+            : Result.fail(
+                "Some comment counts were missing from the response.",
+              ),
+        }),
+      onFailure: (cause) =>
+        M.LoadedCommentCounts({ version, result: Result.fail(failure(cause)) }),
+    }),
   );
 }

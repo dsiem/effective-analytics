@@ -1,37 +1,32 @@
-import { Command, Component, Query } from "effect/ui";
-import { Effect } from "effect";
+import { Command, Component, UiHttpApi, type Query } from "effect/ui";
+import { Effect, Layer } from "effect";
 import type { AsyncResult } from "effect/reactivity";
+import { AppApi } from "@effective-analytics/taxi-contracts/api";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
-import { Overview } from "@effective-analytics/taxi-contracts/overview";
-import { clientRequests } from "../../lib/api-client";
-import { failure } from "../../lib/command-result";
-import { Notice } from "../../lib/request-state";
+import { ApiClient, withUiRequestDeadline } from "../../lib/api-client";
 
-export class TripOverview extends Query.Service<TripOverview>()(
+export class TripOverview extends UiHttpApi.QueryService<TripOverview>()(
   "TripOverview",
   {
-    args: { filters: Filters },
-    success: Overview,
-    error: Notice,
+    api: AppApi,
+    client: ApiClient,
+    group: "analytics",
+    endpoint: "overview",
     staleTime: 0,
   },
 ) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      clientRequests,
-      (request) =>
-        ({ filters }) =>
-          request((client) =>
-            client.analytics.overview({ query: filters }),
-          ).pipe(Effect.scoped, Effect.mapError(failure)),
-    ),
-  );
+  static override readonly layer = this.toLayer(
+    withUiRequestDeadline(this),
+  ).pipe(Layer.provide(super.layer));
 }
-export type OverviewResult = AsyncResult.AsyncResult<Overview, Notice>;
+export type OverviewResult = AsyncResult.AsyncResult<
+  Query.Success<typeof TripOverview>,
+  Query.Error<typeof TripOverview>
+>;
 
 export const RefreshOverview = Command.make(
   "RefreshOverview",
   { args: { filters: Filters } },
   ({ filters }) =>
-    TripOverview.invalidate({ filters }).pipe(Effect.as(Component.noop)),
+    TripOverview.invalidate({ query: filters }).pipe(Effect.as(Component.noop)),
 );

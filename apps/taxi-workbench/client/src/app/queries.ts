@@ -1,42 +1,31 @@
-import { Query } from "effect/ui";
-import { UserIdentity } from "@effective-analytics/workbench-core/contracts";
-import { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
-import { Duration, Effect, Schema } from "effect";
-import { clientRequests } from "../lib/api-client";
-import { failure } from "../lib/command-result";
-import { Notice } from "../lib/request-state";
+import { Duration, Layer } from "effect";
+import { UiHttpApi } from "effect/ui";
+import { AppApi } from "@effective-analytics/taxi-contracts/api";
+import { ApiClient, withUiRequestDeadline } from "../lib/api-client";
 
-export class Metadata extends Query.Service<Metadata>()("DatasetMetadata", {
-  args: {},
-  staleTime: Duration.infinity,
-  success: DatasetMetadata,
-  error: Notice,
-}) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      clientRequests,
-      (request) => () =>
-        request((api) => api.analytics.metadata()).pipe(
-          Effect.scoped,
-          Effect.mapError(failure),
-        ),
-    ),
-  );
+export class Metadata extends UiHttpApi.QueryService<Metadata>()(
+  "DatasetMetadata",
+  {
+    api: AppApi,
+    client: ApiClient,
+    group: "analytics",
+    endpoint: "metadata",
+    staleTime: Duration.infinity,
+  },
+) {
+  static override readonly layer = this.toLayer(
+    withUiRequestDeadline(this),
+  ).pipe(Layer.provide(super.layer));
 }
-export class Viewer extends Query.Service<Viewer>()("Viewer", {
-  args: {},
+
+export class Viewer extends UiHttpApi.QueryService<Viewer>()("Viewer", {
+  api: AppApi,
+  client: ApiClient,
+  group: "viewer",
+  endpoint: "current",
   staleTime: Duration.infinity,
-  success: Schema.NullOr(UserIdentity),
-  error: Notice,
 }) {
-  static readonly layer = this.toLayer(
-    Effect.map(
-      clientRequests,
-      (request) => () =>
-        request((api) => api.viewer.current()).pipe(
-          Effect.scoped,
-          Effect.mapError(failure),
-        ),
-    ),
-  );
+  static override readonly layer = this.toLayer(
+    withUiRequestDeadline(this),
+  ).pipe(Layer.provide(super.layer));
 }

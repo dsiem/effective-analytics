@@ -21,7 +21,7 @@ export const OverviewPage = Html.component({
   queries: {
     overview: {
       query: TripOverview,
-      args: ({ props }) => ({ filters: props.filters }),
+      args: ({ props }) => ({ query: props.filters }),
       dropPrevious: true,
       restore: false,
     },
