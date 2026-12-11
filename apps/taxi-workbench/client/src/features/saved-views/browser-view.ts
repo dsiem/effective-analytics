@@ -13,7 +13,6 @@ import { alert, button, type Child, error, loading } from "../../ui/primitives";
 import { viewOption, viewPicker } from "../../ui/view-picker";
 import type { Model } from "./browser-model";
 import {
-  menuId,
   resultId,
   searchId,
   shortcutGroups,
@@ -94,7 +93,7 @@ function viewRow(
         ...(pin ? [pin] : []),
         SavedViewRowMenu(h, {
           props: {
-            id: menuId(savedView.id),
+            savedViewId: savedView.id,
             isOwner: savedView.is_owner,
             title: savedView.title,
             disabled: model.mutationBusy,

@@ -7,6 +7,7 @@ import type { Html } from "effect/ui/html";
 type H = Html.H<import("../filters/toolbar-message").ToolbarMessage>;
 import { Message as M } from "./messages";
 import { savedViewWrite } from "./messages";
+import { rowDialogId } from "./picker";
 import { writes } from "./workflow";
 
 function editor(h: H, model: Model) {
@@ -21,7 +22,7 @@ function editor(h: H, model: Model) {
         ? "Save a copy"
         : "What would you call this view?";
   return dialog(h, {
-    id: "saved-view-dialog",
+    id: editor.sourceId ? rowDialogId(editor.sourceId) : "saved-view-dialog",
     onClose: M.CloseSavedViewDialog(),
     className: "wb-dialog-panel overflow-y-auto",
     children: (title) => [
@@ -85,7 +86,7 @@ function deleteDialog(h: H, model: Model) {
   const panel = model.writes.panel;
   if (panel._tag !== "Delete") return null;
   return dialog(h, {
-    id: "delete-saved-view",
+    id: rowDialogId(panel.row.id),
     onClose: M.CloseSavedViewDialog(),
     className: "wb-dialog-panel overflow-y-auto",
     children: (title) => [

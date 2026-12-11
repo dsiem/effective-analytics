@@ -3,6 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
 import { icon } from "@effective-analytics/ui-controls";
+import { menuId, rowDialogId } from "./picker";
 
 const icons = { Edit: "pencil", CopyView: "copy", Delete: "trash-2" } as const;
 const Action = Schema.Literals(Struct.keys(icons));
@@ -22,7 +23,7 @@ export const SavedViewRowMenu = Html.component({
   name: "SavedViewRowMenu",
   restore: false,
   props: Schema.Struct({
-    id: Schema.String,
+    savedViewId: Schema.String,
     title: Schema.String,
     disabled: Schema.Boolean,
     isOwner: Schema.Boolean,
@@ -63,7 +64,8 @@ export const SavedViewRowMenu = Html.component({
           menu
             .trigger({
               element: h.button
-                .id(h.props.id)
+                .id(menuId(h.props.savedViewId))
+                .attr("data-final-focus", rowDialogId(h.props.savedViewId))
                 .class("wb-btn wb-btn-ghost wb-btn-icon")
                 .on("mousedown", () => undefined, { preventDefault: "always" })
                 .attr("aria-label", `More actions for ${h.props.title}`),
