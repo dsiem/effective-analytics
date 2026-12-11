@@ -4,7 +4,7 @@ import { expect, test, type Request } from "@playwright/test";
 import type {
   SavedView,
   SavedViewInput,
-} from "@dsiem/taxi-contracts/saved-views";
+} from "@effective-analytics/taxi-contracts/saved-views";
 
 const original: SavedView = {
   id: "472a6613-2337-4af1-a416-e9b6b61064dd",

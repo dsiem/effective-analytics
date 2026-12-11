@@ -1,4 +1,8 @@
-import { CalendarRange, dateField, field } from "@dsiem/ui-controls";
+import {
+  CalendarRange,
+  dateField,
+  field,
+} from "@effective-analytics/ui-controls";
 import { dialog, dialogHeader } from "../../ui/dialog";
 import { alert, button } from "../../ui/primitives";
 import type { Html } from "effect/ui/html";
@@ -11,7 +15,7 @@ export function analysisForm(
   h: H,
   model: Model,
   metadata:
-    | typeof import("@dsiem/taxi-contracts/dataset").DatasetMetadata.Type
+    | typeof import("@effective-analytics/taxi-contracts/dataset").DatasetMetadata.Type
     | null,
 ) {
   const busy = model.submission._tag === "Submitting";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { Effect } from "effect";
-import { type Compute, Provider, Q, Scalar } from "@dsiem/query";
+import { type Compute, Provider, Q, Scalar } from "@effective-analytics/query";
 
 const numbers = Q.relation("Numbers", { 0: Scalar.int4 }, [["0"]]);
 const source = Q.union(

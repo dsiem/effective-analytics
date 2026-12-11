@@ -1,5 +1,5 @@
 {
-  "name": "@dsiem/table-playground",
+  "name": "@effective-analytics/table-playground",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
-    "@dsiem/table": "workspace:*",
+    "@effective-analytics/table": "workspace:*",
     "effect": "4.2.1"
   },
   "devDependencies": {

@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@dsiem/workbench-ui/styles.css";
+@import "@effective-analytics/workbench-ui/styles.css";
 @import "./ui/view-picker.css";
 @import "./features/filters/styles.css";
 @import "./features/overview/styles.css";

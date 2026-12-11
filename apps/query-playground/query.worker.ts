@@ -5,7 +5,7 @@ import {
   Q,
   Scalar,
   postgresCapabilities,
-} from "@dsiem/query";
+} from "@effective-analytics/query";
 import {
   leaderboard,
   Orders,

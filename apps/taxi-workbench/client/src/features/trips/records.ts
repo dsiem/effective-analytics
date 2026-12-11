@@ -3,20 +3,20 @@ import {
   commentThread,
   recordDetail,
   recordList,
-} from "@dsiem/workbench-ui/record-explorer";
+} from "@effective-analytics/workbench-ui/record-explorer";
 import { Effect, Option, Schema, Stream } from "effect";
-import { Filters } from "@dsiem/taxi-contracts/filters";
+import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import {
   TripComment,
   TripCommentCursor,
-} from "@dsiem/taxi-contracts/trip-comments";
+} from "@effective-analytics/taxi-contracts/trip-comments";
 import {
   Trip,
   TripRefinementText,
   TripSnapshot,
   TripSort,
   TripSummary,
-} from "@dsiem/taxi-contracts/trips";
+} from "@effective-analytics/taxi-contracts/trips";
 import { request } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import {

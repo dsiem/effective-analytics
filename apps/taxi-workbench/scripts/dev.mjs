@@ -35,7 +35,9 @@ execFileSync(
   "pnpm",
   [
     "--filter",
-    proxyMode ? "@dsiem/taxi-workbench..." : "@dsiem/taxi-workbench^...",
+    proxyMode
+      ? "@effective-analytics/taxi-workbench..."
+      : "@effective-analytics/taxi-workbench^...",
     "run",
     "build",
   ],

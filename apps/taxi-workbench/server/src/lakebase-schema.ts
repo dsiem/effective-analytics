@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import type * as SqlClient from "effect/sql/SqlClient";
-import * as SavedViews from "@dsiem/workbench-core/saved-views";
-import * as RecordComments from "@dsiem/workbench-core/record-comments";
+import * as SavedViews from "@effective-analytics/workbench-core/saved-views";
+import * as RecordComments from "@effective-analytics/workbench-core/record-comments";
 
 export const taxiSavedViewTable = { schema: "app", name: "user_saved_views" };
 export const taxiCommentTable = {

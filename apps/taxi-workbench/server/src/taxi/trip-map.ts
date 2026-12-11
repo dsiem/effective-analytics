@@ -1,13 +1,13 @@
 import { Cache, DateTime, Effect, Exit, Schema, Stream } from "effect";
-import { h3Cells } from "@dsiem/workbench-core/spark";
-import type { Filters } from "@dsiem/taxi-contracts/filters";
+import { h3Cells } from "@effective-analytics/workbench-core/spark";
+import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import {
   GpsCell,
   type GpsEndpoint,
   type GpsSearch,
   mapCellLimit,
   TripMap,
-} from "@dsiem/taxi-contracts/map-dataset";
+} from "@effective-analytics/taxi-contracts/map-dataset";
 import type { TaxiSnapshot } from "./snapshot.js";
 
 export const makeTripMap = (taxi: TaxiSnapshot) =>

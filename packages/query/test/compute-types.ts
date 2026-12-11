@@ -1,6 +1,6 @@
 import { Context, Effect, type Schema } from "effect";
 import type { SqlError } from "effect/sql/SqlError";
-import { makeClient } from "@dsiem/query/duckdb";
+import { makeClient } from "@effective-analytics/query/duckdb";
 import {
   type CatalogError,
   Compute,
@@ -10,7 +10,7 @@ import {
   Spark,
   duckdbCapabilities,
   postgresCapabilities,
-} from "@dsiem/query";
+} from "@effective-analytics/query";
 
 class Reader extends Context.Service<Reader, Compute.Compute<"reader">>()(
   "app/Reader",

@@ -51,7 +51,7 @@ importers:
 
   apps/query-playground:
     dependencies:
-      '@dsiem/query':
+      '@effective-analytics/query':
         specifier: workspace:*
         version: link:../../packages/query
       '@electric-sql/pglite':
@@ -79,7 +79,7 @@ importers:
 
   apps/table-playground:
     dependencies:
-      '@dsiem/table':
+      '@effective-analytics/table':
         specifier: workspace:*
         version: link:../../packages/table
       effect:
@@ -110,25 +110,25 @@ importers:
       '@deck.gl/maplibre':
         specifier: 9.4.2
         version: 9.4.2(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(maplibre-gl@6.21.0)
-      '@dsiem/genie-client':
+      '@effective-analytics/genie-client':
         specifier: workspace:*
         version: link:../../packages/genie-client
-      '@dsiem/sql-warehouse':
+      '@effective-analytics/sql-warehouse':
         specifier: workspace:*
         version: link:../../packages/sql-warehouse
-      '@dsiem/table':
+      '@effective-analytics/table':
         specifier: workspace:*
         version: link:../../packages/table
-      '@dsiem/taxi-contracts':
+      '@effective-analytics/taxi-contracts':
         specifier: workspace:*
         version: link:contracts
-      '@dsiem/ui-controls':
+      '@effective-analytics/ui-controls':
         specifier: workspace:*
         version: link:../../packages/ui-controls
-      '@dsiem/workbench-core':
+      '@effective-analytics/workbench-core':
         specifier: workspace:*
         version: link:../../packages/workbench-core
-      '@dsiem/workbench-ui':
+      '@effective-analytics/workbench-ui':
         specifier: workspace:*
         version: link:../../packages/workbench-ui
       '@effect/platform-browser':
@@ -180,10 +180,10 @@ importers:
 
   apps/taxi-workbench/contracts:
     dependencies:
-      '@dsiem/genie-client':
+      '@effective-analytics/genie-client':
         specifier: workspace:*
         version: link:../../../packages/genie-client
-      '@dsiem/workbench-core':
+      '@effective-analytics/workbench-core':
         specifier: workspace:*
         version: link:../../../packages/workbench-core
       effect:
@@ -234,7 +234,7 @@ importers:
 
   packages/table:
     dependencies:
-      '@dsiem/ui-controls':
+      '@effective-analytics/ui-controls':
         specifier: workspace:*
         version: link:../ui-controls
       effect:
@@ -259,13 +259,13 @@ importers:
 
   packages/workbench-ui:
     dependencies:
-      '@dsiem/table':
+      '@effective-analytics/table':
         specifier: workspace:*
         version: link:../table
-      '@dsiem/ui-controls':
+      '@effective-analytics/ui-controls':
         specifier: workspace:*
         version: link:../ui-controls
-      '@dsiem/workbench-core':
+      '@effective-analytics/workbench-core':
         specifier: workspace:*
         version: link:../workbench-core
       effect:

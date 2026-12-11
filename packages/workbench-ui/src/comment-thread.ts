@@ -53,7 +53,8 @@ export function commentThread<
   const DeniedPage = Schema.TaggedStruct("ReadDenied", {
     error: options.error,
   });
-  const prefix = `@dsiem/workbench-ui/CommentThread/${options.name}` as const;
+  const prefix =
+    `@effective-analytics/workbench-ui/CommentThread/${options.name}` as const;
   const commentsName = `${prefix}/Comments` as const;
   const Comments = Query.InfiniteService<{
     readonly recordQuery: typeof commentsName;

@@ -1,9 +1,12 @@
 import { Dialog } from "effect/ui/kit";
 import { composerRef, returnToOpener } from "./focus";
 import { Option } from "effect";
-import type { Filters } from "@dsiem/taxi-contracts/filters";
-import type { GenieContext, GenieMode } from "@dsiem/taxi-contracts/genie";
-import { icon, selectField } from "@dsiem/ui-controls";
+import type { Filters } from "@effective-analytics/taxi-contracts/filters";
+import type {
+  GenieContext,
+  GenieMode,
+} from "@effective-analytics/taxi-contracts/genie";
+import { icon, selectField } from "@effective-analytics/ui-controls";
 import { compactDateLabel, dateLabel } from "../../lib/format";
 import { alert, button, type Child } from "../../ui/primitives";
 import { history, turnProgress } from "./history-view";

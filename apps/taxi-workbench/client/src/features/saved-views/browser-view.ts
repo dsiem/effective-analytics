@@ -1,11 +1,14 @@
-import { attribution, byline } from "@dsiem/workbench-ui/saved-views";
+import {
+  attribution,
+  byline,
+} from "@effective-analytics/workbench-ui/saved-views";
 import type { Notice } from "../../lib/request-state";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
+import type { SavedView } from "@effective-analytics/taxi-contracts/saved-views";
 import { filterSummary } from "../../domain/filter-summary";
 import { dateLabel } from "../../lib/format";
-import { icon } from "@dsiem/ui-controls";
+import { icon } from "@effective-analytics/ui-controls";
 import { alert, button, type Child, error, loading } from "../../ui/primitives";
 import { viewOption, viewPicker } from "../../ui/view-picker";
 import type { Model } from "./browser-model";

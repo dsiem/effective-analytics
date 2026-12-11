@@ -1,12 +1,12 @@
 import { Effect, Schema } from "effect";
-import * as RecordPreview from "@dsiem/workbench-core/record-preview";
+import * as RecordPreview from "@effective-analytics/workbench-core/record-preview";
 import {
   defaultTripLimit,
   TripPage,
   type TripSearch,
   type TripSort,
   type TripSummary,
-} from "@dsiem/taxi-contracts/trips";
+} from "@effective-analytics/taxi-contracts/trips";
 import { InvalidRequest, unavailable } from "../errors.js";
 
 const encoder = new TextEncoder();

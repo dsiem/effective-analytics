@@ -1,5 +1,5 @@
 {
-  "name": "@dsiem/query",
+  "name": "@effective-analytics/query",
   "version": "0.1.0",
   "description": "Typed relational queries, logical source providers and scoped Effect compute",
   "license": "MIT",

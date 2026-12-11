@@ -1,4 +1,4 @@
-import { isCalendarDay } from "@dsiem/ui-controls";
+import { isCalendarDay } from "@effective-analytics/ui-controls";
 import type { ColumnKind } from "./local-data.js";
 import { Schema, Struct } from "effect";
 import { compareNumbers } from "./table-distribution.js";

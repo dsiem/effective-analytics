@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
-import { JobRunId } from "@dsiem/workbench-core/contracts";
-import * as LocalRuns from "@dsiem/workbench-core/local-runs";
+import { JobRunId } from "@effective-analytics/workbench-core/contracts";
+import * as LocalRuns from "@effective-analytics/workbench-core/local-runs";
 import { embeddedPostgres } from "./embedded-postgres.js";
 
 test("a local calculation that fails mid-transaction rolls back before a retry", async () => {

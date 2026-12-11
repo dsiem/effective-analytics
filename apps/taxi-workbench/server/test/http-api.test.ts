@@ -15,13 +15,13 @@ import {
   HttpServer,
 } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { ApiError, AppApi } from "@dsiem/taxi-contracts/api";
+import { ApiError, AppApi } from "@effective-analytics/taxi-contracts/api";
 import type {
   SavedView,
   SavedViewInput,
-} from "@dsiem/taxi-contracts/saved-views";
-import type { TripComments as TripCommentPage } from "@dsiem/taxi-contracts/trip-comments";
-import { type Trip } from "@dsiem/taxi-contracts/trips";
+} from "@effective-analytics/taxi-contracts/saved-views";
+import type { TripComments as TripCommentPage } from "@effective-analytics/taxi-contracts/trip-comments";
+import { type Trip } from "@effective-analytics/taxi-contracts/trips";
 import { AnalysisRuns } from "../src/analysis-runs.js";
 import { Analytics } from "../src/taxi/analytics.js";
 import { TripNotFound } from "../src/errors.js";

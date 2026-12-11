@@ -2,8 +2,8 @@ import { Context, Effect, Layer, Schema } from "effect";
 import {
   RouteReliabilityInput,
   RouteReliabilityReport,
-} from "@dsiem/taxi-contracts/route-reliability";
-import { bindJob } from "@dsiem/workbench-core/jobs";
+} from "@effective-analytics/taxi-contracts/route-reliability";
+import { bindJob } from "@effective-analytics/workbench-core/jobs";
 import { Workspace } from "./workspace.js";
 import { warehouseJsonReport } from "./jobs/sql-json-report.js";
 import { Settings } from "./settings.js";

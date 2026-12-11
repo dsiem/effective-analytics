@@ -1,16 +1,16 @@
-import type { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
-import type { Filters } from "@dsiem/taxi-contracts/filters";
+import type { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
+import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import type {
   GpsCell,
   GpsEndpoint,
   TripMap,
-} from "@dsiem/taxi-contracts/map-dataset";
-import type { Overview } from "@dsiem/taxi-contracts/overview";
+} from "@effective-analytics/taxi-contracts/map-dataset";
+import type { Overview } from "@effective-analytics/taxi-contracts/overview";
 import type {
   RouteReliabilityReport,
   RouteReliabilityRunDetails,
-} from "@dsiem/taxi-contracts/route-reliability";
-import type { Trip } from "@dsiem/taxi-contracts/trips";
+} from "@effective-analytics/taxi-contracts/route-reliability";
+import type { Trip } from "@effective-analytics/taxi-contracts/trips";
 
 const locations = [
   { zip: "10001", longitude: -73.9915, latitude: 40.7501 },

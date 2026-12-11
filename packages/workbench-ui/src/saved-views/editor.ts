@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { savedViewSchemas } from "@dsiem/workbench-core/contracts";
+import { savedViewSchemas } from "@effective-analytics/workbench-core/contracts";
 
 export const maxTitleLength = 160;
 

@@ -67,7 +67,8 @@ export function make<
     report: Report,
   ) => readonly ViewChild<M>[];
 }) {
-  const prefix = `@dsiem/workbench-ui/RunPage/${options.name}` as const;
+  const prefix =
+    `@effective-analytics/workbench-ui/RunPage/${options.name}` as const;
   class History extends Query.Service<History>()(`${prefix}/History`, {
     success: Schema.Array(options.summary),
     error: Schema.String,

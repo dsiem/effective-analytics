@@ -3,9 +3,9 @@ import {
   GenieChat,
   GenieAttachmentWarning,
   GenieId,
-} from "@dsiem/genie-client";
+} from "@effective-analytics/genie-client";
 import { Schema } from "effect";
-import { ResultTable } from "@dsiem/workbench-core/contracts";
+import { ResultTable } from "@effective-analytics/workbench-core/contracts";
 import { boundedText } from "./schema.js";
 import { Filters } from "./filters.js";
 

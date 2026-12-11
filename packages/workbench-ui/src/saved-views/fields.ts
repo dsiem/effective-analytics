@@ -1,8 +1,8 @@
 import type {
   SavedViewVisibility,
   UserIdentity,
-} from "@dsiem/workbench-core/contracts";
-import { icon } from "@dsiem/ui-controls";
+} from "@effective-analytics/workbench-core/contracts";
+import { icon } from "@effective-analytics/ui-controls";
 import { segmentedControlClasses } from "../segmented-control.js";
 import type { H as HtmlBuilder } from "../primitives.js";
 import { maxTitleLength } from "./editor.js";

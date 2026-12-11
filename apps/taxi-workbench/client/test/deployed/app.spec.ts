@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { Schema } from "effect";
-import { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
-import { SavedViewsPage } from "@dsiem/taxi-contracts/saved-views";
+import { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
+import { SavedViewsPage } from "@effective-analytics/taxi-contracts/saved-views";
 import { choose } from "../browser/table-select";
 
 const pickupDate = process.env.DATABRICKS_APP_TEST_DATE ?? "2016-01-15";

@@ -1,11 +1,15 @@
-import { recordGrid } from "@dsiem/table";
-import { CalendarRange, dateField, dateRangeField } from "@dsiem/ui-controls";
+import { recordGrid } from "@effective-analytics/table";
+import {
+  CalendarRange,
+  dateField,
+  dateRangeField,
+} from "@effective-analytics/ui-controls";
 import {
   metric,
   segmentedControlClasses,
   seriesChart,
   title,
-} from "@dsiem/workbench-ui";
+} from "@effective-analytics/workbench-ui";
 import { Effect, Layer, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { BrowserHost, Html } from "effect/ui/html";

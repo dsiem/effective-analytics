@@ -1,19 +1,19 @@
 # Effect UI controls
 
-Use `@dsiem/ui-controls` to add labeled fields, selects, calendars, and icons
-to an Effect UI app. Import `@dsiem/ui-controls/styles.css` and put
+Use `@effective-analytics/ui-controls` to add labeled fields, selects, calendars, and icons
+to an Effect UI app. Import `@effective-analytics/ui-controls/styles.css` and put
 `data-analytics-ui` on the containing element. The `light` and `dark` attribute
 values select a palette. Table and Workbench styles already include these controls.
 
 ## Install the controls
 
-Inside this workspace, declare `@dsiem/ui-controls` as a `workspace:*`
+Inside this workspace, declare `@effective-analytics/ui-controls` as a `workspace:*`
 dependency and install `effect@4.2.1`. For a separate app, build the archive
 from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @dsiem/ui-controls pack --out "$PWD/ui-controls.tgz"
+pnpm --filter @effective-analytics/ui-controls pack --out "$PWD/ui-controls.tgz"
 ```
 
 Copy `ui-controls.tgz` to your app and install it alongside Effect.
@@ -30,7 +30,7 @@ object keys. Both use the same keyboard controls and styling. Pass a distinct
 `key` when the same field appears more than once in a component.
 
 ```ts
-import { selectOptions } from "@dsiem/ui-controls";
+import { selectOptions } from "@effective-analytics/ui-controls";
 
 selectOptions(
   h,
@@ -47,7 +47,7 @@ selectOptions(
 
 ## Add a date field
 
-Import `dateField` and `CalendarRange` from `@dsiem/ui-controls` for
+Import `dateField` and `CalendarRange` from `@effective-analytics/ui-controls` for
 a date input with a calendar. Pass the current input string as `value` and
 handle edits, selections, and clears through `onInput`. Use
 `CalendarRange.Bounded({ minDate, maxDate })` to restrict the calendar to an
@@ -60,7 +60,10 @@ Use `dateRangeField` to show a selected range in one control. The popup opens
 to a calendar and has a **Type dates** action for exact entry.
 
 ```ts
-import { CalendarRange, dateRangeField } from "@dsiem/ui-controls";
+import {
+  CalendarRange,
+  dateRangeField,
+} from "@effective-analytics/ui-controls";
 
 dateRangeField(h, {
   id: "received-dates",
@@ -87,7 +90,7 @@ labels. `CalendarRange.Unbounded()` allows any day.
 ## Use your own date field markup
 
 `dateField` renders the public `DateControl` from
-`@dsiem/ui-controls`. Both preserve incomplete edits as text. A picked
+`@effective-analytics/ui-controls`. Both preserve incomplete edits as text. A picked
 day emits an ISO date. Clearing emits an empty string. Set `locale` for calendar
 names and `monthLabel` for the month input.
 
@@ -96,7 +99,11 @@ calendar. Call `popup` on every render. It manages the portal and returns
 focus to the trigger when the calendar closes.
 
 ```ts
-import { CalendarRange, DateControl, dateCalendar } from "@dsiem/ui-controls";
+import {
+  CalendarRange,
+  DateControl,
+  dateCalendar,
+} from "@effective-analytics/ui-controls";
 
 DateControl(h, {
   props: {

@@ -1,5 +1,5 @@
 import { Effect, Schema, type Scope } from "effect";
-import { ApiError } from "@dsiem/taxi-contracts/api";
+import { ApiError } from "@effective-analytics/taxi-contracts/api";
 import { AccessDenied, Notice } from "./request-state";
 
 export const failure = (cause: unknown): Notice => {

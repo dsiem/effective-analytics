@@ -1,6 +1,6 @@
 import { Option } from "effect";
-import type { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
-import { CalendarRange } from "@dsiem/ui-controls";
+import type { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
+import { CalendarRange } from "@effective-analytics/ui-controls";
 import { calendarDay } from "../../lib/format";
 
 export type Metadata = typeof DatasetMetadata.Type | null;

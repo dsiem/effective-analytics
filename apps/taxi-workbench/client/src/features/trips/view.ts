@@ -7,7 +7,7 @@ import {
   emptyQuery,
   type InteractiveTableColumn,
   type TableField,
-} from "@dsiem/table";
+} from "@effective-analytics/table";
 import {
   defaultTripLimit,
   maxTripRefinementLength,
@@ -15,9 +15,9 @@ import {
   decodeRefinement,
   TripRefinementText,
   type TripSummary,
-} from "@dsiem/taxi-contracts/trips";
+} from "@effective-analytics/taxi-contracts/trips";
 import { money, formatInteger } from "../../lib/format";
-import { icon, selectField } from "@dsiem/ui-controls";
+import { icon, selectField } from "@effective-analytics/ui-controls";
 import { alert, badge, button, type Child, card } from "../../ui/primitives";
 import { type Model, previewRows, visibleRows, Sort } from "./model";
 import { Message as M } from "./messages";

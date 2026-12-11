@@ -1,4 +1,9 @@
-import { icon, type H, selectField, selectOptions } from "@dsiem/ui-controls";
+import {
+  icon,
+  type H,
+  selectField,
+  selectOptions,
+} from "@effective-analytics/ui-controls";
 import type { TableQuery } from "./table-controls.js";
 import {
   newRule,

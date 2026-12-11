@@ -39,7 +39,7 @@ export class FrameBrowser extends Context.Service<
       persist: boolean,
     ) => void;
   }
->()("@dsiem/workbench-ui/WorkspaceFrame/FrameBrowser") {
+>()("@effective-analytics/workbench-ui/WorkspaceFrame/FrameBrowser") {
   static readonly layer = ({
     themeStorageKey,
   }: {

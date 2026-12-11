@@ -1,4 +1,9 @@
-import { selectOptions, icon, type Child, type H } from "@dsiem/ui-controls";
+import {
+  selectOptions,
+  icon,
+  type Child,
+  type H,
+} from "@effective-analytics/ui-controls";
 import { Effect, Schema, Stream } from "effect";
 import { Mount } from "effect/ui";
 import { focusTools, revealField } from "./table-focus.js";

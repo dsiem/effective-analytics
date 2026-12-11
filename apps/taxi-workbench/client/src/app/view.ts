@@ -1,6 +1,6 @@
-import type { UserIdentity } from "@dsiem/workbench-core/contracts";
-import type { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
-import { workspaceFrame } from "@dsiem/workbench-ui/workspace-frame";
+import type { UserIdentity } from "@effective-analytics/workbench-core/contracts";
+import type { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
+import { workspaceFrame } from "@effective-analytics/workbench-ui/workspace-frame";
 import { Option } from "effect";
 import { filterError } from "../domain/filters";
 import { FilterToolbar } from "../features/filters/toolbar";
@@ -16,8 +16,8 @@ import {
 } from "../features/genie/conversation";
 import type { Component, Router } from "effect/ui";
 import type { ApiClient } from "../lib/api-client";
-import type { GenieContext } from "@dsiem/taxi-contracts/genie";
-import { icon } from "@dsiem/ui-controls";
+import type { GenieContext } from "@effective-analytics/taxi-contracts/genie";
+import { icon } from "@effective-analytics/ui-controls";
 import { badge, button, card, type Child, title } from "../ui/primitives";
 import { Message } from "./message";
 import { type Model, navigation } from "./model";

@@ -52,7 +52,7 @@ export function recordList<Row, Query, E, R = never>(
     const query = preview.query;
     return [
       Subscription.make(
-        `@dsiem/workbench-ui/RecordList/${options.name}/Records`,
+        `@effective-analytics/workbench-ui/RecordList/${options.name}/Records`,
         generation,
         () =>
           Stream.suspend(() => {

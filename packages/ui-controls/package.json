@@ -1,5 +1,5 @@
 {
-  "name": "@dsiem/ui-controls",
+  "name": "@effective-analytics/ui-controls",
   "version": "0.1.0",
   "description": "Shared date, form, icon and theme controls for Effect UI",
   "license": "MIT",

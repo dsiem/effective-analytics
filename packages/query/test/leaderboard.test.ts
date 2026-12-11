@@ -8,7 +8,7 @@ import {
   Q,
   Scalar,
   postgresCapabilities,
-} from "@dsiem/query";
+} from "@effective-analytics/query";
 import {
   boundLeaderboard,
   fixtureLeaderboard,

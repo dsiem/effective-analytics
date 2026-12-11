@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { GenieContext } from "@dsiem/taxi-contracts/genie";
-import type { Overview } from "@dsiem/taxi-contracts/overview";
+import { GenieContext } from "@effective-analytics/taxi-contracts/genie";
+import type { Overview } from "@effective-analytics/taxi-contracts/overview";
 import {
   dailyChartContext,
   hourlyChartContext,

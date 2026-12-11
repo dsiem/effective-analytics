@@ -1,6 +1,9 @@
 import { Schema } from "effect";
 import { Day, Zip } from "./schema.js";
-import { jobRunDetails, jobSubmission } from "@dsiem/workbench-core/contracts";
+import {
+  jobRunDetails,
+  jobSubmission,
+} from "@effective-analytics/workbench-core/contracts";
 
 export const RouteReliabilityInput = Schema.Struct({
   baselineWeek: Day,

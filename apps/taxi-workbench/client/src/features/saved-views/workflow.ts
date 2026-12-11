@@ -1,5 +1,5 @@
-import { Filters } from "@dsiem/taxi-contracts/filters";
-import * as SavedViews from "@dsiem/workbench-ui/saved-views";
+import { Filters } from "@effective-analytics/taxi-contracts/filters";
+import * as SavedViews from "@effective-analytics/workbench-ui/saved-views";
 import { Effect } from "effect";
 import { ApiClient } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";

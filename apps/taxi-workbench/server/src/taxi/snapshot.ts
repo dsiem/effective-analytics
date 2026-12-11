@@ -1,6 +1,6 @@
 import { Effect, Option } from "effect";
-import { dataset } from "@dsiem/workbench-core";
-import type { Filters } from "@dsiem/taxi-contracts/filters";
+import { dataset } from "@effective-analytics/workbench-core";
+import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { unavailable } from "../errors.js";
 import type { Warehouse } from "../warehouse.js";
 

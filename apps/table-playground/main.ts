@@ -1,5 +1,5 @@
-import { localTable } from "@dsiem/table";
-import "@dsiem/table/styles.css";
+import { localTable } from "@effective-analytics/table";
+import "@effective-analytics/table/styles.css";
 import { Effect, Layer, Schema } from "effect";
 import { BrowserHost, Html } from "effect/ui/html";
 import "./style.css";

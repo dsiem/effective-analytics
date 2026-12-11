@@ -2,7 +2,7 @@ import type {
   GpsCell,
   GpsEndpoint,
   TripMap,
-} from "@dsiem/taxi-contracts/map-dataset";
+} from "@effective-analytics/taxi-contracts/map-dataset";
 
 const cells: GpsCell[] = [
   {

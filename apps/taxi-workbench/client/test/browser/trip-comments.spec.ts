@@ -10,8 +10,11 @@ import {
 import type {
   TripComment,
   TripCommentInput,
-} from "@dsiem/taxi-contracts/trip-comments";
-import type { Trip, TripSnapshot } from "@dsiem/taxi-contracts/trips";
+} from "@effective-analytics/taxi-contracts/trip-comments";
+import type {
+  Trip,
+  TripSnapshot,
+} from "@effective-analytics/taxi-contracts/trips";
 
 const historicalTrip: TripSnapshot = {
   trip_id: "7b2c6ab2-6f7d-4f8a-a05f-d07e4eb84a19",

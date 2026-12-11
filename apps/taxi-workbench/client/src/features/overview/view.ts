@@ -1,17 +1,17 @@
 import { AsyncResult } from "effect/reactivity";
 import type { OverviewResult } from "./query";
-import type { Filters } from "@dsiem/taxi-contracts/filters";
-import type { Overview } from "@dsiem/taxi-contracts/overview";
+import type { Filters } from "@effective-analytics/taxi-contracts/filters";
+import type { Overview } from "@effective-analytics/taxi-contracts/overview";
 import {
   metricGrid,
   segmentedControlClasses,
   seriesChart,
-} from "@dsiem/workbench-ui";
-import { recordGrid } from "@dsiem/table";
+} from "@effective-analytics/workbench-ui";
+import { recordGrid } from "@effective-analytics/table";
 import { ask } from "../../domain/analysis";
 import { AppRoute } from "../../app/route";
 import { money, formatInteger } from "../../lib/format";
-import { icon } from "@dsiem/ui-controls";
+import { icon } from "@effective-analytics/ui-controls";
 import {
   button,
   type Child,

@@ -10,7 +10,7 @@ From the repository root, pack the adapter.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @dsiem/sql-warehouse pack --out "$PWD/sql-warehouse.tgz"
+pnpm --filter @effective-analytics/sql-warehouse pack --out "$PWD/sql-warehouse.tgz"
 ```
 
 Copy the archive into your application and run
@@ -27,7 +27,7 @@ a table your identity can read. This example prints its row count as a
 import { Config, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
-import { DatabricksClient } from "@dsiem/sql-warehouse";
+import { DatabricksClient } from "@effective-analytics/sql-warehouse";
 
 const countRows = SqlSchema.findOne({
   Request: Schema.String,
@@ -91,7 +91,10 @@ row limit excluded more matches.
 
 ```ts
 import { Effect, Schema } from "effect";
-import { DatabricksClient, ResultPage } from "@dsiem/sql-warehouse";
+import {
+  DatabricksClient,
+  ResultPage,
+} from "@effective-analytics/sql-warehouse";
 
 const IdRow = Schema.Struct({ id: Schema.String });
 const consumePages = Effect.gen(function* () {

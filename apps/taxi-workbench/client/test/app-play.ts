@@ -6,11 +6,11 @@ import {
   TestMediaQueries,
 } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
-import { FrameBrowser } from "@dsiem/workbench-ui/workspace-frame";
+import { FrameBrowser } from "@effective-analytics/workbench-ui/workspace-frame";
 import { Effect, Layer } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { AppApi } from "@dsiem/taxi-contracts/api";
+import { AppApi } from "@effective-analytics/taxi-contracts/api";
 import { Workbench } from "../src/app/component";
 import { AppRoute } from "../src/app/route";
 import { ApiClient } from "../src/lib/api-client";

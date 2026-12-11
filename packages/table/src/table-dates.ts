@@ -4,7 +4,7 @@ import {
   dateField,
   dateRangeField,
   type H,
-} from "@dsiem/ui-controls";
+} from "@effective-analytics/ui-controls";
 import type { TableField } from "./table-controls.js";
 
 export function tableDates<M>(

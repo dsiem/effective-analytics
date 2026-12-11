@@ -1,5 +1,5 @@
 {
-  "name": "@dsiem/query-playground",
+  "name": "@effective-analytics/query-playground",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "test:browser": "pnpm run build && playwright test"
   },
   "dependencies": {
-    "@dsiem/query": "workspace:*",
+    "@effective-analytics/query": "workspace:*",
     "@electric-sql/pglite": "0.6.3",
     "effect": "4.2.1"
   },

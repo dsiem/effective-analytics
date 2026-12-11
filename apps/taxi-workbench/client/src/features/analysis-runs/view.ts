@@ -9,17 +9,17 @@ import type {
   JobRunId,
   JobRunState,
   JobRunSummary,
-} from "@dsiem/workbench-core/contracts";
+} from "@effective-analytics/workbench-core/contracts";
 import type {
   RouteReliabilityInput,
   RouteReliabilityReport,
   RouteReliabilityRow,
-} from "@dsiem/taxi-contracts/route-reliability";
-import type { Filters } from "@dsiem/taxi-contracts/filters";
+} from "@effective-analytics/taxi-contracts/route-reliability";
+import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { AppRoute } from "../../app/route";
 import { formatInteger } from "../../lib/format";
-import { icon } from "@dsiem/ui-controls";
-import { recordGrid } from "@dsiem/table";
+import { icon } from "@effective-analytics/ui-controls";
+import { recordGrid } from "@effective-analytics/table";
 import { alert, button, card, panelHeader } from "../../ui/primitives";
 import { analysisForm } from "./form-view";
 import { Message as M } from "./messages";
@@ -41,7 +41,7 @@ type ViewInputs = {
   readonly invalidLink: boolean;
   readonly filters: Filters;
   readonly metadata:
-    | typeof import("@dsiem/taxi-contracts/dataset").DatasetMetadata.Type
+    | typeof import("@effective-analytics/taxi-contracts/dataset").DatasetMetadata.Type
     | null;
 };
 

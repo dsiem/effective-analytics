@@ -1,5 +1,5 @@
-import { pagePaths } from "@dsiem/taxi-contracts/page-paths";
-import * as StaticPages from "@dsiem/workbench-core/static-pages";
+import { pagePaths } from "@effective-analytics/taxi-contracts/page-paths";
+import * as StaticPages from "@effective-analytics/workbench-core/static-pages";
 
 export const WebRoutes = StaticPages.layer(
   "client/dist",

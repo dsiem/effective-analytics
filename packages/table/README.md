@@ -1,17 +1,17 @@
 # Interactive tables for Effect UI
 
-Use `@dsiem/table` to filter and sort data, inspect column distributions,
+Use `@effective-analytics/table` to filter and sort data, inspect column distributions,
 reorder or pin columns, and select ranges for copying or numeric summaries.
 It works with Effect UI and includes a scoped stylesheet.
 
 ## Display rows already in the browser
 
-Import `@dsiem/table/styles.css` and put `data-analytics-ui` on the container
+Import `@effective-analytics/table/styles.css` and put `data-analytics-ui` on the container
 that holds the table. Call `localTable` inside an Effect UI view.
 
 ```ts
-import { localTable } from "@dsiem/table";
-import "@dsiem/table/styles.css";
+import { localTable } from "@effective-analytics/table";
+import "@effective-analytics/table/styles.css";
 
 localTable(h, {
   caption: "Daily energy output",
@@ -58,7 +58,7 @@ shows a controlled table with virtual scrolling and warehouse queries.
 Use `recordGrid` when you supply the headers, cell contents, and row keys.
 
 ```ts
-import { recordGrid } from "@dsiem/table";
+import { recordGrid } from "@effective-analytics/table";
 
 recordGrid(h, readings, {
   caption: "Energy readings",
@@ -73,21 +73,21 @@ recordGrid(h, readings, {
 The default stylesheet includes the shared calendar and form controls. A scoped
 mount defaults to light. Use `data-analytics-ui="dark"` or `"light"` to choose a
 palette and set custom properties such as `--wb-surface` and `--wb-accent` on
-the container. Use `@dsiem/table/structure.css` if you provide your own visual
+the container. Use `@effective-analytics/table/structure.css` if you provide your own visual
 styles. For a table with page scrolling, set `--wb-table-header-offset` to the
 height of your sticky header.
 
 ## Install from a local build
 
-In this workspace, declare `@dsiem/table` as a `workspace:*` dependency and
+In this workspace, declare `@effective-analytics/table` as a `workspace:*` dependency and
 install `effect@4.2.1`. To try the packages from a separate app, build and pack
 them from this repository.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @dsiem/table... run build
-pnpm --filter @dsiem/ui-controls pack --out "$PWD/ui-controls.tgz"
-pnpm --filter @dsiem/table pack --out "$PWD/table.tgz"
+pnpm --filter @effective-analytics/table... run build
+pnpm --filter @effective-analytics/ui-controls pack --out "$PWD/ui-controls.tgz"
+pnpm --filter @effective-analytics/table pack --out "$PWD/table.tgz"
 ```
 
 Copy the archives to the app. In the app's `pnpm-workspace.yaml`, resolve the
@@ -95,7 +95,7 @@ shared controls dependency from its archive.
 
 ```yaml
 overrides:
-  "@dsiem/ui-controls": file:./ui-controls.tgz
+  "@effective-analytics/ui-controls": file:./ui-controls.tgz
 ```
 
 Run `pnpm add effect@4.2.1 ./table.tgz` in the app. The table owns the row

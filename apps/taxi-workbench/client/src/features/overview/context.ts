@@ -1,11 +1,11 @@
 import { AsyncResult } from "effect/reactivity";
 import type { OverviewResult } from "./query";
-import { recentRowsSnapshot } from "@dsiem/genie-client";
+import { recentRowsSnapshot } from "@effective-analytics/genie-client";
 import {
   genieContextDataLimit,
   type GenieContext,
-} from "@dsiem/taxi-contracts/genie";
-import type { Overview } from "@dsiem/taxi-contracts/overview";
+} from "@effective-analytics/taxi-contracts/genie";
+import type { Overview } from "@effective-analytics/taxi-contracts/overview";
 import type { Model } from "./model";
 
 function snapshot(

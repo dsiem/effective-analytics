@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
-import * as Layout from "@dsiem/workbench-ui/frame-layout";
-import * as Theme from "@dsiem/workbench-ui/frame-theme";
+import * as Layout from "@effective-analytics/workbench-ui/frame-layout";
+import * as Theme from "@effective-analytics/workbench-ui/frame-theme";
 import { Message as Saved } from "../features/saved-views/messages";
 import { AppRoute } from "./route";
 

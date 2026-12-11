@@ -1,5 +1,8 @@
 import { Schema } from "effect";
-export { boundedText, UUIDv4 } from "@dsiem/workbench-core/contracts";
+export {
+  boundedText,
+  UUIDv4,
+} from "@effective-analytics/workbench-core/contracts";
 
 export const Zip = Schema.String.check(Schema.isPattern(/^\d{5}$/));
 export const Day = Schema.String.check(

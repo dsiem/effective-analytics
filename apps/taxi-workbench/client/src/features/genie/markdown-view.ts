@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html";
 import type { MarkedToken, Token } from "marked";
-import { recordGrid } from "@dsiem/table";
+import { recordGrid } from "@effective-analytics/table";
 import type { Child } from "../../ui/primitives";
 
 // Render Markdown as VNodes. Raw HTML is text and link protocols are constrained.

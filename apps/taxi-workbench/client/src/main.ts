@@ -1,6 +1,6 @@
 import { Router } from "effect/ui";
 import { BrowserHost, BrowserRouter } from "effect/ui/html";
-import { FrameBrowser } from "@dsiem/workbench-ui/workspace-frame";
+import { FrameBrowser } from "@effective-analytics/workbench-ui/workspace-frame";
 import { Effect, Layer } from "effect";
 import { Workbench } from "./app/component";
 import { AppRoute } from "./app/route";

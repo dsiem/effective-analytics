@@ -6,7 +6,7 @@ import type { Transition as Change } from "./transition.js";
 import { UiSchema } from "effect/ui";
 import type { Child as ViewChild } from "./primitives.js";
 import { AssistantAnswer } from "./assistant-answer.js";
-import { localTable } from "@dsiem/table";
+import { localTable } from "@effective-analytics/table";
 import type { H } from "./primitives.js";
 
 const maxQuestionLength = 2000;
@@ -123,7 +123,7 @@ export function make<C, R = never, Receipt = never>(
   type Model = typeof Model.Type;
   type Message = typeof Message.Type;
   const check = workflowCommand(
-    "@dsiem/workbench-ui/Assistant/Connect",
+    "@effective-analytics/workbench-ui/Assistant/Connect",
     { scope },
     Schema.Union([Message.cases.Connected, Message.cases.Failed]),
     ({ scope }) =>
@@ -139,7 +139,7 @@ export function make<C, R = never, Receipt = never>(
       ),
   );
   const ask = workflowCommand(
-    "@dsiem/workbench-ui/Assistant/Ask",
+    "@effective-analytics/workbench-ui/Assistant/Ask",
     {
       scope,
       question: Schema.String,
@@ -171,7 +171,7 @@ export function make<C, R = never, Receipt = never>(
   const readAnswer =
     turn &&
     workflowCommand(
-      "@dsiem/workbench-ui/Assistant/ReadAnswer",
+      "@effective-analytics/workbench-ui/Assistant/ReadAnswer",
       { receipt },
       Schema.Union([Message.cases.Answered, Message.cases.Failed]),
       ({ receipt }) =>

@@ -1,6 +1,6 @@
 import { Query } from "effect/ui";
-import { UserIdentity } from "@dsiem/workbench-core/contracts";
-import { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
+import { UserIdentity } from "@effective-analytics/workbench-core/contracts";
+import { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
 import { Duration, Effect, Schema } from "effect";
 import { clientRequests } from "../lib/api-client";
 import { failure } from "../lib/command-result";

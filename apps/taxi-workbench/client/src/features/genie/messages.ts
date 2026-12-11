@@ -6,7 +6,7 @@ import {
   GenieContext,
   GenieMode,
   GenieOperation,
-} from "@dsiem/taxi-contracts/genie";
+} from "@effective-analytics/taxi-contracts/genie";
 import { CopyOutcome, Displayed, History, ResultId, Turn } from "./model";
 
 export const PollTarget = Schema.Struct({

@@ -1,5 +1,5 @@
 import { Context, Effect } from "effect";
-import { Compute, Provider, Q, Scalar } from "@dsiem/query";
+import { Compute, Provider, Q, Scalar } from "@effective-analytics/query";
 
 export const Users = Q.relation(
   "Users",

@@ -15,8 +15,8 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "paths": {
-      "@dsiem/query": ["./src/index.ts"],
-      "@dsiem/query/duckdb": ["./src/duckdb.ts"]
+      "@effective-analytics/query": ["./src/index.ts"],
+      "@effective-analytics/query/duckdb": ["./src/duckdb.ts"]
     },
     "plugins": [
       {

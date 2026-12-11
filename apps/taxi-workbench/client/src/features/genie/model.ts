@@ -7,8 +7,8 @@ import {
   GenieModeQuery,
   GenieOperation,
   GenieReply,
-} from "@dsiem/taxi-contracts/genie";
-import { Filters } from "@dsiem/taxi-contracts/filters";
+} from "@effective-analytics/taxi-contracts/genie";
+import { Filters } from "@effective-analytics/taxi-contracts/filters";
 export const TurnBase = {
   id: Schema.String,
   question: Schema.String,

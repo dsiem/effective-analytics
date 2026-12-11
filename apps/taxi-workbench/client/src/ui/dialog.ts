@@ -1,1 +1,4 @@
-export { dialog, dialogHeader } from "@dsiem/workbench-ui/workspace-frame";
+export {
+  dialog,
+  dialogHeader,
+} from "@effective-analytics/workbench-ui/workspace-frame";

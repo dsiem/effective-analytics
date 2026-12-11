@@ -1,10 +1,13 @@
 import { Effect, Schema } from "effect";
 import { Command } from "effect/ui";
-import { ApiError, genieAccessHeaders } from "@dsiem/taxi-contracts/api";
+import {
+  ApiError,
+  genieAccessHeaders,
+} from "@effective-analytics/taxi-contracts/api";
 import {
   GenieOperation,
   genieResultTimeoutMs,
-} from "@dsiem/taxi-contracts/genie";
+} from "@effective-analytics/taxi-contracts/genie";
 import { clientRequests } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import { Message as M } from "./messages";

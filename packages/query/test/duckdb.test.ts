@@ -18,8 +18,16 @@ import {
   Stream,
 } from "effect";
 import { SqlClient } from "effect/sql";
-import { Compute, Q, Scalar, duckdbCapabilities } from "@dsiem/query";
-import { layer as duckdbLayer, makeClient } from "@dsiem/query/duckdb";
+import {
+  Compute,
+  Q,
+  Scalar,
+  duckdbCapabilities,
+} from "@effective-analytics/query";
+import {
+  layer as duckdbLayer,
+  makeClient,
+} from "@effective-analytics/query/duckdb";
 import { checkPortableReport } from "./portable-report.js";
 import { fixtureLeaderboard } from "../examples/leaderboard.js";
 

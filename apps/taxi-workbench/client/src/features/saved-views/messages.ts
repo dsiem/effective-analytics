@@ -1,7 +1,7 @@
 import { Notice } from "../../lib/request-state";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
-import { SavedView } from "@dsiem/taxi-contracts/saved-views";
+import { SavedView } from "@effective-analytics/taxi-contracts/saved-views";
 import { RecentIds, Shortcuts } from "./browser-model";
 import { writes } from "./workflow";
 

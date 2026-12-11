@@ -1,6 +1,9 @@
 import { Effect, Schema, SchemaTransformation } from "effect";
-import { type DatabricksClient, ResultPage } from "@dsiem/sql-warehouse";
-import { Day } from "@dsiem/taxi-contracts/schema";
+import {
+  type DatabricksClient,
+  ResultPage,
+} from "@effective-analytics/sql-warehouse";
+import { Day } from "@effective-analytics/taxi-contracts/schema";
 import {
   decodeRefinement,
   type TripRefinement,
@@ -8,7 +11,7 @@ import {
   TripDetails,
   type TripSort,
   TripSummary,
-} from "@dsiem/taxi-contracts/trips";
+} from "@effective-analytics/taxi-contracts/trips";
 import { TripNotFound } from "../errors.js";
 import type { TaxiSnapshot } from "./snapshot.js";
 import { makeTripPages } from "./trip-pages.js";

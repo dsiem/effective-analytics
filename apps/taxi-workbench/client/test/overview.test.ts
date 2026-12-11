@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { TestHost } from "effect/ui/testing";
 import { Component } from "effect/ui";
 import { Html, BrowserHost } from "effect/ui/html";
-import { Filters } from "@dsiem/taxi-contracts/filters";
+import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import {
   Conversation,
   conversationCommands,
@@ -11,7 +11,7 @@ import {
 import { Deferred, Effect, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { AppApi } from "@dsiem/taxi-contracts/api";
+import { AppApi } from "@effective-analytics/taxi-contracts/api";
 import { OverviewPage } from "../src/features/overview/page";
 import { ApiClient } from "../src/lib/api-client";
 

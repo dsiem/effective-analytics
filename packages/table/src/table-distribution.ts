@@ -1,4 +1,4 @@
-import type { H } from "@dsiem/ui-controls";
+import type { H } from "@effective-analytics/ui-controls";
 import { BigDecimal, Option } from "effect";
 import type { TableField } from "./table-controls.js";
 

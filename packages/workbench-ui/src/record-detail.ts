@@ -16,7 +16,8 @@ export function recordDetail<
   readonly error: Schema.Codec<E>;
   readonly inspect: (row: Row) => Effect.Effect<Detail, E, R>;
 }) {
-  const name = `@dsiem/workbench-ui/RecordDetail/${options.name}` as const;
+  const name =
+    `@effective-analytics/workbench-ui/RecordDetail/${options.name}` as const;
   const args = { row: options.row };
   const DetailQuery = Query.Service<{ readonly recordDetail: typeof name }>()(
     name,

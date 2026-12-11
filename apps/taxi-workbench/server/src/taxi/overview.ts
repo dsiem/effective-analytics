@@ -1,7 +1,12 @@
 import { Cache, DateTime, Effect, Exit, Schema } from "effect";
-import { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
-import type { Filters } from "@dsiem/taxi-contracts/filters";
-import { Daily, Hourly, Summary, Zone } from "@dsiem/taxi-contracts/overview";
+import { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
+import type { Filters } from "@effective-analytics/taxi-contracts/filters";
+import {
+  Daily,
+  Hourly,
+  Summary,
+  Zone,
+} from "@effective-analytics/taxi-contracts/overview";
 import { taxiQueryUnavailable, type TaxiSnapshot } from "./snapshot.js";
 
 export const makeOverview = (taxi: TaxiSnapshot) =>

@@ -1,5 +1,5 @@
 import { AsyncResult } from "effect/reactivity";
-import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
+import type { SavedView } from "@effective-analytics/taxi-contracts/saved-views";
 import type { Model } from "./browser-model";
 
 export const searchId = "saved-view-search";

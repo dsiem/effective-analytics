@@ -1,16 +1,16 @@
-# @dsiem/workbench-core
+# @effective-analytics/workbench-core
 
 Use the same filters for a record list and the totals that explain it.
 The package works with Effect SQL clients. PostgreSQL stores and Databricks
 Jobs bindings are separate imports, so you can use just the query helpers.
 
-Inside this workspace, depend on `@dsiem/workbench-core` via `workspace:*`.
+Inside this workspace, depend on `@effective-analytics/workbench-core` via `workspace:*`.
 For another app, run these commands at the repository root and install the
 resulting archive alongside `effect@4.2.1` in your app.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @dsiem/workbench-core pack --out "$PWD/workbench-core.tgz"
+pnpm --filter @effective-analytics/workbench-core pack --out "$PWD/workbench-core.tgz"
 ```
 
 ## Share filters across queries
@@ -20,7 +20,7 @@ Only the backlog excludes completed work, so the labor totals include
 finished jobs. Move a condition into `predicates` if it should affect both.
 
 ```ts
-import { dataset } from "@dsiem/workbench-core";
+import { dataset } from "@effective-analytics/workbench-core";
 import type { Constructor } from "effect/sql/Statement";
 
 export function repairs(sql: Constructor) {
@@ -66,7 +66,7 @@ your driver's wire format.
 
 ## Page through a warehouse preview
 
-Import `* as RecordPreview` from `@dsiem/workbench-core/record-preview`.
+Import `* as RecordPreview` from `@effective-analytics/workbench-core/record-preview`.
 Run `yield* RecordPreview.make(options)` once when the service starts.
 Supply a `start(search)` function that applies the requested order and row limit, then returns a `SourcePage` with
 `rows`, `truncated`, and a replayable `next` Effect or `null`. Databricks'
@@ -84,7 +84,7 @@ cursor and for a chunk whose size changes on retry.
 
 ## Rank locations by a measure
 
-Databricks SQL datasets can use `h3Cells` from `@dsiem/workbench-core/spark` to
+Databricks SQL datasets can use `h3Cells` from `@effective-analytics/workbench-core/spark` to
 group coordinate pairs into H3 cells. Choose the resolution (0 through 15),
 measures, sort direction and maximum cells. Here `readings` is a sensor dataset. The query ranks
 only cells with usable coordinates and calibrated readings.
@@ -115,8 +115,8 @@ that handles requests.
 
 ```ts
 import { Schema } from "effect";
-import * as SavedViews from "@dsiem/workbench-core/saved-views";
-import * as RecordComments from "@dsiem/workbench-core/record-comments";
+import * as SavedViews from "@effective-analytics/workbench-core/saved-views";
+import * as RecordComments from "@effective-analytics/workbench-core/record-comments";
 
 const filters = Schema.Struct({ depot: Schema.String });
 const viewTable = { schema: "operations", name: "saved_views" };
@@ -161,7 +161,7 @@ and `yield* RecordComments.initializeTable(sql, noteTable)` in your setup Effect
 
 ## Submit a local SQL analysis
 
-Import `* as LocalRuns` from `@dsiem/workbench-core/local-runs` for calculations
+Import `* as LocalRuns` from `@effective-analytics/workbench-core/local-runs` for calculations
 that fit within one PostgreSQL transaction. Initialize the table with
 `LocalRuns.initializeTable`, then call `LocalRuns.make`. Provide an input
 codec, a report codec and a calculation that returns an Effect. It can query the
@@ -175,7 +175,7 @@ after it leaves the list. [Transaction and retry test](../../apps/taxi-workbench
 
 ## Bind a Databricks job
 
-Use `bindJob` from `@dsiem/workbench-core/jobs` for work that runs in
+Use `bindJob` from `@effective-analytics/workbench-core/jobs` for work that runs in
 Databricks. The [taxi binding](../../apps/taxi-workbench/server/src/analysis-runs.ts) supplies
 two arguments.
 
@@ -199,14 +199,14 @@ An earlier read fails with `JobReportPending`.
 
 ## Expose the services over HTTP
 
-Import shared schemas from `@dsiem/workbench-core/contracts` and tagged
-failures from `@dsiem/workbench-core/errors`.
+Import shared schemas from `@effective-analytics/workbench-core/contracts` and tagged
+failures from `@effective-analytics/workbench-core/errors`.
 Use `savedViewsGroup`, `savedViewHandlers`, and `recordCommentsGroup` from
-`@dsiem/workbench-core/collaboration-http` to attach versioned findings and record
+`@effective-analytics/workbench-core/collaboration-http` to attach versioned findings and record
 comments to an Effect HTTP API. The group factories accept your public paths,
 filters and record schema. [Taxi API](../../apps/taxi-workbench/contracts/src/api.ts) · [Handlers](../../apps/taxi-workbench/server/src/routes.ts)
 
 To serve a built Vite client from Node, import `* as StaticPages` from
-`@dsiem/workbench-core/static-pages` and use `StaticPages.layer` for assets
+`@effective-analytics/workbench-core/static-pages` and use `StaticPages.layer` for assets
 and declared page routes. See [Workbench UI](../workbench-ui/README.md)
 for the report components and stylesheet.

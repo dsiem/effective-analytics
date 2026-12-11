@@ -1,11 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Effect, Redacted } from "effect";
-import type { GenieAgent } from "@dsiem/genie-client";
+import type { GenieAgent } from "@effective-analytics/genie-client";
 import type {
   GenieInput,
   GenieOperation,
   GenieQueryPath,
-} from "@dsiem/taxi-contracts/genie";
+} from "@effective-analytics/taxi-contracts/genie";
 import {
   type PermissionDenied,
   type ServiceUnavailable,

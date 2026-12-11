@@ -4,7 +4,7 @@ import {
   icon,
   type H,
   type Child,
-} from "@dsiem/ui-controls";
+} from "@effective-analytics/ui-controls";
 import {
   Rule,
   type TableField,

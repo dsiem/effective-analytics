@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { Filters } from "@dsiem/taxi-contracts/filters";
+import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import * as Browser from "./browser-model";
 import { writes } from "./workflow";
 

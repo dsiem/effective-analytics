@@ -1,13 +1,20 @@
-import { TableDraft, TableTools, defaultTableTools } from "@dsiem/table";
+import {
+  TableDraft,
+  TableTools,
+  defaultTableTools,
+} from "@effective-analytics/table";
 import {
   decodeRefinement,
   refineTrips,
   type TripSummary,
-} from "@dsiem/taxi-contracts/trips";
+} from "@effective-analytics/taxi-contracts/trips";
 import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";
-import { TripSnapshot, TripSort } from "@dsiem/taxi-contracts/trips";
+import { TripCommentCounts } from "@effective-analytics/taxi-contracts/trip-comments";
+import {
+  TripSnapshot,
+  TripSort,
+} from "@effective-analytics/taxi-contracts/trips";
 import { records, TripQuery } from "./records";
 import { Notice } from "../../lib/request-state";
 

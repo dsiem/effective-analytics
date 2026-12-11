@@ -3,7 +3,7 @@ import { AsyncResult } from "effect/reactivity";
 import type {
   GpsEndpoint,
   MapSummary,
-} from "@dsiem/taxi-contracts/map-dataset";
+} from "@effective-analytics/taxi-contracts/map-dataset";
 import { formatCompactNumber, money, formatInteger } from "../../lib/format";
 import { button, card } from "../../ui/primitives";
 import { dataKey, endpointName, type Model } from "./model";

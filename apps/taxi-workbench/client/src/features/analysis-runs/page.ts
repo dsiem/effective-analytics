@@ -1,10 +1,10 @@
 import { Component } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
 import { Layer, Option, Schema } from "effect";
-import { Filters } from "@dsiem/taxi-contracts/filters";
-import { JobRunId } from "@dsiem/workbench-core/contracts";
-import { RouteReliabilityInput } from "@dsiem/taxi-contracts/route-reliability";
-import { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
+import { Filters } from "@effective-analytics/taxi-contracts/filters";
+import { JobRunId } from "@effective-analytics/workbench-core/contracts";
+import { RouteReliabilityInput } from "@effective-analytics/taxi-contracts/route-reliability";
+import { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
 import { analysisHeadingRef } from "../../app/focus";
 import { AppRoute, goTo } from "../../app/route";
 import { SubmitAnalysisRun } from "./commands";
