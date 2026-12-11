@@ -239,8 +239,9 @@ For a full-page app, put the marker on `<html>` and let the appearance menu
 toggle the `dark` class. Separate embeds can have different palettes.
 
 Set custom properties on the mount. Use `light-dark()` when a color should
-follow the local palette. For example, give one report a purple primary action,
-a matching chart and more compact figures.
+follow the local palette. Charts and workspace highlights use `--wb-accent` by
+default. Set `--wb-chart-color` or `--wb-workspace-highlight` on the mount to
+choose a separate color for either role.
 
 ```css
 .inventory[data-analytics-ui] {
@@ -248,7 +249,6 @@ a matching chart and more compact figures.
   --wb-primary-hover: light-dark(#512793, #dfd1ff);
   --wb-on-primary: light-dark(white, #201337);
   --wb-accent: var(--wb-primary);
-  --wb-chart-color: var(--wb-primary);
   --wb-radius: 0.75rem;
   --wb-font: system-ui, sans-serif;
 }
