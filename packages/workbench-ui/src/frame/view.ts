@@ -74,7 +74,7 @@ function sidebar<M, R = never>(
           .children(
             parts.trigger(element),
             parts
-              .positioner(h.div.class("wb-tooltip-positioner"))
+              .positioner(h.div)
               .children(
                 parts.popup(h.div.class("wb-tooltip-panel")).children(text),
               ),

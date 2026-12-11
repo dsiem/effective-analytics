@@ -1,5 +1,13 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+export async function expectSinglePopupFrame(popup: Locator) {
+  const positioner = popup.locator("..");
+  await expect(positioner).toHaveCSS("padding", "0px");
+  await expect(positioner).toHaveCSS("border-width", "0px");
+  await expect(positioner).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(popup).toHaveCSS("border-style", "solid");
+}
+
 export async function fitsViewport(page: Page) {
   // Ignore sub-character rounding, but catch layouts that need sideways scrolling.
   await expect

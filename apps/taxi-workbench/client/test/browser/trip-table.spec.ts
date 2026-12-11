@@ -1,3 +1,4 @@
+import { expectSinglePopupFrame } from "./layout";
 import { choose } from "./table-select";
 import { expect, test } from "@playwright/test";
 import { trip, tripPreviewResponse } from "../trip-fixture";
@@ -204,6 +205,7 @@ test("table dates use the workspace calendar and keep nested edits open @webkit"
   const condition = page.getByRole("combobox", { name: "Condition" });
   await condition.press("Enter");
   await expect(page.getByRole("listbox")).toBeVisible();
+  await expectSinglePopupFrame(page.getByRole("listbox"));
   await page.keyboard.press("Escape");
   await expect(condition).toBeFocused();
   await choose(condition, "between");
