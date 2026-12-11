@@ -67,6 +67,7 @@ const Controls = Html.component({
         label: "Stock date",
         calendarLabel: "Choose stock date",
         value: model.date,
+        error: model.date ? undefined : "Enter a stock date.",
         bounds,
         onInput: (date) => Message.Date({ date }),
       }),

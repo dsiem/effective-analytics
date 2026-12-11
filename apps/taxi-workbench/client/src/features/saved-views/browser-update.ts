@@ -58,15 +58,11 @@ export function updateBrowser(
   model: Model,
   message: BrowserMessage,
 ): Transition<Model, Message | Component.Noop, SavedViewServices> {
-  const unchanged = () => ({ model });
   return M.match(message, {
     MovedSavedViewPickerFocus: ({ id }) => ({
       model,
       commands: [SavedViewsCommands.FocusSavedView.make({ id })],
     }),
-    CompletedPersistRecentSavedViews: unchanged,
-    CompletedRememberRecentSavedView: unchanged,
-    CompletedFocusSavedViewSearch: unchanged,
     SetPickerOpen: ({ open }) => {
       if (open === model.pickerOpen) return { model };
       return open

@@ -145,7 +145,7 @@ test("applying a view promotes only its ID and invalidates pending recent hydrat
           recentIds: [row(1).id],
         }),
       )
-      .resolve(remember, M.CompletedRememberRecentSavedView());
+      .resolve(remember, Component.noop);
     assert.deepEqual(story.model.savedViews.browser.recentIds, [
       row(2).id,
       row(1).id,
@@ -239,7 +239,7 @@ test("refreshing an open list after deletion invalidates its cached pages and re
         }),
       )
       .resolve(refresh, Component.noop)
-      .resolve(focus, M.CompletedFocusSavedViewSearch());
+      .resolve(focus, Component.noop);
     assert.deepEqual(story.model.savedViews.browser.recentIds, []);
   }).pipe(Effect.scoped, Effect.runPromise));
 

@@ -1,13 +1,12 @@
-import { Subscription } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Schema, Stream } from "effect";
+import { Schema } from "effect";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { Conversation } from "../genie/conversation";
 import { Actions } from "../genie/messages";
 import { gpsContext } from "./context";
 import { Model, init } from "./model";
 import { Message } from "./messages";
-import { gpsForQuery, updateGps } from "./update";
+import { updateGps } from "./update";
 import { gpsMapView } from "./view";
 
 export const GpsPage = Html.component({
@@ -19,23 +18,20 @@ export const GpsPage = Html.component({
   reads: {
     conversation: {
       provider: Conversation,
-      report: (model, { query, filters }) => ({
+      report: (model, { filters }) => ({
         filters,
-        context: gpsContext(gpsForQuery(model, query), filters),
+        context: gpsContext(model, filters),
       }),
     },
   },
 }).make({
   init: ($) => init($.props.query),
-  subscriptions: ({ props }) => [
-    Subscription.make("gps-query", props.query, () =>
-      Stream.succeed(Message.ChangedQuery()),
-    ),
-  ],
+  onPropsChange: ({ query }, previous) =>
+    query === previous.query ? undefined : Message.ChangedQuery({ query }),
   update: ($, message) => {
-    const model = gpsForQuery($.model, $.props.query);
+    const model = $.model;
     return message._tag === "RequestedAnalysis"
-      ? $.set(model).send(
+      ? $.send(
           Conversation,
           Actions.OpenGenie({
             context: gpsContext(model, $.props.filters),
@@ -45,5 +41,5 @@ export const GpsPage = Html.component({
         )
       : updateGps(model, message);
   },
-  view: (h, model) => gpsMapView(h, gpsForQuery(model, h.props.query), h.props),
+  view: (h, model) => gpsMapView(h, model, h.props),
 });

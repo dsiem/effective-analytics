@@ -329,12 +329,7 @@ const weekStart = new Intl.DateTimeFormat(undefined, {
   timeZone: "UTC",
 });
 
-function selectedRun(
-  h: H,
-  model: Model,
-  selected: SelectedRun,
-  filters: Filters,
-) {
+function selectedRun(h: H, model: Model, selected: SelectedRun) {
   const { status: statusRead, report } = selected;
   const {
     value: run,
@@ -353,16 +348,6 @@ function selectedRun(
     h.div.children(h.dt.children(label), h.dd.children(value));
 
   return h.div.class("analysis-report").children(
-    h.div.class("analysis-report-toolbar").children(
-      h.a
-        .attr(
-          "href",
-          AppRoute.print(AppRoute.AnalysisRuns({ search: filters })),
-        )
-        .class("analysis-back")
-        .children(icon(h, "chevron-left"), "All runs"),
-      newRun(h, model),
-    ),
     h.header
       .class("analysis-report-heading")
       .children(
@@ -381,6 +366,7 @@ function selectedRun(
                     : "Status unavailable",
               ),
           ),
+        newRun(h, model),
         ...(timestamp !== undefined && run
           ? [
               h.div
@@ -499,7 +485,7 @@ export const analysisRunsView = (
     .class("analysis-page")
     .children(
       ...(selected
-        ? [selectedRun(h, model, selected, filters)]
+        ? [selectedRun(h, model, selected)]
         : [
             h.header
               .class("wb-page-title")

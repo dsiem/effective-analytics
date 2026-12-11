@@ -134,7 +134,7 @@ test("returning to earlier filters discards copied GPS events from their previou
     );
     for (const zip of ["10002", "10001"]) {
       const query = "zip=" + zip;
-      gps.props({ query, filters: { zip } }).send(M.ChangedQuery());
+      gps.props({ query, filters: { zip } });
     }
     const activity = summary();
     gps.send(
