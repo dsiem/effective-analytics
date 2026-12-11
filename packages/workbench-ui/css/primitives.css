@@ -1,5 +1,27 @@
 @layer components {
   :where([data-analytics-ui]) {
+    .wb-metric-comparison {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.625rem;
+      margin: 0.375rem 0 0;
+      color: var(--wb-muted);
+      font-size: 0.75rem;
+    }
+    .wb-metric-change {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .wb-metric-change small {
+      font-size: max(0.6875rem, 0.85em);
+    }
+    .wb-metric-change[data-change="favorable"] {
+      color: var(--wb-success);
+    }
+    .wb-metric-change[data-change="unfavorable"] {
+      color: var(--wb-danger);
+    }
     .wb-tooltip-panel {
       max-width: 22rem;
       padding: 0.4375rem 0.625rem;

@@ -20,6 +20,27 @@ async function openTrips(page: Page) {
   await metadata;
 }
 
+test("an out-of-bounds end date describes the correction on the trigger and the end input", async ({
+  page,
+}) => {
+  await openTrips(page);
+  const popup = await openPickupDateFields(page);
+  const start = popup.getByRole("textbox", { name: "Pickup start date" });
+  const end = popup.getByRole("textbox", { name: "Pickup end date" });
+  await start.fill("2016-01-03");
+  await end.fill("2016-02-26");
+  await popup.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  const message = "Choose an end date between 2016-01-03 and 2016-02-25.";
+  await expect(pickupDateTrigger(page)).toHaveAccessibleDescription(message);
+  await openPickupDateFields(page);
+  await expect(end).toHaveAccessibleDescription(message);
+  await expect(end).toHaveAttribute("aria-invalid", "true");
+  await expect(start).not.toHaveAttribute("aria-invalid", "true");
+  await end.fill("2016-02-25");
+  await expect(end).toHaveAccessibleDescription("");
+});
+
 for (const timezoneId of ["Europe/Berlin", "America/Los_Angeles"]) {
   test.describe(timezoneId, () => {
     test.use({ timezoneId });

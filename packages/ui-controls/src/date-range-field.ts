@@ -11,6 +11,7 @@ import {
 } from "./calendar-day.js";
 import { dateCalendar } from "./date-field.js";
 import { field } from "./field.js";
+import { fieldFeedback, type FieldFeedback } from "./field-feedback.js";
 import { icon } from "./icons.js";
 import type { H } from "./view.js";
 
@@ -23,7 +24,12 @@ export type DateRangeUpdate =
   | { readonly from: string; readonly to?: string }
   | { readonly from?: string; readonly to: string };
 
-export interface DateRangeFieldOptions<M> {
+const EndpointErrors = Schema.Struct({
+  from: Schema.optional(Schema.String),
+  to: Schema.optional(Schema.String),
+});
+
+export interface DateRangeFieldOptions<M> extends FieldFeedback {
   readonly id: string;
   readonly label: string;
   readonly fromLabel?: string;
@@ -34,12 +40,16 @@ export interface DateRangeFieldOptions<M> {
   readonly value: DateRangeValue;
   readonly bounds: typeof CalendarRange.Type;
   readonly locale?: string;
+  readonly errors?: typeof EndpointErrors.Type | undefined;
   readonly onInput: (update: DateRangeUpdate) => M;
 }
 
 const Props = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
+  help: Schema.optional(Schema.String),
+  error: Schema.optional(Schema.String),
+  errors: Schema.optional(EndpointErrors),
   fromLabel: Schema.String,
   emptyLabel: Schema.String,
   initialDate: Schema.optionalKey(IsoDay),
@@ -222,7 +232,14 @@ const DateRangeField = Html.component({
       ),
   ],
   view: (h, model) => {
-    const { id, label, value, fromLabel, toLabel } = h.props;
+    const { id, label, value, fromLabel, toLabel, help, error, errors } =
+      h.props;
+    const feedback = fieldFeedback(h, id, {
+      help,
+      error: [
+        ...new Set([error, errors?.from, errors?.to].filter(Boolean)),
+      ].join(" "),
+    });
     const dates = calendarSelection(h.props);
     const month = model._tag === "Calendar" && dates ? model.month : null;
     const open = model._tag !== "Closed";
@@ -247,6 +264,7 @@ const DateRangeField = Html.component({
                     h.button
                       .id(id)
                       .class("wb-input wb-date-range-trigger")
+                      .attrs(feedback.attrs)
                       .attr("aria-labelledby", id + "-label " + id + "-value"),
                   ),
                 })
@@ -260,6 +278,7 @@ const DateRangeField = Html.component({
                     .children(icon(h, "calendar-days")),
                 ),
             ),
+            ...feedback.content,
           ),
           popover.portal(h.div)?.children(
             popover.positioner(h.div).children(
@@ -286,6 +305,8 @@ const DateRangeField = Html.component({
                         field(h, {
                           id: id + "-" + name,
                           label: fieldLabel,
+                          help,
+                          error: errors?.[name] || error,
                           value: value[name],
                           placeholder: "YYYY-MM-DD",
                           onInput: (value) =>
@@ -347,6 +368,9 @@ export function dateRangeField<M>(h: H<M>, options: DateRangeFieldOptions<M>) {
   const {
     id,
     label,
+    help,
+    error,
+    errors,
     fromLabel = "Start date",
     emptyLabel = "All dates",
     initialDate,
@@ -361,6 +385,9 @@ export function dateRangeField<M>(h: H<M>, options: DateRangeFieldOptions<M>) {
     props: {
       id,
       label,
+      help,
+      error,
+      errors,
       fromLabel,
       toLabel,
       value,

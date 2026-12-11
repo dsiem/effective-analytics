@@ -18,9 +18,21 @@ test("navigation preserves invalid filters until corrected and Apply can repair 
     page.getByRole("heading", { name: "Invalid Explore filters" }),
   ).toBeVisible();
   expect(requests).toEqual([]);
-  await page
-    .getByRole("textbox", { name: "Pickup ZIP code", exact: true })
-    .fill("10001");
+  const zip = page.getByRole("textbox", {
+    name: "Pickup ZIP code",
+    exact: true,
+  });
+  await expect(zip).toHaveAttribute("aria-invalid", "true");
+  await expect(zip).toHaveAccessibleDescription("Enter a five-digit ZIP code.");
+  await zip.fill("123");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(zip).toHaveAccessibleDescription("Enter a five-digit ZIP code.");
+  await expect(
+    page.getByRole("form", { name: "Filters" }).getByRole("alert"),
+  ).toBeVisible();
+  await zip.fill("10001");
+  await expect(zip).not.toHaveAttribute("aria-invalid", "true");
+  await expect(zip).toHaveAccessibleDescription("");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page).toHaveURL("/?zip=10001");
   await expect.poll(() => requests.length).toBe(1);
