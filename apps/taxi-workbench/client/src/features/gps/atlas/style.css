@@ -1,0 +1,63 @@
+.taxi-atlas {
+  background: radial-gradient(ellipse at center, #122b40, #081521 80%);
+  color: #f1f8ff;
+  padding: 1rem;
+  border-radius: 1rem;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+.taxi-atlas :is(.atlas-tools, .atlas-time, [role="group"]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.taxi-atlas [role="group"] {
+  margin-right: auto;
+}
+.taxi-atlas :is(button, select) {
+  background: #182f41;
+  border: 1px solid #395367;
+  color: inherit;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.6rem;
+  cursor: pointer;
+  max-width: 100%;
+}
+.taxi-atlas button:hover {
+  border-color: #95bed8;
+}
+.taxi-atlas button[aria-pressed="true"],
+.atlas-time button {
+  background: #ffbf69;
+  color: #101d29;
+}
+.taxi-atlas select {
+  width: 11rem;
+}
+.taxi-atlas canvas {
+  display: block;
+  width: 100%;
+  height: clamp(340px, 55vh, 610px);
+}
+.atlas-time label {
+  flex: 1;
+  min-width: 120px;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-time input {
+  display: block;
+  width: 100%;
+  accent-color: #ffbf69;
+}
+.taxi-atlas p {
+  margin: 0.8rem 0 0.3rem;
+  color: #b1ccdf;
+}
+.taxi-atlas output {
+  font-weight: 600;
+}
+.taxi-atlas canvas {
+  margin-block: 0.75rem;
+  mask-image: linear-gradient(transparent, black 6%, black 94%, transparent);
+}

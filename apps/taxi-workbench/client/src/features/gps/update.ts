@@ -24,6 +24,8 @@ export function updateGps(
       return reloadGps({ ...model, query: message.query });
     case "ClickedRetry":
       return reloadGps(model);
+    case "ToggledAtlas":
+      return { ...model, atlas: !model.atlas };
     case "ToggledDensity":
       return { ...model, showDensity: !model.showDensity };
     case "SelectedEndpoint":

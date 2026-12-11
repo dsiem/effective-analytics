@@ -350,3 +350,24 @@ test("unmounting during a map request discards it and a remount can load again",
     page.getByRole("button", { name: "Area 1, 60 pickups", exact: true }),
   ).toBeVisible();
 });
+
+test("the historical atlas shares time and route across perspectives @webkit", async ({
+  page,
+}) => {
+  await page.goto("/trip-map");
+  await page.getByRole("button", { name: "Explore taxi atlas" }).click();
+  const atlas = page.locator(".taxi-atlas");
+  await expect(atlas.getByRole("img")).toHaveAccessibleName(/Taxi tides/);
+  await atlas.getByText("Elastic city", { exact: true }).click();
+  await expect(atlas.locator("output")).toContainText("56.9 min");
+  await atlas.getByRole("slider").fill("1");
+  await expect(atlas.locator("output")).toContainText("27.6 min");
+  await atlas.getByText("Rivers of light", { exact: true }).click();
+  await expect(atlas.getByRole("img")).toHaveAccessibleName(
+    /03:00.*JFK Airport.*635 trips/,
+  );
+  await atlas.getByRole("button", { name: "Play" }).click();
+  await atlas.getByRole("button", { name: "Pause" }).click();
+  await page.getByText("Back to GPS map").click();
+  await ready(page);
+});
