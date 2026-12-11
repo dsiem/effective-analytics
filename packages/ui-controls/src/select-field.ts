@@ -83,13 +83,14 @@ const Dropdown = Html.component({
   },
 });
 
-export function selectField<M, Items extends Readonly<Record<string, string>>>(
+type Options = { key?: string; disabled?: boolean };
+export function selectOptions<M, Value extends string = string>(
   h: H<M>,
   label: string,
-  value: keyof Items & string,
-  items: Items,
-  change: (value: keyof Items & string) => M | undefined,
-  { key = label, disabled = false }: { key?: string; disabled?: boolean } = {},
+  value: string,
+  choices: readonly (readonly [Value, string])[],
+  change: (value: Value) => M | undefined,
+  { key = label, disabled = false }: Options = {},
 ) {
   return Dropdown(h, {
     key,
@@ -97,13 +98,31 @@ export function selectField<M, Items extends Readonly<Record<string, string>>>(
       label,
       value,
       disabled,
-      items: Object.entries(items).map(([value, label]) => ({ value, label })),
+      items: choices.map(([value, label]) => ({ value, label })),
     },
     onEmit: {
       Changed: ({ value }) => {
-        const selected = Struct.keys(items).find((key) => key === value);
-        return selected === undefined ? undefined : change(selected);
+        const selected = choices.find(([id]) => id === value);
+        return selected && change(selected[0]);
       },
     },
   });
+}
+
+export function selectField<M, Items extends Readonly<Record<string, string>>>(
+  h: H<M>,
+  label: string,
+  value: keyof Items & string,
+  items: Items,
+  change: (value: keyof Items & string) => M | undefined,
+  options: Options = {},
+) {
+  return selectOptions(
+    h,
+    label,
+    value,
+    Struct.keys(items).map((key) => [key, items[key]!]),
+    change,
+    options,
+  );
 }

@@ -22,6 +22,29 @@ Copy `ui-controls.tgz` to your app and install it alongside Effect.
 pnpm add effect@4.2.1 ./ui-controls.tgz
 ```
 
+## Add a dropdown
+
+Use `selectField` for a record of values and labels. Use `selectOptions` for
+ordered pairs such as version numbers, which JavaScript sorts when used as
+object keys. Both use the same keyboard controls and styling. Pass a distinct
+`key` when the same field appears more than once in a component.
+
+```ts
+import { selectOptions } from "@dsiem/ui-controls";
+
+selectOptions(
+  h,
+  "Version",
+  version,
+  [
+    ["", "All versions"],
+    ["2", "Version 2"],
+    ["1", "Version 1"],
+  ],
+  (value) => VersionChanged({ value }),
+);
+```
+
 ## Add a date field
 
 Import `dateField` and `CalendarRange` from `@dsiem/ui-controls` for

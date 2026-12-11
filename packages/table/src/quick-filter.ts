@@ -1,4 +1,4 @@
-import { icon, type H, selectField } from "@dsiem/ui-controls";
+import { icon, type H, selectField, selectOptions } from "@dsiem/ui-controls";
 import type { TableQuery } from "./table-controls.js";
 import {
   newRule,
@@ -57,11 +57,11 @@ export function quickFilter<M>(
         { preventDefault: true },
       )
       .children(
-        selectField(
+        selectOptions(
           h,
           "Filter column",
           field.id,
-          Object.fromEntries(fields.map((f) => [f.id, f.label])),
+          fields.map((f) => [f.id, f.label]),
           (id) => edit(firstRule(fieldFor(id))),
         ),
         selectField(h, "Condition", rule.op, quickOperators(field), (op) =>
