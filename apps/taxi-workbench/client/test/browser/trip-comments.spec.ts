@@ -594,7 +594,7 @@ test("trip drafts survive workspace navigation until the workspace reloads", asy
     route.fulfill({ json: { rows: [], nextCursor: null } }),
   );
   await page.goto("/analysis");
-  await page.getByRole("link", { name: "Trip explorer" }).click();
+  await page.getByRole("link", { name: "Records" }).click();
   const inspect = page.getByRole("button", {
     name: /^Details and comments for trip/,
   });
@@ -656,7 +656,7 @@ test("a post that fails off the Trips page retries the original input after retu
     });
   });
   await page.goto("/analysis");
-  await page.getByRole("link", { name: "Trip explorer" }).click();
+  await page.getByRole("link", { name: "Records" }).click();
   const inspect = page.getByRole("button", {
     name: /^Details and comments for trip/,
   });
@@ -1011,7 +1011,7 @@ for (const close of ["Escape", "Back"]) {
         route.fulfill({ json: [] }),
       );
       await page.goto("/analysis");
-      await page.getByRole("link", { name: "Trip explorer" }).click();
+      await page.getByRole("link", { name: "Records" }).click();
     } else {
       await page.goto("/trips");
     }

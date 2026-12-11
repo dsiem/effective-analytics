@@ -156,7 +156,7 @@ test("workspace navigation reveals the destination and keeps the answer availabl
     .getByRole("button", { name: "Open result in workspace" })
     .first()
     .click();
-  await page.getByRole("link", { name: "Trip explorer" }).click();
+  await page.getByRole("link", { name: "Records" }).click();
   await expect(page.getByRole("main")).toBeVisible();
   await expect(first).toBeVisible();
   await expect(
@@ -269,7 +269,7 @@ test("returning from Analysis runs leaves the source page visible", async ({
     .click();
   await page.getByRole("link", { name: "Analysis runs", exact: true }).click();
   await expect(genie).toBeHidden();
-  await page.getByRole("link", { name: "Trip overview", exact: true }).click();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
   await expect(genie).toBeVisible();
   await expect(page.getByRole("main")).toBeVisible();
   await expect(

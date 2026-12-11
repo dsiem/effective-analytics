@@ -151,7 +151,7 @@ for (const outcome of ["accepted", "unconfirmed"] as const) {
       return route.fulfill({ json: { ...original, ...draft, version: 1 } });
     });
     await page.goto("/analysis");
-    await page.getByRole("link", { name: "Trip explorer" }).click();
+    await page.getByRole("link", { name: "Records" }).click();
     await page.getByLabel("Pickup ZIP code").fill("10001");
     await page.getByRole("button", { name: "Apply", exact: true }).click();
     await expect(page).toHaveURL(/zip=10001/);

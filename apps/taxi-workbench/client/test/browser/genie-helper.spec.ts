@@ -302,7 +302,7 @@ test("a Records follow-up sends the applied filters after viewing a chart", asyn
     helper.getByRole("button", { name: "Stop Agent response", exact: true }),
   ).toHaveCount(0);
   await helper.getByRole("button", { name: "Close Genie" }).click();
-  await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
+  await page.getByRole("link", { name: "Records", exact: true }).click();
   await expect(page).toHaveURL(/\/trips\?/);
   await page.goBack();
   await expect(page).toHaveURL(`/?${query}`);
@@ -375,7 +375,7 @@ test("the page helper and map action send the same filtered geographic coverage"
   });
   await page.goto(`/?${query}`);
   const helper = await openHelper(page);
-  await page.getByRole("link", { name: "Trip map", exact: true }).click();
+  await page.getByRole("link", { name: "GPS hotspots", exact: true }).click();
   await expect(page).toHaveURL(`/trip-map?${query}`);
   await expect(helper.getByRole("region")).toContainText("GPS pickups");
   await expect(helper.getByRole("region")).toContainText(

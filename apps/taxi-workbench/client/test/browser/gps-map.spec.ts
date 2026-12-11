@@ -79,7 +79,7 @@ test("GPS map selects areas by keyboard and pointer and keeps the same area cent
   const map = await ready(page);
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await expect(
-    navigation.getByRole("link", { name: "Trip map", exact: true }),
+    navigation.getByRole("link", { name: "GPS hotspots", exact: true }),
   ).toHaveCount(1);
   const area = page.getByRole("button", {
     name: "Area 1, 60 pickups",
@@ -342,9 +342,9 @@ test("unmounting during a map request discards it and a remount can load again",
   await page.goto("/trip-map");
   await pending;
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await nav.getByRole("link", { name: "Trip explorer", exact: true }).click();
+  await nav.getByRole("link", { name: "Records", exact: true }).click();
   release();
-  await nav.getByRole("link", { name: "Trip map", exact: true }).click();
+  await nav.getByRole("link", { name: "GPS hotspots", exact: true }).click();
   await ready(page);
   await expect(
     page.getByRole("button", { name: "Area 1, 60 pickups", exact: true }),
@@ -358,7 +358,18 @@ test("the historical atlas shares time and route across perspectives @webkit", a
   const gpsFilters = page.getByLabel("Pickup ZIP code", { exact: true });
   await expect(gpsFilters).toHaveValue("10001");
   await page.getByRole("link", { name: "Taxi atlas", exact: true }).click();
-  await expect(page).toHaveURL(/map=atlas/);
+  await expect(page).toHaveURL("/taxi-atlas?zip=10001");
+  const sidebar = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(
+    sidebar
+      .getByRole("group", { name: "Maps" })
+      .getByRole("link", { name: "Taxi atlas" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    sidebar
+      .getByRole("group", { name: "Maps" })
+      .getByRole("link", { name: "GPS hotspots" }),
+  ).not.toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Taxi atlas" })).toBeVisible();
   await expect(gpsFilters).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ask Genie" })).toHaveCount(0);
@@ -392,7 +403,15 @@ test("atlas follows the chart accent and repaints on theme changes @webkit", asy
     content:
       "html[data-analytics-ui] { --wb-chart-color: light-dark(#3b5469, #9dbbcc); }",
   });
-  await page.getByRole("link", { name: "Taxi atlas", exact: true }).click();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  await navigation
+    .getByRole("group", { name: "Maps" })
+    .getByRole("link", { name: "Taxi atlas", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Open navigation" }),
+  ).toBeVisible();
   const atlas = page.locator(".taxi-atlas");
   await atlas.getByRole("radio", { name: "Elastic city" }).check();
   const countPixels = (color: number[]) =>

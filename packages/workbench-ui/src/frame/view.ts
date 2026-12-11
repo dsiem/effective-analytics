@@ -22,6 +22,7 @@ export type FrameLink = {
   readonly href: string;
   readonly icon: IconName;
   readonly current: boolean;
+  readonly group?: string;
 };
 export type FrameNavigation = {
   readonly brand: FrameBrand;
@@ -96,6 +97,13 @@ function sidebar<M, R = never>(
             h.span.class("wb-caption").children(brand.description),
         ),
     );
+  const groups = new Map<string, FrameLink[]>();
+  for (const link of options.links) {
+    const name = link.group ?? "Workspace";
+    const group = groups.get(name);
+    if (group) group.push(link);
+    else groups.set(name, [link]);
+  }
   return h.nav
     .id("main-navigation")
     .attr("aria-label", options.navigationLabel ?? "Main navigation")
@@ -115,23 +123,30 @@ function sidebar<M, R = never>(
             ]
           : navigationButton,
       ),
-      h.div.class("wb-sidebar-group").children(
-        h.p
-          .class("wb-sidebar-section-label wb-sidebar-label")
-          .children("Workspace"),
-        options.links.map((item) => {
-          const link = h.a
-            .key(item.id)
-            .attr("href", item.href)
-            .attr("aria-current", item.current ? "page" : undefined)
-            .class("wb-nav-link")
-            .attr("aria-label", item.label)
-            .children(
-              h.span.class("wb-nav-icon").children(icon(h, item.icon)),
-              h.span.class("wb-sidebar-label").children(item.label),
-            );
-          return collapsed ? tip(item.id, item.label, link) : link;
-        }),
+      Array.from(groups, ([name, links]) =>
+        h.div
+          .key(name)
+          .class("wb-sidebar-group")
+          .attr("role", "group")
+          .attr("aria-label", name)
+          .children(
+            h.p
+              .class("wb-sidebar-section-label wb-sidebar-label")
+              .children(name),
+            links.map((item) => {
+              const link = h.a
+                .key(item.id)
+                .attr("href", item.href)
+                .attr("aria-current", item.current ? "page" : undefined)
+                .class("wb-nav-link")
+                .attr("aria-label", item.label)
+                .children(
+                  h.span.class("wb-nav-icon").children(icon(h, item.icon)),
+                  h.span.class("wb-sidebar-label").children(item.label),
+                );
+              return collapsed ? tip(item.id, item.label, link) : link;
+            }),
+          ),
       ),
       options.controls ?? [],
       h.div

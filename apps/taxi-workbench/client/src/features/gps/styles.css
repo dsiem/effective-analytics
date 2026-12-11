@@ -1,13 +1,5 @@
 @import "maplibre-gl/dist/maplibre-gl.css" layer(components);
 @layer components {
-  .wb-segment[aria-current="page"] {
-    background: var(--wb-surface);
-    color: var(--wb-foreground);
-    border-color: var(--wb-border);
-    font-weight: 600;
-    box-shadow: var(--wb-shadow);
-  }
-
   .map-panel {
     height: 31rem;
   }

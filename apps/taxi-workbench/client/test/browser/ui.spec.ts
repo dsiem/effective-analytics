@@ -283,7 +283,7 @@ test("sidebar collapses to icons, keeps filters, persists, and supports the keyb
   await expect(expand).toBeFocused();
   await expect.poll(width).toBeLessThan(expanded / 2);
   const trips = page.getByRole("link", {
-    name: "Trip explorer",
+    name: "Records",
     exact: true,
   });
   const toggleBounds = await expand.boundingBox();
@@ -294,7 +294,7 @@ test("sidebar collapses to icons, keeps filters, persists, and supports the keyb
   });
   const tooltip = page
     .locator(".wb-tooltip-panel")
-    .filter({ hasText: "Trip explorer" });
+    .filter({ hasText: "Records" });
   await trips.hover();
   await expect(tooltip).toBeVisible();
   await trips.focus();
@@ -339,7 +339,7 @@ test("mobile sidebar traps focus, closes on navigation and Escape, and leaves de
     )
     .toBe(true);
 
-  await drawer.getByRole("link", { name: "Trip map", exact: true }).click();
+  await drawer.getByRole("link", { name: "GPS hotspots", exact: true }).click();
   await expect(page).toHaveURL(/\/trip-map\?zip=10001$/);
   await expect(drawer).toHaveCount(0);
   await expect(

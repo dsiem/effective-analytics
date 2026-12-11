@@ -59,14 +59,14 @@ test("overview charts and browser history work through the runtime @webkit", asy
       .locator("circle")
       .first(),
   ).toHaveAttribute("aria-label", "Jan 1: $200.00");
-  await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
+  await page.getByRole("link", { name: "Records", exact: true }).click();
   await expect(
     page.getByRole("table", { name: "Matching trips", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("1 trip", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Find by trip ID")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Export/ })).toHaveCount(0);
-  await page.getByRole("link", { name: "Trip overview", exact: true }).click();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
   await page.goBack();
   await expect(page).toHaveURL("/trips?zip=10001");
   await expect(
@@ -228,12 +228,12 @@ test("Overview cancels pending requests when filters change or the route closes"
   await expect.poll(() => started).toEqual(["10001", "10002"]);
   await expect.poll(() => cancelled).toEqual(["10001"]);
 
-  await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
+  await page.getByRole("link", { name: "Records", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Trip records" }),
   ).toBeVisible();
   await expect.poll(() => cancelled).toEqual(["10001", "10002"]);
-  await page.getByRole("link", { name: "Trip overview", exact: true }).click();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
   await expect(page.getByText("$600", { exact: true }).first()).toBeVisible();
 });
 

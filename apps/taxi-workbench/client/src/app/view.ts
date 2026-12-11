@@ -12,7 +12,6 @@ import { OverviewPage } from "../features/overview/page";
 import { TripCommentEditor } from "../features/trips/comment-editor";
 import { TripsPage } from "../features/trips/page";
 import { atlasPage } from "../features/gps/atlas/page";
-import { segmentedControlClasses } from "@effective-analytics/workbench-ui";
 import { GpsPage } from "../features/gps/page";
 import {
   Conversation,
@@ -38,6 +37,15 @@ import {
 } from "./route";
 import type { H } from "./view-types";
 
+function atlasHeading(h: H) {
+  return title(
+    h,
+    "Taxi atlas",
+    "Explore a day through taxi activity, trip times, and connections.",
+    [badge(h, "NYC yellow taxis · Jan–Feb 2016")],
+  );
+}
+
 function pageHeading(h: H, route: AppRoute): Child[] {
   return AppRoute.match(route, {
     Overview: () => [
@@ -57,16 +65,10 @@ function pageHeading(h: H, route: AppRoute): Child[] {
         "Explore how fares, distances and travel times fit together.",
       ),
     ],
+    TaxiAtlas: () => [atlasHeading(h)],
     TripMap: () =>
       showsAtlas(route)
-        ? [
-            title(
-              h,
-              "Taxi atlas",
-              "Explore a day through taxi activity, trip times, and connections.",
-              [badge(h, "NYC yellow taxis · Jan–Feb 2016")],
-            ),
-          ]
+        ? [atlasHeading(h)]
         : [
             title(
               h,
@@ -78,33 +80,6 @@ function pageHeading(h: H, route: AppRoute): Child[] {
     AnalysisRuns: () => [],
     NotFound: () => [],
   });
-}
-
-function mapNavigation(h: H, route: AppRoute) {
-  const search = scopeSearch(route);
-  const atlas = showsAtlas(route);
-  return h.nav
-    .class("mb-4")
-    .attr("aria-label", "Map views")
-    .children(
-      h.div.class(`inline-flex ${segmentedControlClasses.group}`).children(
-        h.a
-          .class(segmentedControlClasses.option)
-          .attr("href", AppRoute.print(AppRoute.TripMap({ search })))
-          .attr("aria-current", atlas ? "false" : "page")
-          .children("GPS hotspots"),
-        h.a
-          .class(segmentedControlClasses.option)
-          .attr(
-            "href",
-            AppRoute.print(
-              AppRoute.TripMap({ search: { ...search, map: "atlas" } }),
-            ),
-          )
-          .attr("aria-current", atlas ? "page" : "false")
-          .children("Taxi atlas"),
-      ),
-    );
 }
 
 export function view(
@@ -119,8 +94,7 @@ export function view(
   const explore = showsExplore(route);
   const search = scopeSearch(route);
   function page() {
-    if (showsAtlas(route)) return atlasPage(h);
-    if (!filters && route._tag !== "AnalysisRuns")
+    if (!filters && route._tag !== "AnalysisRuns" && !showsAtlas(route))
       return card(
         h,
         [
@@ -150,7 +124,10 @@ export function view(
             ),
           },
         });
+      case "TaxiAtlas":
+        return atlasPage(h);
       case "TripMap":
+        if (showsAtlas(route)) return atlasPage(h);
         return GpsPage(h, {
           props: { filters: filters ?? {}, query },
         });
@@ -221,6 +198,7 @@ export function view(
     }
   }
   const current = pageName(route);
+  const activePage = showsAtlas(route) ? "TaxiAtlas" : route._tag;
   const run = route._tag === "AnalysisRuns" ? analysisScreen(route) : null;
   type PageServices =
     | ApiClient
@@ -255,13 +233,12 @@ export function view(
           ...item,
           id: item.path,
           href: AppRoute.print(
-            ((route._tag === "Trips" || route._tag === "Patterns") &&
-              item.page === route._tag) ||
-              (route._tag === "TripMap" && item.page === "TripMap")
+            (route._tag === "Trips" || route._tag === "Patterns") &&
+              item.page === route._tag
               ? route
               : scopedRoute(item.page, search),
           ),
-          current: route._tag === item.page,
+          current: activePage === item.page,
         })),
         layout,
         onLayout: (message) => Message.ChangedLayout({ message }),
@@ -270,7 +247,6 @@ export function view(
         ...(user ? { user } : {}),
         toolbar: [
           ...(filters || showsAtlas(route) ? pageHeading(h, route) : []),
-          ...(route._tag === "TripMap" ? [mapNavigation(h, route)] : []),
           ...(explore
             ? [
                 FilterToolbar(h, {
@@ -326,13 +302,11 @@ function contextFor(route: AppRoute): GenieContext {
   }
 }
 function pageName(route: AppRoute) {
-  return (
-    navigation.find((item) => item.page === route._tag)?.label ?? "Workspace"
-  );
+  const page = showsAtlas(route) ? "TaxiAtlas" : route._tag;
+  return navigation.find((item) => item.page === page)?.label ?? "Workspace";
 }
 export function pageTitle(model: Model) {
   const { route } = model;
-  if (showsAtlas(route)) return "NYC Taxi · Taxi atlas";
   return route._tag === "AnalysisRuns" && typeof route.search.run === "number"
     ? `NYC Taxi · Run #${route.search.run} · ${pageName(route)}`
     : `NYC Taxi · ${pageName(route)}`;
