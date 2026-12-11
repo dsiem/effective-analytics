@@ -1,9 +1,10 @@
 import { Input, type InputElement } from "effect/ui/kit";
+import { fieldFeedback, type FieldFeedback } from "./field-feedback.js";
 import type { Child, H } from "./view.js";
 
 export function field<Message>(
   h: H<Message>,
-  options: {
+  options: FieldFeedback & {
     readonly id: string;
     readonly label: string;
     readonly value: string;
@@ -15,6 +16,7 @@ export function field<Message>(
     readonly control?: (input: InputElement<Message>) => Child<Message>;
   },
 ) {
+  const feedback = fieldFeedback(h, options.id, options);
   const input = Input(h, {
     props: { value: options.value, disabled: options.disabled },
     onUpdate: ({ value }) => options.onInput(value),
@@ -22,7 +24,8 @@ export function field<Message>(
     .id(options.id)
     .class("wb-input")
     .attr("type", options.type ?? "text")
-    .attr("placeholder", options.placeholder);
+    .attr("placeholder", options.placeholder)
+    .attrs(feedback.attrs);
   return h.div
     .class("wb-field", options.className)
     .children(
@@ -31,5 +34,6 @@ export function field<Message>(
         .class("wb-field-label")
         .children(options.label),
       options.control ? options.control(input) : input,
+      ...feedback.content,
     );
 }
