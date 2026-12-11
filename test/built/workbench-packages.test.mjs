@@ -519,11 +519,10 @@ async function checkStyles(page) {
     "color",
     "rgb(237, 237, 237)",
   );
-  await expect(page.locator(".wb-chart-line")).toHaveCSS(
-    "stroke",
-    "rgb(149, 163, 255)",
-  );
+  const chartLine = page.locator(".wb-chart-line");
+  await expect(chartLine).toHaveCSS("stroke", "rgb(121, 164, 255)");
   await root.evaluate((el) => el.setAttribute("data-analytics-ui", "light"));
+  await expect(chartLine).toHaveCSS("stroke", "rgb(36, 89, 211)");
   await expect(metric).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await root.evaluate((el) => {
     el.style.setProperty("--wb-surface", "teal");
