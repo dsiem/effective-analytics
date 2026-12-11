@@ -5,11 +5,13 @@ import { Result, Effect, Option, Schema, Stream } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
+import { Story } from "effect/ui/testing";
 import { AppApi } from "@effective-analytics/taxi-contracts/api";
 import { TripCommentInput } from "@effective-analytics/taxi-contracts/trip-comments";
 
 import { Message as TripMessage } from "../src/features/trips/messages";
 import * as Trips from "../src/features/trips/model";
+import { TripsPage } from "../src/features/trips/page";
 import { records, tripComments } from "../src/features/trips/records";
 import {
   applyTripRoute,
@@ -22,6 +24,44 @@ import { commandArgs, apiLayer } from "./app-fixture";
 import { trip, tripSummaryFor } from "./trip-fixture";
 
 const { editor } = tripComments;
+
+test("the trip route starts the right load immediately and preview edits keep its rows", () => {
+  const query = { filters: { zip: "10001" }, sort: "fare" } as const;
+  const preview = JSON.stringify({
+    match: "all",
+    filters: [{ field: "fare", op: "gte", values: ["20"] }],
+    sorts: [],
+  });
+  const page = Story.start(TripsPage, { query, preview });
+  assert.deepEqual(page.model.list.preview, {
+    _tag: "Loading",
+    query,
+    rows: [],
+  });
+  const generation = page.model.list.loadGeneration;
+  const batch = TripMessage.RecordBatch({
+    generation,
+    rows: [tripSummaryFor(trip)],
+  });
+  page.send(batch);
+  assert.deepEqual(Trips.visibleRows(page.model), []);
+
+  page.props({
+    query: { ...query, filters: { ...query.filters } },
+    preview: "",
+  });
+  assert.deepEqual(Trips.visibleRows(page.model), batch.rows);
+  assert.equal(page.model.list.loadGeneration, generation);
+
+  const next = { ...query, filters: { zip: "10002" } };
+  page.props({ query: next, preview: "" }).send(batch);
+  assert.deepEqual(page.model.list.preview, {
+    _tag: "Loading",
+    query: next,
+    rows: [],
+  });
+  assert.equal(page.model.list.loadGeneration, generation + 1);
+});
 
 test("Records completes an empty trip page", async () => {
   const httpClient = HttpClient.make((request, url) => {

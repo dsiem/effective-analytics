@@ -1,7 +1,7 @@
 import { resetTableResult } from "@effective-analytics/table";
-import { Command, Component, Router, Subscription } from "effect/ui";
+import { Command, Component, Router } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Layer, Option, Schema, Stream } from "effect";
+import { Layer, Option, Schema } from "effect";
 import { AppRoute } from "../../app/route";
 import { init, Model } from "./model";
 import { Message } from "./messages";
@@ -53,7 +53,8 @@ export const TripsPage = Html.component({
   },
 })
   .make({
-    init,
+    init: ({ props }) => applyTripRoute(init(), props.query, props.preview),
+    onPropsChange: () => Message.RouteChanged(),
     update: ($, message) => {
       const { query } = $.props;
       switch (message._tag) {
@@ -93,21 +94,7 @@ export const TripsPage = Html.component({
           )
         : step;
     },
-    subscriptions: ({ model, props: { query, preview } }) => [
-      Subscription.make(
-        "trip-route",
-        [
-          query.filters.from ?? null,
-          query.filters.to ?? null,
-          query.filters.zip ?? null,
-          query.sort,
-          query.refine ?? null,
-          preview,
-        ],
-        () => Stream.succeed(Message.RouteChanged()),
-      ),
-      ...records.subscriptions(model.list),
-    ],
+    subscriptions: ({ model }) => records.subscriptions(model.list),
     view: (h, model) =>
       h.div
         .class("contents")
