@@ -1,6 +1,23 @@
 import { Input, type InputElement } from "effect/ui/kit";
 import type { Child, H } from "./view.js";
 
+export function fieldError<Message>(h: H<Message>, id: string, error?: string) {
+  const errorId = id + "-error";
+  return {
+    attributes: {
+      "aria-invalid": error ? "true" : undefined,
+      "aria-describedby": error ? errorId : undefined,
+    } as const,
+    message:
+      error &&
+      h.p
+        .id(errorId)
+        .class("wb-field-error")
+        .attr("role", "alert")
+        .children(error),
+  };
+}
+
 export function field<Message>(
   h: H<Message>,
   options: {
@@ -16,29 +33,24 @@ export function field<Message>(
     readonly control?: (input: InputElement<Message>) => Child<Message>;
   },
 ) {
+  const error = fieldError(h, options.id, options.error);
   const input = Input(h, {
     props: { value: options.value, disabled: options.disabled },
     onUpdate: ({ value }) => options.onInput(value),
   })
     .id(options.id)
-    .attrs({
-      "aria-invalid": options.error ? "true" : undefined,
-      "aria-describedby": options.error ? options.id + "-error" : undefined,
-    })
+    .attrs(error.attributes)
     .class("wb-input")
     .attr("type", options.type ?? "text")
     .attr("placeholder", options.placeholder);
-  return h.div.class("wb-field", options.className).children(
-    h.label
-      .attr("for", options.id)
-      .class("wb-field-label")
-      .children(options.label),
-    options.control ? options.control(input) : input,
-    options.error &&
-      h.p
-        .id(options.id + "-error")
-        .class("text-sm wb-error-text")
-        .attr("role", "alert")
-        .children(options.error),
-  );
+  return h.div
+    .class("wb-field", options.className)
+    .children(
+      h.label
+        .attr("for", options.id)
+        .class("wb-field-label")
+        .children(options.label),
+      options.control ? options.control(input) : input,
+      error.message,
+    );
 }

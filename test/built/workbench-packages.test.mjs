@@ -320,6 +320,29 @@ test("external applications can use the packed workbench modules", async (t) => 
     },
   );
 
+  await t.test("field errors use the standalone controls theme", async (t) => {
+    const root = join(consumer, "controls");
+    await cp(new URL("./styles/", import.meta.url), root, { recursive: true });
+    await writeFile(
+      join(root, "styles.css"),
+      '@import "@effective-analytics/ui-controls/styles.css";',
+    );
+    const { page } = await openConsumer(t, root);
+    const date = page.getByLabel("Stock date", { exact: true });
+    await date.fill("");
+    await expect(date).toHaveAccessibleDescription("Enter a stock date.");
+    await page.locator("#app").evaluate((root) => {
+      root.style.setProperty("--wb-danger", "teal");
+    });
+    await expect(page.getByRole("alert")).toHaveCSS(
+      "color",
+      "rgb(0, 128, 128)",
+    );
+    await date.fill("2026-03-16");
+    await expect(date).toHaveAccessibleDescription("");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
   for (const tailwind of [false, true]) {
     await t.test(
       `embedded controls with ${tailwind ? "Tailwind" : "plain CSS"}`,

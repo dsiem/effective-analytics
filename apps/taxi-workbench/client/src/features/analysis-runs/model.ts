@@ -1,7 +1,26 @@
 import { RouteReliabilityInput } from "@effective-analytics/taxi-contracts/route-reliability";
 import { UiSchema, Validation } from "effect/ui";
-import { Schema } from "effect";
+import { BigDecimal, Schema, SchemaTransformation } from "effect";
 import { Notice } from "../../lib/request-state";
+
+const MinimumTripsFromText = Schema.BigDecimalFromString.check(
+  Schema.makeFilter(BigDecimal.isInteger),
+).pipe(
+  Schema.decodeTo(
+    RouteReliabilityInput.fields.minimumTrips,
+    SchemaTransformation.transform({
+      decode: BigDecimal.toNumberUnsafe,
+      encode: BigDecimal.fromNumberUnsafe,
+    }),
+  ),
+);
+export const decodeAnalysisDraft = Schema.decodeOption(
+  Schema.Struct({
+    ...RouteReliabilityInput.fields,
+    minimumTrips: MinimumTripsFromText,
+  }).pipe(Schema.decodeTo(RouteReliabilityInput)),
+);
+
 const week = {
   required: "Enter a week start.",
   rules: [
@@ -17,11 +36,10 @@ export const AnalysisForm = Validation.make({
   minimumTrips: {
     required: "Enter a minimum trip count.",
     rules: [
-      [
-        (text) =>
-          Schema.is(RouteReliabilityInput.fields.minimumTrips)(Number(text)),
+      Validation.Rule.fromSchema(
+        MinimumTripsFromText,
         "Enter a whole number of trips from 1 to 9,007,199,254,740,991.",
-      ],
+      ),
     ],
   },
 });

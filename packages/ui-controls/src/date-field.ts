@@ -5,6 +5,7 @@ import {
   type DateCalendar,
 } from "./date-control.js";
 import { icon } from "./icons.js";
+import { fieldError } from "./field.js";
 import type { H } from "./view.js";
 
 export function dateCalendar<M>(h: H<M>, calendar: DateCalendar) {
@@ -59,6 +60,7 @@ export function dateField<M>(
   },
 ) {
   const { onInput, label, error, ...props } = options;
+  const feedback = fieldError(h, props.id, error);
   return DateControl(h, {
     key: props.id,
     props,
@@ -66,23 +68,15 @@ export function dateField<M>(
     view: ({ label: fieldLabel, input, trigger, popup, clear }) =>
       h.div.class("wb-field").children(
         fieldLabel(h.label.class("wb-field-label")).children(label),
-        h.div.class("wb-date-control").children(
-          input(
-            h.input.class("wb-input").attrs({
-              "aria-invalid": error ? "true" : undefined,
-              "aria-describedby": error ? props.id + "-error" : undefined,
-            }),
+        h.div
+          .class("wb-date-control")
+          .children(
+            input(h.input.class("wb-input").attrs(feedback.attributes)),
+            trigger(h.button.class("wb-date-trigger")).children(
+              icon(h, "calendar-days"),
+            ),
           ),
-          trigger(h.button.class("wb-date-trigger")).children(
-            icon(h, "calendar-days"),
-          ),
-        ),
-        error &&
-          h.p
-            .id(props.id + "-error")
-            .class("text-sm wb-error-text")
-            .attr("role", "alert")
-            .children(error),
+        feedback.message,
         popup(h, h.div.class("wb-date-popup"), (calendar) => [
           dateCalendar(h, calendar),
           props.value &&

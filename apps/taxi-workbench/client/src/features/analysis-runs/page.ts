@@ -3,13 +3,19 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { Layer, Option, Schema } from "effect";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { JobRunId } from "@effective-analytics/workbench-core/contracts";
-import { RouteReliabilityInput } from "@effective-analytics/taxi-contracts/route-reliability";
 import { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
 import { analysisHeadingRef } from "../../app/focus";
 import { AppRoute, goTo } from "../../app/route";
 import { SubmitAnalysisRun } from "./commands";
 import { Message } from "./messages";
-import { Model, init, defaultDraft, Submission, AnalysisForm } from "./model";
+import {
+  Model,
+  init,
+  defaultDraft,
+  Submission,
+  AnalysisForm,
+  decodeAnalysisDraft,
+} from "./model";
 import { analysisRunsView } from "./view";
 import { RefreshHistory, RunHistory, runLifecycle } from "./queries";
 
@@ -72,10 +78,7 @@ export const AnalysisRunsPage = Html.component({
       StartAnalysis: ($) => {
         const { draft, submission } = $.model;
         if (submission._tag === "Submitting") return $.model;
-        const input = Schema.decodeUnknownOption(RouteReliabilityInput)({
-          ...draft.values,
-          minimumTrips: Number(draft.values.minimumTrips),
-        });
+        const input = decodeAnalysisDraft(draft.values);
         if (Option.isNone(input))
           return $.evolve({
             draft: AnalysisForm.submit(draft),

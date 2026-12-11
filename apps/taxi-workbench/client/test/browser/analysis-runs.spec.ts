@@ -300,15 +300,16 @@ test("analysis retries safely and a run link resumes monitoring @webkit", async 
   await expect(comparison).toHaveValue(input.comparisonWeek);
   await expect(calendar).toHaveCount(0);
   await expect(comparisonPicker).toBeFocused();
-  await minimum.fill("0");
-  await form.getByRole("button", { name: "Run analysis" }).click();
-  await expect(minimum).toHaveAttribute("aria-invalid", "true");
-  await expect(minimum).toHaveAccessibleDescription(/whole number of trips/);
-  await expect(form.locator('[aria-invalid="true"]')).toHaveCount(1);
-  expect(submissions).toHaveLength(0);
-  await minimum.fill(String(input.minimumTrips));
+  for (const invalid of ["0", "9007199254740990.5", "1.0000000000000001"]) {
+    await minimum.fill(invalid);
+    await form.getByRole("button", { name: "Run analysis" }).click();
+    await expect(minimum).toHaveAttribute("aria-invalid", "true");
+    await expect(minimum).toHaveAccessibleDescription(/whole number of trips/);
+    await expect(form.locator('[aria-invalid="true"]')).toHaveCount(1);
+    expect(submissions).toHaveLength(0);
+  }
+  await minimum.fill(`${input.minimumTrips}.0e0`);
   await expect(form.locator('[aria-invalid="true"]')).toHaveCount(0);
-  await expect(minimum).toHaveValue(String(input.minimumTrips));
   await page.getByRole("button", { name: "Run analysis", exact: true }).click();
   await expect(page.getByText("Databricks request timed out.")).toBeVisible();
   expect(submissions).toHaveLength(1);
