@@ -98,7 +98,7 @@ const ReuseInputs = Html.component({
             h.div.children(
               tooltip.trigger(trigger),
               tooltip
-                .positioner(h.div.class("wb-tooltip-positioner"))
+                .positioner(h.div)
                 .children(
                   tooltip
                     .popup(h.div.class("wb-tooltip-panel"))

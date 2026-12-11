@@ -1,4 +1,4 @@
-import { expectUncovered } from "./layout";
+import { expectSinglePopupFrame, expectUncovered } from "./layout";
 import { openPickupDateFields } from "./pickup-dates";
 import { expect, test } from "@playwright/test";
 
@@ -32,6 +32,7 @@ test("theme menu supports keyboard selection, navigation, persistence and prepai
     "System",
   ]);
   await expect(page.getByRole("menuitemradio", { name: "Dark" })).toBeFocused();
+  await expectSinglePopupFrame(page.getByRole("menu"));
   await page.keyboard.press("Escape");
   await expect(system).toBeFocused();
   await page.keyboard.press("Enter");
