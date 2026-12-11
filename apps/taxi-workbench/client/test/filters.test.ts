@@ -9,7 +9,9 @@ test("a reversed date range explains how to correct the draft", () => {
     null,
   );
   assert.ok(Result.isFailure(result));
-  assert.match(result.failure, /start date must be on or before/);
+  assert.match(result.failure.summary, /start date must be on or before/);
+  assert.equal(result.failure.to, result.failure.from);
+  assert.match(result.failure.to!, /start date must be on or before/);
 });
 
 test("unusable dataset metadata still lets the user apply a typed date", () => {

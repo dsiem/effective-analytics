@@ -328,6 +328,14 @@ test("analysis retries safely and a run link resumes monitoring @webkit", async 
     timeout: 10_000,
   });
   await expect(page.getByRole("cell", { name: "+3.5 min" })).toBeInViewport();
+  await page.getByText("Compare weeks in a chart", { exact: true }).click();
+  const inspection = page.getByRole("slider", {
+    name: /Inspect P90 trip time/,
+  });
+  await inspection.focus();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Baseline week: 11.5 min, Comparison week: 15.0 min",
+  );
   await expect(page.getByRole("link", { name: "All runs" })).toHaveAttribute(
     "href",
     "/analysis",

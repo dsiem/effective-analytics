@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { recordGrid } from "@effective-analytics/table";
-import { metricGrid, seriesChart } from "../src/index.js";
+import { metricChange, metricGrid, seriesChart } from "../src/index.js";
 import { viewScene } from "./view-fixture.js";
 
 test("a station report uses the same readings for a temperature chart and a threshold table", () => {
@@ -69,4 +69,43 @@ test("a station report uses the same readings for a temperature chart and a thre
     "Valley",
     "Clear",
   ]);
+});
+
+test("comparison KPIs show the reference, units and direction of change", () => {
+  const grid = viewScene((h) =>
+    metricGrid(h, { minutes: 9.5 }, [
+      {
+        label: "Trip time",
+        detail: "90th percentile",
+        value: ({ minutes }) => ({
+          current: minutes,
+          reference: 10,
+          referenceLabel: "Last week",
+          better: "lower",
+          formatValue: (value) => `${value} min`,
+        }),
+      },
+    ]),
+  );
+  assert.deepEqual(grid.all(Locator.tag("p")).map(Locator.textOf), [
+    "9.5 min",
+    "−0.5 min Favorable Last week: 10 min",
+    "90th percentile",
+  ]);
+  for (const [current, better, expected] of [
+    [0.1, "higher", "+0.1 Favorable"],
+    [0.1, "lower", "+0.1 Unfavorable"],
+    [0, "higher", "0 Equal"],
+    [-2, "neutral", "−2"],
+  ] as const) {
+    const change = viewScene((h) =>
+      metricChange(h, {
+        current,
+        reference: 0,
+        referenceLabel: "Start",
+        better,
+      }),
+    );
+    assert.equal(Locator.textOf(change.root), expected);
+  }
 });

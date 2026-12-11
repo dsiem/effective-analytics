@@ -177,6 +177,19 @@
   .analysis-report-table :is(th, td):not(:first-child) {
     text-align: right;
   }
+  .analysis-chart {
+    margin: 0 1.25rem 1rem;
+  }
+  .analysis-chart summary {
+    cursor: pointer;
+    width: fit-content;
+    color: var(--wb-primary);
+    font-weight: 500;
+    font-size: 0.8125rem;
+  }
+  .analysis-report-table .wb-metric-change small {
+    display: block;
+  }
   .analysis-detail {
     display: block;
     color: var(--wb-muted);
@@ -233,7 +246,8 @@
     .analysis-report-table {
       --wb-table-cell-padding-inline: 0.375rem;
     }
-    .analysis-report-table th {
+    .analysis-report-table th,
+    .analysis-report-table td:first-child {
       white-space: normal;
     }
   }

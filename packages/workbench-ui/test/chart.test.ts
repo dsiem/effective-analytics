@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
-import { chart } from "../src/index.js";
+import { chart, seriesChart } from "../src/index.js";
 import { viewScene } from "./view-fixture.js";
 
 test("chart axes use readable intervals rather than fractional trip counts", () => {
@@ -182,4 +182,126 @@ test("fluid labels stay in disjoint boxes and inspection retains every full read
         .toHaveAttribute("max", String(names.length - 1));
     }
   }
+});
+
+test("the public report chart compares two measures across a sparse timeline", () => {
+  const days = [
+    { day: "2026-07-15", actual: 0.01, target: 0.05 },
+    { day: "2026-07-02", actual: null, target: 0.1 },
+    { day: "2026-07-01", actual: 0, target: 0.05 },
+  ];
+  const scene = viewScene((h) =>
+    seriesChart(h, days, {
+      title: "Shipping loss by day",
+      kind: "line",
+      label: (row) => row.day,
+      time: (row) => Date.parse(row.day),
+      maxGapMs: 86400000,
+      series: [
+        { name: "Actual", value: (row) => row.actual },
+        { name: "Target", value: (row) => row.target },
+      ],
+      showDataTable: true,
+    }),
+  );
+  const nodes = Locator.elements(scene.root);
+  const points = nodes.filter((node) => node.tag === "circle");
+  const targets = points.filter((node) =>
+    node.attrs?.["aria-label"]?.includes("Target"),
+  );
+  const [first, second, last] = targets.map((node) => Number(node.attrs?.cx));
+  assert.ok(first !== undefined && second !== undefined && last !== undefined);
+  assert.ok(Math.abs((last - first) / (second - first) - 14) < 0.001);
+  const labelCenters = nodes
+    .filter((node) => node.tag === "foreignObject")
+    .map(({ attrs }) => Number(attrs?.x) + Number(attrs?.width) / 2);
+  assert.deepEqual(labelCenters, [first, last]);
+  assert.deepEqual(
+    points.map((node) => node.attrs?.["aria-label"]),
+    [
+      "2026-07-01, Actual: 0",
+      "2026-07-15, Actual: 0.01",
+      "2026-07-01, Target: 0.05",
+      "2026-07-02, Target: 0.1",
+      "2026-07-15, Target: 0.05",
+    ],
+  );
+  const lines = nodes.filter((node) => node.tag === "polyline");
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0]?.attrs?.points?.split(" ").length, 2);
+  assert.deepEqual(nodes.filter((n) => n.tag === "li").map(Locator.textOf), [
+    "Actual",
+    "Target",
+  ]);
+  assert.equal(
+    nodes.find((n) => n.tag === "input")?.attrs?.["aria-valuetext"],
+    "2026-07-01: Actual: 0, Target: 0.05",
+  );
+  assert.deepEqual(nodes.filter((n) => n.tag === "td").map(Locator.textOf), [
+    "0",
+    "0.05",
+    "No data",
+    "0.1",
+    "0.01",
+    "0.05",
+  ]);
+  assert.deepEqual(
+    nodes.filter((n) => n.tag === "summary").map(Locator.textOf),
+    ["View chart data"],
+  );
+  assert.equal(days[0]?.day, "2026-07-15");
+});
+
+test("a missing observation interrupts an area and keeps the measured zero", () => {
+  const scene = viewScene((h) =>
+    chart(h, {
+      title: "Temperature",
+      kind: "area",
+      data: [0.05, 0.1, null, 0, 0.05].map((value, i) => ({
+        label: String(i),
+        value,
+      })),
+    }),
+  );
+  const nodes = Locator.elements(scene.root);
+  const areas = nodes.filter((node) => node.tag === "polygon");
+  assert.equal(areas.length, 2);
+  assert.deepEqual(
+    nodes
+      .filter((node) => node.tag === "circle")
+      .map((node) => node.attrs?.["aria-label"]),
+    ["0: 0.05", "1: 0.1", "3: 0", "4: 0.05"],
+  );
+  assert.deepEqual(
+    nodes
+      .filter(
+        (node) => node.tag === "text" && node.attrs?.["text-anchor"] === "end",
+      )
+      .map(Locator.textOf),
+    ["0", "0.05", "0.1"],
+  );
+});
+
+test("grouped bars split each category slot between the two measures", () => {
+  const scene = viewScene((h) =>
+    seriesChart(h, [{ label: "Q1", actual: -3, plan: 1 }], {
+      title: "Margin",
+      kind: "bar",
+      label: (row) => row.label,
+      series: [
+        { name: "Actual", value: (row) => row.actual },
+        { name: "Plan", value: (row) => row.plan },
+      ],
+    }),
+  );
+  const nodes = Locator.elements(scene.root);
+  const [actual, plan] = nodes.filter(
+    (node) => node.attrs?.class === "wb-chart-bar",
+  );
+  assert.ok(actual && plan);
+  assert.equal(
+    Number(actual.attrs?.x) + Number(actual.attrs?.width),
+    Number(plan.attrs?.x),
+  );
+  assert.ok(Number(actual.attrs?.y) > Number(plan.attrs?.y));
 });

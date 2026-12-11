@@ -5,6 +5,7 @@ import {
   type DateCalendar,
 } from "./date-control.js";
 import { icon } from "./icons.js";
+import { fieldFeedback, type FieldFeedback } from "./field-feedback.js";
 import type { H } from "./view.js";
 
 export function dateCalendar<M>(h: H<M>, calendar: DateCalendar) {
@@ -52,12 +53,14 @@ export function dateCalendar<M>(h: H<M>, calendar: DateCalendar) {
 
 export function dateField<M>(
   h: H<M>,
-  options: DateControlProps & {
-    readonly label: string;
-    readonly onInput: (value: string) => M;
-  },
+  options: DateControlProps &
+    FieldFeedback & {
+      readonly label: string;
+      readonly onInput: (value: string) => M;
+    },
 ) {
-  const { onInput, label, ...props } = options;
+  const { onInput, label, help, error, ...props } = options;
+  const feedback = fieldFeedback(h, props.id, { help, error });
   return DateControl(h, {
     key: props.id,
     props,
@@ -68,11 +71,12 @@ export function dateField<M>(
         h.div
           .class("wb-date-control")
           .children(
-            input(h.input.class("wb-input")),
-            trigger(h.button.class("wb-date-trigger")).children(
-              icon(h, "calendar-days"),
-            ),
+            input(h.input.class("wb-input")).attrs(feedback.attrs),
+            trigger(h.button.class("wb-date-trigger"))
+              .attrs(feedback.attrs)
+              .children(icon(h, "calendar-days")),
           ),
+        ...feedback.content,
         popup(h, h.div.class("wb-date-popup"), (calendar) => [
           dateCalendar(h, calendar),
           props.value &&

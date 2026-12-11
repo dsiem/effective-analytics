@@ -1,0 +1,30 @@
+@layer components {
+  :where([data-analytics-ui]) {
+    .wb-picker-popup {
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
+      width: min(max(14rem, var(--anchor-width, 0px)), calc(100vw - 1rem));
+      max-height: min(22rem, var(--available-height, 60dvh));
+      overflow: auto;
+    }
+    .wb-picker-list {
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .wb-picker-list .wb-action-menu-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      overflow-wrap: anywhere;
+    }
+    .wb-picker-status {
+      margin: 0;
+      padding: 0.375rem 0.625rem;
+      color: var(--wb-muted);
+      font-size: 0.8125rem;
+    }
+  }
+}

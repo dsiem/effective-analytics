@@ -19,6 +19,7 @@ import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { AppRoute } from "../../app/route";
 import { formatInteger } from "../../lib/format";
 import { icon } from "@effective-analytics/ui-controls";
+import { metricChange, seriesChart } from "@effective-analytics/workbench-ui";
 import { recordGrid } from "@effective-analytics/table";
 import { alert, button, card, panelHeader } from "../../ui/primitives";
 import { analysisForm } from "./form-view";
@@ -145,10 +146,7 @@ const dateTime = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 });
-const change = new Intl.NumberFormat("en-US", {
-  maximumFractionDigits: 1,
-  signDisplay: "exceptZero",
-});
+const minutesLabel = (minutes: number) => `${minutes.toFixed(1)} min`;
 
 const status = (h: H, state: JobRunState) =>
   h.span
@@ -277,10 +275,24 @@ function reportTable(h: H, report: typeof RouteReliabilityReport.Type) {
     h.div.children(
       h.span
         .class("font-semibold tabular-nums")
-        .children(`${minutes.toFixed(1)} min`),
+        .children(minutesLabel(minutes)),
       h.span.class("analysis-detail").children(`${formatInteger(trips)} trips`),
     );
   return h.div.class("analysis-report-table").children(
+    h.details.class("analysis-chart").children(
+      h.summary.children("Compare weeks in a chart"),
+      seriesChart(h, report.rows.slice(0, 5), {
+        title:
+          "P90 trip time in minutes for up to five routes with the largest changes",
+        kind: "bar",
+        label: (row) => `${row.pickupZip} → ${row.dropoffZip}, ${row.timeBand}`,
+        series: [
+          { name: "Baseline week", value: (row) => row.baselineP90Minutes },
+          { name: "Comparison week", value: (row) => row.comparisonP90Minutes },
+        ],
+        formatValue: minutesLabel,
+      }),
+    ),
     recordGrid(h, report.rows, {
       caption: "Route reliability by pickup ZIP, drop-off ZIP, and pickup time",
       scroll: "page",
@@ -291,24 +303,23 @@ function reportTable(h: H, report: typeof RouteReliabilityReport.Type) {
         "Change",
       ],
       key: (row) => `${row.pickupZip}-${row.dropoffZip}-${row.timeBand}`,
-      cells: (row) => {
-        const delta = row.comparisonP90Minutes - row.baselineP90Minutes;
-        return [
-          h.div.children(
-            h.span
-              .class("font-semibold")
-              .children(`${row.pickupZip} → ${row.dropoffZip}`),
-            h.span.class("analysis-detail").children(bands[row.timeBand]),
-          ),
-          metric(row.baselineP90Minutes, row.baselineCount),
-          metric(row.comparisonP90Minutes, row.comparisonCount),
+      cells: (row) => [
+        h.div.children(
           h.span
-            .class(
-              `font-semibold tabular-nums ${delta > 0 ? "wb-error-text" : ""}`,
-            )
-            .children(`${change.format(delta)} min`),
-        ];
-      },
+            .class("font-semibold")
+            .children(`${row.pickupZip} → ${row.dropoffZip}`),
+          h.span.class("analysis-detail").children(bands[row.timeBand]),
+        ),
+        metric(row.baselineP90Minutes, row.baselineCount),
+        metric(row.comparisonP90Minutes, row.comparisonCount),
+        metricChange(h, {
+          current: row.comparisonP90Minutes,
+          reference: row.baselineP90Minutes,
+          referenceLabel: "Baseline week",
+          better: "lower",
+          formatValue: minutesLabel,
+        }),
+      ],
     }),
   );
 }

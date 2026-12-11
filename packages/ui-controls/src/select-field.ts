@@ -3,6 +3,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Select } from "effect/ui/kit";
 import { icon } from "./icons.js";
+import { fieldFeedback, type FieldFeedback } from "./field-feedback.js";
 import type { H } from "./view.js";
 
 const Message = UiSchema.TaggedEnum({
@@ -16,6 +17,9 @@ const Dropdown = Html.component({
   restore: false,
   props: Schema.Struct({
     disabled: Schema.Boolean,
+    id: Schema.optional(Schema.String),
+    help: Schema.optional(Schema.String),
+    error: Schema.optional(Schema.String),
     label: Schema.String,
     value: Schema.String,
     items: Schema.Array(
@@ -34,8 +38,10 @@ const Dropdown = Html.component({
   },
   view: (h, open) => {
     const { label, value, items } = h.props;
+    const feedback = fieldFeedback(h, h.props.id ?? "", h.props);
     return Select(h, {
       props: {
+        id: h.props.id,
         open: open && !h.props.disabled,
         disabled: h.props.disabled,
         items,
@@ -55,47 +61,60 @@ const Dropdown = Html.component({
         Settled: () => undefined,
       },
       view: (select) =>
-        h.div.class("wb-select").children(
-          select
-            .trigger(h.button.class("wb-input").attr("aria-label", label))
-            .children(select.value(h.span), icon(h, "chevron-down")),
-          select.positioner(h.div.class("wb-select-positioner")).children(
+        h.div
+          .class(
+            "wb-select",
+            feedback.content.length > 0 && "wb-select-feedback",
+          )
+          .children(
             select
-              .popup(h.div.class("wb-action-menu wb-select-options"))
-              .children(
-                items.map(({ value, label }) =>
-                  select
-                    .item({
-                      element: h.div.class("wb-action-menu-option"),
-                      value,
-                    })
-                    .children(
-                      select.itemText(h.div).children(label),
-                      select
-                        .itemIndicator({ element: h.span, value })
-                        ?.children(icon(h, "check")),
-                    ),
+              .trigger(h.button.class("wb-input").attr("aria-label", label))
+              .attrs(feedback.attrs)
+              .children(select.value(h.span), icon(h, "chevron-down")),
+            select.positioner(h.div.class("wb-select-positioner")).children(
+              select
+                .popup(h.div.class("wb-action-menu wb-select-options"))
+                .children(
+                  items.map(({ value, label }) =>
+                    select
+                      .item({
+                        element: h.div.class("wb-action-menu-option"),
+                        value,
+                      })
+                      .children(
+                        select.itemText(h.div).children(label),
+                        select
+                          .itemIndicator({ element: h.span, value })
+                          ?.children(icon(h, "check")),
+                      ),
+                  ),
                 ),
-              ),
+            ),
+            ...feedback.content,
           ),
-        ),
     });
   },
 });
 
-type Options = { key?: string; disabled?: boolean };
+type Options = { key?: string; disabled?: boolean } & (
+  | ({ id: string } & FieldFeedback)
+  | { id?: undefined; help?: undefined; error?: undefined }
+);
 export function selectOptions<M, Value extends string = string>(
   h: H<M>,
   label: string,
   value: string,
   choices: readonly (readonly [Value, string])[],
   change: (value: Value) => M | undefined,
-  { key = label, disabled = false }: Options = {},
+  { key = label, disabled = false, id, help, error }: Options = {},
 ) {
   return Dropdown(h, {
     key,
     props: {
       label,
+      id,
+      help,
+      error,
       value,
       disabled,
       items: choices.map(([value, label]) => ({ value, label })),
