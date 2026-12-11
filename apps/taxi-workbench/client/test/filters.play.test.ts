@@ -14,39 +14,35 @@ const end = HtmlLocator.label("Pickup end date");
 const zip = HtmlLocator.label("Pickup ZIP code");
 
 test("correcting one submitted filter preserves feedback on the others", () =>
-  runPlay(
-    "/trips",
-    Effect.gen(function* () {
-      const page = yield* playWorkbench();
-      yield* page.type(zip, "bad");
-      yield* page.click(dates);
-      yield* page.click(typeDates);
-      yield* page.type(end, "2016-02-26");
-      yield* page.click(done);
-      yield* page.click(apply);
-      yield* page.expect(zip).toHaveAttribute("aria-invalid", "true");
-      yield* page.expect(dates).toHaveAttribute("aria-invalid", "true");
-      yield* page.type(zip, "10001");
-      yield* page.expect(zip).toHaveAttribute("aria-invalid", false);
-      yield* page.expect(dates).toHaveAttribute("aria-invalid", "true");
-      yield* page.click(dates);
-      yield* page.click(typeDates);
-      yield* page.expect(start).toHaveAttribute("aria-invalid", false);
-      yield* page.expect(end).toHaveAttribute("aria-invalid", "true");
-      yield* page.type(end, "2016-02-25");
-      yield* page.expect(end).toHaveAttribute("aria-describedby", false);
-      yield* page.click(done);
-      yield* page.expect(dates).toHaveAttribute("aria-invalid", false);
-      yield* page
-        .expect(
-          Locator.inside(
-            HtmlLocator.role("form", { name: "Filters" }),
-            HtmlLocator.role("alert"),
-          ),
-        )
-        .toBeAbsent();
-    }),
-  ));
+  runPlay("/trips", function* (page) {
+    yield* page.type(zip, "bad");
+    yield* page.click(dates);
+    yield* page.click(typeDates);
+    yield* page.type(end, "2016-02-26");
+    yield* page.click(done);
+    yield* page.click(apply);
+    yield* page.expect(zip).toHaveAttribute("aria-invalid", "true");
+    yield* page.expect(dates).toHaveAttribute("aria-invalid", "true");
+    yield* page.type(zip, "10001");
+    yield* page.expect(zip).toHaveAttribute("aria-invalid", false);
+    yield* page.expect(dates).toHaveAttribute("aria-invalid", "true");
+    yield* page.click(dates);
+    yield* page.click(typeDates);
+    yield* page.expect(start).toHaveAttribute("aria-invalid", false);
+    yield* page.expect(end).toHaveAttribute("aria-invalid", "true");
+    yield* page.type(end, "2016-02-25");
+    yield* page.expect(end).toHaveAttribute("aria-describedby", false);
+    yield* page.click(done);
+    yield* page.expect(dates).toHaveAttribute("aria-invalid", false);
+    yield* page
+      .expect(
+        Locator.inside(
+          HtmlLocator.role("form", { name: "Filters" }),
+          HtmlLocator.role("alert"),
+        ),
+      )
+      .toBeAbsent();
+  }));
 
 test("trip table rules reach the warehouse and survive Explore filter changes", () => {
   const refine = JSON.stringify({
