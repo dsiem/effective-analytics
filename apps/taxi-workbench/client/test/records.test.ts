@@ -4,10 +4,49 @@ import { test } from "node:test";
 import { Effect, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Story } from "effect/ui/testing";
+import * as Trips from "../src/features/trips/model";
 import { TripsPage } from "../src/features/trips/page";
 import { loadCommentCounts } from "../src/features/trips/commands";
 import { Message as TripMessage } from "../src/features/trips/messages";
 import { trip, tripSummaryFor } from "./trip-fixture";
+
+test("the trip route starts the right load immediately and preview edits keep its rows", () => {
+  const query = { filters: { zip: "10001" }, sort: "fare" } as const;
+  const preview = JSON.stringify({
+    match: "all",
+    filters: [{ field: "fare", op: "gte", values: ["20"] }],
+    sorts: [],
+  });
+  const page = Story.start(TripsPage, { query, preview });
+  assert.deepEqual(page.model.list.preview, {
+    _tag: "Loading",
+    query,
+    rows: [],
+  });
+  const generation = page.model.list.loadGeneration;
+  const batch = TripMessage.RecordBatch({
+    generation,
+    rows: [tripSummaryFor(trip)],
+  });
+  page.send(batch);
+  assert.deepEqual(Trips.visibleRows(page.model), []);
+
+  page.props({
+    query: { ...query, filters: { ...query.filters } },
+    preview: "",
+  });
+  assert.deepEqual(Trips.visibleRows(page.model), batch.rows);
+  assert.equal(page.model.list.loadGeneration, generation);
+
+  const next = { ...query, filters: { zip: "10002" } };
+  page.props({ query: next, preview: "" }).send(batch);
+  assert.deepEqual(page.model.list.preview, {
+    _tag: "Loading",
+    query: next,
+    rows: [],
+  });
+  assert.equal(page.model.list.loadGeneration, generation + 1);
+});
 
 test("comment counts from an older trip window cannot replace the current rows' counts", () =>
   Effect.gen(function* () {
@@ -15,7 +54,6 @@ test("comment counts from an older trip window cannot replace the current rows' 
       query: { filters: {}, sort: "newest" },
       preview: "",
     });
-    story.send(TripMessage.RouteChanged());
     const generation = story.model.list.loadGeneration;
     story
       .send(
@@ -68,7 +106,6 @@ test("comment-count denial needs an explicit retry and uses the current window",
       query: { filters: {}, sort: "newest" },
       preview: "",
     });
-    story.send(TripMessage.RouteChanged());
     const generation = story.model.list.loadGeneration;
     const rows = Array.from({ length: 100 }, (_, index) => ({
       ...tripSummaryFor(trip),
@@ -107,12 +144,10 @@ test("comment-count denial needs an explicit retry and uses the current window",
         retry,
         Object.fromEntries(rows.slice(60, 70).map((row) => [row.trip_id, 0])),
       );
-    story
-      .props({
-        query: { filters: { zip: trip.pickup_zip }, sort: "newest" },
-        preview: "",
-      })
-      .send(TripMessage.RouteChanged());
+    story.props({
+      query: { filters: { zip: trip.pickup_zip }, sort: "newest" },
+      preview: "",
+    });
     const nextGeneration = story.model.list.loadGeneration;
     story
       .send(
@@ -145,7 +180,6 @@ test("comment requests follow the filtered and sorted viewport", () =>
       query: { filters: {}, sort: "newest" },
       preview,
     });
-    story.send(TripMessage.RouteChanged());
     const generation = story.model.list.loadGeneration;
     story.send(
       TripMessage.RecordBatch({
