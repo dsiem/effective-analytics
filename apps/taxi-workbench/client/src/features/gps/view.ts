@@ -179,7 +179,7 @@ export const gpsMapView = (h: H, model: Model, inputs: ViewInputs) =>
   h.div.class("contents").children(
     h.div.class("flex flex-wrap items-center gap-3").children(
       h.button
-        .class("rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted")
+        .class("wb-btn")
         .attr("type", "button")
         .on("click", M.ToggledAtlas())
         .children(model.atlas ? "Back to GPS map" : "Explore taxi atlas"),
@@ -192,6 +192,6 @@ export const gpsMapView = (h: H, model: Model, inputs: ViewInputs) =>
         ),
     ),
     model.atlas
-      ? h.div.key("atlas").class("taxi-atlas").onMount(Atlas())
+      ? h.div.key("atlas").class("wb-card taxi-atlas").onMount(Atlas())
       : gpsMap(h, model, inputs),
   );

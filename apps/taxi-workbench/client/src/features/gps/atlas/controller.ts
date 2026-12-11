@@ -1,14 +1,31 @@
+import { segmentedControlClasses } from "@effective-analytics/workbench-ui";
+import { readPalette } from "./palette";
 import { byId, modes, origins, routes, time, type Mode } from "./data";
 import { paint } from "./paint";
 import "./style.css";
 
 export function mountAtlas(host: HTMLElement) {
-  host.innerHTML = `<div class="atlas-tools"><div role="group" aria-label="Perspective"></div>
- <label>From <select></select></label><label>To <select></select></label></div>
- <canvas role="img"></canvas>
- <div class="atlas-time"><button type="button">Play</button><label>Pickup time <span></span><input aria-label="Time of day" type="range" min="0" max="7" value="5"></label></div>
- <p></p><output></output>`;
-  const group = host.querySelector("[role=group]")!;
+  host.innerHTML = `
+    <div class="wb-panel-header">
+      <div class="${segmentedControlClasses.group}" role="radiogroup" aria-label="Perspective"></div>
+      <div class="atlas-fields">
+        <label>From <select class="wb-input"></select></label>
+        <label>To <select class="wb-input"></select></label>
+      </div>
+    </div>
+    <canvas role="img"></canvas>
+    <div class="atlas-time">
+      <button class="wb-btn" type="button">Play</button>
+      <label for="atlas-time"></label>
+      <input id="atlas-time" aria-label="Time of day" type="range" min="0" max="7" value="5">
+    </div>
+    <div class="wb-panel-footer">
+      <output></output>
+      <div class="atlas-legend"><span>More pickups</span><span>More drop-offs</span></div>
+      <p></p>
+    </div>`;
+  const group = host.querySelector("[role=radiogroup]")!;
+  const legend = host.querySelector<HTMLElement>(".atlas-legend")!;
   const [from, to] = host.querySelectorAll("select");
   if (!from || !to) throw new Error("Missing atlas controls");
   const canvas = host.querySelector("canvas")!;
@@ -18,17 +35,22 @@ export function mountAtlas(host: HTMLElement) {
   let mode: Mode = "Taxi tides",
     timer = 0,
     frame = 0;
-  const buttons = modes.map((name) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = name;
-    button.onclick = () => {
+  for (const name of modes) {
+    const label = document.createElement("label");
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "atlas-perspective";
+    radio.checked = name === mode;
+    radio.onchange = () => {
       mode = name;
       refresh();
     };
-    group.append(button);
-    return button;
-  });
+    const caption = document.createElement("span");
+    caption.className = segmentedControlClasses.option;
+    caption.textContent = name;
+    label.append(radio, caption);
+    group.append(label);
+  }
   for (const id of origins) from.add(new Option(byId.get(id)!.n, String(id)));
   function destinations(origin: HTMLSelectElement, list: HTMLSelectElement) {
     const previous = +list.value;
@@ -54,21 +76,17 @@ export function mountAtlas(host: HTMLElement) {
     const trip = links.find((r) => r[1] === destination.i);
     const gap = origin.d[period]!;
     const tides = mode === "Taxi tides";
-    buttons.forEach((b) =>
-      b.setAttribute("aria-pressed", String(b.textContent === mode)),
-    );
+    legend.hidden = !tides;
     to!.parentElement!.hidden = tides;
     const interval = time(period) + "–" + time(period + 1);
-    host.querySelector("span")!.textContent = interval;
     slider.setAttribute("aria-valuetext", interval);
-    slider.parentElement!.firstChild!.textContent = tides
-      ? "Local time "
-      : "Pickup time ";
+    host.querySelector(".atlas-time label")!.textContent =
+      (tides ? "Local time " : "Pickup time ") + interval;
     const description = tides
-      ? "Blue means more drop-offs, amber means more pickups. Height shows the average hourly difference across all trips."
+      ? "Height shows the average hourly difference."
       : mode === "Elastic city"
-        ? "Distance from the center shows median ride time. Dots keep their compass direction. Zone outlines are approximate."
-        : "Arcs link taxi zones. Brighter blue streams carry more trips. Amber marks your selection.";
+        ? "Distance from the center shows median ride time. Zone outlines are approximate."
+        : "Denser streams show busier routes. The bold arc marks your selection.";
     const detail = tides
       ? origin.n +
         " · " +
@@ -86,6 +104,7 @@ export function mountAtlas(host: HTMLElement) {
     const start = performance.now(),
       prior = previous;
     previous = period;
+    const palette = readPalette(host);
     const render = (now: number) => {
       const fraction =
         reduced.matches || prior === period
@@ -93,6 +112,7 @@ export function mountAtlas(host: HTMLElement) {
           : Math.min(1, (now - start) / 650);
       paint(
         canvas,
+        palette,
         mode,
         origin,
         destination,
@@ -140,11 +160,17 @@ export function mountAtlas(host: HTMLElement) {
   destinations(from, to);
   const observer = new ResizeObserver(refresh);
   observer.observe(canvas);
+  const theme = new MutationObserver(refresh);
+  theme.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class", "style", "data-analytics-ui"],
+  });
   reduced.addEventListener("change", refresh);
   refresh();
   return () => {
     stop();
     cancelAnimationFrame(frame);
+    theme.disconnect();
     observer.disconnect();
     reduced.removeEventListener("change", refresh);
     host.replaceChildren();

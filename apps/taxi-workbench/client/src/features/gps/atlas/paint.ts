@@ -8,8 +8,7 @@ import {
   type Mode,
 } from "./data";
 
-const amber = "#ffb452",
-  blue = "#5ebeff";
+import type { Palette } from "./palette";
 const mix = (a: number, b: number, f: number) => a + (b - a) * f;
 type Project = (p: Point) => Point;
 
@@ -29,6 +28,7 @@ function outline(zone: Zone, project: Project) {
 
 function marker(
   c: CanvasRenderingContext2D,
+  palette: Palette,
   [x, y]: Point,
   text: string,
   color: string,
@@ -38,20 +38,21 @@ function marker(
   c.beginPath();
   c.arc(x, y, 5, 0, Math.PI * 2);
   c.fill();
-  c.font = "600 13px system-ui";
+  c.font = "600 13px " + palette.font;
   c.textAlign = "center";
   const half = c.measureText(text).width / 2 + 6;
   const width = c.canvas.clientWidth;
   const left = Math.max(half, Math.min(width - half, x));
   const top = y < 35 || below ? y + 24 : y - 13;
   c.lineWidth = 4;
-  c.strokeStyle = "#091724";
+  c.strokeStyle = palette.surface;
   c.strokeText(text, left, top);
   c.fillText(text, left, top);
 }
 
 function tides(
   c: CanvasRenderingContext2D,
+  palette: Palette,
   w: number,
   h: number,
   origin: Zone,
@@ -77,8 +78,8 @@ function tides(
     const shape = outline(z, project);
     c.save();
     const wall = c.createLinearGradient(0, pos[1] - height, 0, pos[1] + 15);
-    wall.addColorStop(0, v > 0 ? "#c78643" : "#3676a5");
-    wall.addColorStop(1, v > 0 ? "#6d361c" : "#163554");
+    wall.addColorStop(0, v > 0 ? palette.chart : palette.dropoff);
+    wall.addColorStop(1, v > 0 ? palette.pickupShadow : palette.dropoffShadow);
     c.fillStyle = wall;
     for (let i = 0; i < height; i += 2) {
       c.save();
@@ -87,23 +88,24 @@ function tides(
       c.restore();
     }
     c.translate(0, -height);
-    c.fillStyle = "#233849";
+    c.fillStyle = palette.land;
     c.fill(shape, "evenodd");
-    c.fillStyle = v > 0 ? amber : blue;
+    c.fillStyle = v > 0 ? palette.chart : palette.dropoff;
     c.globalAlpha = Math.min(1, Math.sqrt(Math.abs(v) / 160));
     c.fill(shape, "evenodd");
     c.globalAlpha = 1;
-    c.strokeStyle = z === origin ? "white" : "#a5dae455";
+    c.strokeStyle = z === origin ? palette.text : palette.surface;
     c.lineWidth = z === origin ? 2 : 0.65;
     c.stroke(shape);
     c.restore();
     if (z === origin) selected = [pos[0], pos[1] - height];
   }
-  marker(c, selected, origin.n, "white");
+  marker(c, palette, selected, origin.n, palette.text);
 }
 
 function elastic(
   c: CanvasRenderingContext2D,
+  palette: Palette,
   w: number,
   h: number,
   origin: Zone,
@@ -165,16 +167,20 @@ function elastic(
       h / 2 + (y * unit) / 450 + interpolate(1),
     ];
   };
-  background(c, warp);
-  c.textAlign = "center";
-  c.font = "12px system-ui";
+  background(c, palette, warp);
+  c.font = "12px " + palette.font;
+  c.textAlign = "right";
   for (const n of [15, 30, 45, 60]) {
     c.beginPath();
     c.arc(w / 2, h / 2, n * unit, 0, Math.PI * 2);
-    c.strokeStyle = "#b9ddf455";
+    c.strokeStyle = palette.border;
     c.stroke();
-    c.fillStyle = "#ccdeeb";
-    c.fillText(n + " min", w / 2, h / 2 - n * unit - 4);
+    c.fillStyle = palette.muted;
+    c.fillText(
+      n + " min",
+      w / 2 - n * unit * 0.8 - 3,
+      h / 2 - n * unit * 0.6 - 3,
+    );
   }
   for (const p of controls) {
     const x = w / 2 + p.u,
@@ -182,22 +188,34 @@ function elastic(
     c.beginPath();
     c.moveTo(w / 2, h / 2);
     c.lineTo(x, y);
-    c.strokeStyle = p.zone === destination ? amber : "#75bfff38";
+    c.strokeStyle = p.zone === destination ? palette.text : palette.spoke;
+    c.lineWidth = p.zone === destination ? 2 : 1;
     c.stroke();
     c.beginPath();
     c.arc(x, y, 3, 0, Math.PI * 2);
-    c.fillStyle = blue;
+    c.fillStyle = palette.chart;
     c.fill();
   }
-  marker(c, [w / 2, h / 2], origin.n, "white");
+  marker(c, palette, [w / 2, h / 2], origin.n, palette.text);
   const end = controls.find((p) => p.zone === destination);
   if (end)
-    marker(c, [w / 2 + end.u, h / 2 + end.v], destination.n, amber, true);
+    marker(
+      c,
+      palette,
+      [w / 2 + end.u, h / 2 + end.v],
+      destination.n,
+      palette.text,
+      true,
+    );
 }
 
-function background(c: CanvasRenderingContext2D, project: Project) {
-  c.fillStyle = "#1c3244";
-  c.strokeStyle = "#87b3cc42";
+function background(
+  c: CanvasRenderingContext2D,
+  palette: Palette,
+  project: Project,
+) {
+  c.fillStyle = palette.land;
+  c.strokeStyle = palette.surface;
   c.lineWidth = 0.8;
   for (const zone of zones) {
     const path = outline(zone, project);
@@ -207,10 +225,14 @@ function background(c: CanvasRenderingContext2D, project: Project) {
 }
 
 // Only the particles move between frames. Reuse the projected basemap.
-const backdrops = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
-function riverMap(c: CanvasRenderingContext2D, project: Project) {
+const backdrops = new WeakMap<Palette, HTMLCanvasElement>();
+function riverMap(
+  c: CanvasRenderingContext2D,
+  palette: Palette,
+  project: Project,
+) {
   const { canvas } = c;
-  let layer = backdrops.get(canvas);
+  let layer = backdrops.get(palette);
   if (
     !layer ||
     layer.width !== canvas.width ||
@@ -221,14 +243,15 @@ function riverMap(c: CanvasRenderingContext2D, project: Project) {
     layer.height = canvas.height;
     const context = layer.getContext("2d")!;
     context.setTransform(c.getTransform());
-    background(context, project);
-    backdrops.set(canvas, layer);
+    background(context, palette, project);
+    backdrops.set(palette, layer);
   }
   c.drawImage(layer, 0, 0, canvas.clientWidth, canvas.clientHeight);
 }
 
 function rivers(
   c: CanvasRenderingContext2D,
+  palette: Palette,
   w: number,
   h: number,
   origin: Zone,
@@ -241,7 +264,7 @@ function rivers(
     w * 0.48 + x * scale,
     h * 0.43 + y * scale * 0.72,
   ];
-  riverMap(c, project);
+  riverMap(c, palette, project);
   const [x, y] = project(origin.c);
   const max = Math.max(1, ...links.map((r) => r[4]));
   for (const [, id, , , count] of links) {
@@ -251,7 +274,7 @@ function rivers(
     c.beginPath();
     c.moveTo(x, y);
     c.quadraticCurveTo((x + a) / 2, peak, a, b);
-    c.strokeStyle = id === destination.i ? amber : blue;
+    c.strokeStyle = id === destination.i ? palette.text : palette.chart;
     c.globalAlpha = id === destination.i ? 1 : 0.17 + 0.65 * strength;
     c.lineWidth = id === destination.i ? 2 : 1;
     c.stroke();
@@ -271,13 +294,21 @@ function rivers(
       c.fill();
     }
   }
-  marker(c, [x, y], origin.n, "white");
+  marker(c, palette, [x, y], origin.n, palette.text);
   if (links.some((r) => r[1] === destination.i))
-    marker(c, project(destination.c), destination.n, amber, true);
+    marker(
+      c,
+      palette,
+      project(destination.c),
+      destination.n,
+      palette.text,
+      true,
+    );
 }
 
 export function paint(
   canvas: HTMLCanvasElement,
+  palette: Palette,
   mode: Mode,
   origin: Zone,
   destination: Zone,
@@ -301,8 +332,9 @@ export function paint(
   const c = canvas.getContext("2d")!;
   c.setTransform(ratio, 0, 0, ratio, 0, 0);
   c.clearRect(0, 0, w, h);
-  if (mode === "Taxi tides") tides(c, w, h, origin, period, prior, f);
+  c.globalAlpha = 1;
+  if (mode === "Taxi tides") tides(c, palette, w, h, origin, period, prior, f);
   else if (mode === "Elastic city")
-    elastic(c, w, h, origin, destination, links, prior, f);
-  else rivers(c, w, h, origin, destination, links, now);
+    elastic(c, palette, w, h, origin, destination, links, prior, f);
+  else rivers(c, palette, w, h, origin, destination, links, now);
 }

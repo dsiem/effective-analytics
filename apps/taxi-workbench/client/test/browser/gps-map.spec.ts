@@ -358,11 +358,11 @@ test("the historical atlas shares time and route across perspectives @webkit", a
   await page.getByRole("button", { name: "Explore taxi atlas" }).click();
   const atlas = page.locator(".taxi-atlas");
   await expect(atlas.getByRole("img")).toHaveAccessibleName(/Taxi tides/);
-  await atlas.getByText("Elastic city", { exact: true }).click();
+  await atlas.getByRole("radio", { name: "Elastic city" }).check();
   await expect(atlas.locator("output")).toContainText("56.9 min");
   await atlas.getByRole("slider").fill("1");
   await expect(atlas.locator("output")).toContainText("27.6 min");
-  await atlas.getByText("Rivers of light", { exact: true }).click();
+  await atlas.getByRole("radio", { name: "Rivers of light" }).check();
   await expect(atlas.getByRole("img")).toHaveAccessibleName(
     /03:00.*JFK Airport.*635 trips/,
   );
@@ -370,4 +370,42 @@ test("the historical atlas shares time and route across perspectives @webkit", a
   await atlas.getByRole("button", { name: "Pause" }).click();
   await page.getByText("Back to GPS map").click();
   await ready(page);
+});
+
+test("atlas follows the chart accent and repaints on theme changes @webkit", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/trip-map");
+  await page.addStyleTag({
+    content:
+      "html[data-analytics-ui] { --wb-chart-color: light-dark(#3b5469, #9dbbcc); }",
+  });
+  await page.getByRole("button", { name: "Explore taxi atlas" }).click();
+  const atlas = page.locator(".taxi-atlas");
+  await atlas.getByRole("radio", { name: "Elastic city" }).check();
+  const countPixels = (color: number[]) =>
+    atlas.locator("canvas").evaluate((canvas, expected) => {
+      if (!(canvas instanceof HTMLCanvasElement))
+        throw new Error("Missing atlas canvas");
+      const pixels = canvas
+        .getContext("2d")!
+        .getImageData(0, 0, canvas.width, canvas.height).data;
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4)
+        if (
+          pixels[i] === expected[0] &&
+          pixels[i + 1] === expected[1] &&
+          pixels[i + 2] === expected[2] &&
+          pixels[i + 3] === 255
+        )
+          count++;
+      return count;
+    }, color);
+  await expect.poll(() => countPixels([59, 84, 105])).toBeGreaterThan(50);
+  await fitsViewport(page);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(() => countPixels([157, 187, 204])).toBeGreaterThan(50);
+  await fitsViewport(page);
 });
