@@ -66,21 +66,17 @@ export function dateField<M>(
     view: ({ label: fieldLabel, input, trigger, popup, clear }) =>
       h.div.class("wb-field").children(
         fieldLabel(h.label.class("wb-field-label")).children(label),
-        h.div
-          .class("wb-date-control")
-          .children(
-            input(
-              h.input
-                .class("wb-input")
-                .attrs({
-                  "aria-invalid": error ? "true" : undefined,
-                  "aria-describedby": error ? props.id + "-error" : undefined,
-                }),
-            ),
-            trigger(h.button.class("wb-date-trigger")).children(
-              icon(h, "calendar-days"),
-            ),
+        h.div.class("wb-date-control").children(
+          input(
+            h.input.class("wb-input").attrs({
+              "aria-invalid": error ? "true" : undefined,
+              "aria-describedby": error ? props.id + "-error" : undefined,
+            }),
           ),
+          trigger(h.button.class("wb-date-trigger")).children(
+            icon(h, "calendar-days"),
+          ),
+        ),
         error &&
           h.p
             .id(props.id + "-error")
