@@ -2,9 +2,9 @@ import { Effect, Option } from "effect";
 import { Component, Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 
-const Atlas = Mount.make("TaxiAtlas", {}, (host: HTMLElement) =>
+const Atlas = Mount.make("Atlas", {}, (host: HTMLElement) =>
   Effect.gen(function* () {
-    host.textContent = "Loading taxi atlas…";
+    host.textContent = "Loading atlas…";
     const module = yield* Effect.tryPromise(() => import("./controller")).pipe(
       Effect.option,
     );

@@ -3,7 +3,7 @@ import type { DatasetMetadata } from "@effective-analytics/taxi-contracts/datase
 import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import type {
   GpsSearch,
-  TripMap,
+  HotspotMap,
 } from "@effective-analytics/taxi-contracts/map-dataset";
 import type { Pattern } from "@effective-analytics/taxi-contracts/patterns";
 import type { Overview } from "@effective-analytics/taxi-contracts/overview";
@@ -23,7 +23,7 @@ import { Warehouse } from "../warehouse.js";
 import { makePatterns } from "./patterns.js";
 import { makeOverview } from "./overview.js";
 import { makeTaxiSnapshot } from "./snapshot.js";
-import { makeTripMap } from "./trip-map.js";
+import { makeHotspots } from "./hotspots.js";
 import { makeTrips } from "./trips.js";
 
 type WarehouseError =
@@ -53,9 +53,9 @@ export class Analytics extends Context.Service<
     readonly tripDetails: (
       tripId: Trip["trip_id"],
     ) => Effect.Effect<Trip, WarehouseError | TripNotFound>;
-    readonly tripMap: (
+    readonly hotspots: (
       search: typeof GpsSearch.Type,
-    ) => Effect.Effect<TripMap, WarehouseError>;
+    ) => Effect.Effect<HotspotMap, WarehouseError>;
   }
 >()("app/Analytics") {
   static readonly layer = Layer.effect(
@@ -66,7 +66,7 @@ export class Analytics extends Context.Service<
       const snapshot = makeTaxiSnapshot(warehouse, tripSnapshotTable);
       const { metadata, overview } = yield* makeOverview(snapshot);
       const { trips, tripPage, tripDetails } = yield* makeTrips(snapshot);
-      const tripMap = yield* makeTripMap(snapshot);
+      const hotspots = yield* makeHotspots(snapshot);
       return {
         metadata,
         overview,
@@ -74,7 +74,7 @@ export class Analytics extends Context.Service<
         trips,
         tripPage,
         tripDetails,
-        tripMap,
+        hotspots,
       };
     }),
   );

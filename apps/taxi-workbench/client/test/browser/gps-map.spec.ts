@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
       json: { from: "2016-01-01", to: "2016-02-29", trips: 100 },
     }),
   );
-  await page.route("**/api/trip-map**", (route) =>
+  await page.route("**/api/hotspots**", (route) =>
     route.fulfill({
       json: gpsFixture(
         new URL(route.request().url()).searchParams.get("endpoint") ===
@@ -56,15 +56,15 @@ test("the map requests data only after the invalid ZIP is cleared", async ({
   const requests: URL[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (url.pathname === "/api/trip-map") requests.push(url);
+    if (url.pathname === "/api/hotspots") requests.push(url);
   });
-  await page.goto("/trip-map?zip=invalid");
+  await page.goto("/hotspots?zip=invalid");
   await expect(
     page.getByRole("heading", { name: "Invalid Explore filters" }),
   ).toBeVisible();
   expect(requests).toHaveLength(0);
   await page.getByRole("link", { name: "Clear invalid filters" }).click();
-  await expect(page).toHaveURL("/trip-map");
+  await expect(page).toHaveURL("/hotspots");
   await ready(page);
   await expect(
     page.getByRole("button", { name: "Area 1, 60 pickups" }),
@@ -75,7 +75,7 @@ test("the map requests data only after the invalid ZIP is cleared", async ({
 test("GPS map selects areas by keyboard and pointer and keeps the same area centered when switching endpoints @webkit", async ({
   page,
 }) => {
-  await page.goto("/trip-map");
+  await page.goto("/hotspots");
   const map = await ready(page);
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await expect(
@@ -125,7 +125,7 @@ test("GPS map selects areas by keyboard and pointer and keeps the same area cent
 test("outline mode keeps hexagon interiors interactive @webkit", async ({
   page,
 }) => {
-  await page.goto("/trip-map");
+  await page.goto("/hotspots");
   const map = await ready(page);
   const toggle = page.getByRole("button", { name: "Show density" });
   const legend = page.getByText("Fewer", { exact: false });
@@ -162,12 +162,12 @@ test("date and pickup ZIP filters refresh drop-offs and clear the selection @web
   const response = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/api/trip-map**", async (route) => {
+  await page.route("**/api/hotspots**", async (route) => {
     const params = new URL(route.request().url()).searchParams;
     if (params.has("zip")) await response;
     await route.fallback();
   });
-  await page.goto("/trip-map");
+  await page.goto("/hotspots");
   await ready(page);
   const dropoffs = page.getByRole("radio", { name: "Drop-offs", exact: true });
   await dropoffs.click();
@@ -207,11 +207,11 @@ test("date and pickup ZIP filters refresh drop-offs and clear the selection @web
     const [request] = await Promise.all([
       page.waitForRequest((request) => {
         const url = new URL(request.url());
-        return url.pathname === "/api/trip-map" && url.searchParams.has("zip");
+        return url.pathname === "/api/hotspots" && url.searchParams.has("zip");
       }),
       page.getByRole("button", { name: "Apply", exact: true }).click(),
     ]);
-    await expect(page).toHaveURL(`/trip-map?${query}`);
+    await expect(page).toHaveURL(`/hotspots?${query}`);
     await expect(dropoffs).toHaveAttribute("aria-checked", "true");
     expect(Object.fromEntries(new URL(request.url()).searchParams)).toEqual({
       from: "2016-01-10",
@@ -244,7 +244,7 @@ test("GPS service failure offers retry and the empty result keeps the map usable
   page,
 }) => {
   let fail = true;
-  await page.route("**/api/trip-map**", (route) =>
+  await page.route("**/api/hotspots**", (route) =>
     route.fulfill(
       fail
         ? {
@@ -267,7 +267,7 @@ test("GPS service failure offers retry and the empty result keeps the map usable
           },
     ),
   );
-  await page.goto("/trip-map");
+  await page.goto("/hotspots");
   await expect(
     page.getByText("GPS data is temporarily unavailable", { exact: false }),
   ).toBeVisible();
@@ -284,7 +284,7 @@ test("GPS service failure offers retry and the empty result keeps the map usable
 test("selected GPS area reaches Genie with the correct endpoint and coverage", async ({
   page,
 }) => {
-  await page.goto("/trip-map");
+  await page.goto("/hotspots");
   await ready(page);
   await page
     .getByRole("button", { name: "Area 1, 60 pickups", exact: true })
@@ -308,7 +308,7 @@ for (const width of [390, 1440])
   test(`Map fits ${width}px in light and dark themes`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ colorScheme: "light" });
-    await page.goto("/trip-map");
+    await page.goto("/hotspots");
     await ready(page);
     const html = page.locator("html");
     await expect(html).not.toHaveClass(/dark/);
@@ -331,7 +331,7 @@ test("unmounting during a map request discards it and a remount can load again",
     release = resolve;
   });
   let first = true;
-  await page.route("**/api/trip-map**", async (route) => {
+  await page.route("**/api/hotspots**", async (route) => {
     if (first) {
       first = false;
       started();
@@ -339,7 +339,7 @@ test("unmounting during a map request discards it and a remount can load again",
     }
     await route.fulfill({ json: gpsFixture() });
   });
-  await page.goto("/trip-map");
+  await page.goto("/hotspots");
   await pending;
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await nav.getByRole("link", { name: "Records", exact: true }).click();
@@ -354,11 +354,11 @@ test("unmounting during a map request discards it and a remount can load again",
 test("the historical atlas shares time and route across perspectives @webkit", async ({
   page,
 }) => {
-  await page.goto("/trip-map?zip=10001");
+  await page.goto("/hotspots?zip=10001");
   const gpsFilters = page.getByLabel("Pickup ZIP code", { exact: true });
   await expect(gpsFilters).toHaveValue("10001");
   await page.getByRole("link", { name: "Atlas", exact: true }).click();
-  await expect(page).toHaveURL("/taxi-atlas?zip=10001");
+  await expect(page).toHaveURL("/atlas?zip=10001");
   const sidebar = page.getByRole("navigation", { name: "Main navigation" });
   await expect(
     sidebar
@@ -388,7 +388,7 @@ test("the historical atlas shares time and route across perspectives @webkit", a
   await page.reload();
   await expect(atlas.getByRole("img")).toHaveAccessibleName(/Taxi tides/);
   await page.getByRole("link", { name: "Hotspots" }).click();
-  await expect(page).toHaveURL("/trip-map?zip=10001");
+  await expect(page).toHaveURL("/hotspots?zip=10001");
   await expect(gpsFilters).toHaveValue("10001");
   await ready(page);
 });
@@ -398,7 +398,7 @@ test("atlas follows the chart accent and repaints on theme changes @webkit", asy
 }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/trip-map");
+  await page.goto("/hotspots");
   await page.addStyleTag({
     content:
       "html[data-analytics-ui] { --wb-chart-color: light-dark(#3b5469, #9dbbcc); }",

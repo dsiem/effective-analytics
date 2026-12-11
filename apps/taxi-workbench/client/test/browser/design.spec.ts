@@ -125,7 +125,7 @@ test.beforeEach(async ({ page }) => {
       "/api/me": { name: "Avery Morgan", email: "avery@example.com" },
       "/api/metadata": { from: "2016-01-01", to: "2016-02-29", trips: total },
       "/api/overview": overview,
-      "/api/trip-map": gpsFixture(),
+      "/api/hotspots": gpsFixture(),
       "/api/trip-details": trips.find(
         (trip) => trip.trip_id === searchParams.get("tripId"),
       ),
@@ -427,7 +427,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         .getByRole("textbox", { name: "View name", exact: true })
         .fill("January fare review");
       await capture(page, info, "save-view", false);
-      await page.goto(`/trip-map${query}`);
+      await page.goto(`/hotspots${query}`);
       const map = page.locator('.map-panel[data-gps-ready="true"]');
       await map.waitFor();
       // The map mount must keep the panel's responsive height.

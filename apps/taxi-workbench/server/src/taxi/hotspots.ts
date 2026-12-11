@@ -6,11 +6,11 @@ import {
   type GpsEndpoint,
   type GpsSearch,
   mapCellLimit,
-  TripMap,
+  HotspotMap,
 } from "@effective-analytics/taxi-contracts/map-dataset";
 import type { TaxiSnapshot } from "./snapshot.js";
 
-export const makeTripMap = (taxi: TaxiSnapshot) =>
+export const makeHotspots = (taxi: TaxiSnapshot) =>
   Effect.gen(function* () {
     const gpsCache = yield* Cache.makeWith(
       (search: Filters & { readonly endpoint: GpsEndpoint }) =>
@@ -36,8 +36,8 @@ export const makeTripMap = (taxi: TaxiSnapshot) =>
               totals: read(
                 Schema.toCodecStringTree(
                   Schema.Struct({
-                    matching: TripMap.fields.matchingTrips,
-                    located: TripMap.fields.locatedTrips,
+                    matching: HotspotMap.fields.matchingTrips,
+                    located: HotspotMap.fields.locatedTrips,
                   }),
                 ),
                 source.aggregate({
@@ -52,7 +52,7 @@ export const makeTripMap = (taxi: TaxiSnapshot) =>
                 Schema.Struct({
                   ...GpsCell.fields,
                   boundary: Schema.fromJsonString(GpsCell.fields.boundary),
-                  total_cells: TripMap.fields.totalCells,
+                  total_cells: HotspotMap.fields.totalCells,
                 }),
                 sql
                   .arrowBatches(
@@ -92,7 +92,7 @@ export const makeTripMap = (taxi: TaxiSnapshot) =>
             truncated: cells.length < totalCells,
             cells: cells.map(({ total_cells: _, ...cell }) => cell),
             queriedAt: DateTime.formatIso(now),
-          } satisfies TripMap;
+          } satisfies HotspotMap;
         }),
       {
         capacity: 16,

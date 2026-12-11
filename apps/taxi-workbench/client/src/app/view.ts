@@ -31,7 +31,6 @@ import {
   routeQuery,
   scopedRoute,
   scopeSearch,
-  showsAtlas,
   showsExplore,
   tripSettings,
 } from "./route";
@@ -65,18 +64,15 @@ function pageHeading(h: H, route: AppRoute): Child[] {
         "Explore how fares, distances and travel times fit together.",
       ),
     ],
-    TaxiAtlas: () => [atlasHeading(h)],
-    TripMap: () =>
-      showsAtlas(route)
-        ? [atlasHeading(h)]
-        : [
-            title(
-              h,
-              "Hotspots",
-              "See where journeys begin and end, beyond ZIP boundaries.",
-              [badge(h, "NYC yellow taxis")],
-            ),
-          ],
+    Atlas: () => [atlasHeading(h)],
+    Hotspots: () => [
+      title(
+        h,
+        "Hotspots",
+        "See where journeys begin and end, beyond ZIP boundaries.",
+        [badge(h, "NYC yellow taxis")],
+      ),
+    ],
     AnalysisRuns: () => [],
     NotFound: () => [],
   });
@@ -94,7 +90,7 @@ export function view(
   const explore = showsExplore(route);
   const search = scopeSearch(route);
   function page() {
-    if (!filters && route._tag !== "AnalysisRuns" && !showsAtlas(route))
+    if (!filters && route._tag !== "AnalysisRuns" && route._tag !== "Atlas")
       return card(
         h,
         [
@@ -124,10 +120,9 @@ export function view(
             ),
           },
         });
-      case "TaxiAtlas":
+      case "Atlas":
         return atlasPage(h);
-      case "TripMap":
-        if (showsAtlas(route)) return atlasPage(h);
+      case "Hotspots":
         return HotspotsPage(h, {
           props: { filters: filters ?? {}, query },
         });
@@ -198,7 +193,6 @@ export function view(
     }
   }
   const current = pageName(route);
-  const activePage = showsAtlas(route) ? "TaxiAtlas" : route._tag;
   const run = route._tag === "AnalysisRuns" ? analysisScreen(route) : null;
   type PageServices =
     | ApiClient
@@ -238,7 +232,7 @@ export function view(
               ? route
               : scopedRoute(item.page, search),
           ),
-          current: activePage === item.page,
+          current: route._tag === item.page,
         })),
         layout,
         onLayout: (message) => Message.ChangedLayout({ message }),
@@ -246,7 +240,7 @@ export function view(
         onTheme: (message) => Message.ChangedTheme({ message }),
         ...(user ? { user } : {}),
         toolbar: [
-          ...(filters || showsAtlas(route) ? pageHeading(h, route) : []),
+          ...(filters || route._tag === "Atlas" ? pageHeading(h, route) : []),
           ...(explore
             ? [
                 FilterToolbar(h, {
@@ -295,15 +289,16 @@ function contextFor(route: AppRoute): GenieContext {
       return { page: "patterns", title: "Trip patterns" };
     case "Trips":
       return { page: "trips", title: "Trip records" };
-    case "TripMap":
+    case "Hotspots":
       return { page: "map", title: "Pickup hotspots" };
     default:
       return { page: "genie", title: "Taxi trip data" };
   }
 }
 function pageName(route: AppRoute) {
-  const page = showsAtlas(route) ? "TaxiAtlas" : route._tag;
-  return navigation.find((item) => item.page === page)?.label ?? "Workspace";
+  return (
+    navigation.find((item) => item.page === route._tag)?.label ?? "Workspace"
+  );
 }
 export function pageTitle(model: Model) {
   const { route } = model;

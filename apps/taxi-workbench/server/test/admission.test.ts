@@ -179,7 +179,7 @@ test(
             analytics.overview({ zip: "10001" }),
             analytics.trips({ sort: "newest" }),
             analytics.trips({ sort: "fare" }),
-            analytics.tripMap({}),
+            analytics.hotspots({}),
             analytics.metadata,
           ],
           { concurrency: "unbounded" },

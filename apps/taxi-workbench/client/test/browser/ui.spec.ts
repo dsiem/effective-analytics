@@ -340,7 +340,7 @@ test("mobile sidebar traps focus, closes on navigation and Escape, and leaves de
     .toBe(true);
 
   await drawer.getByRole("link", { name: "Hotspots", exact: true }).click();
-  await expect(page).toHaveURL(/\/trip-map\?zip=10001$/);
+  await expect(page).toHaveURL(/\/hotspots\?zip=10001$/);
   await expect(drawer).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Hotspots", exact: true }),

@@ -58,7 +58,7 @@ test.beforeEach(async ({ page }) => {
       json: { from: "2016-01-01", to: "2016-02-29", trips: 21932 },
     }),
   );
-  await page.route("**/api/trip-map**", (route) =>
+  await page.route("**/api/hotspots**", (route) =>
     route.fulfill({ json: gpsFixture() }),
   );
   await page.route("**/api/overview**", (route) =>
@@ -376,7 +376,7 @@ test("the page helper and map action send the same filtered geographic coverage"
   await page.goto(`/?${query}`);
   const helper = await openHelper(page);
   await page.getByRole("link", { name: "Hotspots", exact: true }).click();
-  await expect(page).toHaveURL(`/trip-map?${query}`);
+  await expect(page).toHaveURL(`/hotspots?${query}`);
   await expect(helper.getByRole("region")).toContainText("Pickup hotspots");
   await expect(helper.getByRole("region")).toContainText(
     "Displayed data and applied filters included",
