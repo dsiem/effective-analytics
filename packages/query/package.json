@@ -41,11 +41,11 @@
   },
   "devDependencies": {
     "@duckdb/node-api": "2.0.1-r.1",
-    "@effect/sql-pg": "4.2.0",
-    "@effect/tsgo": "0.74.1",
-    "@electric-sql/pglite": "0.5.17",
+    "@effect/sql-pg": "4.2.1",
+    "@effect/tsgo": "0.76.2",
+    "@electric-sql/pglite": "0.6.3",
     "@types/node": "22.20.7",
-    "effect": "4.2.0",
+    "effect": "4.2.1",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
   }

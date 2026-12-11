@@ -27,19 +27,19 @@
   },
   "dependencies": {
     "@types/node": "22.20.7",
-    "effect": "4.2.0",
+    "effect": "4.2.1",
     "typescript": "7.0.2",
-    "vite": "8.3.8"
+    "vite": "8.4.2"
   },
   "devDependencies": {
-    "@commitlint/cli": "21.2.4",
-    "@commitlint/config-conventional": "21.2.4",
-    "@effect/tsgo": "0.74.1",
-    "@playwright/test": "1.65.1",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@effect/tsgo": "0.76.2",
+    "@playwright/test": "1.65.2",
     "apache-arrow": "21.2.0",
-    "oxfmt": "0.80.0",
-    "oxlint": "1.95.0",
-    "oxlint-tsgolint": "7.0.2008",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
     "tsx": "4.23.15"
   }
 }

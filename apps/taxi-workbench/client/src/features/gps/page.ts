@@ -18,7 +18,7 @@ export const GpsPage = Html.component({
   props: Schema.Struct({ query: Schema.String, filters: Filters }),
   reads: {
     conversation: {
-      owner: Conversation,
+      provider: Conversation,
       report: (model, { query, filters }) => ({
         filters,
         context: gpsContext(gpsForQuery(model, query), filters),

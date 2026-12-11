@@ -70,7 +70,7 @@ export const ConversationSurface = Html.component({
   message: Actions,
   reads: {
     conversation: {
-      owner: Conversation,
+      provider: Conversation,
       onChange: ({ model, context }) =>
         model.panel?.result && model.panel.result.page !== context.page
           ? Actions.ShowResult({ id: null })
@@ -102,5 +102,7 @@ export const OverviewContext = Html.component({
   props: Displayed,
   model: Schema.Null,
   message: Schema.Never,
-  reads: { conversation: { owner: Conversation, report: (_, props) => props } },
+  reads: {
+    conversation: { provider: Conversation, report: (_, props) => props },
+  },
 }).make({ init: () => null, update: ($) => $.model, parts: () => ({}) });

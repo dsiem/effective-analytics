@@ -5,11 +5,3 @@ packages:
 
 allowBuilds:
   esbuild: true
-
-# Allow frozen installs during the release's first 24 hours.
-minimumReleaseAgeExclude:
-  - "@effect/platform-browser@4.2.0"
-  - "@effect/platform-node-shared@4.2.0"
-  - "@effect/platform-node@4.2.0"
-  - "@effect/sql-pg@4.2.0"
-  - effect@4.2.0
