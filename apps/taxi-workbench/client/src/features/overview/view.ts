@@ -145,7 +145,7 @@ function overviewData(
                   ),
               ],
               "daily-chart",
-            ).attr("data-series", series),
+            ),
             card(h, [
               panelHeader(h, {
                 title: hourlySeries.title,

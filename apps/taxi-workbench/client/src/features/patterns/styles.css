@@ -1,13 +1,12 @@
 @layer components {
   .patterns {
     container: patterns / inline-size;
-    --pattern-ink: light-dark(#3b5469, #9dbbcc);
-    --pattern-pale: light-dark(#dce5eb, #2c3b46);
+    --pattern-pale: color-mix(
+      in srgb,
+      var(--wb-chart-color) 15%,
+      var(--wb-surface)
+    );
     font-variant-numeric: tabular-nums;
-  }
-  .patterns[data-metric="revenue"] {
-    --pattern-ink: light-dark(#634b3d, #ceb29b);
-    --pattern-pale: light-dark(#efe3d7, #42362c);
   }
   .pattern-summary,
   .pattern-links,
@@ -47,7 +46,7 @@
     margin-top: 0.25rem;
   }
   .pattern-stats > :first-child dd {
-    color: var(--pattern-ink);
+    color: var(--wb-chart-color);
   }
   .pattern-charts {
     display: grid;
@@ -71,7 +70,11 @@
   .pattern-gradient {
     height: 0.5rem;
     width: 6rem;
-    background: linear-gradient(90deg, var(--pattern-pale), var(--pattern-ink));
+    background: linear-gradient(
+      90deg,
+      var(--pattern-pale),
+      var(--wb-chart-color)
+    );
     border-radius: 0.2rem;
   }
   .pattern-matrix {
@@ -144,14 +147,14 @@
     border-radius: 0.2rem;
   }
   .pattern-track span {
-    background: var(--pattern-ink);
+    background: var(--wb-chart-color);
   }
   .pattern-charts button:enabled {
     cursor: pointer;
   }
   .patterns
     :is(.pattern-axis, .pattern-bar):is(:enabled:hover, [aria-pressed="true"]) {
-    color: var(--pattern-ink);
+    color: var(--wb-chart-color);
     background: var(--pattern-pale);
   }
   .pattern-cell:is(:hover, [data-selected="true"]),
