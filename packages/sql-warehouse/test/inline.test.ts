@@ -119,8 +119,12 @@ test("inline statements check supplied results even when no chunks are declared"
       { ...empty, total_row_count },
       { data_array: first.data_array },
     );
-    await assert.rejects(
-      Effect.runPromise(Stream.runCollect(server.rows)),
+    const error = await Effect.runPromise(
+      server.rows.pipe(Stream.runCollect, Effect.flip),
+    );
+    assert.equal(error.reason.operation, "decodeJson");
+    assert.match(
+      error.reason.message ?? "",
       /row count does not match manifest/,
     );
     assert.deepEqual(server.chunkRequests, []);
@@ -128,31 +132,60 @@ test("inline statements check supplied results even when no chunks are declared"
 });
 
 test("inline streams fail for truncated, malformed, or incomplete results", async () => {
-  for (const [meta, chunk, error] of [
-    [{ ...manifest, truncated: true }, second, /Truncated inline JSON/],
+  for (const [meta, chunk, operation, message] of [
+    [
+      { ...manifest, truncated: true },
+      second,
+      "manifest",
+      /Truncated inline JSON/,
+    ],
     [
       { ...manifest, schema: { columns: [{ name: "a" }, { name: "a" }] } },
       second,
+      "manifest",
       /Duplicate inline JSON column names/,
     ],
-    [manifest, { ...second, data_array: [["x"]] }, /Invalid inline JSON row/],
+    [
+      manifest,
+      { ...second, data_array: [["x"]] },
+      "decodeJson",
+      /Invalid inline JSON row/,
+    ],
     [
       manifest,
       { ...second, data_array: [["x", 42, "1", "0", "false"]] },
+      "decodeJson",
       /Invalid inline JSON chunk/,
     ],
-    [manifest, { ...second, row_count: 2 }, /does not match result metadata/],
-    [manifest, { ...second, row_offset: 0 }, /does not match result metadata/],
-    [manifest, { ...second, chunk_index: 0 }, /does not match result metadata/],
+    [
+      manifest,
+      { ...second, row_count: 2 },
+      "decodeJson",
+      /does not match result metadata/,
+    ],
+    [
+      manifest,
+      { ...second, row_offset: 0 },
+      "decodeJson",
+      /does not match result metadata/,
+    ],
+    [
+      manifest,
+      { ...second, chunk_index: 0 },
+      "decodeJson",
+      /does not match result metadata/,
+    ],
     [
       { ...manifest, total_row_count: 3 },
       second,
+      "decodeJson",
       /row count does not match manifest/,
     ],
   ] as const) {
-    await assert.rejects(
-      Effect.runPromise(Stream.runCollect(warehouse(meta, first, chunk).rows)),
-      error,
+    const error = await Effect.runPromise(
+      warehouse(meta, first, chunk).rows.pipe(Stream.runCollect, Effect.flip),
     );
+    assert.equal(error.reason.operation, operation);
+    assert.match(error.reason.message ?? "", message);
   }
 });

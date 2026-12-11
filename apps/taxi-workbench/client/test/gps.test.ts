@@ -1,142 +1,162 @@
-import { Story } from "effect/ui/testing";
-import { GpsPage } from "../src/features/gps/page";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Result, Effect, Option } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { gpsContext } from "../src/features/gps/context";
-import { jsonMap } from "../src/features/gps/dataset";
-import { Message as M } from "../src/features/gps/messages";
-import { dataKey, frameKey, init as initGps } from "../src/features/gps/model";
-import { reloadGps, updateGps } from "../src/features/gps/update";
-
+import { Story } from "effect/ui/testing";
+import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { Conversation } from "../src/features/genie/conversation";
 import * as Genie from "../src/features/genie/model";
+import { jsonMap } from "../src/features/gps/dataset";
+import { Message as M } from "../src/features/gps/messages";
+import { dataKey, frameKey } from "../src/features/gps/model";
+import { GpsPage } from "../src/features/gps/page";
 import { gpsFixture } from "./gps-fixture";
 
 const summary = (endpoint: "pickup" | "dropoff" = "pickup") =>
   jsonMap(gpsFixture(endpoint)).summary;
 
-test("same-query retries reject old dataset and render revisions", () => {
-  const previous = initGps();
-  const current = reloadGps(previous);
-  for (const message of [
-    M.LoadedGps({
-      key: dataKey("", "pickup", previous.revision),
-      result: Result.succeed(summary()),
+function gpsStory(query = "", filters: Filters = {}) {
+  return Effect.map(Story.make(GpsPage, { query, filters }), (gps) =>
+    gps.shared(Conversation, {
+      model: Genie.init(),
+      mobile: false,
+      filters,
+      context: { page: "map", title: "GPS pickups" },
     }),
-    M.GpsReady({
-      key: frameKey("", "pickup", null, previous.revision),
-      error: "",
-    }),
-  ])
-    assert.equal(updateGps(current, message), current);
-});
+  );
+}
 
-test("stale endpoint, filter and render responses cannot replace the active GPS map", () => {
-  const query = "from=2016-01-10";
-  const dropoff = updateGps(
-    initGps(query),
-    M.SelectedEndpoint({ endpoint: "dropoff" }),
-  );
-  assert.equal(dropoff.endpoint, "dropoff");
-  const pickup = updateGps(dropoff, M.SelectedEndpoint({ endpoint: "pickup" }));
-  const activity = summary();
-  const model = updateGps(
-    pickup,
-    M.LoadedGps({
-      key: dataKey(query, "pickup", pickup.revision),
-      result: Result.succeed(activity),
-    }),
-  );
-  assert.deepEqual(AsyncResult.value(model.activity), Option.some(activity));
+test("same-query retries reject old dataset and render revisions", () =>
+  Effect.gen(function* () {
+    const gps = yield* gpsStory();
+    const previous = gps.model;
+    gps.send(M.ClickedRetry());
+    for (const message of [
+      M.LoadedGps({
+        key: dataKey("", "pickup", previous.revision),
+        result: Result.succeed(summary()),
+      }),
+      M.GpsReady({
+        key: frameKey("", "pickup", null, previous.revision),
+        error: "",
+      }),
+    ]) {
+      gps.send(message);
+      assert.ok(AsyncResult.isInitial(gps.model.activity));
+      assert.equal(gps.model.renderedKey, "");
+      assert.equal(gps.model.mapError, "");
+    }
+  }).pipe(Effect.scoped, Effect.runSync));
 
-  for (const message of [
-    M.LoadedGps({
-      key: dataKey(query, "dropoff", dropoff.revision),
-      result: Result.succeed(summary("dropoff")),
-    }),
-    M.LoadedGps({
-      key: dataKey("", "pickup", pickup.revision),
-      result: Result.fail("Old filter failed"),
-    }),
-    M.GpsReady({
-      key: frameKey(query, "dropoff", null, dropoff.revision),
-      error: "Old renderer failed",
-    }),
-  ]) {
-    const stale = updateGps(model, message);
-    assert.equal(stale, model);
-  }
-});
+test("stale endpoint, filter and render responses cannot replace the active GPS map", () =>
+  Effect.gen(function* () {
+    const query = "from=2016-01-10";
+    const gps = yield* gpsStory(query, { from: "2016-01-10" });
+    gps.send(M.SelectedEndpoint({ endpoint: "dropoff" }));
+    const dropoff = gps.model;
+    assert.equal(dropoff.endpoint, "dropoff");
+    gps.send(M.SelectedEndpoint({ endpoint: "pickup" }));
+    const activity = summary();
+    gps.send(
+      M.LoadedGps({
+        key: dataKey(query, "pickup", gps.model.revision),
+        result: Result.succeed(activity),
+      }),
+    );
+    assert.deepEqual(
+      AsyncResult.value(gps.model.activity),
+      Option.some(activity),
+    );
+    for (const message of [
+      M.LoadedGps({
+        key: dataKey(query, "dropoff", dropoff.revision),
+        result: Result.succeed(summary("dropoff")),
+      }),
+      M.LoadedGps({
+        key: dataKey("", "pickup", 0),
+        result: Result.fail("Old filter failed"),
+      }),
+      M.GpsReady({
+        key: frameKey(query, "dropoff", null, dropoff.revision),
+        error: "Old renderer failed",
+      }),
+    ]) {
+      gps.send(message);
+      assert.deepEqual(
+        AsyncResult.value(gps.model.activity),
+        Option.some(activity),
+      );
+      assert.equal(gps.model.mapError, "");
+      assert.equal(gps.model.renderedKey, "");
+    }
+  }).pipe(Effect.scoped, Effect.runSync));
 
-test("selection and Genie use the same GPS endpoint, counts and area without copying all geometry", () => {
-  const activity = summary("dropoff");
-  const model = {
-    ...initGps(),
-    endpoint: "dropoff" as const,
-    activity: AsyncResult.success(activity),
-  };
-  const cell = activity.cells[0];
-  assert.ok(cell);
-  const key = dataKey(model.query, model.endpoint, model.revision);
-  const selected = updateGps(model, M.GpsSelect({ key, id: cell.id }));
-  const context = gpsContext(selected, { zip: "10001" });
-  const data = JSON.parse(context.data ?? "{}");
-  assert.deepEqual(data.query.filters, { zip: "10001" });
-  assert.equal(data.endpoint, "dropoff");
-  assert.equal(data.resolution, 10);
-  assert.equal(data.locatedTrips, 80);
-  assert.equal(data.selectedArea.trips, 60);
-  assert.equal(data.selectedArea.id, cell.id);
-  assert.equal(data.selectedArea.boundary, undefined);
-  const cleared = updateGps(selected, M.GpsSelect({ key, id: null }));
-  assert.ok(Option.isNone(cleared.selected));
-});
+test("selection and Genie use the same GPS endpoint, counts and area without copying all geometry", () =>
+  Effect.gen(function* () {
+    const filters = { zip: "10001" };
+    const gps = yield* gpsStory("zip=10001", filters);
+    const activity = summary("dropoff");
+    gps.send(M.SelectedEndpoint({ endpoint: "dropoff" }));
+    const key = dataKey(gps.model.query, "dropoff", gps.model.revision);
+    const cell = activity.cells[0];
+    assert.ok(cell);
+    gps
+      .send(M.LoadedGps({ key, result: Result.succeed(activity) }))
+      .send(M.GpsSelect({ key, id: cell.id }));
+    const report = Schema.decodeUnknownSync(Genie.Displayed)(
+      gps.current.reports.conversation,
+    );
+    assert.deepEqual(report.filters, filters);
+    assert.equal(report.context.title, "GPS drop-offs");
+    const data = JSON.parse(report.context.data ?? "{}");
+    assert.deepEqual(data.query.filters, filters);
+    assert.equal(data.endpoint, "dropoff");
+    assert.equal(data.resolution, 10);
+    assert.equal(data.locatedTrips, 80);
+    assert.equal(data.selectedArea.trips, 60);
+    assert.equal(data.selectedArea.id, cell.id);
+    assert.equal(data.selectedArea.boundary, undefined);
+    gps.send(M.GpsSelect({ key, id: null }));
+    const cleared = Schema.decodeUnknownSync(Genie.Displayed)(
+      gps.current.reports.conversation,
+    );
+    assert.equal(JSON.parse(cleared.context.data ?? "{}").selectedArea, null);
+  }).pipe(Effect.scoped, Effect.runSync));
 
-test("returning to earlier filters discards copied GPS events from their previous request", () => {
-  const model = initGps("zip=10001");
-  const oldKey = dataKey(model.query, model.endpoint, model.revision);
-  const page = Story.start(GpsPage, {
-    query: model.query,
-    filters: { zip: "10001" },
-  });
-  page.props({ query: "zip=10002", filters: { zip: "10002" } });
-  page.props({ query: model.query, filters: { zip: "10001" } });
-  const active = page.model;
-  const activity = summary();
-  const current = updateGps(
-    active,
-    M.LoadedGps({
-      key: dataKey(active.query, active.endpoint, active.revision),
-      result: Result.succeed(activity),
-    }),
-  );
-  const cell = activity.cells[0];
-  assert.ok(cell);
-  assert.equal(
-    updateGps(current, M.GpsSelect({ key: oldKey, id: cell.id })),
-    current,
-  );
-  assert.equal(
-    updateGps(
-      current,
-      M.LoadedGps({ key: oldKey, result: Result.fail("Old request") }),
-    ),
-    current,
-  );
-});
+test("returning to earlier filters discards copied GPS events from their previous request", () =>
+  Effect.gen(function* () {
+    const gps = yield* gpsStory("zip=10001", { zip: "10001" });
+    const oldKey = dataKey(
+      gps.model.query,
+      gps.model.endpoint,
+      gps.model.revision,
+    );
+    for (const zip of ["10002", "10001"]) {
+      const query = "zip=" + zip;
+      gps.props({ query, filters: { zip } });
+    }
+    const activity = summary();
+    gps.send(
+      M.LoadedGps({
+        key: dataKey(gps.model.query, gps.model.endpoint, gps.model.revision),
+        result: Result.succeed(activity),
+      }),
+    );
+    const cell = activity.cells[0];
+    assert.ok(cell);
+    gps.send(M.GpsSelect({ key: oldKey, id: cell.id }));
+    assert.ok(Option.isNone(gps.model.selected));
+    gps.send(M.LoadedGps({ key: oldKey, result: Result.fail("Old request") }));
+    assert.deepEqual(
+      AsyncResult.value(gps.model.activity),
+      Option.some(activity),
+    );
+  }).pipe(Effect.scoped, Effect.runSync));
 
 test("an obsolete map event leaves the reported Genie context intact", () =>
   Effect.gen(function* () {
-    const root = yield* Story.make(GpsPage, { query: "", filters: {} });
-    root.shared(Conversation, {
-      model: Genie.init(),
-      mobile: false,
-      filters: {},
-      context: { page: "map", title: "GPS pickups" },
-    });
+    const root = yield* gpsStory();
     const activity = summary();
     root.send(
       M.LoadedGps({
@@ -156,12 +176,13 @@ test("an obsolete map event leaves the reported Genie context intact", () =>
     const cell = activity.cells[0];
     assert.ok(cell);
     root.send(M.GpsSelect({ key: dataKey("", "pickup", 0), id: cell.id }));
-    assert.deepEqual(root.current.reports.conversation, {
-      filters: {},
-      context: gpsContext(root.model, {}),
-    });
+    const report = Schema.decodeUnknownSync(Genie.Displayed)(
+      root.current.reports.conversation,
+    );
+    assert.deepEqual(report.filters, {});
+    assert.equal(report.context.page, "map");
     assert.equal(
-      JSON.parse(gpsContext(root.model, {}).data ?? "{}").selectedCellId,
+      JSON.parse(report.context.data ?? "{}").selectedCellId,
       cell.id,
     );
-  }).pipe(Effect.scoped, Effect.runPromise));
+  }).pipe(Effect.scoped, Effect.runSync));

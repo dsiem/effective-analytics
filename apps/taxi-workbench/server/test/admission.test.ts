@@ -10,6 +10,7 @@ import {
   Layer,
   Redacted,
 } from "effect";
+import { FetchHttpClient } from "effect/http";
 import * as TestClock from "effect/testing/TestClock";
 import { makeAdmission } from "../src/admission.js";
 import { Analytics } from "../src/taxi/analytics.js";
@@ -155,25 +156,18 @@ test(
   {
     timeout: 5000,
   },
-  async (t) => {
-    const originalFetch = globalThis.fetch;
-    t.after(() => {
-      globalThis.fetch = originalFetch;
-    });
+  async () => {
     const saturated = Latch.makeUnsafe();
-    let release = () => {};
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const release = Latch.makeUnsafe();
     let active = 0;
     let peak = 0;
     let statements = 0;
-    globalThis.fetch = warehouseFetch(async () => {
+    const fetch = warehouseFetch(async () => {
       statements++;
       active++;
       peak = Math.max(peak, active);
       if (active === 2) saturated.openUnsafe();
-      await gate;
+      await Effect.runPromise(release.await);
       active--;
     });
     await Effect.runPromise(
@@ -197,7 +191,7 @@ test(
           2,
           "all request types must wait on the same admission pool",
         );
-        release();
+        yield* release.open;
         yield* Fiber.join(requests);
         assert.equal(peak, 2);
       }).pipe(
@@ -209,6 +203,7 @@ test(
               Layer.provide(settings({ WAREHOUSE_MAX_CONCURRENCY: "2" })),
             ),
         ),
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
         Effect.provide(TestClock.layer()),
       ),
     );
@@ -220,21 +215,14 @@ test(
   {
     timeout: 5000,
   },
-  async (t) => {
-    const originalFetch = globalThis.fetch;
-    t.after(() => {
-      globalThis.fetch = originalFetch;
-    });
+  async () => {
     const entered = Latch.makeUnsafe();
-    let release = () => {};
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const release = Latch.makeUnsafe();
     let statements = 0;
-    globalThis.fetch = warehouseFetch(async () => {
+    const fetch = warehouseFetch(async () => {
       statements++;
       entered.openUnsafe();
-      await gate;
+      await Effect.runPromise(release.await);
     });
     await Effect.runPromise(
       Effect.gen(function* () {
@@ -250,7 +238,7 @@ test(
         yield* TestClock.adjust("1 millis");
         yield* Fiber.interrupt(overview);
         yield* Fiber.interrupt(trips);
-        release();
+        yield* release.open;
         yield* Fiber.join(running);
         yield* analytics.trips({ sort: "distance" });
         assert.equal(
@@ -267,6 +255,7 @@ test(
               Layer.provide(settings({ WAREHOUSE_MAX_CONCURRENCY: "1" })),
             ),
         ),
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
         Effect.provide(TestClock.layer()),
       ),
     );
@@ -285,12 +274,7 @@ test(
   {
     timeout: 5000,
   },
-  async (t) => {
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = warehouseFetch();
-    t.after(() => {
-      globalThis.fetch = originalFetch;
-    });
+  async () => {
     const saturated = Latch.makeUnsafe();
     const release = Latch.makeUnsafe();
     let submissions = 0;
@@ -354,7 +338,11 @@ test(
         yield* Fiber.join(requests);
         assert.equal(submissions, 6);
         assert.equal(peak, 2);
-      }).pipe(Effect.provide(services), Effect.provide(TestClock.layer())),
+      }).pipe(
+        Effect.provide(services),
+        Effect.provideService(FetchHttpClient.Fetch, warehouseFetch()),
+        Effect.provide(TestClock.layer()),
+      ),
     );
   },
 );

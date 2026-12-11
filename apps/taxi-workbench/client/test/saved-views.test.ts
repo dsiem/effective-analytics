@@ -1,8 +1,18 @@
-import { commandArgs } from "./app-fixture";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Option, Result, Schema } from "effect";
+import { Effect, Option, Result } from "effect";
+import { Story } from "effect/ui/testing";
+import { Component } from "effect/ui";
+import { SetTheme } from "@effective-analytics/workbench-ui/frame-theme";
+import { Workbench } from "../src/app/component";
+import { AppRoute } from "../src/app/route";
+import { Message as AppMessage } from "../src/app/message";
+import {
+  FocusSavedView,
+  LoadSavedViewShortcuts,
+  RememberRecentSavedView,
+} from "../src/features/saved-views/commands";
 import { AsyncResult } from "effect/reactivity";
 import type { SavedView } from "@effective-analytics/taxi-contracts/saved-views";
 import {
@@ -10,20 +20,14 @@ import {
   Message as M,
 } from "../src/features/saved-views/messages";
 import { init as initBrowser } from "../src/features/saved-views/browser-model";
-import {
-  refreshBrowser,
-  updateBrowser,
-} from "../src/features/saved-views/browser-update";
-import { init, Model } from "../src/features/saved-views/model";
+import { init, type Model } from "../src/features/saved-views/model";
 import {
   rememberRecent,
+  searchId,
   visibleSavedViews,
 } from "../src/features/saved-views/picker";
-import { updateSavedViews as update } from "../src/features/saved-views/update";
+import { search, writes } from "../src/features/saved-views/workflow";
 
-import { writes } from "../src/features/saved-views/workflow";
-
-const context = { filters: {} };
 const row = (index: number): SavedView => ({
   id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
   title: `View ${index}`,
@@ -37,63 +41,123 @@ const row = (index: number): SavedView => ({
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
 });
-const opened = () =>
-  update(init(), M.SetPickerOpen({ open: true }), context).model;
-const openedBrowser = () =>
-  updateBrowser(initBrowser(), M.SetPickerOpen({ open: true })).model;
-test("closing and reopening cannot accept a previous session's shortcut hydration", () => {
-  const first = updateBrowser(
-    openedBrowser(),
-    M.SavedViewSearchChanged({ value: "first" }),
-  ).model;
-  const closed = updateBrowser(first, M.SetPickerOpen({ open: false })).model;
-  const reopened = updateBrowser(closed, M.SetPickerOpen({ open: true })).model;
-  const hydrated = updateBrowser(
-    reopened,
-    M.LoadedSavedViewShortcuts({
-      version: first.shortcutVersion,
-      result: Result.succeed({ rows: [row(1)], recents: [row(1)] }),
-      recentIds: [row(1).id],
-    }),
-  ).model;
-  assert.deepEqual(visibleSavedViews(hydrated, []), []);
-  assert.deepEqual(hydrated.recentIds, []);
-});
+const openedBrowser = () => ({ ...initBrowser(), pickerOpen: true });
+const workbenchStory = (savedViews?: Model) =>
+  Effect.gen(function* () {
+    const story = yield* Story.make(Workbench, {
+      route: AppRoute.Trips({ search: { sort: "newest" } }),
+      sidebar: true,
+      mobile: false,
+      themePreference: "System",
+    });
+    if (savedViews) story.given({ ...story.model, savedViews });
+    else story.resolve(SetTheme, Component.noop);
+    story
+      .loaded("metadata", {
+        from: "2016-01-03",
+        to: "2016-02-25",
+        trips: 21932,
+      })
+      .loaded("viewer", { name: "Tester", email: null });
+    return story;
+  });
+const action = (action: typeof M.Type) =>
+  AppMessage.SavedViewAction({ action });
 
-test("applying a view promotes only its ID and invalidates pending recent hydration", () => {
-  const model = opened();
-  const applied = update(
-    { ...model, browser: { ...model.browser, recentIds: [row(1).id] } },
-    M.RestoreView({ savedView: row(2) }),
-    context,
-  );
-  assert.deepEqual(applied.model.browser.recentIds, [row(2).id, row(1).id]);
-  assert.deepEqual(
-    applied.model.selection,
-    Option.some({
+test("closing and reopening cannot accept a previous session's shortcut hydration", () =>
+  Effect.gen(function* () {
+    const story = yield* workbenchStory();
+    story.send(action(M.SetPickerOpen({ open: true })));
+    const version = story.model.savedViews.browser.shortcutVersion;
+    const first = LoadSavedViewShortcuts.make({
+      version,
+      fallback: [],
+      removedId: null,
+    });
+    story
+      .expectExact(first)
+      .keepPending(first)
+      .send(action(M.SavedViewSearchChanged({ value: "first" })))
+      .send(action(M.SetPickerOpen({ open: false })))
+      .send(action(M.SetPickerOpen({ open: true })));
+    const current = LoadSavedViewShortcuts.make({
+      version: story.model.savedViews.browser.shortcutVersion,
+      fallback: [],
+      removedId: null,
+    });
+    story.expectExact(first, current).resolve(
+      first,
+      M.LoadedSavedViewShortcuts({
+        version,
+        result: Result.succeed({ rows: [row(1)], recents: [row(1)] }),
+        recentIds: [row(1).id],
+      }),
+    );
+    assert.deepEqual(visibleSavedViews(story.model.savedViews.browser, []), []);
+    assert.deepEqual(story.model.savedViews.browser.recentIds, []);
+    story.resolve(
+      current,
+      M.LoadedSavedViewShortcuts({
+        version: story.model.savedViews.browser.shortcutVersion,
+        result: Result.fail("Unavailable"),
+        recentIds: [],
+      }),
+    );
+  }).pipe(Effect.scoped, Effect.runPromise));
+
+test("applying a view promotes only its ID and invalidates pending recent hydration", () =>
+  Effect.gen(function* () {
+    const story = yield* workbenchStory({
+      ...init(),
+      browser: { ...initBrowser(), recentIds: [row(1).id] },
+    });
+    story.send(action(M.SetPickerOpen({ open: true })));
+    const version = story.model.savedViews.browser.shortcutVersion;
+    const load = LoadSavedViewShortcuts.make({
+      version,
+      fallback: [row(1).id],
+      removedId: null,
+    });
+    story.keepPending(load).send(action(M.RestoreView({ savedView: row(2) })));
+    const remember = RememberRecentSavedView.make({
       id: row(2).id,
-      title: row(2).title,
-      filters: row(2).filters,
-    }),
-  );
-  const late = update(
-    applied.model,
-    M.LoadedSavedViewShortcuts({
-      version: model.browser.shortcutVersion,
-      result: Result.succeed({ rows: [row(1)], recents: [row(1)] }),
-      recentIds: [row(1).id],
-    }),
-    context,
-  );
-  assert.deepEqual(late.model.browser.recentIds, [row(2).id, row(1).id]);
-  assert.deepEqual(rememberRecent(["1", "2", "3", "4", "5"], "3"), [
-    "3",
-    "1",
-    "2",
-    "4",
-    "5",
-  ]);
-});
+      fallback: [row(1).id],
+    });
+    story.expectExact(load, remember);
+    assert.deepEqual(story.model.savedViews.browser.recentIds, [
+      row(2).id,
+      row(1).id,
+    ]);
+    assert.deepEqual(
+      story.model.savedViews.selection,
+      Option.some({
+        id: row(2).id,
+        title: row(2).title,
+        filters: row(2).filters,
+      }),
+    );
+    story
+      .resolve(
+        load,
+        M.LoadedSavedViewShortcuts({
+          version,
+          result: Result.succeed({ rows: [row(1)], recents: [row(1)] }),
+          recentIds: [row(1).id],
+        }),
+      )
+      .resolve(remember, Component.noop);
+    assert.deepEqual(story.model.savedViews.browser.recentIds, [
+      row(2).id,
+      row(1).id,
+    ]);
+    assert.deepEqual(rememberRecent(["1", "2", "3", "4", "5"], "3"), [
+      "3",
+      "1",
+      "2",
+      "4",
+      "5",
+    ]);
+  }).pipe(Effect.scoped, Effect.runPromise));
 
 test("shortcuts are bounded, deduplicate pinned recents, and stay unavailable until fresh hydration succeeds", () => {
   const pins = Array.from({ length: 6 }, (_, index) => ({
@@ -134,140 +198,70 @@ test("shortcuts are bounded, deduplicate pinned recents, and stay unavailable un
   );
 });
 
-test("refreshing an open list after deletion invalidates its cached pages and reloads shortcuts", () => {
-  const browsing = updateBrowser(openedBrowser(), M.BrowseSavedViews()).model;
-  const refreshed = refreshBrowser(browsing, row(1).id);
-  assert.deepEqual(
-    refreshed.commands?.map((command) => command.name),
-    [
-      "LoadSavedViewShortcuts",
-      "@effective-analytics/workbench-ui/SavedViews/Taxi/Refresh",
-    ],
-  );
-  assert.equal(commandArgs(refreshed.commands?.[0]).removedId, row(1).id);
-});
+test("refreshing an open list after deletion invalidates its cached pages and reloads shortcuts", () =>
+  Effect.gen(function* () {
+    const deleted = { ...row(1), is_owner: true };
+    const story = yield* workbenchStory({
+      ...init(),
+      browser: {
+        ...initBrowser(),
+        pickerOpen: true,
+        pickerMode: "Browse",
+        recentIds: [deleted.id],
+      },
+      writes: {
+        generation: 1,
+        panel: { _tag: "Delete", row: deleted, busy: true, error: null },
+      },
+    });
+    story.send(
+      action(
+        savedViewWrite(
+          writes.Message.Deleted({ generation: 1, id: deleted.id }),
+        ),
+      ),
+    );
+    const load = LoadSavedViewShortcuts.make({
+      version: story.model.savedViews.browser.shortcutVersion,
+      fallback: [],
+      removedId: deleted.id,
+    });
+    const refresh = search.refresh.make();
+    const focus = FocusSavedView.make({ id: searchId });
+    story
+      .expectExact(load, refresh, focus)
+      .resolve(
+        load,
+        M.LoadedSavedViewShortcuts({
+          version: story.model.savedViews.browser.shortcutVersion,
+          result: Result.fail("Unavailable"),
+          recentIds: [],
+        }),
+      )
+      .resolve(refresh, Component.noop)
+      .resolve(focus, Component.noop);
+    assert.deepEqual(story.model.savedViews.browser.recentIds, []);
+  }).pipe(Effect.scoped, Effect.runPromise));
 
-test("a deleted recent view is removed while the browser is closed without starting a request", () => {
-  const refreshed = refreshBrowser(
-    { ...initBrowser(), recentIds: [row(1).id, row(2).id] },
-    row(1).id,
-  );
-  assert.deepEqual(refreshed.model.recentIds, [row(2).id]);
-  assert.equal(refreshed.commands?.length ?? 0, 0);
-});
-
-test("a saved-view draft accepts an empty title and freezes while saving", () => {
-  const starting = update(init(), M.NewSavedView(), context);
-  const created = update(
-    starting.model,
-    savedViewWrite(
-      writes.Message.DraftPrepared({
-        generation: starting.model.writes.generation,
-        draft: {
-          id: "f9ca0a62-e2bc-4bc6-b27a-8c37cdd7d784",
-          filters: {},
-          title: "",
-          body: "",
-          visibility: "private",
-          version: null,
-        },
-      }),
-    ),
-    context,
-  );
-  assert.ok(Schema.is(Model)(created.model));
-  const named = update(
-    created.model,
-    savedViewWrite(writes.Message.Change({ field: "title", value: "My view" })),
-    context,
-  );
-  const saving = update(
-    named.model,
-    savedViewWrite(writes.Message.Save()),
-    context,
-  );
-  for (const message of [
-    savedViewWrite(
-      writes.Message.Change({ field: "title", value: "Later name" }),
-    ),
-    savedViewWrite(
-      writes.Message.Change({ field: "body", value: "Later finding" }),
-    ),
-    savedViewWrite(writes.Message.SetVisibility({ visibility: "shared" })),
-    savedViewWrite(writes.Message.Cancel()),
-    M.CloseSavedViewDialog(),
-  ]) {
-    const blocked = update(saving.model, message, context);
-    assert.deepEqual(blocked.model.writes, saving.model.writes);
-  }
-  const failed = update(
-    saving.model,
-    savedViewWrite(
-      writes.Message.WriteFailed({
-        generation: saving.model.writes.generation,
-        error: "Try again",
-      }),
-    ),
-    context,
-  );
-  const retried = update(
-    failed.model,
-    savedViewWrite(
-      writes.Message.Change({ field: "body", value: "Revised finding" }),
-    ),
-    context,
-  );
-  assert.equal(retried.model.writes.panel._tag, "Editor");
-  assert.equal(retried.model.writes.panel.editor.draft.body, "Revised finding");
-  const closed = update(
-    failed.model,
-    savedViewWrite(writes.Message.Cancel()),
-    context,
-  );
-  assert.equal(closed.model.writes.panel._tag, "Browse");
-});
-
-test("saved views keep deletion open during a write and close it after success", () => {
-  const savedView: SavedView = {
-    id: "8aa0cc1a-6033-4fd0-9a61-908958570382",
-    title: "View",
-    body: "",
-    filters: {},
-    version: 1,
-    pinned: false,
-    visibility: "shared",
-    author: null,
-    is_owner: true,
-    created_at: "",
-    updated_at: "",
-  };
-  const opened = update(
-    init(),
-    savedViewWrite(writes.Message.Delete({ row: savedView })),
-    context,
-  );
-  const busy = update(
-    opened.model,
-    savedViewWrite(writes.Message.Confirm()),
-    context,
-  );
-  for (const message of [
-    savedViewWrite(writes.Message.Cancel()),
-    M.CloseSavedViewDialog(),
-  ]) {
-    const blocked = update(busy.model, message, context);
-    assert.equal(blocked.model.writes.panel._tag, "Delete");
-    assert.equal(blocked.model.writes.panel.row.id, savedView.id);
-  }
-  const deleted = update(
-    busy.model,
-    savedViewWrite(
-      writes.Message.Deleted({
-        generation: busy.model.writes.generation,
-        id: savedView.id,
-      }),
-    ),
-    context,
-  );
-  assert.equal(deleted.model.writes.panel._tag, "Browse");
-});
+test("a deleted recent view is removed while the browser is closed without starting a request", () =>
+  Effect.gen(function* () {
+    const deleted = { ...row(1), is_owner: true };
+    const story = yield* workbenchStory({
+      ...init(),
+      browser: { ...initBrowser(), recentIds: [deleted.id, row(2).id] },
+      writes: {
+        generation: 1,
+        panel: { _tag: "Delete", row: deleted, busy: true, error: null },
+      },
+    });
+    story
+      .send(
+        action(
+          savedViewWrite(
+            writes.Message.Deleted({ generation: 1, id: deleted.id }),
+          ),
+        ),
+      )
+      .expectNone();
+    assert.deepEqual(story.model.savedViews.browser.recentIds, [row(2).id]);
+  }).pipe(Effect.scoped, Effect.runPromise));

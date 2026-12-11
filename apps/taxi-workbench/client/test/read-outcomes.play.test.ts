@@ -1,8 +1,7 @@
 import { test } from "node:test";
-import { Effect } from "effect";
 import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
-import { playWorkbench, runPlay } from "./app-play";
+import { runPlay } from "./app-play";
 import { enrichedTrip, tripSummaryFor } from "./trip-fixture";
 
 function unavailable(message: string) {
@@ -44,8 +43,7 @@ test("a run read keeps its ordinary fallback and replaces it after denial", () =
   ];
   return runPlay(
     "/analysis?run=123",
-    Effect.gen(function* () {
-      const page = yield* playWorkbench();
+    function* (page) {
       const original = Locator.text("Started by First fixture");
       const check = HtmlLocator.role("button", { name: "Check status" });
       const alert = HtmlLocator.role("alert");
@@ -64,7 +62,7 @@ test("a run read keeps its ordinary fallback and replaces it after denial", () =
       yield* page.click(check);
       yield* page.expect(Locator.text("Started by Fresh fixture")).toExist();
       yield* page.expect(original).toBeAbsent();
-    }),
+    },
     (url) =>
       url.pathname === "/api/analysis-runs/123" ? responses.shift() : undefined,
   );
@@ -85,8 +83,7 @@ test("trip enrichment survives a timeout only while the last detail read allowed
   ];
   return runPlay(
     "/trips",
-    Effect.gen(function* () {
-      const page = yield* playWorkbench();
+    function* (page) {
       const open = HtmlLocator.role("button", {
         name: /^Details and comments for trip/,
       });
@@ -113,7 +110,7 @@ test("trip enrichment survives a timeout only while the last detail read allowed
       yield* page.click(retry);
       yield* page.expect(Locator.text("10002 → 10019")).toExist();
       yield* page.expect(breakdown).toExist();
-    }),
+    },
     (url) =>
       url.pathname === "/api/trip-details" ? responses.shift() : undefined,
   );
@@ -151,8 +148,7 @@ test("a denied comments page keeps the thread hidden through a failed refresh", 
   ];
   return runPlay(
     "/trips",
-    Effect.gen(function* () {
-      const page = yield* playWorkbench();
+    function* (page) {
       const cached = Locator.text(original.body);
       const alert = HtmlLocator.role("alert");
       const retry = HtmlLocator.role("button", { name: "Try again" });
@@ -186,10 +182,10 @@ test("a denied comments page keeps the thread hidden through a failed refresh", 
       yield* page.expect(Locator.text(fresh.body)).toExist();
       yield* page.expect(cached).toBeAbsent();
       yield* page.expect(newNote).toBeAbsent();
-    }),
-    (url, method) => {
+    },
+    (url, request) => {
       if (url.pathname !== "/api/trip-comments") return undefined;
-      if (method === "POST") return Response.json(posted);
+      if (request.method === "POST") return Response.json(posted);
       return (url.searchParams.has("cursor") ? olderPages : firstPages).shift();
     },
   );

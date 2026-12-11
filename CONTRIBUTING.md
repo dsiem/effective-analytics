@@ -25,6 +25,8 @@ pnpm run test:browser
 
 The checks build the workspace, lint and type-check the code, run tests, and exercise packed libraries in a separate application. The browser suite covers all three apps. The [live Spark test](packages/query/#development) and [hosted Databricks tests](apps/taxi-workbench/DEPLOYMENT.md#run-hosted-browser-tests) require separate setup.
 
+Use `Story.make` to exercise a component through its messages, props and command results. Close the Effect scope so the story checks outstanding work. Use `HtmlScene` to check rendered markup and `HtmlPlay` when an interaction needs mounted children, routing or a service. The taxi workbench plays run with `pnpm run test:play`. For service tests, provide dependencies with layers and advance `TestClock` when elapsed time is part of the behavior.
+
 To verify the Pages site locally, run `pnpm run build:pages` followed by `pnpm run test:pages`. Chromium opens each example under the repository URL and checks that it renders.
 
 Run `pnpm run typecheck` to check the workspace without running tests. Each library uses `effect-tsgo` to report Effect diagnostics alongside TypeScript errors. The query library has its own compiler settings for its public type tests.

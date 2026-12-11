@@ -1,6 +1,6 @@
 import { test } from "node:test";
-import { Effect, Layer, Schema } from "effect";
-import { BrowserHost, Html } from "effect/ui/html";
+import { Effect, Schema } from "effect";
+import { Html } from "effect/ui/html";
 import {
   HtmlLocator,
   HtmlPlay,
@@ -19,14 +19,7 @@ const props = {
   }),
 };
 
-const host = Effect.provide([
-  TestHost.layer(),
-  TestGlobalEvents.layer,
-  Layer.succeed(Html.Host, {
-    ...BrowserHost.htmlHost,
-    focus: () => {},
-  }),
-]);
+const host = Effect.provide([TestHost.layer(), TestGlobalEvents.layer]);
 
 for (const custom of [false, true]) {
   const Form = Html.component({

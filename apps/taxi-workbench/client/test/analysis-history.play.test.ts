@@ -1,7 +1,6 @@
 import { test } from "node:test";
-import { Effect } from "effect";
 import { HtmlLocator } from "effect/ui/html/testing";
-import { playWorkbench, runPlay } from "./app-play";
+import { runPlay } from "./app-play";
 
 test("refreshing recent runs keeps the list visible through a timeout and clears it across retries after a denial", () => {
   let reads = 0;
@@ -14,8 +13,7 @@ test("refreshing recent runs keeps the list visible through a timeout and clears
   };
   return runPlay(
     "/analysis",
-    Effect.gen(function* () {
-      const page = yield* playWorkbench();
+    function* (page) {
       const refresh = HtmlLocator.role("button", { name: "Refresh" });
       const run = HtmlLocator.role("link", { name: /Run #123/ });
       yield* page.expect(run).toExist();
@@ -34,7 +32,7 @@ test("refreshing recent runs keeps the list visible through a timeout and clears
       }
       yield* page.click(refresh);
       yield* page.expect(run).toExist();
-    }),
+    },
     (url) => {
       if (url.pathname !== "/api/analysis-runs") return undefined;
       reads++;

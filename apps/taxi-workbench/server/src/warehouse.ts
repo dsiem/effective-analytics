@@ -1,4 +1,5 @@
 import { Context, Effect, Layer, Option, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { AuthenticationError, isSqlError, SqlError } from "effect/sql/SqlError";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import * as SqlSchema from "effect/sql/SqlSchema";
@@ -27,6 +28,7 @@ const makeWarehouse = Effect.gen(function* () {
   const sql = yield* DatabricksClient.make({
     host,
     warehouseId,
+    fetch: yield* FetchHttpClient.Fetch,
     accessToken: workspace.accessToken.pipe(
       Effect.mapError(
         (cause) =>

@@ -2,16 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Cause, Effect, Exit, Fiber, Latch } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
-import { HttpApiClient, HttpApiClientError } from "effect/http-api";
+import { HttpApiClientError } from "effect/http-api";
 import { Query } from "effect/ui";
 import * as TestClock from "effect/testing/TestClock";
-import { AppApi, type ApiError } from "@effective-analytics/taxi-contracts/api";
+import type { ApiError } from "@effective-analytics/taxi-contracts/api";
 import { Metadata } from "../src/app/queries";
 import {
   RetrieveQuestion,
   SubmitQuestion,
 } from "../src/features/genie/commands";
-import { ApiClient, request } from "../src/lib/api-client";
+import { request } from "../src/lib/api-client";
+import { apiLayer } from "./app-fixture";
 import { AccessDenied } from "../src/lib/request-state";
 
 for (const [phase, mode] of [
@@ -86,18 +87,8 @@ for (const [phase, mode] of [
       }).pipe(
         Effect.provide(Metadata.layer),
         Effect.provide(Query.layer()),
-        Effect.provideServiceEffect(
-          ApiClient,
-          Effect.gen(function* () {
-            const httpClient = HttpClient.withScope(
-              yield* HttpClient.HttpClient,
-            );
-            return yield* HttpApiClient.makeWith(AppApi, {
-              httpClient,
-              baseUrl: "http://fixture.test",
-            });
-          }).pipe(Effect.provide(FetchHttpClient.layer)),
-        ),
+        Effect.provide(apiLayer),
+        Effect.provide(FetchHttpClient.layer),
         Effect.provideService(FetchHttpClient.Fetch, fetch),
         Effect.provide(TestClock.layer()),
       ),
@@ -213,13 +204,8 @@ for (const { name, status, error, mode, state } of submissionFailures) {
         conversation: null,
       }).effect.pipe(
         Effect.provide(SubmitQuestion.layer),
-        Effect.provideServiceEffect(
-          ApiClient,
-          HttpApiClient.makeWith(AppApi, {
-            httpClient,
-            baseUrl: "http://fixture.test",
-          }),
-        ),
+        Effect.provide(apiLayer),
+        Effect.provideService(HttpClient.HttpClient, httpClient),
       ),
     );
 
@@ -285,13 +271,8 @@ test("Genie retrieval receives a slow answer and the server's own timeout", asyn
         yield* TestClock.adjust(delay);
         return yield* Fiber.join(fiber);
       }).pipe(
-        Effect.provideServiceEffect(
-          ApiClient,
-          HttpApiClient.makeWith(AppApi, {
-            httpClient,
-            baseUrl: "http://fixture.test",
-          }),
-        ),
+        Effect.provide(apiLayer),
+        Effect.provideService(HttpClient.HttpClient, httpClient),
         Effect.provide(TestClock.layer()),
       ),
     );

@@ -159,20 +159,6 @@ test("detail-only explorer retries without a comment source", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
       const play = yield* HtmlPlay.make(explorer, {});
-      const model = play.root.model();
-      assert.ok(model);
-      assert.equal(Object.hasOwn(model, "editor"), false);
-      assert.equal(
-        Schema.is(explorer.message)({ _tag: "Edit", rowId: "A17", body: "x" }),
-        false,
-      );
-      assert.equal(
-        Schema.is(explorer.message)({ _tag: "Post", row: a }),
-        false,
-      );
-      assert.deepEqual(Object.keys(explorer.definition.queries ?? {}), [
-        "detail",
-      ]);
       yield* play.click("Inspect A17");
       yield* play
         .expect(HtmlLocator.role("alert"))
@@ -181,6 +167,7 @@ test("detail-only explorer retries without a comment source", async () => {
       yield* play.expect(Locator.text("Comments")).toBeAbsent();
       yield* play.click("Retry loading details");
       yield* play.expect(Locator.tag("output")).toHaveText("A17");
+      yield* play.expect(comment).toBeAbsent();
       assert.equal(attempts, 2);
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );

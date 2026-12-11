@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { ConfigProvider, Effect, Layer, Schema } from "effect";
-import { HttpRouter, HttpServer } from "effect/http";
+import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import { TestClock } from "effect/testing";
 import { Overview } from "@effective-analytics/taxi-contracts/overview";
 import { AnalysisRuns } from "../src/analysis-runs.js";
@@ -17,7 +17,7 @@ import { Warehouse } from "../src/warehouse.js";
 import { Workspace } from "../src/workspace.js";
 import { warehouseFetch } from "./warehouse-fixture.js";
 
-const analyticsApp = () => {
+const analyticsApp = (fetch: typeof globalThis.fetch) => {
   const services = Layer.mergeAll(
     Analytics.layer,
     AnalysisRuns.layer,
@@ -45,6 +45,7 @@ const analyticsApp = () => {
   return HttpRouter.toWebHandler(
     Routes.pipe(
       Layer.provide(services),
+      Layer.provideMerge(Layer.succeed(FetchHttpClient.Fetch, fetch)),
       Layer.provideMerge(HttpServer.layerServices),
     ),
     { disableLogger: true },
@@ -86,32 +87,28 @@ test("the overview API returns numeric aggregates and preserves ZIP strings from
       (timestamp '2016-01-01 09:00', '98765', 99, 5)
     ) AS source(pickup, pickup_zip, fare_amount, trip_distance)
   `);
-  t.mock.method(
-    globalThis,
-    "fetch",
-    warehouseFetch(async (statement, _, bindings) => {
-      const query = statement
-        .replaceAll("`", '"')
-        .replace('"catalog"."schema"."trips"', "trips")
-        .replace(/:p(\d+)/g, (_marker, index: string) => "$" + index)
-        .replaceAll("INTERVAL 1 DAY", "INTERVAL '1 day'")
-        .replace(
-          "HOUR(tpep_pickup_datetime)",
-          "EXTRACT(HOUR FROM tpep_pickup_datetime)",
-        )
-        .replace(
-          "timestampdiff(SECOND, tpep_pickup_datetime, tpep_dropoff_datetime)",
-          "EXTRACT(EPOCH FROM tpep_dropoff_datetime - tpep_pickup_datetime)",
-        );
-      return (
-        await db.query<Record<string, number | string | null>>(
-          query,
-          bindings.map(({ value }) => value),
-        )
-      ).rows;
-    }),
-  );
-  const app = analyticsApp();
+  const fetch = warehouseFetch(async (statement, _, bindings) => {
+    const query = statement
+      .replaceAll("`", '"')
+      .replace('"catalog"."schema"."trips"', "trips")
+      .replace(/:p(\d+)/g, (_marker, index: string) => "$" + index)
+      .replaceAll("INTERVAL 1 DAY", "INTERVAL '1 day'")
+      .replace(
+        "HOUR(tpep_pickup_datetime)",
+        "EXTRACT(HOUR FROM tpep_pickup_datetime)",
+      )
+      .replace(
+        "timestampdiff(SECOND, tpep_pickup_datetime, tpep_dropoff_datetime)",
+        "EXTRACT(EPOCH FROM tpep_dropoff_datetime - tpep_pickup_datetime)",
+      );
+    return (
+      await db.query<Record<string, number | string | null>>(
+        query,
+        bindings.map(({ value }) => value),
+      )
+    ).rows;
+  });
+  const app = analyticsApp(fetch);
   t.after(app.dispose);
   await Effect.runPromise(
     Effect.gen(function* () {
@@ -160,8 +157,8 @@ test("a warehouse statement deadline returns the existing timeout response", asy
       },
     });
   };
-  const fetch = t.mock.method(globalThis, "fetch", respond);
-  const app = analyticsApp();
+  const fetch = t.mock.fn(respond);
+  const app = analyticsApp(fetch);
   t.after(app.dispose);
   const response = await app.handler(
     new Request("http://localhost/api/metadata"),

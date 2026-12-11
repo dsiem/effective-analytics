@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tableFromArrays } from "apache-arrow";
 import { ConfigProvider, Effect, Layer, Redacted } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { TestClock } from "effect/testing";
 import { gpsFixture } from "../../client/test/gps-fixture.js";
 import { mapCellLimit } from "@effective-analytics/taxi-contracts/map-dataset";
@@ -31,11 +32,7 @@ const provide = Effect.provideService(
   }),
 );
 for (const truncated of [false, true])
-  test(`GPS aggregates ${truncated ? "report a bounded partial result honestly" : "decode geometry, reconcile counts and share concurrent lookups"}`, async (t) => {
-    const original = globalThis.fetch;
-    t.after(() => {
-      globalThis.fetch = original;
-    });
+  test(`GPS aggregates ${truncated ? "report a bounded partial result honestly" : "decode geometry, reconcile counts and share concurrent lookups"}`, async () => {
     const fixture = gpsFixture();
     const cell = fixture.cells[0];
     assert.ok(cell);
@@ -50,7 +47,7 @@ for (const truncated of [false, true])
     const located = truncated ? totalCells : fixture.locatedTrips;
     const queriedAt = "2026-01-01T00:00:00.000Z";
     let statements = 0;
-    globalThis.fetch = warehouseFetch(async (statement, _, parameters) => {
+    const fetch = warehouseFetch(async (statement, _, parameters) => {
       statements++;
       if (!statement.includes("h3_longlatash3"))
         return [{ matching: located + 20, located }];
@@ -84,6 +81,7 @@ for (const truncated of [false, true])
       }).pipe(
         Effect.provide(services),
         provide,
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
         Effect.scoped,
         Effect.provide(TestClock.layer()),
       ),
@@ -103,13 +101,10 @@ for (const truncated of [false, true])
     assert.equal(Reflect.has(firstCell, "total_cells"), false);
   });
 
-test("trip map distinguishes warehouse access denials from authentication failures", async (t) => {
-  const original = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = original;
-  });
+test("trip map distinguishes warehouse access denials from authentication failures", async () => {
   let status = 403;
-  globalThis.fetch = async () => new Response("private diagnostic", { status });
+  const fetch: typeof globalThis.fetch = async () =>
+    new Response("private diagnostic", { status });
   await Effect.runPromise(
     Effect.gen(function* () {
       const analytics = yield* Analytics;
@@ -125,6 +120,11 @@ test("trip map distinguishes warehouse access denials from authentication failur
         unauthenticated._tag === "Failure" &&
           unauthenticated.failure._tag === "ServiceUnavailable",
       );
-    }).pipe(Effect.provide(services), provide, Effect.scoped),
+    }).pipe(
+      Effect.provide(services),
+      provide,
+      Effect.provideService(FetchHttpClient.Fetch, fetch),
+      Effect.scoped,
+    ),
   );
 });

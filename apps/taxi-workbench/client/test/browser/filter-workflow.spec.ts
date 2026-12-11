@@ -141,7 +141,11 @@ test("saved view management returns to the chooser after editing and deletion", 
 }) => {
   const ownedView = { ...airportView, is_owner: true };
   let views = [ownedView];
-  await page.route("**/api/saved-views**", (route) => {
+  let releaseDelete = () => {};
+  const pendingDelete = new Promise<void>((resolve) => {
+    releaseDelete = resolve;
+  });
+  await page.route("**/api/saved-views**", async (route) => {
     const request = route.request();
     if (request.method() === "PUT") {
       const saved = { ...ownedView, ...request.postDataJSON(), version: 2 };
@@ -149,6 +153,7 @@ test("saved view management returns to the chooser after editing and deletion", 
       return route.fulfill({ json: saved });
     }
     if (request.method() === "DELETE") {
+      await pendingDelete;
       views = [];
       return route.fulfill({ json: { deleted: true } });
     }
@@ -185,6 +190,20 @@ test("saved view management returns to the chooser after editing and deletion", 
   await deletion
     .getByRole("button", { name: "Delete view", exact: true })
     .click();
+  try {
+    await expect(deletion).toBeVisible();
+    await expect(
+      deletion.getByRole("button", { name: "Deleting…" }),
+    ).toBeDisabled();
+    await expect(
+      deletion.getByRole("button", { name: "Cancel" }),
+    ).toBeDisabled();
+    await expect(
+      deletion.getByRole("button", { name: "Close" }),
+    ).toBeDisabled();
+  } finally {
+    releaseDelete();
+  }
   await expect(deletion).toHaveCount(0);
   await expect(
     picker.getByRole("heading", { name: "No saved views", exact: true }),

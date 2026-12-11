@@ -10,6 +10,7 @@ import {
   Redacted,
   Schema,
 } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { Analytics } from "../src/taxi/analytics.js";
 import { unavailable } from "../src/errors.js";
 import { Genie } from "../src/genie/service.js";
@@ -32,16 +33,12 @@ const config = Layer.succeed(
   }),
 );
 
-test("Warehouse can read a different table without a trip snapshot", async (t) => {
+test("Warehouse can read a different table without a trip snapshot", async () => {
   const statements: string[] = [];
-  t.mock.method(
-    globalThis,
-    "fetch",
-    warehouseFetch(async (statement) => {
-      statements.push(statement);
-      return [{ count: 3 }];
-    }),
-  );
+  const fetch = warehouseFetch(async (statement) => {
+    statements.push(statement);
+    return [{ count: 3 }];
+  });
   const services = Analytics.layer.pipe(
     Layer.provideMerge(Warehouse.layer),
     Layer.provide(Workspace.layer),
@@ -85,16 +82,14 @@ test("Warehouse can read a different table without a trip snapshot", async (t) =
       assert.deepEqual(statements, [
         "SELECT COUNT(*) AS count FROM `test`.`reports`.`results`",
       ]);
-    }).pipe(Effect.provide(services)),
+    }).pipe(
+      Effect.provide(services),
+      Effect.provideService(FetchHttpClient.Fetch, fetch),
+    ),
   );
 });
 
-test("Lakebase discovery failures leave other services running and can be retried", async (t) => {
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = warehouseFetch();
-  t.after(() => {
-    globalThis.fetch = originalFetch;
-  });
+test("Lakebase discovery failures leave other services running and can be retried", async () => {
   let discoveries = 0;
   const diagnostic = new Error("Temporary discovery outage");
   const services = Layer.mergeAll(
@@ -147,6 +142,10 @@ test("Lakebase discovery failures leave other services running and can be retrie
           trips: 10,
         });
       }
-    }).pipe(Effect.provide(services), Effect.scoped),
+    }).pipe(
+      Effect.provide(services),
+      Effect.provideService(FetchHttpClient.Fetch, warehouseFetch()),
+      Effect.scoped,
+    ),
   );
 });
