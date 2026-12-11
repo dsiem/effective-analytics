@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import { Compute, Q, Scalar, Spark, sparkCapabilities } from "@dsiem/query";
+import {
+  Compute,
+  Q,
+  Scalar,
+  Spark,
+  sparkCapabilities,
+} from "@effective-analytics/query";
 
 const target = {
   id: "reports",

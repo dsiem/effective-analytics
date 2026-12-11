@@ -2,7 +2,7 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Menu } from "effect/ui/kit";
 import { Schema } from "effect";
-import { icon } from "@dsiem/ui-controls";
+import { icon } from "@effective-analytics/ui-controls";
 import type { H } from "../primitives.js";
 import * as Theme from "./theme.js";
 

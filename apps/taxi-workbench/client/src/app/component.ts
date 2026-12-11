@@ -3,9 +3,9 @@ import { Html } from "effect/ui/html";
 import {
   frameSubscriptions,
   frameCommands,
-} from "@dsiem/workbench-ui/workspace-frame";
-import * as Layout from "@dsiem/workbench-ui/frame-layout";
-import * as Theme from "@dsiem/workbench-ui/frame-theme";
+} from "@effective-analytics/workbench-ui/workspace-frame";
+import * as Layout from "@effective-analytics/workbench-ui/frame-layout";
+import * as Theme from "@effective-analytics/workbench-ui/frame-theme";
 import { Equal, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { tripComments } from "../features/trips/records";

@@ -1,11 +1,14 @@
 import type { SavedViewServices } from "./workflow";
 import { menuId, searchId } from "./picker";
 import { Command, type Component } from "effect/ui";
-import { type Filters, sameFilters } from "@dsiem/taxi-contracts/filters";
+import {
+  type Filters,
+  sameFilters,
+} from "@effective-analytics/taxi-contracts/filters";
 import { Option } from "effect";
 import { UiStruct } from "effect/ui";
 
-import type { Transition } from "@dsiem/workbench-ui/transition";
+import type { Transition } from "@effective-analytics/workbench-ui/transition";
 import type * as Browser from "./browser-model";
 import {
   clearBrowser,

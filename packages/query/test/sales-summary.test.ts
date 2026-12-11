@@ -6,7 +6,7 @@ import {
   Q,
   Scalar,
   postgresCapabilities,
-} from "@dsiem/query";
+} from "@effective-analytics/query";
 import { Effect } from "effect";
 import { makeDatabase } from "./database.js";
 

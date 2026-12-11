@@ -23,7 +23,9 @@ export function isStatement(value: unknown): value is Statement {
 }
 function checked<T extends object>(value: T, registry: WeakSet<object>): T {
   if (!registry.has(value))
-    throw new TypeError("Expected a value constructed by @dsiem/query");
+    throw new TypeError(
+      "Expected a value constructed by @effective-analytics/query",
+    );
   return value;
 }
 function register<T extends object>(

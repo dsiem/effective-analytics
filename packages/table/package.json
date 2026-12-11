@@ -1,5 +1,5 @@
 {
-  "name": "@dsiem/table",
+  "name": "@effective-analytics/table",
   "version": "0.1.0",
   "description": "Interactive and virtualized analytics tables for Effect UI",
   "license": "MIT",
@@ -34,7 +34,7 @@
     "prepack": "pnpm run build"
   },
   "dependencies": {
-    "@dsiem/ui-controls": "workspace:*"
+    "@effective-analytics/ui-controls": "workspace:*"
   },
   "peerDependencies": {
     "effect": "~4.2.0"

@@ -1,5 +1,5 @@
 import { Command, type Component } from "effect/ui";
-import type { GenieMode } from "@dsiem/taxi-contracts/genie";
+import type { GenieMode } from "@effective-analytics/taxi-contracts/genie";
 import { Equal, Option } from "effect";
 import * as Commands from "./commands";
 import { Events, Message } from "./messages";

@@ -14,7 +14,7 @@ try {
   const tarball = join(directory, "sql-warehouse.tgz");
   execFileSync("pnpm", [
     "--filter",
-    "@dsiem/sql-warehouse",
+    "@effective-analytics/sql-warehouse",
     "pack",
     "--ignore-scripts",
     "--out",
@@ -23,7 +23,10 @@ try {
   execFileSync("tar", ["-xzf", tarball, "-C", directory]);
   symlinkSync(resolve("node_modules"), join(directory, "node_modules"), "dir");
   const consumer = join(directory, "package/consumer.mjs");
-  writeFileSync(consumer, 'export * from "@dsiem/sql-warehouse";\n');
+  writeFileSync(
+    consumer,
+    'export * from "@effective-analytics/sql-warehouse";\n',
+  );
   const exports = await import(pathToFileURL(consumer));
   assert.equal("makeCompiler" in exports.DatabricksClient, false);
   const ipc = tableToIPC(

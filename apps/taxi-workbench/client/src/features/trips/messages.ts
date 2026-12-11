@@ -1,9 +1,9 @@
 import { Notice } from "../../lib/request-state";
-import { TableDraft, TableTools } from "@dsiem/table";
+import { TableDraft, TableTools } from "@effective-analytics/table";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
-import { TripCommentCounts } from "@dsiem/taxi-contracts/trip-comments";
-import { TripSummary } from "@dsiem/taxi-contracts/trips";
+import { TripCommentCounts } from "@effective-analytics/taxi-contracts/trip-comments";
+import { TripSummary } from "@effective-analytics/taxi-contracts/trips";
 import { records, tripComments } from "./records";
 import { Sort, VisibleTrips } from "./model";
 

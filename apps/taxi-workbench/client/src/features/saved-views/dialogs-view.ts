@@ -1,4 +1,4 @@
-import * as SavedViews from "@dsiem/workbench-ui/saved-views";
+import * as SavedViews from "@effective-analytics/workbench-ui/saved-views";
 import { filterSummary } from "../../domain/filter-summary";
 import { dialog, dialogHeader } from "../../ui/dialog";
 import { alert, button } from "../../ui/primitives";

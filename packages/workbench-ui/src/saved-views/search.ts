@@ -2,7 +2,7 @@ import { Command, Component, Query } from "effect/ui";
 import {
   SavedViewCursor,
   savedViewSchemas,
-} from "@dsiem/workbench-core/contracts";
+} from "@effective-analytics/workbench-core/contracts";
 import { Effect, Option, Schema } from "effect";
 import type { Operations } from "./client.js";
 
@@ -17,7 +17,8 @@ export function makeSearch<F, E, R, const Name extends string>(
   },
 ) {
   const { SavedViewsPage, SavedView } = savedViewSchemas(options.filters);
-  const name = `@dsiem/workbench-ui/SavedViews/${options.name}/Search` as const;
+  const name =
+    `@effective-analytics/workbench-ui/SavedViews/${options.name}/Search` as const;
   const Search = Query.InfiniteService<SearchService<typeof name>>()(name, {
     args: { q: Schema.String },
     page: SavedViewsPage,
@@ -37,7 +38,7 @@ export function makeSearch<F, E, R, const Name extends string>(
     ),
   );
   const refresh = Command.make(
-    `@dsiem/workbench-ui/SavedViews/${options.name}/Refresh`,
+    `@effective-analytics/workbench-ui/SavedViews/${options.name}/Refresh`,
     {},
     () => Search.invalidate().pipe(Effect.as(Component.noop)),
   );

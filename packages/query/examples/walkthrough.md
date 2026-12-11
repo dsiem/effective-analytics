@@ -18,7 +18,12 @@ Save the following as `test/walkthrough-local.ts` to try the other recipes. For 
 
 ```ts
 import { Effect } from "effect";
-import { Compute, Q, Scalar, postgresCapabilities } from "@dsiem/query";
+import {
+  Compute,
+  Q,
+  Scalar,
+  postgresCapabilities,
+} from "@effective-analytics/query";
 import { makeDatabase } from "./database.js";
 
 const program = Effect.gen(function* () {
@@ -83,7 +88,7 @@ The result is `[{ displayName: "Mei" }]`. The callbacks receive symbolic columns
 
 Use `Q.relation` to describe the fields and key a directory needs. Bind that same relation to fixtures and then to a physical table.
 
-Add `Provider` to the import from `@dsiem/query`.
+Add `Provider` to the import from `@effective-analytics/query`.
 
 ```ts
 const Users = Q.relation("Users", { id: Scalar.int4, name: Scalar.text }, [
@@ -121,7 +126,7 @@ Both reads return `[{ id: 2, name: "Mei" }]`. `Q.Needs<typeof directory>` is `"U
 
 Mei has one west order and one east order. Ravi has two west orders. Bind `Orders` to a tenant-filtered query so the count sees only the orders for the requested tenant.
 
-Add `Provider` to the import from `@dsiem/query`.
+Add `Provider` to the import from `@effective-analytics/query`.
 
 ```ts
 const Users = Q.relation("Users", { id: Scalar.int4, name: Scalar.text }, [
@@ -252,7 +257,12 @@ Save this separate example as `examples/run-live.ts`. Set `DATABASE_URL` to a Po
 ```ts
 import { PgClient } from "@effect/sql-pg";
 import { Config, Effect, Layer } from "effect";
-import { Compute, Q, Scalar, postgresCapabilities } from "@dsiem/query";
+import {
+  Compute,
+  Q,
+  Scalar,
+  postgresCapabilities,
+} from "@effective-analytics/query";
 import { ReportingCompute } from "./leaderboard.js";
 
 const ReportsLive = Compute.layer(ReportingCompute, {

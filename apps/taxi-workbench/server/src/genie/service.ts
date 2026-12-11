@@ -10,7 +10,7 @@ import {
   GenieDownload,
   GenieId,
   GenieAgent,
-} from "@dsiem/genie-client";
+} from "@effective-analytics/genie-client";
 import {
   type GenieInput,
   type GenieOperation,
@@ -19,7 +19,7 @@ import {
   type GenieQueryPath,
   type GenieReply,
   genieResultTimeoutMs,
-} from "@dsiem/taxi-contracts/genie";
+} from "@effective-analytics/taxi-contracts/genie";
 import { makeAdmission } from "../admission.js";
 import {
   GenieAgentModeUnavailable,

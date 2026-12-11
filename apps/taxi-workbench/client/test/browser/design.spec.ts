@@ -4,8 +4,8 @@ import { pickupDateTrigger } from "./pickup-dates";
 import { tripDetails, tripPreviewResponse } from "../trip-fixture";
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { gpsFixture } from "../gps-fixture";
-import type { Overview } from "@dsiem/taxi-contracts/overview";
-import type { Trip } from "@dsiem/taxi-contracts/trips";
+import type { Overview } from "@effective-analytics/taxi-contracts/overview";
+import type { Trip } from "@effective-analytics/taxi-contracts/trips";
 
 // Deliberately offline review data: production continues to use the warehouse.
 const daily = Array.from({ length: 31 }, (_, index) => {

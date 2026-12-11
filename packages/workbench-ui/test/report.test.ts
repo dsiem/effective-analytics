@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { View } from "effect/ui";
-import { recordGrid } from "@dsiem/table";
+import { recordGrid } from "@effective-analytics/table";
 import { metricGrid, seriesChart } from "../src/index.js";
 import { render, elements } from "./view-fixture.js";
 const matching = (node: View.Content<never>, tag: string) =>

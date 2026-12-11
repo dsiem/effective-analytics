@@ -1,7 +1,7 @@
-import { pagePaths } from "@dsiem/taxi-contracts/page-paths";
+import { pagePaths } from "@effective-analytics/taxi-contracts/page-paths";
 import { Schema } from "effect";
-import * as Layout from "@dsiem/workbench-ui/frame-layout";
-import * as Theme from "@dsiem/workbench-ui/frame-theme";
+import * as Layout from "@effective-analytics/workbench-ui/frame-layout";
+import * as Theme from "@effective-analytics/workbench-ui/frame-theme";
 import * as SavedViews from "../features/saved-views/model";
 import { AppRoute } from "./route";
 

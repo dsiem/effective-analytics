@@ -3,7 +3,7 @@ import type {
   MapCellSummary,
   MapSummary,
   TripMap,
-} from "@dsiem/taxi-contracts/map-dataset";
+} from "@effective-analytics/taxi-contracts/map-dataset";
 
 export interface MapResource {
   readonly summary: MapSummary;

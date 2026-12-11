@@ -1,6 +1,6 @@
 import { Popover } from "effect/ui/kit";
 import type { Html } from "effect/ui/html";
-import { icon } from "@dsiem/ui-controls";
+import { icon } from "@effective-analytics/ui-controls";
 import { button, type Child, type H } from "./primitives";
 
 export function viewPicker<M>(

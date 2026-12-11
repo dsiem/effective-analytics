@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { GenieContext } from "@dsiem/taxi-contracts/genie";
+import { GenieContext } from "@effective-analytics/taxi-contracts/genie";
 
 export const AnalysisRequest = {
   context: Schema.NullOr(GenieContext),

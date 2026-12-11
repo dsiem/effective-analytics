@@ -1,4 +1,4 @@
-import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
+import type { SavedView } from "@effective-analytics/taxi-contracts/saved-views";
 
 export const airportView: SavedView = {
   id: "8aa0cc1a-6033-4fd0-9a61-908958570382",

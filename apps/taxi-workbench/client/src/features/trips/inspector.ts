@@ -1,13 +1,13 @@
 import { observedRead } from "../../lib/request-state";
 import { tripComments, type TripDetailRead } from "./records";
-import { commentList } from "@dsiem/workbench-ui/record-explorer";
+import { commentList } from "@effective-analytics/workbench-ui/record-explorer";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { Html } from "effect/ui/html";
-import type { Coordinates } from "@dsiem/taxi-contracts/trips";
+import type { Coordinates } from "@effective-analytics/taxi-contracts/trips";
 import { money } from "../../lib/format";
 import { dialog, dialogHeader } from "../../ui/dialog";
-import { icon } from "@dsiem/ui-controls";
+import { icon } from "@effective-analytics/ui-controls";
 import {
   alert,
   badge,

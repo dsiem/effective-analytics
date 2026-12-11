@@ -23,7 +23,8 @@ export function make<A, R>(
   Exclude<R, Scope.Scope>,
   Html.Elements
 > {
-  const prefix = `@dsiem/workbench-ui/QueryPage/${options.name}` as const;
+  const prefix =
+    `@effective-analytics/workbench-ui/QueryPage/${options.name}` as const;
   class ReportData extends Query.Service<ReportData>()(`${prefix}/Report`, {
     args: {},
     staleTime: "0 seconds",

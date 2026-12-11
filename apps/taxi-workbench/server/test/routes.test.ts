@@ -13,9 +13,12 @@ import { HttpRouter, HttpServer } from "effect/http";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import { lakebaseFixture } from "./lakebase-fixture.js";
 import { OpenApi } from "effect/http-api";
-import { SavedView, SavedViewsPage } from "@dsiem/taxi-contracts/saved-views";
-import { ApiError, AppApi } from "@dsiem/taxi-contracts/api";
-import { GenieOperation } from "@dsiem/taxi-contracts/genie";
+import {
+  SavedView,
+  SavedViewsPage,
+} from "@effective-analytics/taxi-contracts/saved-views";
+import { ApiError, AppApi } from "@effective-analytics/taxi-contracts/api";
+import { GenieOperation } from "@effective-analytics/taxi-contracts/genie";
 import { AnalysisRuns } from "../src/analysis-runs.js";
 import { Analytics } from "../src/taxi/analytics.js";
 import {

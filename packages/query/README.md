@@ -2,14 +2,14 @@
 
 Build a typed report over logical relations, then supply those relations with data sources and run it on PostgreSQL, DuckDB, or Apache Spark SQL.
 
-If you used [ehwhat](https://github.com/dsiem/ehwhat/tree/6bc88b4035bde9f5fcd442b1f35eb1138319bafb), update your imports to `@dsiem/query` and `@dsiem/query/duckdb`.
-Inside this workspace, add `"@dsiem/query": "workspace:*"` to your app's dependencies.
+If you used [ehwhat](https://github.com/dsiem/ehwhat/tree/6bc88b4035bde9f5fcd442b1f35eb1138319bafb), update your imports to `@effective-analytics/query` and `@effective-analytics/query/duckdb`.
+Inside this workspace, add `"@effective-analytics/query": "workspace:*"` to your app's dependencies.
 
 ## Development
 
 Run `pnpm install --frozen-lockfile` at the repository root. Run the commands
 in this guide from `packages/query`. The library exports ESM and TypeScript
-declarations as `@dsiem/query`. Use `pnpm typecheck` for Effect diagnostics.
+declarations as `@effective-analytics/query`. Use `pnpm typecheck` for Effect diagnostics.
 
 To include the local Apache Spark integration test, set `SPARK_TEST_PYTHON` to a Python interpreter with PySpark 4 installed and run `pnpm test`. The interpreter must be able to start a local Spark session.
 
@@ -44,7 +44,7 @@ From the package directory, start the playground and open the local URL printed 
 
 ```sh
 pnpm run build
-pnpm --filter @dsiem/query-playground dev
+pnpm --filter @effective-analytics/query-playground dev
 ```
 
 Change a row limit, switch between inline rows and a table, toggle the order filter in the tenant leaderboard, or count orders by tenant. Open **Inspect plan** to see the SQL, parameters, and source bindings. In **Plan and execute**, inspect the plan before running the query, then choose different limits to execute the same plan. PostgreSQL runs in a browser worker.
@@ -97,7 +97,7 @@ Import the declaration values from the module that defines the report. The bare 
 
 ```ts
 import { pipe } from "effect";
-import { Provider, Q } from "@dsiem/query";
+import { Provider, Q } from "@effective-analytics/query";
 import { leaderboard, Orders, Users } from "./leaderboard.js";
 
 const sources = Provider.merge(
@@ -115,7 +115,7 @@ To reuse the same tenant policy across queries, supply its record sources once. 
 
 ```ts
 import { pipe } from "effect";
-import { Provider, Q } from "@dsiem/query";
+import { Provider, Q } from "@effective-analytics/query";
 import {
   leaderboard,
   OrderRecords,
@@ -145,7 +145,7 @@ To run the fixture against your own PostgreSQL database, set `DATABASE_URL` to a
 ```ts
 import { PgClient } from "@effect/sql-pg";
 import { Config, Effect, Layer } from "effect";
-import { Compute, postgresCapabilities } from "@dsiem/query";
+import { Compute, postgresCapabilities } from "@effective-analytics/query";
 import { fixtureLeaderboard, ReportingCompute } from "./leaderboard.js";
 
 const report = fixtureLeaderboard(
@@ -186,12 +186,17 @@ Run `pnpm exec node --import tsx examples/run.ts` after the build above. To read
 
 ## Run on DuckDB
 
-Install the native Node.js client with `pnpm add @duckdb/node-api@2.0.1-r.1`. Import `makeClient` from `@dsiem/query/duckdb` and select the DuckDB dialect on your compute target. This example opens an in-memory database and prints `[{ name: "Mei" }]`.
+Install the native Node.js client with `pnpm add @duckdb/node-api@2.0.1-r.1`. Import `makeClient` from `@effective-analytics/query/duckdb` and select the DuckDB dialect on your compute target. This example opens an in-memory database and prints `[{ name: "Mei" }]`.
 
 ```ts
 import { Effect } from "effect";
-import { Compute, Q, Scalar, duckdbCapabilities } from "@dsiem/query";
-import { makeClient } from "@dsiem/query/duckdb";
+import {
+  Compute,
+  Q,
+  Scalar,
+  duckdbCapabilities,
+} from "@effective-analytics/query";
+import { makeClient } from "@effective-analytics/query/duckdb";
 
 const rows = await Effect.runPromise(
   Effect.scoped(
@@ -218,7 +223,7 @@ console.log(rows);
 
 For a file, use `makeClient("reports.duckdb")` and set `database` to the catalog name returned by `SELECT current_database()` (normally `reports` for this filename). To query a table, map its domain to that database and use the schema and table name in `Q.source`, such as `["main", "orders"]`. For read-only file access, pass `{ access_mode: "READ_ONLY" }` as the second argument to `makeClient`. The Effect scope closes the database and releases the file.
 
-To provide the SQL client to an Effect service, import `layer as duckdbLayer` from `@dsiem/query/duckdb` and use `Compute.layer(Reports, config).pipe(Layer.provide(duckdbLayer()))`. The layer accepts the same path and options as `makeClient` and owns the database scope.
+To provide the SQL client to an Effect service, import `layer as duckdbLayer` from `@effective-analytics/query/duckdb` and use `Compute.layer(Reports, config).pipe(Layer.provide(duckdbLayer()))`. The layer accepts the same path and options as `makeClient` and owns the database scope.
 
 For an Effect service built with `Compute.layer`, use `Compute.Compute<"reports", "duckdb">` as its service type. Plans carry both the target ID and the dialect. DuckDB requires a binary database default collation for fixture keys and uses binary comparisons on physical text columns.
 
@@ -234,7 +239,12 @@ Use `Spark.make` with a Spark 4.x session. The executor receives a SQL statement
 
 ```ts
 import { Effect, pipe } from "effect";
-import { Q, Scalar, Spark, sparkCapabilities } from "@dsiem/query";
+import {
+  Q,
+  Scalar,
+  Spark,
+  sparkCapabilities,
+} from "@effective-analytics/query";
 
 const compute = Spark.make(
   (sql, namedParameters) =>
@@ -366,7 +376,7 @@ Keep DuckDB’s `error_on_division_by_zero` and Spark’s `spark.sql.ansi.enable
 Use `query.pipe(...steps)` or Effect's `pipe(query, ...steps)` to compose a read. Pass `Q.where`, `Q.select`, `Q.groupCount`, `Q.orderBy`, and `Q.provide` as pipeline steps. Each callback sees the fields from the preceding step.
 
 ```ts
-import { Provider, Q, Scalar } from "@dsiem/query";
+import { Provider, Q, Scalar } from "@effective-analytics/query";
 
 const Users = Q.relation("Users", { id: Scalar.int4, name: Scalar.text });
 const rows = Q.values(Users.fields, [{ id: 1, name: "Mei" }]);

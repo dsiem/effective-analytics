@@ -1,8 +1,8 @@
 import { DialogTrigger } from "effect/ui/kit";
 import { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { filterPanel } from "@dsiem/workbench-ui/filters";
-import { DatasetMetadata } from "@dsiem/taxi-contracts/dataset";
+import { filterPanel } from "@effective-analytics/workbench-ui/filters";
+import { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
 
 import { Option, Result, Schema } from "effect";
 import {
@@ -14,7 +14,7 @@ import {
 } from "../../app/route";
 import { filterSummary } from "../../domain/filter-summary";
 
-import { icon } from "@dsiem/ui-controls";
+import { icon } from "@effective-analytics/ui-controls";
 import { button } from "../../ui/primitives";
 import { searchId } from "../saved-views/picker";
 import { AsyncResult } from "effect/reactivity";

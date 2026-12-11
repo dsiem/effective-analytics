@@ -1,6 +1,6 @@
 import { Effect, Option, type Schema } from "effect";
-import type { JobRunId } from "@dsiem/workbench-core/contracts";
-import { sqlJsonReport } from "@dsiem/workbench-core/jobs";
+import type { JobRunId } from "@effective-analytics/workbench-core/contracts";
+import { sqlJsonReport } from "@effective-analytics/workbench-core/jobs";
 import { unavailable } from "../errors.js";
 import type { Warehouse } from "../warehouse.js";
 

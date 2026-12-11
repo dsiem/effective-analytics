@@ -1,9 +1,9 @@
 import { HttpApiClient } from "effect/http-api";
 import type { Html } from "effect/ui/html";
-import { AppApi } from "@dsiem/taxi-contracts/api";
-import type { GenieReply } from "@dsiem/taxi-contracts/genie";
-import { localTable } from "@dsiem/table";
-import { icon } from "@dsiem/ui-controls";
+import { AppApi } from "@effective-analytics/taxi-contracts/api";
+import type { GenieReply } from "@effective-analytics/taxi-contracts/genie";
+import { localTable } from "@effective-analytics/table";
+import { icon } from "@effective-analytics/ui-controls";
 import { alert, button } from "../../ui/primitives";
 
 import { Message, type Action } from "./messages";

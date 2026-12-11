@@ -17,7 +17,7 @@ import {
   type TripRefinement,
   TripPage,
   type TripSearch,
-} from "@dsiem/taxi-contracts/trips";
+} from "@effective-analytics/taxi-contracts/trips";
 import { Analytics } from "../src/taxi/analytics.js";
 import {
   InvalidRequest,

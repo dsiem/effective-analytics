@@ -1,7 +1,7 @@
 import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
-import { AppApi } from "@dsiem/taxi-contracts/api";
+import { AppApi } from "@effective-analytics/taxi-contracts/api";
 import { ApiClient } from "../src/lib/api-client";
 
 export const apiLayer = (fetch: typeof globalThis.fetch) =>

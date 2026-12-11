@@ -1,6 +1,9 @@
 import { Option, Schema } from "effect";
-import { Day } from "@dsiem/taxi-contracts/schema";
-export { formatInteger, formatCompactNumber } from "@dsiem/workbench-ui";
+import { Day } from "@effective-analytics/taxi-contracts/schema";
+export {
+  formatInteger,
+  formatCompactNumber,
+} from "@effective-analytics/workbench-ui";
 export const money = (value: number, digits = 0) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",

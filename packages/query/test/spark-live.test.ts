@@ -8,7 +8,13 @@ import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
-import { Provider, Q, Scalar, Spark, sparkCapabilities } from "@dsiem/query";
+import {
+  Provider,
+  Q,
+  Scalar,
+  Spark,
+  sparkCapabilities,
+} from "@effective-analytics/query";
 
 import { checkPortableReport } from "./portable-report.js";
 

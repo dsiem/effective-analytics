@@ -3,7 +3,7 @@ import {
   CommentCounts,
   CommentCursor,
   commentSchemas,
-} from "@dsiem/workbench-core/contracts";
+} from "@effective-analytics/workbench-core/contracts";
 import { TripSnapshot } from "./trips.js";
 
 export {

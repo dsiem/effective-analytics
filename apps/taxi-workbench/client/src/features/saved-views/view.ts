@@ -1,4 +1,7 @@
-import { type Filters, sameFilters } from "@dsiem/taxi-contracts/filters";
+import {
+  type Filters,
+  sameFilters,
+} from "@effective-analytics/taxi-contracts/filters";
 import { savedViewBrowser } from "./browser-view";
 import type { Model } from "./model";
 import { appliedView } from "./selection";

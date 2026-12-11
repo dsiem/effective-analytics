@@ -1,5 +1,5 @@
-import { analysisQuestion } from "@dsiem/genie-client";
-import type { GenieInput } from "@dsiem/taxi-contracts/genie";
+import { analysisQuestion } from "@effective-analytics/genie-client";
+import type { GenieInput } from "@effective-analytics/taxi-contracts/genie";
 
 export function taxiQuestion(table: string, question: typeof GenieInput.Type) {
   return analysisQuestion(

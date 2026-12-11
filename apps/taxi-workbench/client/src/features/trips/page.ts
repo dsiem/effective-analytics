@@ -1,4 +1,4 @@
-import { resetTableResult } from "@dsiem/table";
+import { resetTableResult } from "@effective-analytics/table";
 import { Command, Component, Router, Subscription } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Layer, Option, Schema, Stream } from "effect";

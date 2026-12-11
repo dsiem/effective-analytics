@@ -5,7 +5,7 @@ import type {
   leaderboard,
   tenantLeaderboard,
 } from "../examples/leaderboard.js";
-import { Compute, Q, Scalar } from "@dsiem/query";
+import { Compute, Q, Scalar } from "@effective-analytics/query";
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2

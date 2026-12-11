@@ -13,7 +13,7 @@ export const Message = UiSchema.TaggedEnum({
 export type Message = typeof Message.Type;
 export const init = (): Model => ({ preference: "System" });
 export class SetTheme extends Command.Service<SetTheme>()(
-  "@dsiem/workbench-ui/WorkspaceFrame/SetTheme",
+  "@effective-analytics/workbench-ui/WorkspaceFrame/SetTheme",
   {
     args: { preference: ThemePreference, persist: Schema.Boolean },
   },

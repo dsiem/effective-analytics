@@ -1,9 +1,9 @@
 import { resultFocus } from "./focus";
 import { answerResult } from "./result-view";
 import { Lexer } from "marked";
-import type { GenieContext } from "@dsiem/taxi-contracts/genie";
+import type { GenieContext } from "@effective-analytics/taxi-contracts/genie";
 import { filterSummary } from "../../domain/filter-summary";
-import { icon } from "@dsiem/ui-controls";
+import { icon } from "@effective-analytics/ui-controls";
 import { alert, button, type Child } from "../../ui/primitives";
 import { markdown } from "./markdown-view";
 import { type Model, resultId, stoppableOperation, type Turn } from "./model";

@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { Command } from "effect/ui";
-import { SavedView } from "@dsiem/taxi-contracts/saved-views";
+import { SavedView } from "@effective-analytics/taxi-contracts/saved-views";
 import { clientRequests } from "../../lib/api-client";
 import { result } from "../../lib/command-result";
 import { Message as M } from "./messages";

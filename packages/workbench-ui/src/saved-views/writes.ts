@@ -2,7 +2,7 @@ import { workflowCommand } from "../workflow-command.js";
 import { Layer, Effect, Schema } from "effect";
 import type { Transition as Change } from "../transition.js";
 import { UiSchema } from "effect/ui";
-import { savedViewSchemas } from "@dsiem/workbench-core/contracts";
+import { savedViewSchemas } from "@effective-analytics/workbench-core/contracts";
 import { makeEditor, maxTitleLength } from "./editor.js";
 
 import type { Operations } from "./client.js";
@@ -78,7 +78,7 @@ export function makeWrites<
     | { readonly _tag: "WriteFailed"; readonly action: Action["_tag"] };
 
   const prepare = workflowCommand(
-    `@dsiem/workbench-ui/SavedViews/${options.name}/PrepareDraft`,
+    `@effective-analytics/workbench-ui/SavedViews/${options.name}/PrepareDraft`,
     { input: options.newDraft.input, generation },
     Schema.Union([Message.cases.DraftPrepared, Message.cases.WriteFailed]),
     ({ input, generation }) =>
@@ -94,7 +94,7 @@ export function makeWrites<
       ),
   );
   const copy = workflowCommand(
-    `@dsiem/workbench-ui/SavedViews/${options.name}/CopyDraft`,
+    `@effective-analytics/workbench-ui/SavedViews/${options.name}/CopyDraft`,
     {
       title: Schema.String,
       body: Schema.String,
@@ -118,7 +118,7 @@ export function makeWrites<
       ),
   );
   const write = workflowCommand(
-    `@dsiem/workbench-ui/SavedViews/${options.name}/Write`,
+    `@effective-analytics/workbench-ui/SavedViews/${options.name}/Write`,
     { action: Action, generation },
     Schema.Union([
       Message.cases.Saved,

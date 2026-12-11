@@ -9,8 +9,8 @@ and start Vite.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter '@dsiem/table-playground^...' run build
-pnpm --filter @dsiem/table-playground run dev
+pnpm --filter '@effective-analytics/table-playground^...' run build
+pnpm --filter @effective-analytics/table-playground run dev
 ```
 
 Select **Energy (kWh)**. The market roof comes first with **136 kWh** on
@@ -22,4 +22,4 @@ Use a string for each value and `null` for a missing reading. The column
 kind determines how the table compares those strings. For example, the
 energy column sorts 136 above 92 because its kind is `number`.
 
-The playground imports the table and stylesheet from [`@dsiem/table`](../../packages/table/).
+The playground imports the table and stylesheet from [`@effective-analytics/table`](../../packages/table/).

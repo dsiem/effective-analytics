@@ -1,5 +1,5 @@
 import { Context, Effect, Exit, Layer, Schema } from "effect";
-import type { SavedViewViewer } from "@dsiem/workbench-core/saved-views";
+import type { SavedViewViewer } from "@effective-analytics/workbench-core/saved-views";
 import { Settings } from "./settings.js";
 import { Workspace } from "./workspace.js";
 

@@ -1,12 +1,15 @@
 import { Command, Component, Query } from "effect/ui";
-import * as RunLifecycle from "@dsiem/workbench-ui/run-lifecycle";
+import * as RunLifecycle from "@effective-analytics/workbench-ui/run-lifecycle";
 import { Effect, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { JobRunId, JobRunSummary } from "@dsiem/workbench-core/contracts";
+import {
+  JobRunId,
+  JobRunSummary,
+} from "@effective-analytics/workbench-core/contracts";
 import {
   RouteReliabilityRunDetails,
   RouteReliabilityReport,
-} from "@dsiem/taxi-contracts/route-reliability";
+} from "@effective-analytics/taxi-contracts/route-reliability";
 import { clientRequests, request } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import {

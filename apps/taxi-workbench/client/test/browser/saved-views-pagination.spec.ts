@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import type {
   SavedView,
   SavedViewCursor,
-} from "@dsiem/taxi-contracts/saved-views";
+} from "@effective-analytics/taxi-contracts/saved-views";
 
 const makeSavedViews = (count: number): SavedView[] =>
   Array.from({ length: count }, (_, index) => ({

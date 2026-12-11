@@ -10,7 +10,7 @@ import {
 } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import type { SqlClient } from "effect/sql/SqlClient";
-import { postgresFailure } from "@dsiem/workbench-core/errors";
+import { postgresFailure } from "@effective-analytics/workbench-core/errors";
 import {
   type PermissionDenied,
   unavailable,

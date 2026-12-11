@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
-import * as SavedViews from "@dsiem/workbench-core/saved-views";
+import * as SavedViews from "@effective-analytics/workbench-core/saved-views";
 import { lakebaseFixture } from "./lakebase-fixture.js";
 
 test("custom saved views round-trip required filters, search their stored keys, and keep deletion retries independent of taxi views", async () => {

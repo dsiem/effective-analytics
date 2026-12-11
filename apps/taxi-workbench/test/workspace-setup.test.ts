@@ -30,7 +30,8 @@ const setupBundleLakebase = new URL(
 const dev = new URL("../scripts/dev.mjs", import.meta.url);
 const api = new URL("../server/src/main.ts", import.meta.url);
 const tsxPackage = new URL("../node_modules/tsx/", import.meta.url);
-const buildWorkspaces = "--filter @dsiem/taxi-workbench^... run build";
+const buildWorkspaces =
+  "--filter @effective-analytics/taxi-workbench^... run build";
 const watchServer =
   "--conditions=development --conditions=analytics-source --import tsx --watch server/src/main.ts --dev";
 const startClient = "node_modules/vite/bin/vite.js --host 127.0.0.1";
@@ -317,7 +318,7 @@ test("bundle proxy builds the app and gives the CLI control of the backend port"
   assert.deepEqual(result.calls, [
     summaryCommand,
     "current-user me -o json",
-    "--filter @dsiem/taxi-workbench... run build",
+    "--filter @effective-analytics/taxi-workbench... run build",
     "apps run-local --profile selected-profile --env=DATABRICKS_APP_NAME= --env=APP_BIND_HOST=127.0.0.1",
   ]);
   assert.equal(

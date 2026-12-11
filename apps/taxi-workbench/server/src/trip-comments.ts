@@ -1,17 +1,17 @@
 import { Context, Effect, Layer } from "effect";
-import type { UserIdentity } from "@dsiem/workbench-core/contracts";
+import type { UserIdentity } from "@effective-analytics/workbench-core/contracts";
 import {
   StoredTripSnapshot,
   type TripComment,
   type TripCommentInput,
   type TripCommentSearch,
   type TripCommentCountSearch,
-} from "@dsiem/taxi-contracts/trip-comments";
-import { TripSnapshot } from "@dsiem/taxi-contracts/trips";
+} from "@effective-analytics/taxi-contracts/trip-comments";
+import { TripSnapshot } from "@effective-analytics/taxi-contracts/trips";
 import { taxiCommentTable } from "./lakebase-schema.js";
 import type { SqlClient } from "effect/sql/SqlClient";
 import { Lakebase } from "./lakebase.js";
-import * as RecordComments from "@dsiem/workbench-core/record-comments";
+import * as RecordComments from "@effective-analytics/workbench-core/record-comments";
 
 const makeTripComments = (sql: SqlClient) =>
   RecordComments.make(sql, {

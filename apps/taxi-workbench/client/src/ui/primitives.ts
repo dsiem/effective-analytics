@@ -1,12 +1,18 @@
-import { card, type H } from "@dsiem/workbench-ui";
-import { button } from "@dsiem/workbench-ui/workspace-frame";
+import { card, type H } from "@effective-analytics/workbench-ui";
+import { button } from "@effective-analytics/workbench-ui/workspace-frame";
 import type { Notice } from "../lib/request-state";
-import { icon } from "@dsiem/ui-controls";
+import { icon } from "@effective-analytics/ui-controls";
 export {
   button,
   type ButtonOptions,
-} from "@dsiem/workbench-ui/workspace-frame";
-export { card, metric, panelHeader, title, type H } from "@dsiem/workbench-ui";
+} from "@effective-analytics/workbench-ui/workspace-frame";
+export {
+  card,
+  metric,
+  panelHeader,
+  title,
+  type H,
+} from "@effective-analytics/workbench-ui";
 
 export const badge = <Message>(h: H<Message>, text: string) =>
   h.span.class("wb-badge").children(text);
@@ -46,4 +52,4 @@ export const alert = <Message>(h: H<Message>, notice: Notice, detail = "") =>
         .children(icon(h, "lock"), h.span.children(notice.message + detail));
 
 export type Child<M = import("../app/message").Message> =
-  import("@dsiem/workbench-ui").Child<M>;
+  import("@effective-analytics/workbench-ui").Child<M>;

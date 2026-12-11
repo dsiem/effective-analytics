@@ -4,7 +4,7 @@ import {
   collaborationErrors,
   recordCommentsGroup,
   savedViewsGroup,
-} from "@dsiem/workbench-core/collaboration-http";
+} from "@effective-analytics/workbench-core/collaboration-http";
 import {
   HttpApi,
   HttpApiEndpoint,
@@ -17,7 +17,7 @@ import {
   JobRunReference,
   JobRunSummary,
   UserIdentity,
-} from "@dsiem/workbench-core/contracts";
+} from "@effective-analytics/workbench-core/contracts";
 import {
   RouteReliabilityRunDetails,
   RouteReliabilitySubmission,

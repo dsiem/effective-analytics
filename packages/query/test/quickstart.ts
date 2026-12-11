@@ -1,5 +1,10 @@
 import { Effect } from "effect";
-import { Compute, Q, Scalar, postgresCapabilities } from "@dsiem/query";
+import {
+  Compute,
+  Q,
+  Scalar,
+  postgresCapabilities,
+} from "@effective-analytics/query";
 import { makeDatabase } from "./database.js";
 
 const users = Q.values({ name: Scalar.text }, [{ name: "Mei" }]);

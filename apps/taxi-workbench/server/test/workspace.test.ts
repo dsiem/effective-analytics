@@ -12,7 +12,7 @@ import {
   Latch,
   Layer,
 } from "effect";
-import { GenieAgent } from "@dsiem/genie-client";
+import { GenieAgent } from "@effective-analytics/genie-client";
 import { FetchHttpClient } from "effect/http";
 import * as TestClock from "effect/testing/TestClock";
 import { withApiErrors } from "../src/api-boundary.js";

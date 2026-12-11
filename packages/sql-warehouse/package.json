@@ -1,5 +1,5 @@
 {
-  "name": "@dsiem/sql-warehouse",
+  "name": "@effective-analytics/sql-warehouse",
   "version": "0.1.0",
   "description": "Effect 4 adapter for Databricks SQL warehouses with inline JSON and Apache Arrow results",
   "license": "MIT",

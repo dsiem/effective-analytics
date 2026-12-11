@@ -35,7 +35,8 @@ export function make<
 }) {
   const args = { id: options.id, visit: Schema.Int };
   const visitQuery = { args, staleTime: 0, idleTimeToLive: 0 };
-  const prefix = `@dsiem/workbench-ui/RunLifecycle/${options.name}` as const;
+  const prefix =
+    `@effective-analytics/workbench-ui/RunLifecycle/${options.name}` as const;
   const statusName = `${prefix}/Status` as const;
   const reportName = `${prefix}/Report` as const;
   const StatusQuery = Query.Service<{ readonly runQuery: typeof statusName }>()(

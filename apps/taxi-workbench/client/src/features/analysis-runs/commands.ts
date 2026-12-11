@@ -1,8 +1,11 @@
 import { Effect, Schema } from "effect";
 import { Command } from "effect/ui";
-import { RouteReliabilityInput } from "@dsiem/taxi-contracts/route-reliability";
-import { ApiError, apiErrorCodes } from "@dsiem/taxi-contracts/api";
-import * as RunSubmission from "@dsiem/workbench-ui/run-submission";
+import { RouteReliabilityInput } from "@effective-analytics/taxi-contracts/route-reliability";
+import {
+  ApiError,
+  apiErrorCodes,
+} from "@effective-analytics/taxi-contracts/api";
+import * as RunSubmission from "@effective-analytics/workbench-ui/run-submission";
 import { clientRequests } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import { RunHistory } from "./queries";

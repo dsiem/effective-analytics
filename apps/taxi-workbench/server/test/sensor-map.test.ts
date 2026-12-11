@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { Effect, Redacted, Schema } from "effect";
-import { dataset } from "@dsiem/workbench-core";
-import { h3Cells } from "@dsiem/workbench-core/spark";
-import { DatabricksClient } from "@dsiem/sql-warehouse";
+import { dataset } from "@effective-analytics/workbench-core";
+import { h3Cells } from "@effective-analytics/workbench-core/spark";
+import { DatabricksClient } from "@effective-analytics/sql-warehouse";
 import { gpsFixture } from "../../client/test/gps-fixture.js";
 import { warehouseFetch } from "./warehouse-fixture.js";
 

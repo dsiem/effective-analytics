@@ -4,7 +4,7 @@ import { Cause, Effect, Exit, Fiber, Latch } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import * as TestClock from "effect/testing/TestClock";
-import { AppApi, type ApiError } from "@dsiem/taxi-contracts/api";
+import { AppApi, type ApiError } from "@effective-analytics/taxi-contracts/api";
 import {
   RetrieveQuestion,
   SubmitQuestion,

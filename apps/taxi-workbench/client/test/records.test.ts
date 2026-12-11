@@ -5,8 +5,8 @@ import { Result, Effect, Option, Schema, Stream } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { AsyncResult } from "effect/reactivity";
-import { AppApi } from "@dsiem/taxi-contracts/api";
-import { TripCommentInput } from "@dsiem/taxi-contracts/trip-comments";
+import { AppApi } from "@effective-analytics/taxi-contracts/api";
+import { TripCommentInput } from "@effective-analytics/taxi-contracts/trip-comments";
 
 import { Message as TripMessage } from "../src/features/trips/messages";
 import * as Trips from "../src/features/trips/model";

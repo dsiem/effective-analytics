@@ -12,19 +12,19 @@ The [NYC taxi app](../../apps/taxi-workbench/) shows how the pieces fit together
 
 ## Install local packages
 
-Inside this workspace, declare `@dsiem/workbench-ui`, `@dsiem/table`, and
-`@dsiem/ui-controls` as `workspace:*` dependencies and install `effect@4.2.1`.
+Inside this workspace, declare `@effective-analytics/workbench-ui`, `@effective-analytics/table`, and
+`@effective-analytics/ui-controls` as `workspace:*` dependencies and install `effect@4.2.1`.
 For a separate Vite app, follow the steps below.
 
 From the repository root, install dependencies and pack the packages.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @dsiem/workbench-ui... run build
-pnpm --filter @dsiem/ui-controls pack --out "$PWD/ui-controls.tgz"
-pnpm --filter @dsiem/table pack --out "$PWD/table.tgz"
-pnpm --filter @dsiem/workbench-core pack --out "$PWD/workbench-core.tgz"
-pnpm --filter @dsiem/workbench-ui pack --out "$PWD/workbench-ui.tgz"
+pnpm --filter @effective-analytics/workbench-ui... run build
+pnpm --filter @effective-analytics/ui-controls pack --out "$PWD/ui-controls.tgz"
+pnpm --filter @effective-analytics/table pack --out "$PWD/table.tgz"
+pnpm --filter @effective-analytics/workbench-core pack --out "$PWD/workbench-core.tgz"
+pnpm --filter @effective-analytics/workbench-ui pack --out "$PWD/workbench-ui.tgz"
 ```
 
 Copy the archives to the root of your Vite app. In `pnpm-workspace.yaml`,
@@ -32,9 +32,9 @@ resolve the local packages from the archives.
 
 ```yaml
 overrides:
-  "@dsiem/ui-controls": file:./ui-controls.tgz
-  "@dsiem/table": file:./table.tgz
-  "@dsiem/workbench-core": file:./workbench-core.tgz
+  "@effective-analytics/ui-controls": file:./ui-controls.tgz
+  "@effective-analytics/table": file:./table.tgz
+  "@effective-analytics/workbench-core": file:./workbench-core.tgz
 ```
 
 Install the packages in your app.
@@ -73,9 +73,9 @@ It works with or without Tailwind.
 ```ts
 import { Effect, Layer, Schema } from "effect";
 import { BrowserHost } from "effect/ui/html";
-import * as QueryPage from "@dsiem/workbench-ui/query-page";
-import "@dsiem/workbench-ui/styles.css";
-import { recordGrid } from "@dsiem/table";
+import * as QueryPage from "@effective-analytics/workbench-ui/query-page";
+import "@effective-analytics/workbench-ui/styles.css";
+import { recordGrid } from "@effective-analytics/table";
 import {
   card,
   formatInteger,
@@ -84,7 +84,7 @@ import {
   seriesChart,
   title,
   type H,
-} from "@dsiem/workbench-ui";
+} from "@effective-analytics/workbench-ui";
 
 const Bins = Schema.Array(
   Schema.Struct({
@@ -202,12 +202,12 @@ the table stylesheet.
 
 ## Style the report
 
-| What you want                                           | What to import                                  |
-| ------------------------------------------------------- | ----------------------------------------------- |
-| The complete default design                             | `@dsiem/workbench-ui/styles.css`                |
-| Your colors or typography                               | The same stylesheet, followed by your overrides |
-| Your own design on Workbench markup                     | `@dsiem/workbench-ui/structure.css`             |
-| Your own markup and interactions built on the workflows | Just the JavaScript modules                     |
+| What you want                                           | What to import                                    |
+| ------------------------------------------------------- | ------------------------------------------------- |
+| The complete default design                             | `@effective-analytics/workbench-ui/styles.css`    |
+| Your colors or typography                               | The same stylesheet, followed by your overrides   |
+| Your own design on Workbench markup                     | `@effective-analytics/workbench-ui/structure.css` |
+| Your own markup and interactions built on the workflows | Just the JavaScript modules                       |
 
 The structural stylesheet keeps essentials such as table scrolling, fixed-row
 clipping, chart positioning, visually hidden labels and calendar layout. Supply
@@ -257,7 +257,7 @@ Use these component classes as styling hooks.
 The defaults use CSS cascade layers so ordinary application rules can override
 them. The scope keeps Workbench rules off sibling content. Host rules such as
 `button { ... }` can still reach into a report. Keep global resets in the host
-under your control. In a Tailwind app, put `@import "@dsiem/workbench-ui/styles.css";`
+under your control. In a Tailwind app, put `@import "@effective-analytics/workbench-ui/styles.css";`
 after `@import "tailwindcss";`. The [taxi app](../../apps/taxi-workbench/client/src/styles.css)
 uses the same order and watches the local stylesheet during development.
 
@@ -268,8 +268,8 @@ the visible rows. In your parent view, render the form alongside the report.
 Here `ChangedBin` edits the draft and `ApplyFilters` submits it.
 
 ```ts
-import { field } from "@dsiem/ui-controls";
-import { filterPanel } from "@dsiem/workbench-ui/filters";
+import { field } from "@effective-analytics/ui-controls";
+import { filterPanel } from "@effective-analytics/workbench-ui/filters";
 
 filterPanel(h, {
   label: "Inventory filters",
@@ -309,7 +309,7 @@ the report component as a child in `content`. The `toolbar`, `controls` and
 pass `breadcrumbParents` as an ordered array of `{ label, href }` links between
 the brand and the current page. Include any filters in each parent URL.
 
-Use `segmentedControlClasses` from `@dsiem/workbench-ui` to give tabs and radio
+Use `segmentedControlClasses` from `@effective-analytics/workbench-ui` to give tabs and radio
 groups the same appearance. Apply `group` to the list and `option` to each
 tab or radio button. For a native radio, wrap the input and a span in a label. Apply
 `option` to the span immediately after the input. The native radio keeps its
@@ -344,7 +344,7 @@ view: (h, model) =>
 ```
 
 Import `frameSubscriptions`, `frameCommands`, and `FrameBrowser` from
-`@dsiem/workbench-ui/workspace-frame`. Spread
+`@effective-analytics/workbench-ui/workspace-frame`. Spread
 `...frameSubscriptions(onLayout, onTheme)` into the array returned by the
 parent component's `subscriptions` function. Pass the same message mappers
 as in the view. The subscriptions send parent messages for the sidebar
@@ -367,7 +367,7 @@ send to Genie. The [Genie client](../genie-client/README.md) shows how to
 submit a question and retrieve its answer separately.
 
 ```ts
-import * as Assistant from "@dsiem/workbench-ui/assistant";
+import * as Assistant from "@effective-analytics/workbench-ui/assistant";
 
 const Chat = Assistant.make({
   scope: StationSelection,
@@ -407,7 +407,7 @@ view: (h, model) =>
 
 ## Save and reopen views
 
-Import `* as SavedViews` from `@dsiem/workbench-ui/saved-views`. Use
+Import `* as SavedViews` from `@effective-analytics/workbench-ui/saved-views`. Use
 `SavedViews.makePanel` when readers want to return to a set of filters.
 Supply a name, filter schema, an Effect that reads the active filters, and
 operations to list, save, pin, and delete views. Use `describe` for a readable
@@ -446,7 +446,7 @@ the sorted bins and `inspect(bin)` fetches the location. Both return Effects.
 The bin name is a stable key. Use an ID if names can change.
 
 ```ts
-import * as RecordExplorer from "@dsiem/workbench-ui/record-explorer";
+import * as RecordExplorer from "@effective-analytics/workbench-ui/record-explorer";
 
 const stock = RecordExplorer.make({
   name: "InventoryRecords",
@@ -483,7 +483,7 @@ all have the same height. Cells clip content to that height.
 ### Build a custom inspector
 
 If you need a different layout, compose the factories from
-`@dsiem/workbench-ui/record-explorer`. The [Trips page](../../apps/taxi-workbench/client/src/features/trips/page.ts)
+`@effective-analytics/workbench-ui/record-explorer`. The [Trips page](../../apps/taxi-workbench/client/src/features/trips/page.ts)
 shows how to connect them. Give independent explorers distinct names.
 
 - `recordList` streams pages for the current sort. Keep its model in a
@@ -510,7 +510,7 @@ The [routing test fixture](../../test/built/browser/app.mts) shows how to open a
 and retry a submission.
 
 ```ts
-import * as RunPage from "@dsiem/workbench-ui/run-page";
+import * as RunPage from "@effective-analytics/workbench-ui/run-page";
 
 const inventory = RunPage.make({
   ...inventoryOptions,
@@ -568,13 +568,13 @@ Wire the page into the workspace in three places.
    a deliberate rerun. Retained IDs last only as long as the workspace.
 
 For a custom form, use `RunSubmission.make` from
-`@dsiem/workbench-ui/run-submission` above the routes. Supply `submit`,
+`@effective-analytics/workbench-ui/run-submission` above the routes. Supply `submit`,
 `idempotency`, and an optional `onSettled` Effect.
 See the [taxi submission commands](../../apps/taxi-workbench/client/src/features/analysis-runs/commands.ts).
 
 ### Use run queries in a custom screen
 
-Call `RunLifecycle.make` from the `@dsiem/workbench-ui/run-lifecycle` module when
+Call `RunLifecycle.make` from the `@effective-analytics/workbench-ui/run-lifecycle` module when
 your page has its own form or layout. Supply the run ID, status, report and
 error schemas, two read Effects, and a phase function.
 The factory returns a Layer, component query declarations, and two commands

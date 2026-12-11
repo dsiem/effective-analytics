@@ -1,4 +1,4 @@
-import { type Child, type H, icon } from "@dsiem/ui-controls";
+import { type Child, type H, icon } from "@effective-analytics/ui-controls";
 import { Mount } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { formatValue } from "./table-distribution.js";

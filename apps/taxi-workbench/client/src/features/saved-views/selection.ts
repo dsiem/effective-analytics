@@ -1,7 +1,10 @@
 import { AsyncResult } from "effect/reactivity";
 import { Option } from "effect";
-import { type Filters, sameFilters } from "@dsiem/taxi-contracts/filters";
-import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
+import {
+  type Filters,
+  sameFilters,
+} from "@effective-analytics/taxi-contracts/filters";
+import type { SavedView } from "@effective-analytics/taxi-contracts/saved-views";
 import type { Model } from "./model";
 
 export function appliedView(

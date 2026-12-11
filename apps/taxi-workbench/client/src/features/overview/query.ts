@@ -1,8 +1,8 @@
 import { Command, Component, Query } from "effect/ui";
 import { Effect } from "effect";
 import type { AsyncResult } from "effect/reactivity";
-import { Filters } from "@dsiem/taxi-contracts/filters";
-import { Overview } from "@dsiem/taxi-contracts/overview";
+import { Filters } from "@effective-analytics/taxi-contracts/filters";
+import { Overview } from "@effective-analytics/taxi-contracts/overview";
 import { clientRequests } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import { Notice } from "../../lib/request-state";

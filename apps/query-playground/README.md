@@ -8,17 +8,17 @@ From the repository root, run
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @dsiem/query build
-pnpm --filter @dsiem/query-playground dev
+pnpm --filter @effective-analytics/query build
+pnpm --filter @effective-analytics/query-playground dev
 ```
 
 Rebuild the library after changing its source. To serve the playground
-statically, run `pnpm --filter @dsiem/query-playground build` and serve
+statically, run `pnpm --filter @effective-analytics/query-playground build` and serve
 `apps/query-playground/dist/` over HTTP.
 
 To exercise the lessons in Chromium, run
 
 ```sh
-pnpm --filter @dsiem/query-playground exec playwright install chromium
-pnpm --filter @dsiem/query-playground test:browser
+pnpm --filter @effective-analytics/query-playground exec playwright install chromium
+pnpm --filter @effective-analytics/query-playground test:browser
 ```

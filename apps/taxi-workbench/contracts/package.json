@@ -1,5 +1,5 @@
 {
-  "name": "@dsiem/taxi-contracts",
+  "name": "@effective-analytics/taxi-contracts",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,8 +15,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@dsiem/genie-client": "workspace:*",
-    "@dsiem/workbench-core": "workspace:*"
+    "@effective-analytics/genie-client": "workspace:*",
+    "@effective-analytics/workbench-core": "workspace:*"
   },
   "peerDependencies": {
     "effect": "~4.2.0"

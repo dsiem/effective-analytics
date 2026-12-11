@@ -1,11 +1,11 @@
 import { makeRadioGroup } from "effect/ui/kit";
-import { GpsEndpoint } from "@dsiem/taxi-contracts/map-dataset";
+import { GpsEndpoint } from "@effective-analytics/taxi-contracts/map-dataset";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { segmentedControlClasses } from "@dsiem/workbench-ui";
+import { segmentedControlClasses } from "@effective-analytics/workbench-ui";
 import { ask } from "../../domain/analysis";
 import { activityGradient } from "../../lib/map-colors";
-import { icon } from "@dsiem/ui-controls";
+import { icon } from "@effective-analytics/ui-controls";
 import { card, error } from "../../ui/primitives";
 import { mapInsights } from "./insights-view";
 import { endpointName, frameKey, type Model } from "./model";

@@ -1,7 +1,6 @@
 {
-  "name": "@dsiem/genie-client",
+  "name": "@effective-analytics/genie-client",
   "version": "0.1.0",
-  "private": true,
   "description": "Independent Effect 4 client for Chat and Agent mode in the Databricks Genie API",
   "type": "module",
   "files": [

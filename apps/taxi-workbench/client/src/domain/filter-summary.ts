@@ -1,5 +1,5 @@
 import type { Html } from "effect/ui/html";
-import type { Filters } from "@dsiem/taxi-contracts/filters";
+import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { dateLabel } from "../lib/format";
 import { badge } from "../ui/primitives";
 export const filterSummary = <Message>(h: Html.H<Message>, filters: Filters) =>

@@ -1,10 +1,10 @@
-import { resetTableResult } from "@dsiem/table";
+import { resetTableResult } from "@effective-analytics/table";
 import { Equal, Option, Result } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { UiStruct } from "effect/ui";
-import { tripCommentCountLimit } from "@dsiem/taxi-contracts/trip-comments";
+import { tripCommentCountLimit } from "@effective-analytics/taxi-contracts/trip-comments";
 
-import type { Transition } from "@dsiem/workbench-ui/transition";
+import type { Transition } from "@effective-analytics/workbench-ui/transition";
 import { records, type TripQuery } from "./records";
 import * as TripsCommands from "./commands";
 import type { GridAction, Message } from "./messages";

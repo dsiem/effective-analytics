@@ -2,7 +2,7 @@ import { fitsViewport } from "./layout";
 import { settledFormDialog } from "./form-dialog";
 import { savedViewAction } from "./saved-view-action";
 import { expect, test } from "@playwright/test";
-import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
+import type { SavedView } from "@effective-analytics/taxi-contracts/saved-views";
 
 const filters = { from: "2016-01-10", to: "2016-01-20", zip: "10001" };
 const query = new URLSearchParams(filters).toString();

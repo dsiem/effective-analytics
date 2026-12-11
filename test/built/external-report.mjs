@@ -7,20 +7,20 @@ import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
-import { dataset } from "@dsiem/workbench-core";
-import { bindJob } from "@dsiem/workbench-core/jobs";
-import * as SavedViewStore from "@dsiem/workbench-core/saved-views";
-import * as RecordComments from "@dsiem/workbench-core/record-comments";
-import * as RecordPreview from "@dsiem/workbench-core/record-preview";
-import { h3Cells } from "@dsiem/workbench-core/spark";
-import * as Layout from "@dsiem/workbench-ui/frame-layout";
-import * as Theme from "@dsiem/workbench-ui/frame-theme";
-import { workspaceFrame } from "@dsiem/workbench-ui/workspace-frame";
-import { field } from "@dsiem/ui-controls";
-import { filterPanel } from "@dsiem/workbench-ui/filters";
-import * as RecordExplorer from "@dsiem/workbench-ui/record-explorer";
-import * as SavedViews from "@dsiem/workbench-ui/saved-views";
-import * as QueryPage from "@dsiem/workbench-ui/query-page";
+import { dataset } from "@effective-analytics/workbench-core";
+import { bindJob } from "@effective-analytics/workbench-core/jobs";
+import * as SavedViewStore from "@effective-analytics/workbench-core/saved-views";
+import * as RecordComments from "@effective-analytics/workbench-core/record-comments";
+import * as RecordPreview from "@effective-analytics/workbench-core/record-preview";
+import { h3Cells } from "@effective-analytics/workbench-core/spark";
+import * as Layout from "@effective-analytics/workbench-ui/frame-layout";
+import * as Theme from "@effective-analytics/workbench-ui/frame-theme";
+import { workspaceFrame } from "@effective-analytics/workbench-ui/workspace-frame";
+import { field } from "@effective-analytics/ui-controls";
+import { filterPanel } from "@effective-analytics/workbench-ui/filters";
+import * as RecordExplorer from "@effective-analytics/workbench-ui/record-explorer";
+import * as SavedViews from "@effective-analytics/workbench-ui/saved-views";
+import * as QueryPage from "@effective-analytics/workbench-ui/query-page";
 
 const sql = Statement.make(
   Effect.die("SQLite executes the compiled statement"),
@@ -150,7 +150,9 @@ try {
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );
   const css = await readFile(
-    new URL(import.meta.resolve("@dsiem/workbench-ui/styles.css")),
+    new URL(
+      import.meta.resolve("@effective-analytics/workbench-ui/styles.css"),
+    ),
     "utf8",
   );
   assert.doesNotMatch(css, /@(import|source|apply|custom-variant)\b/);

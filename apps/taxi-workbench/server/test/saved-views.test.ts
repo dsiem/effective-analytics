@@ -22,7 +22,7 @@ import {
 import type {
   SavedView,
   SavedViewSearch,
-} from "@dsiem/taxi-contracts/saved-views";
+} from "@effective-analytics/taxi-contracts/saved-views";
 import {
   type ServiceError,
   type WorkspaceRequestError,

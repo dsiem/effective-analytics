@@ -5,7 +5,7 @@ import {
   GpsEndpoint,
   MapCellSummary,
   MapSummary,
-} from "@dsiem/taxi-contracts/map-dataset";
+} from "@effective-analytics/taxi-contracts/map-dataset";
 export const Message = UiSchema.TaggedEnum({
   RequestedAnalysis: {},
   ChangedQuery: {},

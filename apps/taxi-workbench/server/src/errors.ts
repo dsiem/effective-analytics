@@ -3,7 +3,7 @@ import type {
   TimeoutService,
   UnavailableService,
   UpstreamService,
-} from "@dsiem/taxi-contracts/api";
+} from "@effective-analytics/taxi-contracts/api";
 import {
   InvalidRequest,
   PermissionDenied,
@@ -13,7 +13,7 @@ import {
   SavedViewConflict,
   UpstreamError,
   ServiceUnavailable,
-} from "@dsiem/workbench-core/errors";
+} from "@effective-analytics/workbench-core/errors";
 export {
   InvalidRequest,
   PermissionDenied,
@@ -27,7 +27,7 @@ export {
   mapWorkspacePermission,
   permissionDenied,
   unavailable,
-} from "@dsiem/workbench-core/errors";
+} from "@effective-analytics/workbench-core/errors";
 
 export class TripNotFound extends Data.TaggedError("TripNotFound")<{
   readonly message: string;

@@ -6,7 +6,7 @@ import { Clock, Deferred, Effect, Latch, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import * as TestClock from "effect/testing/TestClock";
-import { AppApi } from "@dsiem/taxi-contracts/api";
+import { AppApi } from "@effective-analytics/taxi-contracts/api";
 import { Message as M, Events } from "../src/features/genie/messages";
 import { ConversationProps, init, Model } from "../src/features/genie/model";
 import { subscriptions } from "../src/features/genie/subscription";

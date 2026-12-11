@@ -2,9 +2,9 @@ import {
   AppApi,
   apiErrorCodes,
   invalidRequestBody,
-} from "@dsiem/taxi-contracts/api";
-import { Filters } from "@dsiem/taxi-contracts/filters";
-import { TripCommentCountSearch } from "@dsiem/taxi-contracts/trip-comments";
+} from "@effective-analytics/taxi-contracts/api";
+import { Filters } from "@effective-analytics/taxi-contracts/filters";
+import { TripCommentCountSearch } from "@effective-analytics/taxi-contracts/trip-comments";
 import {
   decodeRefinement,
   defaultTripLimit,
@@ -12,7 +12,7 @@ import {
   TripSummary,
   refineTrips,
   type TripSort,
-} from "@dsiem/taxi-contracts/trips";
+} from "@effective-analytics/taxi-contracts/trips";
 import { Effect, Layer, Option, Schema, Struct } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";

@@ -1,4 +1,4 @@
-import type { Child, H } from "@dsiem/ui-controls";
+import type { Child, H } from "@effective-analytics/ui-controls";
 import {
   VirtualList,
   VirtualListProps,

@@ -3,10 +3,13 @@ import { Effect, Schema, Struct } from "effect";
 import {
   JobRunIdFromString,
   type JobRunId,
-} from "@dsiem/workbench-core/contracts";
-import { Filters } from "@dsiem/taxi-contracts/filters";
-import { pagePaths } from "@dsiem/taxi-contracts/page-paths";
-import { TripRefinementText, TripSort } from "@dsiem/taxi-contracts/trips";
+} from "@effective-analytics/workbench-core/contracts";
+import { Filters } from "@effective-analytics/taxi-contracts/filters";
+import { pagePaths } from "@effective-analytics/taxi-contracts/page-paths";
+import {
+  TripRefinementText,
+  TripSort,
+} from "@effective-analytics/taxi-contracts/trips";
 
 const searchValue = Schema.Union([Schema.String, Schema.Array(Schema.String)]);
 const field = Schema.optionalKey(searchValue);

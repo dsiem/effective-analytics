@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect } from "effect";
-import { Compute, Q, Scalar, duckdbCapabilities } from "@dsiem/query";
-import { makeClient } from "@dsiem/query/duckdb";
+import {
+  Compute,
+  Q,
+  Scalar,
+  duckdbCapabilities,
+} from "@effective-analytics/query";
+import { makeClient } from "@effective-analytics/query/duckdb";
 
 const config = (database: string) =>
   ({

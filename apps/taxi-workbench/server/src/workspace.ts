@@ -16,8 +16,8 @@ import {
   HttpClientRequest,
   type HttpClientResponse,
 } from "effect/http";
-import { scopedFetchBody } from "@dsiem/genie-client";
-import { Credentials } from "@dsiem/sql-warehouse";
+import { scopedFetchBody } from "@effective-analytics/genie-client";
+import { Credentials } from "@effective-analytics/sql-warehouse";
 import {
   OperationTimeout,
   type ServiceUnavailable,

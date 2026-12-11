@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { Option, Result, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import type { SavedView } from "@dsiem/taxi-contracts/saved-views";
+import type { SavedView } from "@effective-analytics/taxi-contracts/saved-views";
 import {
   savedViewWrite,
   Message as M,
@@ -139,7 +139,10 @@ test("refreshing an open list after deletion invalidates its cached pages and re
   const refreshed = refreshBrowser(browsing, row(1).id);
   assert.deepEqual(
     refreshed.commands?.map((command) => command.name),
-    ["LoadSavedViewShortcuts", "@dsiem/workbench-ui/SavedViews/Taxi/Refresh"],
+    [
+      "LoadSavedViewShortcuts",
+      "@effective-analytics/workbench-ui/SavedViews/Taxi/Refresh",
+    ],
   );
   assert.equal(commandArgs(refreshed.commands?.[0]).removedId, row(1).id);
 });

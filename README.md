@@ -20,7 +20,7 @@ Which rooftops generated at least 90 kWh in a day? Six readings qualify. Drag ac
 
 [![Solar readings sorted by energy, with a range filter, a histogram and statistics for five selected cells](.github/assets/solar-table.png)](https://dsiem.github.io/effective-analytics/table/)
 
-Use `localTable` for rows already in the browser. Use `interactiveTable` when your app manages filters, streams rows or sends queries to a server. Both are available in [`@dsiem/table`](packages/table/).
+Use `localTable` for rows already in the browser. Use `interactiveTable` when your app manages filters, streams rows or sends queries to a server. Both are available in [`@effective-analytics/table`](packages/table/).
 
 [Try the table](https://dsiem.github.io/effective-analytics/table/) · [See the component](apps/table-playground/main.ts) · [Explore the controls](docs/table/)
 
@@ -29,7 +29,7 @@ Use `localTable` for rows already in the browser. Use `interactiveTable` when yo
 Write a report against a typed relation. Decide where the rows come from when you run it. Here the report counts trips by pickup ZIP.
 
 ```ts
-import { Provider, Q, Scalar } from "@dsiem/query";
+import { Provider, Q, Scalar } from "@effective-analytics/query";
 
 const Trips = Q.relation("Trips", { zip: Scalar.text });
 const pickups = Q.groupCount(
@@ -59,7 +59,7 @@ Supply a `warehouseId` to use Effect SQL with Databricks. The adapter binds the 
 ```ts
 import { Effect, Redacted } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
-import { DatabricksClient } from "@dsiem/sql-warehouse";
+import { DatabricksClient } from "@effective-analytics/sql-warehouse";
 
 const warehouse = DatabricksClient.layer({
   host,
@@ -87,7 +87,7 @@ Use the `spaceId` of a Genie space configured for the trips table. Create the as
 
 ```ts
 import { Effect } from "effect";
-import * as ReportAssistant from "@dsiem/genie-client/report-assistant";
+import * as ReportAssistant from "@effective-analytics/genie-client/report-assistant";
 
 const ask = ReportAssistant.make(
   { host, token, spaceId },
@@ -111,14 +111,14 @@ Display `answer.text` and `answer.tables`. Pass `answer.continuation` with a fol
 
 ## Libraries
 
-| Package                                             | Use it to                                                     |
-| --------------------------------------------------- | ------------------------------------------------------------- |
-| [`@dsiem/query`](packages/query/)                   | Compose typed queries and bind data sources.                  |
-| [`@dsiem/sql-warehouse`](packages/sql-warehouse/)   | Run Effect SQL against Databricks.                            |
-| [`@dsiem/genie-client`](packages/genie-client/)     | Add Genie conversations to a report.                          |
-| [`@dsiem/table`](packages/table/)                   | Filter, sort, and explore data in an Effect UI table.         |
-| [`@dsiem/ui-controls`](packages/ui-controls/)       | Add calendars, form controls, and icons to an Effect UI view. |
-| [`@dsiem/workbench-core`](packages/workbench-core/) | Share filters, save views, attach comments and track jobs.    |
-| [`@dsiem/workbench-ui`](packages/workbench-ui/)     | Build reports, record browsers and workspaces in Effect UI.   |
+| Package                                                           | Use it to                                                     |
+| ----------------------------------------------------------------- | ------------------------------------------------------------- |
+| [`@effective-analytics/query`](packages/query/)                   | Compose typed queries and bind data sources.                  |
+| [`@effective-analytics/sql-warehouse`](packages/sql-warehouse/)   | Run Effect SQL against Databricks.                            |
+| [`@effective-analytics/genie-client`](packages/genie-client/)     | Add Genie conversations to a report.                          |
+| [`@effective-analytics/table`](packages/table/)                   | Filter, sort, and explore data in an Effect UI table.         |
+| [`@effective-analytics/ui-controls`](packages/ui-controls/)       | Add calendars, form controls, and icons to an Effect UI view. |
+| [`@effective-analytics/workbench-core`](packages/workbench-core/) | Share filters, save views, attach comments and track jobs.    |
+| [`@effective-analytics/workbench-ui`](packages/workbench-ui/)     | Build reports, record browsers and workspaces in Effect UI.   |
 
 Effective Analytics is independently maintained and is not affiliated with or endorsed by Databricks, Inc.

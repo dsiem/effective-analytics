@@ -4,8 +4,8 @@ import { HttpApiBuilder } from "effect/http-api";
 import {
   collaborationResponse,
   savedViewHandlers,
-} from "@dsiem/workbench-core/collaboration-http";
-import { AppApi } from "@dsiem/taxi-contracts/api";
+} from "@effective-analytics/workbench-core/collaboration-http";
+import { AppApi } from "@effective-analytics/taxi-contracts/api";
 import { AnalysisRuns } from "./analysis-runs.js";
 import {
   ApiNoStoreLive,

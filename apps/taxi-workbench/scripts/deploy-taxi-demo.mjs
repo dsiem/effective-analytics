@@ -10,7 +10,7 @@ const bundle = (command, ...args) =>
 
 execFileSync(
   "pnpm",
-  ["--filter", "@dsiem/taxi-workbench^...", "run", "build"],
+  ["--filter", "@effective-analytics/taxi-workbench^...", "run", "build"],
   {
     stdio: "inherit",
   },

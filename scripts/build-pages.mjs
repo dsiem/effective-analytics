@@ -13,7 +13,7 @@ pnpm(
   "--filter",
   "./packages/*",
   "--filter",
-  "@dsiem/taxi-contracts",
+  "@effective-analytics/taxi-contracts",
   "run",
   "build",
 );
@@ -24,7 +24,7 @@ for (const [path, app, script] of [
 ]) {
   pnpm(
     "--filter",
-    "@dsiem/" + app,
+    "@effective-analytics/" + app,
     "run",
     script,
     "--base",

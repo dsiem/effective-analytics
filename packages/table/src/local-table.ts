@@ -1,4 +1,4 @@
-import type { H } from "@dsiem/ui-controls";
+import type { H } from "@effective-analytics/ui-controls";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";

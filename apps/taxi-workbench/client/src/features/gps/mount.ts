@@ -1,8 +1,8 @@
 import type { ApiClient } from "../../lib/api-client";
 import { Effect, Queue, Schema, Stream, SubscriptionRef } from "effect";
 import { Mount } from "effect/ui";
-import { GpsEndpoint } from "@dsiem/taxi-contracts/map-dataset";
-import { Filters } from "@dsiem/taxi-contracts/filters";
+import { GpsEndpoint } from "@effective-analytics/taxi-contracts/map-dataset";
+import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { Message as M } from "./messages";
 
 export const gpsHostId = "gps-density-map";

@@ -1,6 +1,6 @@
 import { AsyncResult } from "effect/reactivity";
 import { Schema } from "effect";
-import { SavedView } from "@dsiem/taxi-contracts/saved-views";
+import { SavedView } from "@effective-analytics/taxi-contracts/saved-views";
 import { Notice } from "../../lib/request-state";
 
 export const RecentIds = Schema.Array(SavedView.fields.id).check(

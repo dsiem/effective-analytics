@@ -1,5 +1,5 @@
 import { Option, Result, Schema } from "effect";
-import { Filters } from "@dsiem/taxi-contracts/filters";
+import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { filterError } from "../../domain/filters";
 import { dateBounds, type Metadata } from "./dates";
 import type { Model } from "./model";

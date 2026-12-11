@@ -1,7 +1,10 @@
 import { Effect } from "effect";
 import type { HttpServerRequest } from "effect/http";
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api";
-import { AppApi, genieCsvHeaders } from "@dsiem/taxi-contracts/api";
+import {
+  AppApi,
+  genieCsvHeaders,
+} from "@effective-analytics/taxi-contracts/api";
 import { withApiErrors } from "../api-boundary.js";
 import type { ServiceError } from "../errors.js";
 import { Genie, type GenieViewer } from "./service.js";

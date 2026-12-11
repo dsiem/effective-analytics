@@ -3,7 +3,7 @@ import type {
   SavedViewPin,
   SavedViewSearch,
   savedViewSchemas,
-} from "@dsiem/workbench-core/contracts";
+} from "@effective-analytics/workbench-core/contracts";
 
 type Result<A> = Effect.Effect<A, unknown, Scope.Scope>;
 type Saved<F> = ReturnType<typeof savedViewSchemas<Schema.Codec<F>>>;

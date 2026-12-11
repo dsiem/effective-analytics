@@ -37,7 +37,7 @@ async function installPacked(consumer, names) {
   for (const name of names) {
     execFileSync("pnpm", [
       "--filter",
-      "@dsiem/" + name,
+      "@effective-analytics/" + name,
       "pack",
       "--ignore-scripts",
       "--out",
@@ -48,7 +48,9 @@ async function installPacked(consumer, names) {
     join(consumer, "pnpm-workspace.yaml"),
     [
       "overrides:",
-      ...names.map((name) => `  "@dsiem/${name}": file:./${name}.tgz`),
+      ...names.map(
+        (name) => `  "@effective-analytics/${name}": file:./${name}.tgz`,
+      ),
       "",
     ].join("\n"),
   );
@@ -74,7 +76,7 @@ test("an external application can use the packed table with Effect", async (t) =
       private: true,
       type: "module",
       dependencies: {
-        "@dsiem/table": "file:./table.tgz",
+        "@effective-analytics/table": "file:./table.tgz",
         effect: dependencies.effect,
       },
     }),
@@ -85,7 +87,7 @@ test("an external application can use the packed table with Effect", async (t) =
     ["list", "--prod", "--depth", "Infinity", "--json"],
     { cwd: consumer, encoding: "utf8" },
   );
-  assert.doesNotMatch(installed, /"@dsiem\/workbench-/);
+  assert.doesNotMatch(installed, /"@effective-analytics\/workbench-/);
 
   const { compilerOptions } = JSON.parse(
     await readFile(new URL("./browser/tsconfig.json", import.meta.url), "utf8"),
@@ -258,7 +260,10 @@ test("external applications can use the packed workbench modules", async (t) => 
     async (t) => {
       const root = join(consumer, "quickstart");
       const readme = await readFile(
-        join(consumer, "node_modules/@dsiem/workbench-ui/README.md"),
+        join(
+          consumer,
+          "node_modules/@effective-analytics/workbench-ui/README.md",
+        ),
         "utf8",
       );
       const example = (language) => {
@@ -355,7 +360,7 @@ test("external applications can use the packed workbench modules", async (t) => 
           });
           await writeFile(
             join(root, "styles.css"),
-            '@import "tailwindcss";\n@import "@dsiem/workbench-ui/styles.css";\n',
+            '@import "tailwindcss";\n@import "@effective-analytics/workbench-ui/styles.css";\n',
           );
         }
         execFileSync(
@@ -390,7 +395,7 @@ test("external applications can use the packed workbench modules", async (t) => 
       });
       await writeFile(
         join(root, "styles.css"),
-        '@import "@dsiem/workbench-ui/structure.css";',
+        '@import "@effective-analytics/workbench-ui/structure.css";',
       );
       const { page } = await openConsumer(t, root);
       await expect(page.locator(".wb-chart-line")).not.toHaveCSS(

@@ -2,7 +2,7 @@ import { Context, Effect, Layer, Option, Schema } from "effect";
 import { AuthenticationError, isSqlError, SqlError } from "effect/sql/SqlError";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import * as SqlSchema from "effect/sql/SqlSchema";
-import { DatabricksClient } from "@dsiem/sql-warehouse";
+import { DatabricksClient } from "@effective-analytics/sql-warehouse";
 import { makeAdmission } from "./admission.js";
 import {
   OperationTimeout,
