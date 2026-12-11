@@ -184,7 +184,9 @@ export const FilterToolbar = Html.component({
                   ? "Apply your changes before saving a view"
                   : route._tag === "Trips"
                     ? "Save the date range and pickup ZIP. Copy the page link to keep table filters and sorting."
-                    : "Save the applied filters",
+                    : route._tag === "Patterns"
+                      ? "Save the date range and pickup ZIP. Copy the page link to keep the chart selection."
+                      : "Save the applied filters",
               ),
               props: {
                 popupId: "saved-view-dialog",

@@ -98,8 +98,8 @@ export const ConversationSurface = Html.component({
   },
 });
 
-export const OverviewContext = Html.component({
-  name: "OverviewContext",
+export const ReportContext = Html.component({
+  name: "ReportContext",
   props: Displayed,
   model: Schema.Null,
   message: Schema.Never,

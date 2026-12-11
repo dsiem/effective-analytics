@@ -21,6 +21,7 @@ import {
   matchingTrips,
   metadata,
   overview,
+  patterns,
   report,
   run,
   tripMap,
@@ -66,6 +67,7 @@ const fixtureFetch: typeof fetch = async (input, init) => {
       return Response.json({ name: "Demo visitor", email: "demo@example.com" });
     case "/api/metadata":
       return Response.json(metadata);
+    case "/api/patterns":
     case "/api/overview":
     case "/api/trips":
     case "/api/trip-map": {
@@ -73,6 +75,7 @@ const fixtureFetch: typeof fetch = async (input, init) => {
       if (Option.isNone(filters))
         return Response.json(invalidRequestBody(), { status: 400 });
       const rows = matchingTrips(filters.value);
+      if (pathname === "/api/patterns") return Response.json(patterns(rows));
       if (pathname === "/api/overview") return Response.json(overview(rows));
       if (pathname === "/api/trip-map") {
         return Response.json(

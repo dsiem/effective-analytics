@@ -34,6 +34,7 @@ import {
   GenieProgress,
   GenieReply,
 } from "./genie.js";
+import { Patterns } from "./patterns.js";
 import { GpsSearch, TripMap } from "./map-dataset.js";
 import { Overview } from "./overview.js";
 import {
@@ -269,6 +270,11 @@ export const AppApi = HttpApi.make("taxi")
       HttpApiEndpoint.get("overview", "/api/overview", {
         query: Filters,
         success: Overview,
+        error: warehouseErrors,
+      }).middleware(RequestValidationErrors),
+      HttpApiEndpoint.get("patterns", "/api/patterns", {
+        query: Filters,
+        success: Patterns,
         error: warehouseErrors,
       }).middleware(RequestValidationErrors),
       HttpApiEndpoint.get("trips", "/api/trips", {

@@ -12,7 +12,14 @@ import { Filters } from "./filters.js";
 export const genieContextDataLimit = 24_000;
 export const genieResultTimeoutMs = 180_000;
 export const GenieContext = Schema.Struct({
-  page: Schema.Literals(["overview", "trips", "map", "saved-views", "genie"]),
+  page: Schema.Literals([
+    "overview",
+    "patterns",
+    "trips",
+    "map",
+    "saved-views",
+    "genie",
+  ]),
   title: boundedText(160),
   // A bounded snapshot of the displayed aggregates or visible records.
   data: Schema.optionalKey(boundedText(genieContextDataLimit)),
