@@ -161,6 +161,7 @@ export function view(
     }
   }
   const current = pageName(route);
+  const run = route._tag === "AnalysisRuns" ? analysisScreen(route) : null;
   type PageServices =
     | ApiClient
     | Router.Push
@@ -180,7 +181,16 @@ export function view(
           icon: "car-taxi-front",
           ariaLabel: "NYC Taxi overview",
         },
-        current,
+        current: typeof run === "number" ? `Run #${run}` : current,
+        breadcrumbParents:
+          typeof run === "number"
+            ? [
+                {
+                  label: current,
+                  href: AppRoute.print(scopedRoute("AnalysisRuns", search)),
+                },
+              ]
+            : [],
         links: navigation.map((item) => ({
           ...item,
           id: item.path,

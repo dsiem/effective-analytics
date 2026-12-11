@@ -333,7 +333,9 @@ test("analysis retries safely and a run link resumes monitoring @webkit", async 
     "/analysis",
   );
   await expect(
-    page.getByRole("link", { name: "Analysis runs", exact: true }),
+    page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Analysis runs", exact: true }),
   ).toHaveAttribute("href", "/analysis");
   expect(submissions).toHaveLength(2);
   expect(run.reportReads).toBe(1);
@@ -478,6 +480,13 @@ test("a phone can return from the end of a long report and reopen it from histor
   );
 
   await page.goto("/analysis?zip=10001&run=321");
+  const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+  await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText(
+    "Run #321",
+  );
+  const parent = breadcrumb.getByRole("link", { name: "Analysis runs" });
+  await expect(parent).toBeVisible();
+  await expect(parent).toHaveAttribute("href", "/analysis?zip=10001");
   const history = page.getByRole("link", { name: "All runs" });
   const last = page.getByRole("cell", { name: /10050.*10010/ });
   await last.scrollIntoViewIfNeeded();

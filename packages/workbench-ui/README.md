@@ -305,7 +305,9 @@ menu switches the document palette by toggling the `dark` class on `<html>`.
 Call `workspaceFrame` from the page component's view. Supply the
 layout and appearance models, map their messages in the parent, and pass
 the report component as a child in `content`. The `toolbar`, `controls` and
-`headerActions` slots accept additional Effect UI children.
+`headerActions` slots accept additional Effect UI children. For nested pages,
+pass `breadcrumbParents` as an ordered array of `{ label, href }` links between
+the brand and the current page. Include any filters in each parent URL.
 
 Use `segmentedControlClasses` from `@dsiem/workbench-ui` to give tabs and radio
 groups the same appearance. Apply `group` to the list and `option` to each

@@ -27,6 +27,7 @@ export type FrameNavigation = {
   readonly brand: FrameBrand;
   readonly links: readonly FrameLink[];
   readonly current: string;
+  readonly breadcrumbParents?: readonly Pick<FrameLink, "label" | "href">[];
   readonly navigationLabel?: string;
   readonly user?: { readonly name: string; readonly email?: string | null };
 };
@@ -189,14 +190,17 @@ export function workspaceFrame<M, R = never>(
           .class("wb-workspace-path")
           .children(
             h.ol.children(
-              h.li
-                .class("wb-workspace-path-parent")
-                .children(
-                  h.a
-                    .attr("href", options.brand.href)
-                    .children(options.brand.name),
-                  icon(h, "chevron-right"),
-                ),
+              [
+                { label: options.brand.name, href: options.brand.href },
+                ...(options.breadcrumbParents ?? []),
+              ].map(({ label, href }) =>
+                h.li
+                  .class("wb-workspace-path-parent")
+                  .children(
+                    h.a.attr("href", href).children(label),
+                    icon(h, "chevron-right"),
+                  ),
+              ),
               h.li.attr("aria-current", "page").children(options.current),
             ),
           ),
