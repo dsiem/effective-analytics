@@ -43,7 +43,7 @@ export const TripsPage = Html.component({
   message: Message,
   reads: {
     comments: {
-      owner: TripCommentEditor,
+      provider: TripCommentEditor,
       onChange: ({ lastPost }) => Message.CommentWriterChanged({ lastPost }),
     },
   },

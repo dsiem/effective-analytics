@@ -13,7 +13,7 @@ The [NYC taxi app](../../apps/taxi-workbench/) shows how the pieces fit together
 ## Install local packages
 
 Inside this workspace, declare `@dsiem/workbench-ui`, `@dsiem/table`, and
-`@dsiem/ui-controls` as `workspace:*` dependencies and install `effect@4.2.0`.
+`@dsiem/ui-controls` as `workspace:*` dependencies and install `effect@4.2.1`.
 For a separate Vite app, follow the steps below.
 
 From the repository root, install dependencies and pack the packages.
@@ -40,7 +40,7 @@ overrides:
 Install the packages in your app.
 
 ```sh
-pnpm add effect@4.2.0 ./workbench-ui.tgz ./table.tgz ./ui-controls.tgz
+pnpm add effect@4.2.1 ./workbench-ui.tgz ./table.tgz ./ui-controls.tgz
 ```
 
 The [external consumer test](../../test/built/workbench-packages.test.mjs)

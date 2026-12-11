@@ -14,7 +14,7 @@ pnpm --filter @dsiem/sql-warehouse pack --out "$PWD/sql-warehouse.tgz"
 ```
 
 Copy the archive into your application and run
-`npm install ./sql-warehouse.tgz effect@4.2.0`.
+`npm install ./sql-warehouse.tgz effect@4.2.1`.
 
 ## Count rows in a table
 

@@ -80,7 +80,7 @@ height of your sticky header.
 ## Install from a local build
 
 In this workspace, declare `@dsiem/table` as a `workspace:*` dependency and
-install `effect@4.2.0`. To try the packages from a separate app, build and pack
+install `effect@4.2.1`. To try the packages from a separate app, build and pack
 them from this repository.
 
 ```sh
@@ -98,7 +98,7 @@ overrides:
   "@dsiem/ui-controls": file:./ui-controls.tgz
 ```
 
-Run `pnpm add effect@4.2.0 ./table.tgz` in the app. The table owns the row
+Run `pnpm add effect@4.2.1 ./table.tgz` in the app. The table owns the row
 presentation contract, and your app owns transport validation. The shared
 controls package gives apps and tables one calendar, select, and theme
 implementation.

@@ -6,7 +6,7 @@ Jobs bindings are separate imports, so you can use just the query helpers.
 
 Inside this workspace, depend on `@dsiem/workbench-core` via `workspace:*`.
 For another app, run these commands at the repository root and install the
-resulting archive alongside `effect@4.2.0` in your app.
+resulting archive alongside `effect@4.2.1` in your app.
 
 ```sh
 pnpm install --frozen-lockfile

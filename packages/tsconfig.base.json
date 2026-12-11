@@ -4,6 +4,7 @@
     "plugins": [
       {
         "name": "@effect/language-service",
+        "allowedExperimentalApis": ["effect/ui"],
         "allowedUnstableApis": [
           "effect/encoding/Sse",
           "effect/http",
