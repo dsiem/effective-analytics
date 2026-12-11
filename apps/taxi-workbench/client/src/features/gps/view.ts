@@ -1,7 +1,6 @@
 import { makeRadioGroup } from "effect/ui/kit";
 import { GpsEndpoint } from "@effective-analytics/taxi-contracts/map-dataset";
-import { Component, Mount } from "effect/ui";
-import { Effect, Option } from "effect";
+import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { segmentedControlClasses } from "@effective-analytics/workbench-ui";
 import { ask } from "../../domain/analysis";
@@ -159,39 +158,5 @@ function gpsMap(h: H, model: Model, inputs: ViewInputs) {
       ),
   ];
 }
-const Atlas = Mount.make("TaxiAtlas", {}, (host: HTMLElement) =>
-  Effect.gen(function* () {
-    host.textContent = "Loading taxi atlas…";
-    const module = yield* Effect.tryPromise(
-      () => import("./atlas/controller"),
-    ).pipe(Effect.option);
-    if (Option.isNone(module)) {
-      host.textContent = "Unable to load the atlas. Close and reopen to retry.";
-      return;
-    }
-    const dispose = module.value.mountAtlas(host);
-    yield* Effect.addFinalizer(() => Effect.sync(dispose));
-    yield* Effect.never;
-  }).pipe(Effect.scoped, Effect.as(Component.noop)),
-);
-
 export const gpsMapView = (h: H, model: Model, inputs: ViewInputs) =>
-  h.div.class("contents").children(
-    h.div.class("flex flex-wrap items-center gap-3").children(
-      h.button
-        .class("wb-btn")
-        .attr("type", "button")
-        .on("click", M.ToggledAtlas())
-        .children(model.atlas ? "Back to GPS map" : "Explore taxi atlas"),
-      h.span
-        .class("wb-panel-description")
-        .children(
-          model.atlas
-            ? "NYC yellow taxis · Jan–Feb 2016 · Fixed public dataset, independent of filters"
-            : "Explore a day in New York through three animated maps.",
-        ),
-    ),
-    model.atlas
-      ? h.div.key("atlas").class("wb-card taxi-atlas").onMount(Atlas())
-      : gpsMap(h, model, inputs),
-  );
+  h.div.class("contents").children(gpsMap(h, model, inputs));

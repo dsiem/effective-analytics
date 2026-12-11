@@ -354,8 +354,14 @@ test("unmounting during a map request discards it and a remount can load again",
 test("the historical atlas shares time and route across perspectives @webkit", async ({
   page,
 }) => {
-  await page.goto("/trip-map");
-  await page.getByRole("button", { name: "Explore taxi atlas" }).click();
+  await page.goto("/trip-map?zip=10001");
+  const gpsFilters = page.getByLabel("Pickup ZIP code", { exact: true });
+  await expect(gpsFilters).toHaveValue("10001");
+  await page.getByRole("link", { name: "Taxi atlas", exact: true }).click();
+  await expect(page).toHaveURL(/map=atlas/);
+  await expect(page.getByRole("heading", { name: "Taxi atlas" })).toBeVisible();
+  await expect(gpsFilters).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ask Genie" })).toHaveCount(0);
   const atlas = page.locator(".taxi-atlas");
   await expect(atlas.getByRole("img")).toHaveAccessibleName(/Taxi tides/);
   await atlas.getByRole("radio", { name: "Elastic city" }).check();
@@ -368,7 +374,11 @@ test("the historical atlas shares time and route across perspectives @webkit", a
   );
   await atlas.getByRole("button", { name: "Play" }).click();
   await atlas.getByRole("button", { name: "Pause" }).click();
-  await page.getByText("Back to GPS map").click();
+  await page.reload();
+  await expect(atlas.getByRole("img")).toHaveAccessibleName(/Taxi tides/);
+  await page.getByRole("link", { name: "GPS hotspots" }).click();
+  await expect(page).toHaveURL("/trip-map?zip=10001");
+  await expect(gpsFilters).toHaveValue("10001");
   await ready(page);
 });
 
@@ -382,7 +392,7 @@ test("atlas follows the chart accent and repaints on theme changes @webkit", asy
     content:
       "html[data-analytics-ui] { --wb-chart-color: light-dark(#3b5469, #9dbbcc); }",
   });
-  await page.getByRole("button", { name: "Explore taxi atlas" }).click();
+  await page.getByRole("link", { name: "Taxi atlas", exact: true }).click();
   const atlas = page.locator(".taxi-atlas");
   await atlas.getByRole("radio", { name: "Elastic city" }).check();
   const countPixels = (color: number[]) =>

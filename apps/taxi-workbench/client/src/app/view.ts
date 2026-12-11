@@ -11,6 +11,8 @@ import { AnalysisRunsPage } from "../features/analysis-runs/page";
 import { OverviewPage } from "../features/overview/page";
 import { TripCommentEditor } from "../features/trips/comment-editor";
 import { TripsPage } from "../features/trips/page";
+import { atlasPage } from "../features/gps/atlas/page";
+import { segmentedControlClasses } from "@effective-analytics/workbench-ui";
 import { GpsPage } from "../features/gps/page";
 import {
   Conversation,
@@ -30,12 +32,13 @@ import {
   routeQuery,
   scopedRoute,
   scopeSearch,
+  showsAtlas,
   showsExplore,
   tripSettings,
 } from "./route";
 import type { H } from "./view-types";
 
-function exploreHeading(h: H, route: AppRoute): Child[] {
+function pageHeading(h: H, route: AppRoute): Child[] {
   return AppRoute.match(route, {
     Overview: () => [
       title(h, "Trip overview", "Trip activity, fares, and pickup patterns."),
@@ -54,17 +57,54 @@ function exploreHeading(h: H, route: AppRoute): Child[] {
         "Explore how fares, distances and travel times fit together.",
       ),
     ],
-    TripMap: () => [
-      title(
-        h,
-        "Trip hotspots",
-        "See where journeys begin and end, beyond ZIP boundaries.",
-        [badge(h, "NYC yellow taxis")],
-      ),
-    ],
+    TripMap: () =>
+      showsAtlas(route)
+        ? [
+            title(
+              h,
+              "Taxi atlas",
+              "Explore a day through taxi activity, trip times, and connections.",
+              [badge(h, "NYC yellow taxis · Jan–Feb 2016")],
+            ),
+          ]
+        : [
+            title(
+              h,
+              "Trip hotspots",
+              "See where journeys begin and end, beyond ZIP boundaries.",
+              [badge(h, "NYC yellow taxis")],
+            ),
+          ],
     AnalysisRuns: () => [],
     NotFound: () => [],
   });
+}
+
+function mapNavigation(h: H, route: AppRoute) {
+  const search = scopeSearch(route);
+  const atlas = showsAtlas(route);
+  return h.nav
+    .class("mb-4")
+    .attr("aria-label", "Map views")
+    .children(
+      h.div.class(`inline-flex ${segmentedControlClasses.group}`).children(
+        h.a
+          .class(segmentedControlClasses.option)
+          .attr("href", AppRoute.print(AppRoute.TripMap({ search })))
+          .attr("aria-current", atlas ? "false" : "page")
+          .children("GPS hotspots"),
+        h.a
+          .class(segmentedControlClasses.option)
+          .attr(
+            "href",
+            AppRoute.print(
+              AppRoute.TripMap({ search: { ...search, map: "atlas" } }),
+            ),
+          )
+          .attr("aria-current", atlas ? "page" : "false")
+          .children("Taxi atlas"),
+      ),
+    );
 }
 
 export function view(
@@ -79,6 +119,7 @@ export function view(
   const explore = showsExplore(route);
   const search = scopeSearch(route);
   function page() {
+    if (showsAtlas(route)) return atlasPage(h);
     if (!filters && route._tag !== "AnalysisRuns")
       return card(
         h,
@@ -214,8 +255,9 @@ export function view(
           ...item,
           id: item.path,
           href: AppRoute.print(
-            (route._tag === "Trips" || route._tag === "Patterns") &&
-              item.page === route._tag
+            ((route._tag === "Trips" || route._tag === "Patterns") &&
+              item.page === route._tag) ||
+              (route._tag === "TripMap" && item.page === "TripMap")
               ? route
               : scopedRoute(item.page, search),
           ),
@@ -226,20 +268,23 @@ export function view(
         theme: model.theme,
         onTheme: (message) => Message.ChangedTheme({ message }),
         ...(user ? { user } : {}),
-        toolbar: explore
-          ? [
-              ...(filters ? exploreHeading(h, route) : []),
-              FilterToolbar(h, {
-                props: {
-                  route,
-                  visit: model.filterVisit,
-                  metadata,
-                  saved: model.savedViews,
-                },
-                onEmit: (action) => Message.SavedViewAction({ action }),
-              }),
-            ]
-          : [],
+        toolbar: [
+          ...(filters || showsAtlas(route) ? pageHeading(h, route) : []),
+          ...(route._tag === "TripMap" ? [mapNavigation(h, route)] : []),
+          ...(explore
+            ? [
+                FilterToolbar(h, {
+                  props: {
+                    route,
+                    visit: model.filterVisit,
+                    metadata,
+                    saved: model.savedViews,
+                  },
+                  onEmit: (action) => Message.SavedViewAction({ action }),
+                }),
+              ]
+            : []),
+        ],
         content: [
           TripCommentEditor<
             Message,
@@ -287,6 +332,7 @@ function pageName(route: AppRoute) {
 }
 export function pageTitle(model: Model) {
   const { route } = model;
+  if (showsAtlas(route)) return "NYC Taxi · Taxi atlas";
   return route._tag === "AnalysisRuns" && typeof route.search.run === "number"
     ? `NYC Taxi · Run #${route.search.run} · ${pageName(route)}`
     : `NYC Taxi · ${pageName(route)}`;

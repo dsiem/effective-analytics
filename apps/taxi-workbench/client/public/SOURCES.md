@@ -18,7 +18,7 @@ See the [Lucide license](lucide-LICENSE.txt).
 
 ## Historical taxi atlas
 
-**Trip map → Explore taxi atlas** uses a fixed public dataset in both builds.
+**Trip map → Taxi atlas** uses a fixed public dataset in both builds.
 The date and ZIP filters apply to the GPS map only. The atlas contains
 aggregates from the NYC TLC [January](https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2016-01.parquet)
 and [February](https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2016-02.parquet)
