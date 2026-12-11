@@ -54,6 +54,8 @@ export function dailySeries(
 ): Series<Overview["daily"][number]> {
   return {
     kind: "area",
+    time: (row) => Date.parse(row.day),
+    maxGapMs: 24 * 60 * 60 * 1000,
     title:
       series === "trips"
         ? "Trips by pickup date"

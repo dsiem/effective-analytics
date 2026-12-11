@@ -158,6 +158,50 @@ test("chart inspection shows precise values across the plot @webkit", async ({
   await expect(hourlyTooltip).toBeHidden();
 });
 
+test.describe("touch chart inspection", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("tapping a sparse timeline selects the nearest day and dismisses outside the plot @webkit", async ({
+    page,
+  }) => {
+    await page.route("**/api/overview**", (route) =>
+      route.fulfill({
+        json: {
+          ...overview,
+          daily: [
+            { day: "2016-01-01", trips: 4, revenue: 10 },
+            { day: "2016-01-02", trips: 16, revenue: 120 },
+            { day: "2016-01-15", trips: 30, revenue: 470 },
+          ],
+        },
+      }),
+    );
+    await page.goto("/");
+    const daily = page.locator(".daily-chart .wb-chart-frame");
+    const plot = daily.locator(".wb-chart-hit-area");
+    const legend = daily.getByRole("tooltip");
+    const slider = daily.getByRole("slider", {
+      name: "Inspect Trips by pickup date",
+    });
+    await plot.scrollIntoViewIfNeeded();
+    const bounds = await plot.boundingBox();
+    if (!bounds) throw new Error("Missing daily plot");
+    const tap = (fraction: number) =>
+      page.touchscreen.tap(
+        bounds.x + fraction * bounds.width,
+        bounds.y + bounds.height / 2,
+      );
+    await tap(0.15);
+    await expect(legend).toHaveText("Jan 2: 16");
+    await expect(legend).toBeVisible();
+    await expect(slider).toHaveAttribute("aria-valuetext", "Jan 2: 16");
+    await tap(0.9);
+    await expect(legend).toHaveText("Jan 15: 30");
+    await page.getByRole("heading", { name: "Trips by pickup date" }).tap();
+    await expect(legend).toBeHidden();
+  });
+});
+
 test("Overview cancels pending requests when filters change or the route closes", async ({
   page,
 }) => {

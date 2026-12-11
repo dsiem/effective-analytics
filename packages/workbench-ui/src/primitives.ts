@@ -1,5 +1,10 @@
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
+import {
+  comparisonValue,
+  metricChange,
+  type MetricComparison,
+} from "./metric-change.js";
 
 export type H<Message> = Html.H<Message>;
 export type Child<M = never> = View.Content<M> | string;
@@ -15,7 +20,7 @@ export const metric = <Message>(
   h: H<Message>,
   options: {
     readonly label: string;
-    readonly value: string;
+    readonly value: string | MetricComparison;
     readonly detail: string;
     readonly icon?: Child<Message>;
   },
@@ -31,7 +36,25 @@ export const metric = <Message>(
             ? [h.span.class("wb-metric-icon").children(options.icon)]
             : []),
         ),
-      h.p.class("wb-metric-value").children(options.value),
+      h.p
+        .class("wb-metric-value")
+        .children(
+          typeof options.value === "string"
+            ? options.value
+            : comparisonValue(options.value, options.value.current),
+        ),
+      ...(typeof options.value === "string"
+        ? []
+        : [
+            h.p
+              .class("wb-metric-comparison")
+              .children(
+                metricChange(h, options.value),
+                h.span.children(
+                  ` ${options.value.referenceLabel}: ${comparisonValue(options.value, options.value.reference)}`,
+                ),
+              ),
+          ]),
       h.p.class("wb-metric-detail").children(options.detail),
     ],
     "wb-metric",

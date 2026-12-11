@@ -1,10 +1,11 @@
 import { Component } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
+import { FormFocusInvalid } from "effect/ui/kit";
 import { Layer, Option, Schema } from "effect";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { JobRunId } from "@effective-analytics/workbench-core/contracts";
 import { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
-import { analysisHeadingRef } from "../../app/focus";
+import { analysisFormRef, analysisHeadingRef } from "../../app/focus";
 import { AppRoute, goTo } from "../../app/route";
 import { SubmitAnalysisRun } from "./commands";
 import { Message } from "./messages";
@@ -80,9 +81,9 @@ export const AnalysisRunsPage = Html.component({
         if (submission._tag === "Submitting") return $.model;
         const input = decodeAnalysisDraft(draft.values);
         if (Option.isNone(input))
-          return $.evolve({
-            draft: AnalysisForm.submit(draft),
-          });
+          return $.evolve({ draft: AnalysisForm.submit(draft) }).run(
+            FormFocusInvalid.make({ ref: analysisFormRef }),
+          );
         return $.evolve({ submission: Submission.Submitting() }).run(
           SubmitAnalysisRun.make({ input: input.value }),
         );

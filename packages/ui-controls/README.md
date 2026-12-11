@@ -45,6 +45,53 @@ selectOptions(
 );
 ```
 
+## Search a list of options
+
+Use `searchablePicker` when a filter has many possible values. The button
+keeps showing the selected label while the user searches. Opening the picker
+moves focus to the search input. The arrow keys move through the results,
+Enter selects an option, and Escape closes the picker.
+
+```ts
+import { searchablePicker } from "@effective-analytics/ui-controls";
+
+searchablePicker(h, {
+  id: "warehouse",
+  label: "Warehouse",
+  placeholder: "Choose a warehouse",
+  selected: model.warehouse,
+  query: model.query,
+  results: {
+    kind: "ready",
+    items: warehouses.filter(({ label }) =>
+      label.toLowerCase().includes(model.query.toLowerCase()),
+    ),
+  },
+  onQueryChange: (query) => SearchWarehouses({ query }),
+  onSelect: (item) => SelectWarehouse({ item }),
+});
+```
+
+Give each option a unique string `value` and a display `label`. Store the
+selected option separately from the query so its label remains available
+when the next result set omits it. For remote search, pass
+`{ kind: "loading" }` while the current query is in flight,
+`{ kind: "error", message }` if it fails, or `{ kind: "ready", items }`
+when it finishes. An empty array displays “No matching options.”
+The host owns request cancellation or ignoring results for an older query.
+
+## Show help and validation messages
+
+Pass `help` and `error` strings to a field, picker, or date control. The
+control displays the text and associates it with the input or trigger.
+While an error is present the control exposes `aria-invalid="true"`.
+For `selectField` and `selectOptions`, pass `{ id, help, error }` as the
+last argument. Each field needs a unique ID.
+
+For `dateRangeField`, use `errors: { from, to }` when the correction
+applies to a specific endpoint. The closed range shows the correction.
+Opening **Type dates** also associates it with the affected input.
+
 ## Add a date field
 
 Import `dateField` and `CalendarRange` from `@effective-analytics/ui-controls` for

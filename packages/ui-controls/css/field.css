@@ -3,16 +3,28 @@
     .wb-field {
       gap: 0.375rem;
     }
-    .wb-field-error {
-      color: var(--wb-danger);
-      font-size: 0.875rem;
-      line-height: 1.25rem;
-    }
     .wb-field-label {
       display: block;
       color: var(--wb-foreground);
       font-size: 0.75rem;
       font-weight: 600;
+    }
+    .wb-field-help,
+    .wb-field-error {
+      margin: 0;
+      font-size: 0.8125rem;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+    .wb-field-help {
+      color: var(--wb-muted);
+    }
+    .wb-field-error {
+      color: var(--wb-danger);
+    }
+    .wb-select.wb-select-feedback {
+      display: inline-grid;
+      gap: 0.375rem;
     }
     .wb-input {
       min-height: var(--wb-control-height);
@@ -42,6 +54,9 @@
     .wb-input:disabled {
       background: var(--wb-subtle);
       color: var(--wb-muted);
+    }
+    .wb-input[aria-invalid="true"] {
+      border-color: var(--wb-danger);
     }
     textarea.wb-input {
       resize: vertical;

@@ -334,14 +334,76 @@ test("external applications can use the packed workbench modules", async (t) => 
     await page.locator("#app").evaluate((root) => {
       root.style.setProperty("--wb-danger", "teal");
     });
-    await expect(page.getByRole("alert")).toHaveCSS(
-      "color",
-      "rgb(0, 128, 128)",
-    );
+    const error = page.getByText("Enter a stock date.", { exact: true });
+    await expect(error).toHaveCSS("color", "rgb(0, 128, 128)");
     await date.fill("2026-03-16");
     await expect(date).toHaveAccessibleDescription("");
-    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(error).toHaveCount(0);
   });
+
+  await t.test(
+    "the warehouse example filters and compares stock",
+    async (t) => {
+      const root = join(consumer, "warehouse");
+      await cp(
+        join(
+          consumer,
+          "node_modules/@effective-analytics/workbench-ui/examples/warehouse",
+        ),
+        root,
+        { recursive: true },
+      );
+      await writeFile(join(root, "styles.d.ts"), 'declare module "*.css";');
+      await writeFile(
+        join(root, "tsconfig.json"),
+        JSON.stringify({
+          extends: "../tsconfig.json",
+          include: ["*.ts"],
+        }),
+      );
+      execFileSync(resolve("node_modules/.bin/tsc"), ["-p", root], {
+        stdio: "inherit",
+      });
+      const { page } = await openConsumer(t, root);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const picker = page.getByRole("combobox", {
+        name: "Warehouse",
+        exact: true,
+      });
+      const reading = page.getByRole("slider", {
+        name: "Inspect Available and target pallets",
+      });
+      await expect(page.locator(".wb-metric-value")).toHaveText("1.75");
+      await expect(reading).toHaveAttribute(
+        "aria-valuetext",
+        /Available: 0\.05, Target: 2/,
+      );
+      await reading.focus();
+      await reading.press("ArrowRight");
+      await expect(page.getByRole("tooltip")).toContainText(
+        "Available: 0.1, Target: 2",
+      );
+      await picker.press("Enter");
+      const search = page.getByRole("combobox", { name: "Search Warehouse" });
+      await expect(search).toBeFocused();
+      await search.fill("south");
+      await search.press("ArrowDown");
+      await search.press("Enter");
+      await expect(picker).toContainText("South depot");
+      await expect(page.locator(".wb-metric-value")).toHaveText("2.5");
+      await expect(page.locator(".wb-metric-change")).toHaveText(
+        "+0.5 Favorable",
+      );
+      await page.getByText("View chart data", { exact: true }).click();
+      const table = page.getByRole("table", {
+        name: "Available and target pallets",
+      });
+      await expect(
+        table.getByRole("row", { name: /2026-03-02/ }),
+      ).toContainText("No data");
+      await assertFitsPage(page);
+    },
+  );
 
   for (const tailwind of [false, true]) {
     await t.test(

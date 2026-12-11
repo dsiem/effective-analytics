@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" data-analytics-ui>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Warehouse stock</title>
+    <style>
+      @media (min-width: 48rem) {
+        .warehouse .wb-report-panels {
+          grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr);
+          align-items: start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="root" class="wb-report warehouse"></main>
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>

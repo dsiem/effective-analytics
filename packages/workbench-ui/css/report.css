@@ -368,3 +368,52 @@
     }
   }
 }
+
+@layer components {
+  :where([data-analytics-ui]) {
+    .wb-chart-frame {
+      --wb-chart-comparison-color: light-dark(#946000, #ffc65c);
+    }
+    .wb-chart [data-wb-chart-series="1"] {
+      --wb-chart-color: var(--wb-chart-comparison-color);
+    }
+    .wb-chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem 1rem;
+      padding: 0.25rem 1rem;
+      margin: 0;
+      list-style: none;
+      font-size: 0.8125rem;
+    }
+    .wb-chart-legend li {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      overflow-wrap: anywhere;
+    }
+    .wb-chart-legend li::before {
+      content: "";
+      width: 1.15rem;
+      flex: none;
+      border-top: 3px solid var(--wb-chart-color);
+    }
+    .wb-chart-legend [data-wb-chart-series="1"]::before {
+      border-top-style: dashed;
+      border-color: var(--wb-chart-comparison-color);
+    }
+    .wb-chart-values,
+    .wb-chart-empty {
+      margin: 0.5rem 1rem;
+      font-size: 0.8125rem;
+    }
+    .wb-chart-values summary {
+      cursor: pointer;
+      width: fit-content;
+    }
+    .wb-chart-values .wb-table-scroll {
+      max-height: 16rem;
+      overflow: auto;
+    }
+  }
+}

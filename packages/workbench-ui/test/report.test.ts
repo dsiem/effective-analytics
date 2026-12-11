@@ -2,12 +2,51 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { View } from "effect/ui";
 import { recordGrid } from "@effective-analytics/table";
-import { metricGrid, seriesChart } from "../src/index.js";
+import { metricChange, metricGrid, seriesChart } from "../src/index.js";
 import { render, elements } from "./view-fixture.js";
 const matching = (node: View.Content<never>, tag: string) =>
   elements(node)
     .filter((child) => child.tag === tag)
     .map(View.textOf);
+
+test("comparison KPIs show the reference, units and direction of change", () => {
+  const grid = render((h) =>
+    metricGrid(h, { minutes: 9.5 }, [
+      {
+        label: "Trip time",
+        detail: "90th percentile",
+        value: ({ minutes }) => ({
+          current: minutes,
+          reference: 10,
+          referenceLabel: "Last week",
+          better: "lower",
+          formatValue: (value) => `${value} min`,
+        }),
+      },
+    ]),
+  );
+  assert.deepEqual(matching(grid, "p"), [
+    "9.5 min",
+    "−0.5 min Favorable Last week: 10 min",
+    "90th percentile",
+  ]);
+  for (const [current, better, expected] of [
+    [0.1, "higher", "+0.1 Favorable"],
+    [0.1, "lower", "+0.1 Unfavorable"],
+    [0, "higher", "0 Equal"],
+    [-2, "neutral", "−2"],
+  ] as const) {
+    const change = render((h) =>
+      metricChange(h, {
+        current,
+        reference: 0,
+        referenceLabel: "Start",
+        better,
+      }),
+    );
+    assert.equal(View.textOf(View.toNode(change)), expected);
+  }
+});
 test("a station report uses the same readings for a temperature chart and a threshold table", () => {
   const readings = [
     { sensor: "Ridge", celsius: -2.5 },

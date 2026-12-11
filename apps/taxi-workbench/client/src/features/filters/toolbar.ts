@@ -90,6 +90,7 @@ export const FilterToolbar = Html.component({
           return $.run(search.refresh.make());
         case "ZipChanged":
         case "DatesChanged": {
+          const draft = currentDraft($.model.edit, $.props);
           const update =
             message._tag === "ZipChanged"
               ? { zip: message.zip }
@@ -98,9 +99,9 @@ export const FilterToolbar = Html.component({
             edit: {
               visit,
               draft: {
-                error: "",
+                submitted: draft.submitted,
                 filterDraft: {
-                  ...currentDraft($.model.edit, $.props).filterDraft,
+                  ...draft.filterDraft,
                   ...update,
                 },
               },
@@ -116,7 +117,7 @@ export const FilterToolbar = Html.component({
           const result = validateDraft(draft.filterDraft, metadata);
           return Result.isFailure(result)
             ? $.evolve({
-                edit: { visit, draft: { ...draft, error: result.failure } },
+                edit: { visit, draft: { ...draft, submitted: true } },
               })
             : $.evolve({ edit: null }).run(
                 goTo(restoreScope(route, result.success, true)),
@@ -141,11 +142,18 @@ export const FilterToolbar = Html.component({
         !filters ||
         !Draft.sameDraft(draft.filterDraft, Draft.init(filters).filterDraft);
       const canSave = !!filters && !dirty;
+      const errors =
+        draft.submitted || !filters
+          ? Option.getOrNull(
+              Result.getFailure(validateDraft(draft.filterDraft, metadata)),
+            )
+          : null;
       return h.div.class("contents").children(
         filterPanel(h, {
           label: "Filters",
           fields: filterFields(h, {
             draft: draft.filterDraft,
+            errors,
             bounds: dateBounds(metadata),
             onDateChange: (update) => Edit.DatesChanged({ update }),
             onZipChange: (zip) => Edit.ZipChanged({ zip }),
@@ -192,7 +200,7 @@ export const FilterToolbar = Html.component({
             : {}),
           hasChanges: dirty,
           ...(filters ? { appliedSummary: filterSummary(h, filters) } : {}),
-          error: draft.error,
+          ...(draft.submitted && errors ? { error: errors.summary } : {}),
           notice: saved.notice,
         }),
         editorView(h, saved),

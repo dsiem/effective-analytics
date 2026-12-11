@@ -8,12 +8,12 @@ export const FilterDraft = Schema.Struct({
 export const sameDraft = Schema.toEquivalence(FilterDraft);
 export const Model = Schema.Struct({
   filterDraft: FilterDraft,
-  error: Schema.String,
+  submitted: Schema.Boolean,
 });
 export type Model = typeof Model.Type;
 
 export const init = (filters: ReturnType<typeof scopeSearch> = {}): Model => ({
-  error: "",
+  submitted: false,
   filterDraft: {
     from: String(filters.from ?? ""),
     to: String(filters.to ?? ""),

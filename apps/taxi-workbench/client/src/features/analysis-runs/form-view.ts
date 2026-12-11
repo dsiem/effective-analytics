@@ -4,6 +4,7 @@ import {
   field,
 } from "@effective-analytics/ui-controls";
 import { dialog, dialogHeader } from "../../ui/dialog";
+import { analysisFormRef } from "../../app/focus";
 import { alert, button } from "../../ui/primitives";
 import type { Html } from "effect/ui/html";
 import { Message as M } from "./messages";
@@ -58,6 +59,7 @@ export function analysisForm(
         disabled: busy,
       }),
       h.form
+        .ref(analysisFormRef)
         .attr("novalidate", "")
         .on("submit", M.StartAnalysis())
         .children(
