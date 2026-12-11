@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { Command } from "effect/ui";
+import { Command, Component } from "effect/ui";
 import { SavedView } from "@effective-analytics/taxi-contracts/saved-views";
 import { clientRequests } from "../../lib/api-client";
 import { result } from "../../lib/command-result";
@@ -34,7 +34,7 @@ export const PersistRecentSavedViews = Command.make(
   ({ ids }) =>
     Effect.sync(() => {
       writeRecentIds(ids);
-      return M.CompletedPersistRecentSavedViews();
+      return Component.noop;
     }),
 );
 export const RememberRecentSavedView = Command.make(
@@ -43,7 +43,7 @@ export const RememberRecentSavedView = Command.make(
   ({ id, fallback }) =>
     Effect.sync(() => {
       writeRecentIds(rememberRecent(readRecentIds(fallback), id));
-      return M.CompletedRememberRecentSavedView();
+      return Component.noop;
     }),
 );
 export const FocusSavedView = Command.make(
@@ -57,7 +57,7 @@ export const FocusSavedView = Command.make(
         resume(Effect.void);
       });
       return Effect.sync(() => cancelAnimationFrame(frame));
-    }).pipe(Effect.as(M.CompletedFocusSavedViewSearch())),
+    }).pipe(Effect.as(Component.noop)),
 );
 export class LoadSavedViewShortcuts extends Command.Service<LoadSavedViewShortcuts>()(
   "LoadSavedViewShortcuts",

@@ -9,7 +9,7 @@ import { analysisHeadingRef } from "../../app/focus";
 import { AppRoute, goTo } from "../../app/route";
 import { SubmitAnalysisRun } from "./commands";
 import { Message } from "./messages";
-import { Model, init, defaultDraft, Submission, readyToSubmit } from "./model";
+import { Model, init, defaultDraft, Submission, AnalysisForm } from "./model";
 import { analysisRunsView } from "./view";
 import { RefreshHistory, RunHistory, runLifecycle } from "./queries";
 
@@ -49,13 +49,16 @@ export const AnalysisRunsPage = Html.component({
         $.evolve({
           formTrigger: "new",
           draft: defaultDraft,
-          submission: readyToSubmit(),
+          submission: Submission.Ready(),
         }),
       ReuseAnalysisInputs: ($, { input }) =>
         $.evolve({
           formTrigger: "reuse",
-          draft: { ...input, minimumTrips: String(input.minimumTrips) },
-          submission: readyToSubmit(),
+          draft: AnalysisForm.init({
+            ...input,
+            minimumTrips: String(input.minimumTrips),
+          }),
+          submission: Submission.Ready(),
         }),
       CloseAnalysisForm: ($) =>
         $.model.submission._tag === "Submitting"
@@ -63,28 +66,26 @@ export const AnalysisRunsPage = Html.component({
           : $.evolve({ formTrigger: null }),
       AnalysisFieldChanged: ($, { field, value }) =>
         $.evolve({
-          draft: { ...$.model.draft, [field]: value },
-          submission: readyToSubmit(),
+          draft: AnalysisForm.change($.model.draft, field, value),
+          submission: Submission.Ready(),
         }),
       StartAnalysis: ($) => {
         const { draft, submission } = $.model;
         if (submission._tag === "Submitting") return $.model;
         const input = Schema.decodeUnknownOption(RouteReliabilityInput)({
-          ...draft,
-          minimumTrips: Number(draft.minimumTrips),
+          ...draft.values,
+          minimumTrips: Number(draft.values.minimumTrips),
         });
         if (Option.isNone(input))
           return $.evolve({
-            submission: readyToSubmit(
-              "Enter two valid week starts and a positive whole number of trips.",
-            ),
+            draft: AnalysisForm.submit(draft),
           });
         return $.evolve({ submission: Submission.Submitting() }).run(
           SubmitAnalysisRun.make({ input: input.value }),
         );
       },
       AnalysisSubmitted: ($, { id }) =>
-        $.evolve({ formTrigger: null, submission: readyToSubmit() }).run(
+        $.evolve({ formTrigger: null, submission: Submission.Ready() }).run(
           goTo(
             AppRoute.AnalysisRuns({ search: { ...$.props.filters, run: id } }),
           ),

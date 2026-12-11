@@ -8,9 +8,6 @@ import { writes } from "./workflow";
 const browserMessages = {
   SetPickerOpen: { open: Schema.Boolean },
   MovedSavedViewPickerFocus: { id: Schema.String },
-  CompletedPersistRecentSavedViews: {},
-  CompletedRememberRecentSavedView: {},
-  CompletedFocusSavedViewSearch: {},
   SavedViewSearchChanged: { value: Schema.String },
   BrowseSavedViews: {},
   ShowSavedViewShortcuts: {},

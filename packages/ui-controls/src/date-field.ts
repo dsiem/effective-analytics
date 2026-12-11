@@ -54,10 +54,11 @@ export function dateField<M>(
   h: H<M>,
   options: DateControlProps & {
     readonly label: string;
+    readonly error?: string | undefined;
     readonly onInput: (value: string) => M;
   },
 ) {
-  const { onInput, label, ...props } = options;
+  const { onInput, label, error, ...props } = options;
   return DateControl(h, {
     key: props.id,
     props,
@@ -68,11 +69,24 @@ export function dateField<M>(
         h.div
           .class("wb-date-control")
           .children(
-            input(h.input.class("wb-input")),
+            input(
+              h.input
+                .class("wb-input")
+                .attrs({
+                  "aria-invalid": error ? "true" : undefined,
+                  "aria-describedby": error ? props.id + "-error" : undefined,
+                }),
+            ),
             trigger(h.button.class("wb-date-trigger")).children(
               icon(h, "calendar-days"),
             ),
           ),
+        error &&
+          h.p
+            .id(props.id + "-error")
+            .class("text-sm wb-error-text")
+            .attr("role", "alert")
+            .children(error),
         popup(h, h.div.class("wb-date-popup"), (calendar) => [
           dateCalendar(h, calendar),
           props.value &&

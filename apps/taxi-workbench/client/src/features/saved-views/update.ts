@@ -163,9 +163,6 @@ export function updateSavedViews(
     ShowSavedViewShortcuts: browser,
     LoadSavedViewShortcuts: browser,
     LoadedSavedViewShortcuts: browser,
-    CompletedPersistRecentSavedViews: browser,
-    CompletedRememberRecentSavedView: browser,
-    CompletedFocusSavedViewSearch: browser,
   });
 }
 

@@ -9,7 +9,7 @@ import { gpsContext } from "../src/features/gps/context";
 import { jsonMap } from "../src/features/gps/dataset";
 import { Message as M } from "../src/features/gps/messages";
 import { dataKey, frameKey, init as initGps } from "../src/features/gps/model";
-import { gpsForQuery, reloadGps, updateGps } from "../src/features/gps/update";
+import { reloadGps, updateGps } from "../src/features/gps/update";
 
 import { Conversation } from "../src/features/genie/conversation";
 import * as Genie from "../src/features/genie/model";
@@ -98,7 +98,13 @@ test("selection and Genie use the same GPS endpoint, counts and area without cop
 test("returning to earlier filters discards copied GPS events from their previous request", () => {
   const model = initGps("zip=10001");
   const oldKey = dataKey(model.query, model.endpoint, model.revision);
-  const active = gpsForQuery(gpsForQuery(model, "zip=10002"), model.query);
+  const page = Story.start(GpsPage, {
+    query: model.query,
+    filters: { zip: "10001" },
+  });
+  page.props({ query: "zip=10002", filters: { zip: "10002" } });
+  page.props({ query: model.query, filters: { zip: "10001" } });
+  const active = page.model;
   const activity = summary();
   const current = updateGps(
     active,
