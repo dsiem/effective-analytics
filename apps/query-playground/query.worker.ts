@@ -1,5 +1,4 @@
 import { Context, Effect, Layer, ManagedRuntime } from "effect";
-import * as Statement from "effect/sql/Statement";
 import {
   Compute,
   Provider,
@@ -76,23 +75,11 @@ class BrowserCompute extends Context.Service<
   Compute.Compute<"playground">
 >()("playground/BrowserCompute") {}
 
-// The query planner supplies complete SQL to SqlClient. The playground uses no SQL template extensions.
-const unsupportedSegment = (): never => {
-  throw new Error("Unsupported SQL template segment");
-};
-const compiler = Statement.makeCompiler({
-  dialect: "pg",
-  placeholder: (index) => "$" + index,
-  onIdentifier: Statement.defaultEscape('"'),
-  onRecordUpdate: unsupportedSegment,
-  onCustom: unsupportedSegment,
-});
-
 const runtime = ManagedRuntime.make(
   Layer.effect(
     BrowserCompute,
     Effect.gen(function* () {
-      const { sql } = yield* makePGliteDatabase(compiler);
+      const { sql } = yield* makePGliteDatabase();
       yield* sql.unsafe(
         "CREATE TABLE public.users (id int4 PRIMARY KEY, name text NOT NULL)",
       );
