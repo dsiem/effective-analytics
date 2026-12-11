@@ -1,13 +1,13 @@
 @layer components {
   .patterns {
     container: patterns / inline-size;
-    --pattern-ink: light-dark(#06685f, #63dfc7);
-    --pattern-pale: light-dark(#d5f3ee, #163d39);
+    --pattern-ink: light-dark(#3b5469, #9dbbcc);
+    --pattern-pale: light-dark(#dce5eb, #2c3b46);
     font-variant-numeric: tabular-nums;
   }
   .patterns[data-metric="revenue"] {
-    --pattern-ink: light-dark(#6035b4, #c2a2ff);
-    --pattern-pale: light-dark(#eee6ff, #3e285c);
+    --pattern-ink: light-dark(#634b3d, #ceb29b);
+    --pattern-pale: light-dark(#efe3d7, #42362c);
   }
   .pattern-summary,
   .pattern-links,
