@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Fiber, Queue, Result, Stream, SubscriptionRef } from "effect";
-import { FetchHttpClient, HttpClient } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
-import { AppApi } from "@effective-analytics/taxi-contracts/api";
+import { FetchHttpClient } from "effect/http";
 import { mapLoads } from "../src/features/gps/load";
 import { dataKey, frameKey } from "../src/features/gps/model";
 import type { MapData } from "../src/features/gps/mount";
-import { ApiClient } from "../src/lib/api-client";
+import { apiLayer } from "./app-fixture";
 import { gpsFixture } from "./gps-fixture";
 
 const mapData = ({
@@ -62,13 +60,8 @@ const withMapLoads = <A, E>(
         });
       const fiber = yield* mapLoads(SubscriptionRef.changes(inputs)).pipe(
         Stream.runForEach((load) => Queue.offer(results, load)),
-        Effect.provideServiceEffect(
-          ApiClient,
-          HttpApiClient.makeWith(AppApi, {
-            httpClient: HttpClient.withScope(yield* HttpClient.HttpClient),
-            baseUrl: "http://fixture.test",
-          }),
-        ),
+        Effect.provide(apiLayer),
+        Effect.provide(FetchHttpClient.layer),
         Effect.provideService(FetchHttpClient.Fetch, fetch),
         Effect.forkChild,
       );
@@ -78,7 +71,7 @@ const withMapLoads = <A, E>(
         results,
         stop: Fiber.interrupt(fiber),
       });
-    }).pipe(Effect.provide(FetchHttpClient.layer), Effect.timeout("5 seconds")),
+    }).pipe(Effect.timeout("5 seconds")),
   );
 
 test("GPS loads only on query changes and ignores late results after switching or unmounting", () =>

@@ -1,85 +1,125 @@
 import { Html } from "effect/ui/html";
-import { TestHost } from "effect/ui/testing";
+import { Locator, TestHost } from "effect/ui/testing";
+import {
+  HtmlLocator,
+  HtmlPlay,
+  TestGlobalEvents,
+  TestHtmlHost,
+} from "effect/ui/html/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Clock, Deferred, Effect, Latch, Schema } from "effect";
+import { Deferred, Effect, Latch, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
 import * as TestClock from "effect/testing/TestClock";
-import { AppApi } from "@effective-analytics/taxi-contracts/api";
-import { Message as M, Events } from "../src/features/genie/messages";
-import { ConversationProps, init, Model } from "../src/features/genie/model";
-import { subscriptions } from "../src/features/genie/subscription";
+import { Message as M } from "../src/features/genie/messages";
 import {
-  restoreConversation,
-  updateConversation,
-} from "../src/features/genie/update";
-import { ApiClient } from "../src/lib/api-client";
+  Conversation,
+  ConversationSurface,
+} from "../src/features/genie/conversation";
+import {
+  RestoreConversation,
+  StopQuestion,
+  RetrieveQuestion,
+  SubmitQuestion,
+} from "../src/features/genie/commands";
+import { History, type Turn } from "../src/features/genie/model";
+import { apiLayer } from "./app-fixture";
+
+const TurnHistory = Html.component({
+  name: "TurnHistory",
+  model: Schema.Null,
+  message: Schema.Never,
+  reads: { conversation: Conversation },
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    h.output.children(JSON.stringify(h.reads.conversation.model.turns)),
+});
+
+const readTurns = Schema.decodeUnknownSync(Schema.fromJsonString(History));
 
 const Polling = Html.component({
   name: "Polling",
-  props: Schema.Struct({ ...ConversationProps.fields, initial: Model }),
-  model: Model,
-  message: M,
-  events: Events,
+  model: Schema.Null,
+  message: Schema.Never,
 }).make({
-  init: ($) => $.props.initial,
-  update: ($, message) => $.set(updateConversation($, message).model),
-  subscriptions: ({ model }) => subscriptions(model),
-  view: (h) => h.div(),
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) =>
+    Conversation(h, {
+      props: {
+        mobile: false,
+        filters: {},
+        fallback: { page: "genie", title: "Genie" },
+      },
+      view: (parts) =>
+        h.main.children(
+          parts.trigger(h.button).children("Ask Genie"),
+          ConversationSurface(h, { props: { visible: true } }),
+          TurnHistory(h, {}),
+        ),
+    }),
+});
+
+const mountConversation = Effect.fnUntraced(function* (
+  turns: readonly Turn[],
+  httpClient: HttpClient.HttpClient,
+) {
+  const page = yield* HtmlPlay.make(Polling, {}).pipe(
+    Effect.provide([
+      TestGlobalEvents.layer,
+      TestHtmlHost.layer(),
+      RestoreConversation.toLayer(() =>
+        Effect.succeed(M.RestoredConversation({ turns, persistenceError: "" })),
+      ),
+      StopQuestion.layer,
+      RetrieveQuestion.toLayer(() => Effect.never),
+      SubmitQuestion.toLayer(() =>
+        Effect.die("Unexpected submission while restoring Genie"),
+      ),
+    ]),
+    Effect.provide(apiLayer),
+    Effect.provideService(HttpClient.HttpClient, httpClient),
+  );
+  return {
+    page,
+    turns: () =>
+      readTurns(Locator.textOf(page.root.get(Locator.tag("output")))),
+  };
 });
 
 test("the turn deadline aborts an in-flight Genie poll and pauses once", async () => {
   const operation = { conversationId: "conversation", messageId: "message" };
   const target = { id: "turn", operation };
-  const restored = restoreConversation(
-    init(),
-    M.RestoredConversation({
-      turns: [{ ...target, question: "Chat question", state: "waiting" }],
-      persistenceError: "",
-    }),
-  );
+  const restored: readonly Turn[] = [
+    { ...target, question: "Chat question", state: "waiting" },
+  ];
 
   await Effect.runPromise(
     Effect.gen(function* () {
       const firstStarted = yield* Latch.make();
       const stalled = yield* Deferred.make<AbortSignal>();
       let calls = 0;
-      const httpClient = HttpClient.withScope(
-        HttpClient.make((request, _url, signal) =>
-          Effect.gen(function* () {
-            if (++calls === 1) {
-              yield* firstStarted.open;
-              yield* Effect.sleep("119 seconds");
-              return HttpClientResponse.fromWeb(
-                request,
-                Response.json({
-                  ...operation,
-                  state: "pending",
-                  status: "EXECUTING_QUERY",
-                }),
-              );
-            }
-            yield* Deferred.succeed(stalled, signal);
-            return yield* Effect.never;
-          }),
-        ),
+      const httpClient = HttpClient.make((request, _url, signal) =>
+        Effect.gen(function* () {
+          if (++calls === 1) {
+            yield* firstStarted.open;
+            yield* Effect.sleep("119 seconds");
+            return HttpClientResponse.fromWeb(
+              request,
+              Response.json({
+                ...operation,
+                state: "pending",
+                status: "EXECUTING_QUERY",
+              }),
+            );
+          }
+          yield* Deferred.succeed(stalled, signal);
+          return yield* Effect.never;
+        }),
       );
-      const root = yield* TestHost.mount(Polling, {
-        initial: restored,
-        mobile: false,
-        filters: {},
-        fallback: { page: "genie", title: "Genie" },
-      }).pipe(
-        Effect.provideServiceEffect(
-          ApiClient,
-          HttpApiClient.makeWith(AppApi, {
-            httpClient,
-            baseUrl: "http://fixture.test",
-          }),
-        ),
-      );
-      yield* TestHost.settle;
+      const root = yield* mountConversation(restored, httpClient);
 
       yield* firstStarted.await;
       yield* TestClock.adjust("120 seconds");
@@ -89,7 +129,7 @@ test("the turn deadline aborts an in-flight Genie poll and pauses once", async (
       yield* TestClock.adjust("1 second");
       assert.equal(signal.aborted, true);
       yield* TestHost.settle;
-      assert.deepEqual(root.model()?.turns, [
+      assert.deepEqual(root.turns(), [
         {
           ...target,
           question: "Chat question",
@@ -109,18 +149,12 @@ test("the turn deadline aborts an in-flight Genie poll and pauses once", async (
 
 test("finishing one restored Genie wait preserves the others' polling cadence", async () => {
   const ids = ["first", "second"];
-  const restored = restoreConversation(
-    init(),
-    M.RestoredConversation({
-      turns: ids.map((id) => ({
-        id,
-        question: id,
-        state: "waiting",
-        operation: { conversationId: "conversation", messageId: id },
-      })),
-      persistenceError: "",
-    }),
-  );
+  const restored: readonly Turn[] = ids.map((id) => ({
+    id,
+    question: id,
+    state: "waiting",
+    operation: { conversationId: "conversation", messageId: id },
+  }));
   const secondStarted = Latch.makeUnsafe();
   let secondPolls = 0;
   const httpClient = HttpClient.make((request, url) =>
@@ -148,31 +182,18 @@ test("finishing one restored Genie wait preserves the others' polling cadence", 
 
   await Effect.runPromise(
     Effect.gen(function* () {
-      const root = yield* TestHost.mount(Polling, {
-        initial: restored,
-        mobile: false,
-        filters: {},
-        fallback: { page: "genie", title: "Genie" },
-      });
-      yield* TestHost.settle;
-      assert.equal(root.model()?.turns[0]?.state, "retrieving");
+      const root = yield* mountConversation(restored, httpClient);
+      assert.equal(root.turns()[0]?.state, "retrieving");
       yield* TestClock.adjust("500 millis");
       assert.equal(secondPolls, 1);
       yield* TestClock.adjust("500 millis");
       yield* TestHost.settle;
       assert.equal(secondPolls, 2);
       assert.deepEqual(
-        root.model()?.turns.map(({ state }) => state),
+        root.turns().map(({ state }) => state),
         ["retrieving", "retrieving"],
       );
     }).pipe(
-      Effect.provideServiceEffect(
-        ApiClient,
-        HttpApiClient.makeWith(AppApi, {
-          httpClient,
-          baseUrl: "http://fixture.test",
-        }),
-      ),
       Effect.scoped,
       Effect.provide(TestHost.layer()),
       Effect.provide(TestClock.layer()),
@@ -182,7 +203,7 @@ test("finishing one restored Genie wait preserves the others' polling cadence", 
 
 test(
   "stopping an Agent turn leaves another restored turn's deadline intact",
-  { timeout: 2000 },
+  { timeout: 10_000 },
   async () => {
     const agent = {
       conversationId: "conversation",
@@ -190,94 +211,85 @@ test(
       mode: "agent" as const,
     };
     const chat = { conversationId: "conversation", messageId: "chat" };
-    const restored = restoreConversation(
-      init(),
-      M.RestoredConversation({
-        turns: [
-          {
-            id: "agent",
-            question: "Agent question",
-            state: "waiting",
-            operation: agent,
-          },
-          {
-            id: "chat",
-            question: "Chat question",
-            state: "waiting",
-            operation: chat,
-          },
-        ],
-        persistenceError: "",
-      }),
-    );
+    const restored: readonly Turn[] = [
+      {
+        id: "agent",
+        question: "Agent question",
+        state: "waiting",
+        operation: agent,
+      },
+      {
+        id: "chat",
+        question: "Chat question",
+        state: "waiting",
+        operation: chat,
+      },
+    ];
 
     const started = Latch.makeUnsafe();
     let agentSignal: AbortSignal | undefined;
-    const httpClient = HttpClient.withScope(
-      HttpClient.make((request, url, signal) =>
-        Effect.gen(function* () {
-          if (url.pathname.endsWith("/agent")) {
-            yield* started.open;
-            if ((yield* Clock.currentTimeMillis) >= 165_000) {
-              agentSignal = signal;
-              return yield* Effect.never;
-            }
-            return HttpClientResponse.fromWeb(
-              request,
-              Response.json({
-                ...agent,
-                state: "pending",
-                status: "pending",
-              }),
-            );
+    const resume = Latch.makeUnsafe();
+    const httpClient = HttpClient.make((request, url, signal) =>
+      Effect.gen(function* () {
+        if (url.pathname.endsWith("/cancel")) {
+          yield* resume.await;
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json({ ...agent, state: "pending", status: "pending" }),
+          );
+        }
+        if (url.pathname.endsWith("/agent")) {
+          if (started.isOpen()) {
+            agentSignal = signal;
+            return yield* Effect.never;
           }
-          assert.ok(url.pathname.endsWith("/chat"));
+          yield* started.open;
+          yield* Effect.sleep("90 seconds");
           return HttpClientResponse.fromWeb(
             request,
             Response.json({
-              ...chat,
+              ...agent,
               state: "pending",
-              status: "EXECUTING_QUERY",
+              status: "pending",
             }),
           );
-        }),
-      ),
+        }
+        assert.ok(url.pathname.endsWith("/chat"));
+        yield* Effect.sleep("110 seconds");
+        return HttpClientResponse.fromWeb(
+          request,
+          Response.json({
+            ...chat,
+            state: "pending",
+            status: "EXECUTING_QUERY",
+          }),
+        );
+      }),
     );
 
     await Effect.runPromise(
       Effect.gen(function* () {
-        const root = yield* TestHost.mount(Polling, {
-          initial: restored,
-          mobile: false,
-          filters: {},
-          fallback: { page: "genie", title: "Genie" },
-        });
-        const dispatch = (message: typeof M.Type) =>
-          Effect.sync(() => root.send(message)).pipe(
-            Effect.andThen(TestHost.settle),
-          );
-        yield* TestHost.settle;
+        const root = yield* mountConversation(restored, httpClient);
         yield* started.await;
         yield* TestClock.adjust("170 seconds");
-        yield* dispatch(M.StopTurn({ id: "agent" }));
+        assert.equal(agentSignal?.aborted, false);
+        yield* root.page.click(
+          HtmlLocator.role("button", { name: "Ask Genie" }),
+        );
+        yield* root.page.click(
+          HtmlLocator.role("button", { name: "Stop pending answer" }),
+        );
         yield* TestClock.adjust("5 seconds");
-        const stopped = root.model()?.turns[0];
+        const stopped = root.turns()[0];
         assert.equal(stopped?.state, "stopping");
         const abortedOnStop = agentSignal?.aborted;
-        yield* dispatch(
-          M.ChangedTurn({
-            turn: {
-              id: "agent",
-              question: "Agent question",
-              state: "waiting",
-              operation: agent,
-            },
-          }),
-        );
+        yield* resume.open;
+        yield* TestHost.settle;
+        assert.equal(root.turns()[0]?.state, "waiting");
         yield* TestClock.adjust("5 seconds");
 
         assert.equal(
-          root.model()?.turns[1]?.state,
+          root.turns()[1]?.state,
           "paused",
           "Chat must pause at its original deadline",
         );
@@ -287,13 +299,6 @@ test(
           "Stopping must abort the in-flight Agent poll",
         );
       }).pipe(
-        Effect.provideServiceEffect(
-          ApiClient,
-          HttpApiClient.makeWith(AppApi, {
-            httpClient,
-            baseUrl: "http://fixture.test",
-          }),
-        ),
         Effect.scoped,
         Effect.provide(TestHost.layer()),
         Effect.provide(TestClock.layer()),
@@ -307,63 +312,51 @@ for (const becomesVisible of [true, false]) {
     becomesVisible
       ? "Agent polling retrieves a turn that becomes visible within its grace period"
       : "Agent polling pauses a turn that remains unresolved for 30 seconds",
-    { timeout: 2000 },
+    { timeout: 10_000 },
     async () => {
       const operation = {
         conversationId: "conversation",
         messageId: "response",
         mode: "agent" as const,
       };
-      const restored = restoreConversation(
-        init(),
-        M.RestoredConversation({
-          turns: [
-            {
-              id: "turn",
-              question: "Agent question",
-              state: "waiting",
-              operation,
-            },
-          ],
-          persistenceError: "",
-        }),
-      );
+      const restored: readonly Turn[] = [
+        {
+          id: "turn",
+          question: "Agent question",
+          state: "waiting",
+          operation,
+        },
+      ];
       const firstRead = Latch.makeUnsafe();
       let visible = false;
       const httpClient = HttpClient.make((request) =>
         Effect.gen(function* () {
-          const response = HttpClientResponse.fromWeb(request, new Response());
-          const data = new TextEncoder().encode(
-            JSON.stringify({
+          yield* firstRead.open;
+          return HttpClientResponse.fromWeb(
+            request,
+            Response.json({
               ...operation,
               state: visible ? "completed" : "unresolved",
               status: visible ? "completed" : "RESPONSE_NOT_VISIBLE",
             }),
           );
-          yield* firstRead.open;
-          return Object.defineProperty(response, "arrayBuffer", {
-            value: Effect.succeed(data.buffer),
-          });
         }),
       );
 
       await Effect.runPromise(
         Effect.gen(function* () {
-          const root = yield* TestHost.mount(Polling, {
-            initial: restored,
-            mobile: false,
-            filters: {},
-            fallback: { page: "genie", title: "Genie" },
-          });
-          yield* TestHost.settle;
+          const root = yield* mountConversation(restored, httpClient);
           yield* firstRead.await;
-          yield* TestClock.adjust("25 seconds");
-          assert.equal(root.model()?.turns[0]?.state, "waiting");
+          for (let seconds = 0; seconds < 25; seconds += 5) {
+            yield* TestClock.adjust("5 seconds");
+            yield* TestHost.settle;
+          }
+          assert.equal(root.turns()[0]?.state, "waiting");
 
           visible = becomesVisible;
           yield* TestClock.adjust("5 seconds");
           yield* TestHost.settle;
-          const turn = root.model()?.turns[0];
+          const turn = root.turns()[0];
           assert.ok(turn && "operation" in turn);
           assert.deepEqual(turn.operation, operation);
           if (becomesVisible) {
@@ -373,13 +366,6 @@ for (const becomesVisible of [true, false]) {
             assert.equal(turn.stage, "waiting");
           }
         }).pipe(
-          Effect.provideServiceEffect(
-            ApiClient,
-            HttpApiClient.makeWith(AppApi, {
-              httpClient,
-              baseUrl: "http://fixture.test",
-            }),
-          ),
           Effect.scoped,
           Effect.provide(TestHost.layer()),
           Effect.provide(TestClock.layer()),

@@ -14,37 +14,43 @@ import { Message as M } from "./messages";
 import { History, ResultId, StoppingTurn, Turn, turnBase } from "./model";
 const genieStorageKey = "databricks-effect-app.genie.v2";
 
-export const RestoreConversation = Command.make("RestoreConversation", {}, () =>
-  Effect.sync(() => {
-    let turns: typeof History.Type = [];
-    let persistenceError = "";
-    try {
-      const stored = sessionStorage.getItem(genieStorageKey);
-      if (stored)
-        turns = Schema.decodeUnknownSync(History)(JSON.parse(stored)).map(
-          (turn) =>
-            turn.state === "submitting"
-              ? {
-                  ...turnBase(turn),
-                  state: "submission-unknown" as const,
-                  error:
-                    "The submission response was lost. The question may have been accepted. Check Genie before submitting it again.",
-                }
-              : turn.state === "stopping"
+export class RestoreConversation extends Command.Service<RestoreConversation>()(
+  "RestoreConversation",
+  { success: M.cases.RestoredConversation },
+) {
+  static readonly layer = this.toLayer(() =>
+    Effect.sync(() => {
+      let turns: typeof History.Type = [];
+      let persistenceError = "";
+      try {
+        const stored = sessionStorage.getItem(genieStorageKey);
+        if (stored)
+          turns = Schema.decodeUnknownSync(History)(JSON.parse(stored)).map(
+            (turn) =>
+              turn.state === "submitting"
                 ? {
                     ...turnBase(turn),
-                    operation: turn.operation,
-                    state: "waiting" as const,
+                    state: "submission-unknown" as const,
+                    error:
+                      "The submission response was lost. The question may have been accepted. Check Genie before submitting it again.",
                   }
-                : turn,
-        );
-    } catch {
-      persistenceError =
-        "Conversation recovery is unavailable in this browser session.";
-    }
-    return M.RestoredConversation({ turns, persistenceError });
-  }),
-);
+                : turn.state === "stopping"
+                  ? {
+                      ...turnBase(turn),
+                      operation: turn.operation,
+                      state: "waiting" as const,
+                    }
+                  : turn,
+          );
+      } catch {
+        persistenceError =
+          "Conversation recovery is unavailable in this browser session.";
+      }
+      return M.RestoredConversation({ turns, persistenceError });
+    }),
+  );
+}
+
 export class SubmitQuestion extends Command.Service<SubmitQuestion>()(
   "SubmitQuestion",
   {

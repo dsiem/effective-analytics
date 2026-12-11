@@ -10,6 +10,7 @@ import {
   Redacted,
   Schema,
 } from "effect";
+import { FetchHttpClient } from "effect/http";
 import * as TestClock from "effect/testing/TestClock";
 import {
   defaultTripLimit,
@@ -93,7 +94,10 @@ test("a trip chunk that fails encoding leaves its successor unavailable", async 
   );
 });
 
-function runTrips<A, E>(program: Effect.Effect<A, E, Analytics>) {
+function runTrips<A, E>(
+  fetch: typeof globalThis.fetch,
+  program: Effect.Effect<A, E, Analytics>,
+) {
   return Effect.runPromise(
     program.pipe(
       Effect.provide(
@@ -118,6 +122,7 @@ function runTrips<A, E>(program: Effect.Effect<A, E, Analytics>) {
           TRIP_SNAPSHOT_TABLE: "custom.taxi.trips",
         }),
       ),
+      Effect.provideService(FetchHttpClient.Fetch, fetch),
       Effect.scoped,
     ),
   );
@@ -143,28 +148,24 @@ function collectTrips(search: TripSearch) {
   });
 }
 
-test("warehouse trip pages decode named rows and omit inspector details", async (t) => {
+test("warehouse trip pages decode named rows and omit inspector details", async () => {
   const statements: string[] = [];
-  t.mock.method(
-    globalThis,
-    "fetch",
-    warehouseFetch(async (statement) => {
-      statements.push(statement);
-      return [
-        {
-          fare: null,
-          duration: "15",
-          trip_id: "00007",
-          pickup_zip: "01001",
-          distance: "3.25",
-          pickup_at: "2016-01-01 10:00:00",
-          dropoff_at: "2016-01-01 10:15:00",
-          dropoff_zip: "00019",
-        },
-      ];
-    }),
-  );
-  const result = await runTrips(collectTrips({}));
+  const fetch = warehouseFetch(async (statement) => {
+    statements.push(statement);
+    return [
+      {
+        fare: null,
+        duration: "15",
+        trip_id: "00007",
+        pickup_zip: "01001",
+        distance: "3.25",
+        pickup_at: "2016-01-01 10:00:00",
+        dropoff_at: "2016-01-01 10:15:00",
+        dropoff_zip: "00019",
+      },
+    ];
+  });
+  const result = await runTrips(fetch, collectTrips({}));
   assert.equal(result.hasMoreMatches, false);
   assert.deepEqual(result.rows, [
     {
@@ -183,7 +184,7 @@ test("warehouse trip pages decode named rows and omit inspector details", async 
   assert.equal(Object.hasOwn(result.rows[0] ?? {}, "details"), false);
 });
 
-test("trip pages return typed rows on demand and share concurrent reads until expiry", async (t) => {
+test("trip pages return typed rows on demand and share concurrent reads until expiry", async () => {
   const first = inlineResult([tripRow("first")]);
   const statement = JSON.stringify({
     statement_id: "upstream-only",
@@ -204,41 +205,38 @@ test("trip pages return typed rows on demand and share concurrent reads until ex
   let starts = 0;
   let reads = 0;
   let denyPage = false;
-  t.mock.method(
-    globalThis,
-    "fetch",
-    async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-      const request = new Request(input, init);
-      if (request.method === "POST") {
-        starts++;
-        assert.equal(
-          request.url,
-          "https://workspace.invalid/api/2.0/sql/statements",
-        );
-        const body = Schema.decodeUnknownSync(
-          Schema.Struct({
-            row_limit: Schema.Number,
-            parameters: Schema.Array(Schema.Struct({ value: Schema.String })),
-          }),
-        )(await request.json());
-        assert.equal(body.row_limit, 2);
-        assert.equal(body.parameters.at(-1)?.value, "3");
-        return new Response(statement, {
-          headers: { "content-type": "application/json" },
-        });
-      }
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    if (request.method === "POST") {
+      starts++;
       assert.equal(
         request.url,
-        "https://workspace.invalid/api/2.0/sql/statements/upstream-only/result/chunks/1",
+        "https://workspace.invalid/api/2.0/sql/statements",
       );
-      reads++;
-      return new Response(tail, {
-        status: denyPage ? 403 : 200,
+      const body = Schema.decodeUnknownSync(
+        Schema.Struct({
+          row_limit: Schema.Number,
+          parameters: Schema.Array(Schema.Struct({ value: Schema.String })),
+        }),
+      )(await request.json());
+      assert.equal(body.row_limit, 2);
+      assert.equal(body.parameters.at(-1)?.value, "3");
+      return new Response(statement, {
         headers: { "content-type": "application/json" },
       });
-    },
-  );
+    }
+    assert.equal(
+      request.url,
+      "https://workspace.invalid/api/2.0/sql/statements/upstream-only/result/chunks/1",
+    );
+    reads++;
+    return new Response(tail, {
+      status: denyPage ? 403 : 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
   await runTrips(
+    fetch,
     Effect.gen(function* () {
       const analytics = yield* Analytics;
       const request = analytics.trips({ limit: 2 });
@@ -288,7 +286,7 @@ test("trip pages return typed rows on demand and share concurrent reads until ex
   );
 });
 
-test("trip continuations reject invalid offsets, row counts, and widths after cache expiry", async (t) => {
+test("trip continuations reject invalid offsets, row counts, and widths after cache expiry", async () => {
   const first = inlineResult([tripRow("first")]);
   const tail = {
     ...inlineResult([tripRow("second")]).result,
@@ -296,28 +294,25 @@ test("trip continuations reject invalid offsets, row counts, and widths after ca
     row_offset: 1,
   };
   let chunk = tail;
-  t.mock.method(
-    globalThis,
-    "fetch",
-    async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-      const request = new Request(input, init);
-      return Response.json(
-        request.method === "POST"
-          ? {
-              statement_id: "trip-pages",
-              status: { state: "SUCCEEDED" },
-              manifest: {
-                ...first.manifest,
-                total_chunk_count: 2,
-                total_row_count: 2,
-              },
-              result: { ...first.result, next_chunk_index: 1 },
-            }
-          : chunk,
-      );
-    },
-  );
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    return Response.json(
+      request.method === "POST"
+        ? {
+            statement_id: "trip-pages",
+            status: { state: "SUCCEEDED" },
+            manifest: {
+              ...first.manifest,
+              total_chunk_count: 2,
+              total_row_count: 2,
+            },
+            result: { ...first.result, next_chunk_index: 1 },
+          }
+        : chunk,
+    );
+  };
   await runTrips(
+    fetch,
     Effect.gen(function* () {
       const analytics = yield* Analytics;
       const { nextCursor } = decodePage(yield* analytics.trips({}));
@@ -345,33 +340,29 @@ test("trip continuations reject invalid offsets, row counts, and widths after ca
   );
 });
 
-test("trip continuations check cumulative counts when Databricks omits offsets", async (t) => {
+test("trip continuations check cumulative counts when Databricks omits offsets", async () => {
   const first = inlineResult([tripRow("first")]);
   const second = inlineResult([tripRow("second")]);
   const last = inlineResult([tripRow("last")]);
   let terminal = { data_array: [] as readonly (readonly (string | null)[])[] };
-  t.mock.method(
-    globalThis,
-    "fetch",
-    async (input: Parameters<typeof fetch>[0]) => {
-      const path = new URL(input instanceof Request ? input.url : input)
-        .pathname;
-      if (path.endsWith("/1"))
-        return Response.json({ data_array: second.result.data_array });
-      if (path.endsWith("/2")) return Response.json(terminal);
-      return Response.json({
-        statement_id: "trip-pages",
-        status: { state: "SUCCEEDED" },
-        manifest: {
-          ...first.manifest,
-          total_chunk_count: 3,
-          total_row_count: 3,
-        },
-        result: first.result,
-      });
-    },
-  );
+  const fetch: typeof globalThis.fetch = async (input) => {
+    const path = new URL(input instanceof Request ? input.url : input).pathname;
+    if (path.endsWith("/1"))
+      return Response.json({ data_array: second.result.data_array });
+    if (path.endsWith("/2")) return Response.json(terminal);
+    return Response.json({
+      statement_id: "trip-pages",
+      status: { state: "SUCCEEDED" },
+      manifest: {
+        ...first.manifest,
+        total_chunk_count: 3,
+        total_row_count: 3,
+      },
+      result: first.result,
+    });
+  };
   await runTrips(
+    fetch,
     Effect.gen(function* () {
       const analytics = yield* Analytics;
       const { nextCursor: secondCursor } = decodePage(
@@ -417,8 +408,11 @@ function postgresTripQuery(statement: string) {
     .replaceAll("double('Infinity')", "'Infinity'::float8");
 }
 
-const getTripDetails = (id: string) =>
-  runTrips(Effect.flatMap(Analytics, (analytics) => analytics.tripDetails(id)));
+const getTripDetails = (fetch: typeof globalThis.fetch, id: string) =>
+  runTrips(
+    fetch,
+    Effect.flatMap(Analytics, (analytics) => analytics.tripDetails(id)),
+  );
 
 test("warehouse trip details return the requested trip and its enrichment", async (t) => {
   const db = await PGlite.create();
@@ -442,18 +436,14 @@ test("warehouse trip details return the requested trip and its enrichment", asyn
         0.3 AS improvement_surcharge, 11.3 AS total_amount
       FROM (VALUES ('other-trip', 1), ('trip-1', 2)) AS rows(trip_id, vendor_id)
   `);
-  t.mock.method(
-    globalThis,
-    "fetch",
-    warehouseFetch(async (statement, _, parameters) => {
-      const { rows } = await db.query<Record<string, string | number | null>>(
-        postgresTripQuery(statement),
-        parameters.map(({ value }) => value),
-      );
-      return rows;
-    }),
-  );
-  assert.deepEqual(await getTripDetails("trip-1"), {
+  const fetch = warehouseFetch(async (statement, _, parameters) => {
+    const { rows } = await db.query<Record<string, string | number | null>>(
+      postgresTripQuery(statement),
+      parameters.map(({ value }) => value),
+    );
+    return rows;
+  });
+  assert.deepEqual(await getTripDetails(fetch, "trip-1"), {
     trip_id: "trip-1",
     pickup_at: "2016-01-01 10:00:00",
     dropoff_at: "2016-01-01 10:10:00",
@@ -464,23 +454,25 @@ test("warehouse trip details return the requested trip and its enrichment", asyn
     duration: 10,
     details,
   });
-  assert.equal((await getTripDetails("other-trip")).details.vendor_id, 1);
-  await assert.rejects(getTripDetails("missing-trip"), TripNotFound);
+  assert.equal(
+    (await getTripDetails(fetch, "other-trip")).details.vendor_id,
+    1,
+  );
+  await assert.rejects(getTripDetails(fetch, "missing-trip"), TripNotFound);
 });
 
-test("warehouse trip details reject nonfinite durations", async (t) => {
-  t.mock.method(
-    globalThis,
-    "fetch",
-    warehouseFetch(async () => [
-      {
-        ...tripRow("invalid-duration"),
-        duration: "Infinity",
-        details: JSON.stringify(details),
-      },
-    ]),
+test("warehouse trip details reject nonfinite durations", async () => {
+  const fetch = warehouseFetch(async () => [
+    {
+      ...tripRow("invalid-duration"),
+      duration: "Infinity",
+      details: JSON.stringify(details),
+    },
+  ]);
+  await assert.rejects(
+    getTripDetails(fetch, "invalid-duration"),
+    ServiceUnavailable,
   );
-  await assert.rejects(getTripDetails("invalid-duration"), ServiceUnavailable);
 });
 
 test("refinements agree locally and before the warehouse preview limit", async (t) => {
@@ -500,20 +492,16 @@ test("refinements agree locally and before the warehouse preview limit", async (
       ('e', timestamp '2016-01-02 11:00:00','99999','10002',4,2)
     ) AS t(trip_id,tpep_pickup_datetime,pickup_zip,dropoff_zip,trip_distance,fare_amount)
   `);
-  t.mock.method(
-    globalThis,
-    "fetch",
-    warehouseFetch(async (statement, _, parameters) => {
-      assert.doesNotMatch(statement, /OR 1=1/i);
-      const { rows } = await db.query<Record<string, string | number | null>>(
-        postgresTripQuery(statement),
-        parameters.map(({ value }) => value),
-      );
-      return rows;
-    }),
-  );
+  const fetch = warehouseFetch(async (statement, _, parameters) => {
+    assert.doesNotMatch(statement, /OR 1=1/i);
+    const { rows } = await db.query<Record<string, string | number | null>>(
+      postgresTripQuery(statement),
+      parameters.map(({ value }) => value),
+    );
+    return rows;
+  });
   const base = { zip: "01001" };
-  const { rows } = await runTrips(collectTrips(base));
+  const { rows } = await runTrips(fetch, collectTrips(base));
   assert.deepEqual(
     rows.map((row) => row.trip_id),
     ["d", "a", "b", "c"],
@@ -525,6 +513,7 @@ test("refinements agree locally and before the warehouse preview limit", async (
       ids,
     );
     const result = await runTrips(
+      fetch,
       collectTrips({ ...base, refine: JSON.stringify(query), limit: 2 }),
     );
     assert.deepEqual(result, {
@@ -613,21 +602,17 @@ test("trip pages preserve warehouse order across ties and nulls", async (t) => {
   let queryCount = 0;
   let fetchLimit: string | null | undefined;
   // Run the emitted SQL with Postgres equivalents for Spark-only expressions.
-  t.mock.method(
-    globalThis,
-    "fetch",
-    warehouseFetch(async (statement, _, parameters) => {
-      const limit = statement.match(/LIMIT :(p\d+)$/)?.[1];
-      queryCount++;
-      assert.doesNotMatch(statement, /COUNT\s*\(/i);
-      fetchLimit = parameters.find(({ name }) => name === limit)?.value;
-      const { rows } = await db.query<Record<string, string | number | null>>(
-        postgresTripQuery(statement),
-        parameters.map(({ value }) => value),
-      );
-      return rows;
-    }),
-  );
+  const fetch = warehouseFetch(async (statement, _, parameters) => {
+    const limit = statement.match(/LIMIT :(p\d+)$/)?.[1];
+    queryCount++;
+    assert.doesNotMatch(statement, /COUNT\s*\(/i);
+    fetchLimit = parameters.find(({ name }) => name === limit)?.value;
+    const { rows } = await db.query<Record<string, string | number | null>>(
+      postgresTripQuery(statement),
+      parameters.map(({ value }) => value),
+    );
+    return rows;
+  });
   const primary = {
     newest: "tpep_pickup_datetime",
     fare: "fare_amount",
@@ -644,7 +629,7 @@ test("trip pages preserve warehouse order across ties and nulls", async (t) => {
        dropoff_zip NULLS FIRST, fare_amount NULLS FIRST, trip_distance NULLS FIRST, trip_id`,
         );
         const start = queryCount;
-        const result = await runTrips(collectTrips({ sort }));
+        const result = await runTrips(fetch, collectTrips({ sort }));
         assert.equal(queryCount, start + 1);
         assert.equal(fetchLimit, String(defaultTripLimit + 1));
         assert.equal(result.rows.length, defaultTripLimit);
@@ -659,6 +644,7 @@ test("trip pages preserve warehouse order across ties and nulls", async (t) => {
   await t.test("filtered pages reuse results until expiry", async () => {
     const start = queryCount;
     await runTrips(
+      fetch,
       Effect.gen(function* () {
         const filtered = yield* collectTrips({ zip: "10001" });
         assert.ok(filtered.rows.length > 0);
@@ -695,7 +681,7 @@ test("trip pages preserve warehouse order across ties and nulls", async (t) => {
   });
   await t.test("a requested limit can exceed the default", async () => {
     const limit = defaultTripLimit + 1;
-    const result = await runTrips(collectTrips({ limit }));
+    const result = await runTrips(fetch, collectTrips({ limit }));
     assert.equal(fetchLimit, String(limit + 1));
     assert.equal(result.rows.length, limit);
     assert.equal(result.hasMoreMatches, false);
@@ -704,7 +690,7 @@ test("trip pages preserve warehouse order across ties and nulls", async (t) => {
     "10,000 matches fill the preview without setting hasMoreMatches",
     async () => {
       await db.query("DELETE FROM trips WHERE trip_id = $1", ["000001"]);
-      const exact = await runTrips(collectTrips({}));
+      const exact = await runTrips(fetch, collectTrips({}));
       assert.equal(exact.rows.length, defaultTripLimit);
       assert.equal(exact.hasMoreMatches, false);
     },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ConfigProvider, Layer, Schema } from "effect";
-import { HttpRouter, HttpServer } from "effect/http";
+import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import { RouteReliabilityRunDetails } from "@effective-analytics/taxi-contracts/route-reliability";
 import { collaborationErrors } from "@effective-analytics/workbench-core/collaboration-http";
 import { AnalysisRuns } from "../src/analysis-runs.js";
@@ -48,11 +48,7 @@ test("analysis runs record the requester across retries, scope history and resul
     );
     return [{ report_json: JSON.stringify(report) }];
   });
-  const original = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = original;
-  });
-  globalThis.fetch = async (input, init) => {
+  const fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/2.2/jobs/")) {
@@ -138,6 +134,7 @@ test("analysis runs record the requester across retries, scope history and resul
   const app = HttpRouter.toWebHandler(
     Routes.pipe(
       Layer.provide(services()),
+      Layer.provideMerge(Layer.succeed(FetchHttpClient.Fetch, fetch)),
       Layer.provideMerge(HttpServer.layerServices),
     ),
     { disableLogger: true },
@@ -221,6 +218,7 @@ test("analysis runs record the requester across retries, scope history and resul
   const jobsOnly = HttpRouter.toWebHandler(
     Routes.pipe(
       Layer.provide(services(false)),
+      Layer.provideMerge(Layer.succeed(FetchHttpClient.Fetch, fetch)),
       Layer.provideMerge(HttpServer.layerServices),
     ),
     { disableLogger: true },

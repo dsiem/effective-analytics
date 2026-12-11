@@ -3,8 +3,7 @@ import { test } from "node:test";
 import { Router } from "effect/ui";
 import { HtmlLocator } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
-import { Effect } from "effect";
-import { playWorkbench, runPlay } from "./app-play";
+import { runPlay } from "./app-play";
 
 const apply = HtmlLocator.role("button", { name: "Apply" });
 const dates = HtmlLocator.role("button", { name: /^Pickup dates\b/ });
@@ -23,8 +22,7 @@ test("trip table rules reach the warehouse and survive Explore filter changes", 
   const requests: URLSearchParams[] = [];
   return runPlay(
     "/trips?" + new URLSearchParams({ sort: "distance", refine }),
-    Effect.gen(function* () {
-      const page = yield* playWorkbench();
+    function* (page) {
       const table = HtmlLocator.role("table", { name: "Matching trips" });
       yield* page.expect(table).toExist();
       yield* page.type(zip, "10001");
@@ -42,7 +40,7 @@ test("trip table rules reach the warehouse and survive Explore filter changes", 
         new URL(location.url, "http://fixture.test").searchParams.get("refine"),
         refine,
       );
-    }),
+    },
     (url) => {
       if (url.pathname === "/api/trips") requests.push(url.searchParams);
       return undefined;
@@ -59,8 +57,7 @@ test("local preview rules and browser history reuse the loaded trips", () => {
   const requests: URLSearchParams[] = [];
   return runPlay(
     "/trips",
-    Effect.gen(function* () {
-      const page = yield* playWorkbench();
+    function* (page) {
       const router = yield* Router.Router;
       const trip = HtmlLocator.role("button", {
         name: /^Details and comments for trip/,
@@ -76,7 +73,7 @@ test("local preview rules and browser history reuse the loaded trips", () => {
         requests.map((query) => Object.fromEntries(query)),
         [{ sort: "newest" }],
       );
-    }),
+    },
     (url) => {
       if (url.pathname === "/api/trips") requests.push(url.searchParams);
       return undefined;
@@ -88,8 +85,7 @@ test("header sorting stays local until the same rules are run on all matching tr
   const requests: URLSearchParams[] = [];
   return runPlay(
     "/trips?zip=10001",
-    Effect.gen(function* () {
-      const page = yield* playWorkbench();
+    function* (page) {
       const router = yield* Router.Router;
       const search = () =>
         new URL(router.location().url, "http://fixture.test").searchParams;
@@ -111,7 +107,7 @@ test("header sorting stays local until the same rules are run on all matching tr
       assert.equal(search().get("preview"), preview);
       assert.equal(search().get("refine"), null);
       assert.equal(requests.at(-1)?.get("refine"), null);
-    }),
+    },
     (url) => {
       if (url.pathname === "/api/trips") requests.push(url.searchParams);
       return undefined;
@@ -124,13 +120,12 @@ for (const query of ["refine=broken", "refine=a&refine=b", "preview=broken"]) {
     let requests = 0;
     return runPlay(
       "/trips?zip=10001&" + query,
-      Effect.gen(function* () {
-        const page = yield* playWorkbench();
+      function* (page) {
         yield* page
           .expect(HtmlLocator.role("link", { name: "Clear table settings" }))
           .toExist();
         assert.equal(requests, 0);
-      }),
+      },
       (url) => {
         if (url.pathname === "/api/trips") requests++;
         return undefined;
@@ -141,17 +136,13 @@ for (const query of ["refine=broken", "refine=a&refine=b", "preview=broken"]) {
 
 test("clearing both dates preserves the applied ZIP", () => {
   const url = "/trips?from=2016-01-10&to=2016-01-20&zip=10001";
-  return runPlay(
-    url,
-    Effect.gen(function* () {
-      const p = yield* playWorkbench();
-      yield* p.click(dates);
-      yield* p.click(HtmlLocator.role("button", { name: "Clear date range" }));
-      yield* p.click(apply);
-      assert.equal((yield* Router.Router).location().url, "/trips?zip=10001");
-      yield* p.expect(zip).toHaveValue("10001");
-    }),
-  );
+  return runPlay(url, function* (p) {
+    yield* p.click(dates);
+    yield* p.click(HtmlLocator.role("button", { name: "Clear date range" }));
+    yield* p.click(apply);
+    assert.equal((yield* Router.Router).location().url, "/trips?zip=10001");
+    yield* p.expect(zip).toHaveValue("10001");
+  });
 });
 for (const [query, from, to] of [
   ["from=2016-01-10", "2016-01-10", ""],
@@ -159,18 +150,14 @@ for (const [query, from, to] of [
 ] as const) {
   test(`direct link keeps an open date range (${query})`, () => {
     const url = "/trips?" + query;
-    return runPlay(
-      url,
-      Effect.gen(function* () {
-        const p = yield* playWorkbench();
-        yield* p.click(dates);
-        yield* p.click(typeDates);
-        yield* p.expect(start).toHaveValue(from);
-        yield* p.expect(end).toHaveValue(to);
-        yield* p.click(done);
-        yield* p.expect(apply).toBeDisabled(true);
-      }),
-    );
+    return runPlay(url, function* (p) {
+      yield* p.click(dates);
+      yield* p.click(typeDates);
+      yield* p.expect(start).toHaveValue(from);
+      yield* p.expect(end).toHaveValue(to);
+      yield* p.click(done);
+      yield* p.expect(apply).toBeDisabled(true);
+    });
   });
 }
 for (const [from, to] of [
@@ -180,57 +167,49 @@ for (const [from, to] of [
 ] as const) {
   test(`rejects invalid dates (${from} – ${to})`, () => {
     const url = "/trips?zip=10001";
-    return runPlay(
-      url,
-      Effect.gen(function* () {
-        const p = yield* playWorkbench();
-        yield* p.click(dates);
-        yield* p.click(typeDates);
-        yield* p.type(start, from);
-        yield* p.type(end, to);
-        yield* p.click(done);
-        yield* p.click(apply);
-        yield* p
-          .expect(
-            Locator.inside(
-              HtmlLocator.role("form", { name: "Filters" }),
-              HtmlLocator.role("alert"),
-            ),
-          )
-          .toExist();
-        assert.equal((yield* Router.Router).location().url, url);
-        yield* p.click(dates);
-        yield* p.click(typeDates);
-        yield* p.type(start, "2016-01-03");
-        yield* p.type(end, "2016-02-25");
-        yield* p.click(done);
-        yield* p.click(apply);
-        assert.equal(
-          (yield* Router.Router).location().url,
-          "/trips?from=2016-01-03&to=2016-02-25&zip=10001",
-        );
-        yield* p.expect(apply).toBeDisabled(true);
-      }),
-    );
+    return runPlay(url, function* (p) {
+      yield* p.click(dates);
+      yield* p.click(typeDates);
+      yield* p.type(start, from);
+      yield* p.type(end, to);
+      yield* p.click(done);
+      yield* p.click(apply);
+      yield* p
+        .expect(
+          Locator.inside(
+            HtmlLocator.role("form", { name: "Filters" }),
+            HtmlLocator.role("alert"),
+          ),
+        )
+        .toExist();
+      assert.equal((yield* Router.Router).location().url, url);
+      yield* p.click(dates);
+      yield* p.click(typeDates);
+      yield* p.type(start, "2016-01-03");
+      yield* p.type(end, "2016-02-25");
+      yield* p.click(done);
+      yield* p.click(apply);
+      assert.equal(
+        (yield* Router.Router).location().url,
+        "/trips?from=2016-01-03&to=2016-02-25&zip=10001",
+      );
+      yield* p.expect(apply).toBeDisabled(true);
+    });
   });
 }
 
 test("reset discards a draft even when the applied URL stays the same", () =>
-  runPlay(
-    "/trips",
-    Effect.gen(function* () {
-      const page = yield* playWorkbench();
-      yield* page.type(zip, "10002");
-      yield* page.expect(Locator.text("Unapplied changes")).toExist();
-      yield* page.click(HtmlLocator.role("button", { name: "Reset" }));
-      yield* page.expect(zip).toHaveValue("");
-      yield* page.expect(Locator.text("Unapplied changes")).toBeAbsent();
-      yield* page
-        .expect(HtmlLocator.role("button", { name: "Save view" }))
-        .toBeDisabled(false);
-      assert.equal((yield* Router.Router).location().url, "/trips");
-    }),
-  ));
+  runPlay("/trips", function* (page) {
+    yield* page.type(zip, "10002");
+    yield* page.expect(Locator.text("Unapplied changes")).toExist();
+    yield* page.click(HtmlLocator.role("button", { name: "Reset" }));
+    yield* page.expect(zip).toHaveValue("");
+    yield* page.expect(Locator.text("Unapplied changes")).toBeAbsent();
+    yield* page
+      .expect(HtmlLocator.role("button", { name: "Save view" }))
+      .toBeDisabled(false);
+    assert.equal((yield* Router.Router).location().url, "/trips");
+  }));
 
 for (const [path, search] of [
   ["/", "from=2016-02-01&to=2016-01-01"],
@@ -241,8 +220,7 @@ for (const [path, search] of [
     const requests: string[] = [];
     return runPlay(
       `${path}?${search}`,
-      Effect.gen(function* () {
-        const page = yield* playWorkbench();
+      function* (page) {
         yield* page
           .expect(
             HtmlLocator.role("heading", { name: "Invalid Explore filters" }),
@@ -255,7 +233,7 @@ for (const [path, search] of [
           .expect(HtmlLocator.role("link", { name: "Clear invalid filters" }))
           .toExist();
         assert.deepEqual(requests, []);
-      }),
+      },
       (url) => {
         if (
           [

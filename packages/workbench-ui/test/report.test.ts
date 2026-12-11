@@ -1,20 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { View } from "effect/ui";
+import { HtmlLocator } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 import { recordGrid } from "@effective-analytics/table";
 import { metricGrid, seriesChart } from "../src/index.js";
-import { render, elements } from "./view-fixture.js";
-const matching = (node: View.Content<never>, tag: string) =>
-  elements(node)
-    .filter((child) => child.tag === tag)
-    .map(View.textOf);
+import { viewScene } from "./view-fixture.js";
+
 test("a station report uses the same readings for a temperature chart and a threshold table", () => {
   const readings = [
     { sensor: "Ridge", celsius: -2.5 },
     { sensor: "Valley", celsius: 3.1 },
   ];
   const degrees = (value: number) => `${value.toFixed(1)} °C`;
-  const grid = render((h) =>
+  const grid = viewScene((h) =>
     metricGrid(h, { low: -2.5, stations: 2 }, [
       {
         label: "Minimum temperature",
@@ -23,10 +21,15 @@ test("a station report uses the same readings for a temperature chart and a thre
       },
     ]),
   );
-  assert.deepEqual(matching(grid, "h2"), ["Minimum temperature"]);
-  assert.deepEqual(matching(grid, "p"), ["-2.5 °C", "Across 2 stations"]);
+  assert.deepEqual(grid.all(Locator.tag("h2")).map(Locator.textOf), [
+    "Minimum temperature",
+  ]);
+  assert.deepEqual(grid.all(Locator.tag("p")).map(Locator.textOf), [
+    "-2.5 °C",
+    "Across 2 stations",
+  ]);
 
-  const chart = render((h) =>
+  const chart = viewScene((h) =>
     seriesChart(h, readings, {
       title: "Temperature by station",
       kind: "bar",
@@ -35,14 +38,17 @@ test("a station report uses the same readings for a temperature chart and a thre
       formatValue: degrees,
     }),
   );
+  chart
+    .expect(HtmlLocator.role("img", { name: "Temperature by station" }))
+    .toExist();
   assert.deepEqual(
-    elements(chart)
-      .filter((node) => node.tag !== "input" && node.attrs["aria-label"])
-      .map((node) => node.attrs["aria-label"]),
-    ["Temperature by station", "Ridge: -2.5 °C", "Valley: 3.1 °C"],
+    chart
+      .all(Locator.and(Locator.tag("rect"), Locator.attr("aria-label")))
+      .map((node) => node.attrs?.["aria-label"]),
+    ["Ridge: -2.5 °C", "Valley: 3.1 °C"],
   );
 
-  const table = render((h) =>
+  const table = viewScene((h) =>
     recordGrid(h, readings, {
       caption: "Freeze risk",
       key: (row) => row.sensor,
@@ -50,9 +56,14 @@ test("a station report uses the same readings for a temperature chart and a thre
       cells: (row) => [row.sensor, row.celsius <= 0 ? "Freezing" : "Clear"],
     }),
   );
-  assert.deepEqual(matching(table, "caption"), ["Freeze risk"]);
-  assert.deepEqual(matching(table, "th"), ["Station", "Status"]);
-  assert.deepEqual(matching(table, "td"), [
+  assert.deepEqual(table.all(Locator.tag("caption")).map(Locator.textOf), [
+    "Freeze risk",
+  ]);
+  assert.deepEqual(table.all(Locator.tag("th")).map(Locator.textOf), [
+    "Station",
+    "Status",
+  ]);
+  assert.deepEqual(table.all(Locator.tag("td")).map(Locator.textOf), [
     "Ridge",
     "Freezing",
     "Valley",

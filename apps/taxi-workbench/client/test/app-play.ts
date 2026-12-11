@@ -1,5 +1,4 @@
 import { Router } from "effect/ui";
-import { Html, BrowserHost } from "effect/ui/html";
 import {
   HtmlPlay,
   TestGlobalEvents,
@@ -7,13 +6,15 @@ import {
 } from "effect/ui/html/testing";
 import { TestHost } from "effect/ui/testing";
 import { FrameBrowser } from "@effective-analytics/workbench-ui/workspace-frame";
-import { Effect, Layer } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
-import { AppApi } from "@effective-analytics/taxi-contracts/api";
+import { Effect, Layer, type Scope } from "effect";
+import {
+  HttpClient,
+  type HttpClientRequest,
+  HttpClientResponse,
+} from "effect/http";
 import { Workbench } from "../src/app/component";
 import { AppRoute } from "../src/app/route";
-import { ApiClient } from "../src/lib/api-client";
+import { apiLayer } from "./app-fixture";
 import { enrichedTrip, tripPreviewResponse } from "./trip-fixture";
 
 const preferences = {
@@ -21,73 +22,64 @@ const preferences = {
   mobile: false,
   themePreference: "System" as const,
 };
-export function playWorkbench() {
-  return HtmlPlay.make(
-    Workbench,
-    Effect.map(Router.props(AppRoute), (props) => ({
-      ...props,
-      ...preferences,
-    })),
-  );
+const mountWorkbench = HtmlPlay.make(
+  Workbench,
+  Effect.map(Router.props(AppRoute), (props) => ({ ...props, ...preferences })),
+);
+
+function defaultResponse(pathname: string): Response {
+  switch (pathname) {
+    case "/api/metadata":
+      return Response.json({
+        from: "2016-01-03",
+        to: "2016-02-25",
+        trips: 21932,
+      });
+    case "/api/me":
+      return Response.json({ name: "Tester", email: null });
+    case "/api/trips":
+      return Response.json(tripPreviewResponse([enrichedTrip]).json);
+    case "/api/trip-details":
+      return Response.json(enrichedTrip);
+    case "/api/trip-comment-counts":
+      return Response.json({});
+    case "/api/trip-comments":
+    case "/api/saved-views":
+      return Response.json({ rows: [], nextCursor: null });
+    default:
+      throw new Error("Unhandled fixture request " + pathname);
+  }
 }
-export function runPlay<A, E>(
+
+export function runPlay<E>(
   url: string,
-  run: Effect.Effect<
-    A,
-    E,
-    | TestHost.TestHost
-    | import("effect/Scope").Scope
-    | ApiClient
-    | Router.Services
-    | FrameBrowser
-  >,
-  respond?: (url: URL, method: string) => Response | undefined,
+  steps: (
+    page: Effect.Success<typeof mountWorkbench>,
+  ) => Effect.fn.Return<void, E, Router.Router | Scope.Scope>,
+  respond?: (
+    url: URL,
+    request: HttpClientRequest.HttpClientRequest,
+  ) => Response | Effect.Effect<Response> | undefined,
 ) {
   const httpClient = HttpClient.make((request, url) =>
-    Effect.sync(() => {
-      const custom = respond?.(url, request.method);
-      if (custom) return HttpClientResponse.fromWeb(request, custom);
-      let data: unknown;
-      switch (url.pathname) {
-        case "/api/metadata":
-          data = { from: "2016-01-03", to: "2016-02-25", trips: 21932 };
-          break;
-        case "/api/me":
-          data = { name: "Tester", email: null };
-          break;
-        case "/api/trips":
-          data = tripPreviewResponse([enrichedTrip]).json;
-          break;
-        case "/api/trip-details":
-          data = enrichedTrip;
-          break;
-        case "/api/trip-comment-counts":
-          data = {};
-          break;
-        case "/api/trip-comments":
-        case "/api/saved-views":
-          data = { rows: [], nextCursor: null };
-          break;
-        default:
-          throw new Error("Unhandled fixture request " + request.url);
-      }
-      return HttpClientResponse.fromWeb(request, Response.json(data));
-    }),
+    Effect.suspend(() => {
+      const response = respond?.(url, request) ?? defaultResponse(url.pathname);
+      return Effect.isEffect(response) ? response : Effect.succeed(response);
+    }).pipe(
+      Effect.map((response) => HttpClientResponse.fromWeb(request, response)),
+    ),
   );
-  return run.pipe(
+  return Effect.gen(function* () {
+    yield* steps(yield* mountWorkbench);
+  }).pipe(
     Effect.scoped,
     Effect.provide([
       TestHost.layer(),
       TestGlobalEvents.layer,
       TestMediaQueries.layer,
-      Layer.succeed(Html.Host, { ...BrowserHost.htmlHost, focus: () => {} }),
       Router.memory({ routes: AppRoute, url }),
-      Layer.effect(
-        ApiClient,
-        HttpApiClient.makeWith(AppApi, {
-          httpClient,
-          baseUrl: "http://fixture.test",
-        }),
+      apiLayer.pipe(
+        Layer.provide(Layer.succeed(HttpClient.HttpClient, httpClient)),
       ),
       Layer.succeed(FrameBrowser, {
         readPreferences: () => preferences,

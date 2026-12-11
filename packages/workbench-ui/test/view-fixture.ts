@@ -1,14 +1,15 @@
-import { View } from "effect/ui";
-import { Html } from "effect/ui/html";
 import { Schema } from "effect";
-export const render = (view: (h: Html.H<never>) => View.Content<never>) =>
-  Html.component({ name: "Fixture", model: Schema.Null, message: Schema.Never })
-    .make({ init: () => null, update: ($) => $.model, view })
-    .view(null, {});
+import type { View } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { HtmlScene } from "effect/ui/html/testing";
 
-export function elements<M>(view: View.Content<M>): View.Element<M>[] {
-  const node = View.toNode(view);
-  return node._tag === "Element"
-    ? [node, ...node.children.flatMap((child) => elements(child))]
-    : [];
-}
+// These tests inspect markup. The chart hover mount needs a browser DOM.
+export const viewScene = (view: (h: Html.H<never>) => View.Content<never>) =>
+  HtmlScene.start(
+    Html.component({
+      name: "Fixture",
+      model: Schema.Null,
+      message: Schema.Never,
+    }).make({ init: () => null, update: ($) => $.model, view }),
+    {},
+  );

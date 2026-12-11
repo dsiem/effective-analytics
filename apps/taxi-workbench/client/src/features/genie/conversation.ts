@@ -57,6 +57,7 @@ export const Conversation = Html.component({
   }),
 });
 export const conversationCommands = Layer.mergeAll(
+  RestoreConversation.layer,
   SubmitQuestion.layer,
   StopQuestion.layer,
   RetrieveQuestion.layer,
