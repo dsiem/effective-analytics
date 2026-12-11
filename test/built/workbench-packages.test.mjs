@@ -320,6 +320,27 @@ test("external applications can use the packed workbench modules", async (t) => 
     },
   );
 
+  await t.test("field errors use the standalone controls theme", async (t) => {
+    const root = join(consumer, "controls");
+    await cp(new URL("./styles/", import.meta.url), root, { recursive: true });
+    await writeFile(
+      join(root, "styles.css"),
+      '@import "@effective-analytics/ui-controls/styles.css";',
+    );
+    const { page } = await openConsumer(t, root);
+    const date = page.getByLabel("Stock date", { exact: true });
+    await date.fill("");
+    await expect(date).toHaveAccessibleDescription("Enter a stock date.");
+    await page.locator("#app").evaluate((root) => {
+      root.style.setProperty("--wb-danger", "teal");
+    });
+    const error = page.getByText("Enter a stock date.", { exact: true });
+    await expect(error).toHaveCSS("color", "rgb(0, 128, 128)");
+    await date.fill("2026-03-16");
+    await expect(date).toHaveAccessibleDescription("");
+    await expect(error).toHaveCount(0);
+  });
+
   await t.test(
     "the warehouse example filters and compares stock",
     async (t) => {

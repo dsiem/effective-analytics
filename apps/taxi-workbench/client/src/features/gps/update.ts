@@ -15,16 +15,13 @@ export function reloadGps(model: Model): Model {
   });
 }
 
-export const gpsForQuery = (model: Model, query: string): Model =>
-  model.query === query ? model : reloadGps({ ...model, query });
-
 export function updateGps(
   model: Model,
   message: Exclude<Message, { _tag: "RequestedAnalysis" }>,
 ): Model {
   switch (message._tag) {
     case "ChangedQuery":
-      return model;
+      return reloadGps({ ...model, query: message.query });
     case "ClickedRetry":
       return reloadGps(model);
     case "ToggledDensity":

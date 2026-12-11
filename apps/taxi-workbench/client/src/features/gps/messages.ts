@@ -8,7 +8,7 @@ import {
 } from "@effective-analytics/taxi-contracts/map-dataset";
 export const Message = UiSchema.TaggedEnum({
   RequestedAnalysis: {},
-  ChangedQuery: {},
+  ChangedQuery: { query: Schema.String },
   ClickedRetry: {},
   SelectedEndpoint: { endpoint: GpsEndpoint },
   ToggledDensity: {},

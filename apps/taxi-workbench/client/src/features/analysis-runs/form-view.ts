@@ -4,10 +4,11 @@ import {
   field,
 } from "@effective-analytics/ui-controls";
 import { dialog, dialogHeader } from "../../ui/dialog";
+import { analysisFormRef } from "../../app/focus";
 import { alert, button } from "../../ui/primitives";
 import type { Html } from "effect/ui/html";
 import { Message as M } from "./messages";
-import type { Model, WeekField } from "./model";
+import { AnalysisForm, type Model, type WeekField } from "./model";
 
 type H = Html.H<typeof M.Type>;
 
@@ -19,6 +20,11 @@ export function analysisForm(
     | null,
 ) {
   const busy = model.submission._tag === "Submitting";
+  const { fields } = AnalysisForm.validate(model.draft);
+  const errorFor = (key: keyof typeof fields) => {
+    const field = fields[key];
+    return field._tag === "Invalid" ? field.errors[0] : undefined;
+  };
   const week = (
     key: WeekField,
     id: string,
@@ -29,7 +35,8 @@ export function analysisForm(
       id,
       label,
       calendarLabel,
-      value: model.draft[key],
+      value: fields[key].value,
+      error: errorFor(key),
       bounds: metadata
         ? CalendarRange.Bounded({
             minDate: metadata.from,
@@ -52,6 +59,7 @@ export function analysisForm(
         disabled: busy,
       }),
       h.form
+        .ref(analysisFormRef)
         .attr("novalidate", "")
         .on("submit", M.StartAnalysis())
         .children(
@@ -75,7 +83,8 @@ export function analysisForm(
                 id: "analysis-minimum-trips",
                 label: "Minimum trips per week",
                 type: "number",
-                value: model.draft.minimumTrips,
+                value: fields.minimumTrips.value,
+                error: errorFor("minimumTrips"),
                 onInput: (value) =>
                   M.AnalysisFieldChanged({ field: "minimumTrips", value }),
                 control: (element) =>
@@ -85,7 +94,7 @@ export function analysisForm(
                     .attr("required", ""),
               }),
             ),
-          ...(!busy && model.submission.error
+          ...(model.submission._tag === "Failed"
             ? [
                 h.div
                   .class("analysis-panel-body")
