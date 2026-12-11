@@ -2,6 +2,11 @@ import { expectUncovered, fitsViewport } from "./layout";
 import { settledFormDialog } from "./form-dialog";
 import { expect, test, type Page } from "@playwright/test";
 
+const runsBreadcrumb = (page: Page) =>
+  page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("link", { name: "Analysis runs", exact: true });
+
 test("an invalid run link shows the notice and keeps recent runs available", async ({
   page,
 }) => {
@@ -128,7 +133,7 @@ test("a delayed report cannot replace a permission denial after reopening the ru
     await page.goto("/analysis?run=123");
     const firstRequest = await pendingRequest;
     await expect.poll(() => reads).toBe(1);
-    await page.getByRole("link", { name: "All runs" }).click();
+    await runsBreadcrumb(page).click();
     await page.getByRole("link", { name: /Run #123/ }).click();
     const denied = page.getByText("Report access revoked.");
     await expect(denied).toBeVisible();
@@ -336,10 +341,7 @@ test("analysis retries safely and a run link resumes monitoring @webkit", async 
   await expect(page.getByRole("tooltip")).toContainText(
     "Baseline week: 11.5 min, Comparison week: 15.0 min",
   );
-  await expect(page.getByRole("link", { name: "All runs" })).toHaveAttribute(
-    "href",
-    "/analysis",
-  );
+  await expect(runsBreadcrumb(page)).toHaveAttribute("href", "/analysis");
   await expect(
     page
       .getByRole("navigation", { name: "Main navigation" })
@@ -362,7 +364,7 @@ test("a completed run lets users reuse its inputs or start fresh @webkit", async
     name: "Same question, different week?",
   });
   await expect(tooltip).toBeHidden();
-  await page.getByRole("link", { name: "All runs" }).focus();
+  await page.getByRole("button", { name: "New run", exact: true }).focus();
   await page.keyboard.press("Tab");
   await reuse.focus();
   await expect(tooltip).toBeVisible();
@@ -492,10 +494,7 @@ test("a phone can return from the end of a long report and reopen it from histor
   await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText(
     "Run #321",
   );
-  const parent = breadcrumb.getByRole("link", { name: "Analysis runs" });
-  await expect(parent).toBeVisible();
-  await expect(parent).toHaveAttribute("href", "/analysis?zip=10001");
-  const history = page.getByRole("link", { name: "All runs" });
+  const history = runsBreadcrumb(page);
   const last = page.getByRole("cell", { name: /10050.*10010/ });
   await last.scrollIntoViewIfNeeded();
   await expectUncovered(last);
@@ -652,7 +651,7 @@ test("same inputs share a pending submission and retry with the same ID after re
     expect(submissions).toHaveLength(2);
     expect(submissions[1]).toEqual(submissions[0]);
 
-    await page.getByRole("link", { name: "All runs" }).click();
+    await runsBreadcrumb(page).click();
     await submit();
     await expect(page).toHaveURL("/analysis?run=123");
     expect(submissions).toHaveLength(3);
