@@ -252,12 +252,14 @@ test("loading more views preserves keyboard focus and returns it to the chooser 
     name: "Load more views",
     exact: true,
   });
-  await expect(
-    picker.getByRole("searchbox", { name: "Search all saved views" }),
-  ).toBeFocused();
+  const search = picker.getByRole("searchbox", {
+    name: "Search all saved views",
+  });
+  await expect(search).toBeFocused();
   await picker
     .getByRole("button", { name: "Browse all views", exact: true })
-    .click();
+    .press("Enter");
+  await expect(search).toBeFocused();
   await expect(more).toBeVisible();
   await more.focus();
   await expect(more).toBeFocused();
@@ -266,18 +268,19 @@ test("loading more views preserves keyboard focus and returns it to the chooser 
     name: "Loading views…",
     exact: true,
   });
-  await expect(loading).toBeFocused();
-  await expect(loading).toHaveAttribute("aria-busy", "true");
-  release();
+  try {
+    await expect(loading).toBeFocused();
+    await expect(loading).toHaveAttribute("aria-busy", "true");
+  } finally {
+    release();
+  }
   await expect(
     picker.getByRole("button", {
       name: "Open saved view for City pickups",
       exact: true,
     }),
   ).toBeVisible();
-  await expect(
-    picker.getByRole("searchbox", { name: "Search all saved views" }),
-  ).toBeFocused();
+  await expect(search).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(picker).toHaveCount(0);
 });
