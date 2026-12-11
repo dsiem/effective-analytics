@@ -32,7 +32,7 @@ function countComments(model: Model, retry = false): Change {
       ...model,
       commentCounts: { version, data: AsyncResult.waiting(counts.data) },
     },
-    commands: [TripsCommands.LoadCommentCounts.make({ tripIds, version })],
+    commands: [TripsCommands.loadCommentCounts(tripIds, version)],
   };
 }
 

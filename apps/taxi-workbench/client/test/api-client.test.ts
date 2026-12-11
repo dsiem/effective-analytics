@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Cause, Effect, Exit, Fiber, Latch } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
+import { HttpApiClient, HttpApiClientError } from "effect/http-api";
+import { Query } from "effect/ui";
 import * as TestClock from "effect/testing/TestClock";
 import { AppApi, type ApiError } from "@effective-analytics/taxi-contracts/api";
+import { Metadata } from "../src/app/queries";
 import {
   RetrieveQuestion,
   SubmitQuestion,
@@ -12,8 +14,13 @@ import {
 import { ApiClient, request } from "../src/lib/api-client";
 import { AccessDenied } from "../src/lib/request-state";
 
-for (const phase of ["headers", "body"] as const) {
-  test(`client deadline aborts stalled ${phase} and permits a subsequent request`, async () => {
+for (const [phase, mode] of [
+  ["headers", "client"],
+  ["body", "client"],
+  ["headers", "UI query"],
+  ["body", "UI query"],
+] as const) {
+  test(`${mode} deadline aborts stalled ${phase} and permits a subsequent request`, async () => {
     const started = Latch.makeUnsafe();
     let signal: AbortSignal | null | undefined;
     let stalled = true;
@@ -52,21 +59,33 @@ for (const phase of ["headers", "body"] as const) {
     };
     await Effect.runPromise(
       Effect.gen(function* () {
-        const call = () =>
-          request((client) => client.analytics.metadata()).pipe(Effect.scoped);
-        const pending = yield* call().pipe(Effect.forkChild);
+        const read =
+          mode === "client"
+            ? request((client) => client.analytics.metadata()).pipe(
+                Effect.scoped,
+              )
+            : Metadata.get({});
+        const pending = yield* read.pipe(Effect.forkChild);
         yield* started.await;
         yield* TestClock.adjust("119 seconds");
         assert.equal(signal?.aborted, false);
         yield* TestClock.adjust("1 second");
         const exit = yield* Fiber.await(pending);
         assert.ok(Exit.isFailure(exit));
-        assert.ok(Cause.squash(exit.cause) instanceof Cause.TimeoutError);
+        const error = Cause.squash(exit.cause);
+        if (mode === "client") {
+          assert.ok(error instanceof Cause.TimeoutError);
+        } else {
+          assert.ok(error instanceof HttpApiClientError.HttpApiClientError);
+          assert.equal(error.kind, "TransportError");
+        }
         assert.equal(signal?.aborted, true);
         stalled = false;
-        const result = yield* call();
+        const result = yield* read;
         assert.equal(result.trips, 1);
       }).pipe(
+        Effect.provide(Metadata.layer),
+        Effect.provide(Query.layer()),
         Effect.provideServiceEffect(
           ApiClient,
           Effect.gen(function* () {
