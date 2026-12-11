@@ -5,6 +5,18 @@
     margin-bottom: 1.25rem;
     align-items: stretch;
   }
+  .wb-metric-icon:has(.metric-trips) {
+    color: light-dark(#ad6800, #ffc65c);
+  }
+  .wb-metric-icon:has(.metric-revenue) {
+    color: light-dark(#087961, #63d5b3);
+  }
+  .wb-metric-icon:has(.metric-fare) {
+    color: light-dark(#7850c5, #bd9aff);
+  }
+  .daily-chart[data-series="revenue"] {
+    --wb-chart-color: light-dark(#7738d5, #bf98ff);
+  }
   .dashboard-grid .wb-card:has(.wb-chart) {
     min-width: 0;
     display: flex;

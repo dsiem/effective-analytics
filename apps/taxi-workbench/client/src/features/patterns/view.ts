@@ -220,7 +220,7 @@ function heatmap(h: H, { matrix }: Data, settings: Settings) {
                         : "false",
                     )
                     .style({
-                      backgroundColor: `color-mix(in srgb, var(--wb-chart-color) ${intensity * 100}%, var(--pattern-pale))`,
+                      backgroundColor: `color-mix(in srgb, var(--pattern-ink) ${intensity * 100}%, var(--pattern-pale))`,
                       color: `light-dark(${intensity > 0.75 ? "white" : "black"}, ${intensity > 0.48 ? "black" : "white"})`,
                     })
                     .on(
@@ -347,6 +347,7 @@ export function patternsView(
 ) {
   return h.div
     .class("patterns")
+    .attr("data-metric", settings.metric ?? "trips")
     .children(
       summary(h, data, settings, filters),
       h.div
