@@ -333,7 +333,9 @@ test("analysis retries safely and a run link resumes monitoring @webkit", async 
     "/analysis",
   );
   await expect(
-    page.getByRole("link", { name: "Analysis runs", exact: true }),
+    page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: "Analysis runs", exact: true }),
   ).toHaveAttribute("href", "/analysis");
   expect(submissions).toHaveLength(2);
   expect(run.reportReads).toBe(1);
