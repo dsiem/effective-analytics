@@ -1,4 +1,4 @@
-import { selectField, icon, type Child, type H } from "@dsiem/ui-controls";
+import { selectOptions, icon, type Child, type H } from "@dsiem/ui-controls";
 import { Effect, Schema, Stream } from "effect";
 import { Mount } from "effect/ui";
 import { focusTools, revealField } from "./table-focus.js";
@@ -111,11 +111,11 @@ export function explorePanel<M>(
       .class("wb-facet-body wb-tq-panel")
       .onMount(revealField())
       .children(
-        selectField(
+        selectOptions(
           h,
           "Explore column",
           f.id,
-          Object.fromEntries(fields.map((field) => [field.id, field.label])),
+          fields.map((field) => [field.id, field.label]),
           (id) => change(id === f.id ? current : explore(id)),
         ),
         h.p

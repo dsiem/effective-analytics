@@ -1,5 +1,6 @@
 import {
   selectField as select,
+  selectOptions,
   icon,
   type H,
   type Child,
@@ -138,8 +139,8 @@ function choices<M>(
     ),
   );
 }
-const labels = (fields: readonly TableField[]) =>
-  Object.fromEntries(fields.map((f) => [f.id, f.label]));
+const fieldOptions = (fields: readonly TableField[]) =>
+  fields.map((field) => [field.id, field.label] as const);
 function filterEditor<M>(
   h: H<M>,
   fields: readonly TableField[],
@@ -178,8 +179,12 @@ function filterEditor<M>(
       ...(fixedField
         ? []
         : [
-            select(h, "Filter column", field.id, labels(fields), (id) =>
-              change(newRule(fields.find((f) => f.id === id)!)),
+            selectOptions(
+              h,
+              "Filter column",
+              field.id,
+              fieldOptions(fields),
+              (id) => change(newRule(fields.find((f) => f.id === id)!)),
             ),
           ]),
       select(
@@ -258,11 +263,11 @@ function sortEditor<M>(
       const up = i ? orders.with(i - 1, order).with(i, orders[i - 1]!) : orders;
       return h.div.class("wb-tq-line wb-tq-sort-row").children(
         h.span.class("wb-tq-rank").children(String(i + 1)),
-        select(
+        selectOptions(
           h,
           "Sort column " + (i + 1),
           field.id,
-          labels([field, ...unused]),
+          fieldOptions([field, ...unused]),
           (id) =>
             set(orders.with(i, initial(fields.find((f) => f.id === id)!))),
         ),
