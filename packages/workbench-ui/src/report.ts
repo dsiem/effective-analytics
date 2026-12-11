@@ -1,9 +1,15 @@
-import { chart } from "./chart.js";
+import { renderChart } from "./chart.js";
+import type { ChartOptions } from "./chart-data.js";
 import { metric, type Child, type H } from "./primitives.js";
+import type { MetricComparison } from "./metric-change.js";
 
-export type Metric<Summary, Message = never> = {
+export type Metric<
+  Summary,
+  Message = never,
+  Value extends string | MetricComparison = string,
+> = {
   readonly label: string;
-  readonly value: (summary: Summary) => string;
+  readonly value: (summary: Summary) => Value;
   readonly detail: string | ((summary: Summary) => string);
   readonly icon?: Child<Message>;
 };
@@ -11,7 +17,7 @@ export type Metric<Summary, Message = never> = {
 export function metricGrid<Message, Summary>(
   h: H<Message>,
   summary: Summary,
-  metrics: ReadonlyArray<Metric<Summary, Message>>,
+  metrics: ReadonlyArray<Metric<Summary, Message, string | MetricComparison>>,
 ) {
   return h.div.class("wb-metrics").children(
     metrics.map((spec) =>
@@ -26,18 +32,48 @@ export function metricGrid<Message, Summary>(
   );
 }
 
-export type Series<Row> = Omit<Parameters<typeof chart>[1], "data"> & {
+type SeriesOptions<Row> = ChartOptions & {
   readonly label: (row: Row) => string;
-  readonly value: (row: Row) => number;
+} & (
+    | { readonly time?: undefined; readonly maxGapMs?: never }
+    | { readonly time: (row: Row) => number; readonly maxGapMs?: number }
+  );
+
+export type Series<
+  Row,
+  Value extends number | null = number,
+> = SeriesOptions<Row> & {
+  readonly value: (row: Row) => Value;
+};
+
+type Measure<Row> = {
+  readonly name: string;
+  readonly value: (row: Row) => number | null;
+};
+
+export type ComparisonSeries<Row> = SeriesOptions<Row> & {
+  readonly series: readonly [Measure<Row>, Measure<Row>];
 };
 
 export function seriesChart<Message, Row>(
   h: H<Message>,
   rows: ReadonlyArray<Row>,
-  { label, value, ...options }: Series<Row>,
+  options: Series<Row, number | null> | ComparisonSeries<Row>,
 ) {
-  return chart(h, {
-    ...options,
-    data: rows.map((row) => ({ label: label(row), value: value(row) })),
-  });
+  const measures =
+    "series" in options
+      ? options.series
+      : [{ name: "Value", value: options.value }];
+  return renderChart(
+    h,
+    rows.map((row, index) => ({
+      label: options.label(row),
+      position: options.time ? options.time(row) : index,
+      values: measures.map((measure) => measure.value(row)),
+    })),
+    measures.map((measure) => measure.name),
+    options,
+    options.time !== undefined,
+    options.maxGapMs,
+  );
 }

@@ -1,4 +1,10 @@
-export { metricGrid, seriesChart, type Metric, type Series } from "./report.js";
+export {
+  metricGrid,
+  seriesChart,
+  type Metric,
+  type Series,
+  type ComparisonSeries,
+} from "./report.js";
 export {
   card,
   metric,
@@ -8,5 +14,6 @@ export {
   type H,
 } from "./primitives.js";
 export { chart } from "./chart.js";
+export { metricChange, type MetricComparison } from "./metric-change.js";
 export { formatInteger, formatCompactNumber } from "./format.js";
 export { segmentedControlClasses } from "./segmented-control.js";

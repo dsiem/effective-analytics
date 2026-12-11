@@ -1,201 +1,43 @@
-import { Component, Mount } from "effect/ui";
-import { Effect, Schema, Stream } from "effect";
-import { formatCompactNumber, formatInteger } from "./format.js";
-import type { H } from "./primitives.js";
+import { ChartHover, readingText } from "./chart-inspection.js";
+import {
+  layoutChart,
+  labelReadings,
+  plotTop,
+  plotBottom,
+  plotLeft,
+  type ChartRows,
+  type ChartOptions,
+} from "./chart-data.js";
+import type { Child, H } from "./primitives.js";
 
-const plotLeft = 56;
-const plotTop = 35;
-const plotBottom = 215;
-
-const Reading = Schema.Struct({
-  x: Schema.Finite,
-  label: Schema.String,
-  value: Schema.String,
-});
-const readingText = ({ label, value }: typeof Reading.Type) =>
-  `${label}: ${value}`;
-
-const ChartHover = Mount.make(
-  "ChartHover",
-  { args: { readings: Schema.Array(Reading) } },
-  (frame: HTMLDivElement, initial, changes) =>
-    Effect.gen(function* () {
-      const plot = frame.querySelector<SVGRectElement>(".wb-chart-hit-area");
-      const guide = frame.querySelector<SVGLineElement>(".wb-chart-guide");
-      const control = frame.querySelector("input");
-      const tooltip = frame.querySelector<HTMLDivElement>(".wb-chart-tooltip");
-      if (!plot || !guide || !control || !tooltip) return Component.noop;
-
-      let readings = initial.readings;
-      let pointerIndex: number | undefined;
-      let activeIndex: number | undefined;
-      const controlIsFocused = () =>
-        frame.ownerDocument.activeElement === control;
-      const options = { signal: yield* Effect.abortSignal };
-
-      const show = (index: number | undefined) => {
-        activeIndex = index;
-        const reading = index === undefined ? undefined : readings[index];
-        tooltip.hidden = !reading;
-        guide.setAttribute("visibility", reading ? "visible" : "hidden");
-        if (!reading) return;
-
-        guide.setAttribute("x1", String(reading.x));
-        guide.setAttribute("x2", String(reading.x));
-        tooltip.toggleAttribute(
-          "data-align-left",
-          reading.x >= plotLeft + plot.width.baseVal.value / 2,
-        );
-        tooltip.textContent = readingText(reading);
-      };
-
-      const updateControl = () => {
-        const reading = readings[control.valueAsNumber];
-        if (reading)
-          control.setAttribute("aria-valuetext", readingText(reading));
-      };
-
-      const inspectWithKeyboard = () => {
-        updateControl();
-        show(control.valueAsNumber);
-      };
-      const leaveChart = () => {
-        pointerIndex = undefined;
-        if (!controlIsFocused()) show(undefined);
-      };
-
-      plot.addEventListener(
-        "pointermove",
-        (event) => {
-          if (event.pointerType === "touch") return;
-          const first = readings[0];
-          const last = readings.at(-1);
-          const bounds = plot.getBoundingClientRect();
-          if (!first || !last || bounds.width <= 0) return;
-          const x =
-            plotLeft +
-            ((event.clientX - bounds.left) / bounds.width) *
-              plot.width.baseVal.value;
-          const centerSpan = last.x - first.x;
-          const nearest =
-            centerSpan === 0
-              ? 0
-              : Math.round(
-                  ((x - first.x) / centerSpan) * (readings.length - 1),
-                );
-          pointerIndex = Math.max(0, Math.min(readings.length - 1, nearest));
-          if (controlIsFocused() && control.valueAsNumber !== pointerIndex) {
-            control.valueAsNumber = pointerIndex;
-            updateControl();
-          }
-          if (pointerIndex !== activeIndex) show(pointerIndex);
-        },
-        options,
-      );
-      frame.addEventListener("pointerleave", leaveChart, options);
-      frame.addEventListener("pointercancel", leaveChart, options);
-      control.addEventListener("focus", inspectWithKeyboard, options);
-      control.addEventListener("input", inspectWithKeyboard, options);
-      control.addEventListener("blur", () => show(pointerIndex), options);
-      frame.ownerDocument.addEventListener(
-        "keydown",
-        (event) => {
-          if (event.key !== "Escape" || activeIndex === undefined) return;
-          pointerIndex = undefined;
-          show(undefined);
-        },
-        options,
-      );
-
-      yield* Stream.runForEach(changes, ({ readings: next }) =>
-        Effect.sync(() => {
-          readings = next;
-          pointerIndex = undefined;
-          updateControl();
-          show(
-            controlIsFocused() && activeIndex !== undefined
-              ? control.valueAsNumber
-              : undefined,
-          );
-        }),
-      );
-      return Component.noop;
-    }).pipe(Effect.scoped),
-);
-
-export const chart = <Message>(
+export function renderChart<Message>(
   h: H<Message>,
-  {
-    data,
-    title,
-    kind,
-    formatValue = formatInteger,
-    formatTick = formatCompactNumber,
-    width: preferredWidth,
-  }: {
-    readonly data: ReadonlyArray<{
-      readonly label: string;
-      readonly value: number;
-    }>;
-    readonly title: string;
-    readonly kind: "area" | "bar";
-    readonly width?: number;
-    readonly formatValue?: (value: number) => string;
-    readonly formatTick?: (value: number) => string;
-  },
-) => {
-  const width = preferredWidth ?? 480;
-  const low = Math.min(0, ...data.map((row) => row.value));
-  const high = Math.max(0, ...data.map((row) => row.value));
-  // Round the domain to readable axis intervals while retaining zero and signed values.
-  const target = (high - low || 1) / 4;
-  const magnitude = 10 ** Math.floor(Math.log10(target));
-  const step =
-    ([1, 2, 5, 10].find((factor) => factor * magnitude >= target) ?? 10) *
-    magnitude;
-  const min = Math.floor(low / step) * step;
-  const max = high === low ? min + step : Math.ceil(high / step) * step;
-  const range = max - min;
-  const ticks = Array.from(
-    { length: Math.round(range / step) + 1 },
-    (_, index) => min + index * step,
-  );
-  const plotWidth = width - plotLeft - 32;
-  const x = (i: number) =>
-    plotLeft +
-    (kind === "bar" || data.length === 1
-      ? ((i + 0.5) * plotWidth) / data.length
-      : (i * plotWidth) / (data.length - 1));
-  const y = (value: number) =>
-    plotBottom - ((value - min) / range) * (plotBottom - plotTop);
-  const baseline = y(0);
-  const slot = plotWidth / Math.max(1, data.length);
-  const barWidth = Math.max(
-    1,
-    preferredWidth === undefined ? Math.min(48, slot * 0.68) : slot - 5,
-  );
-  const readings = data.map((row, i) => ({
-    x: x(i),
-    y: y(row.value),
-    label: row.label,
-    value: formatValue(row.value),
-  }));
-  const points = readings.map(({ x, y }) => `${x},${y}`).join(" ");
+  rows: ChartRows,
+  names: readonly string[],
+  options: ChartOptions,
+  temporal: boolean,
+  maxGapMs?: number,
+) {
+  const { kind, title, width: preferredWidth } = options;
+  const valid = temporal
+    ? rows
+        .filter((row) => Number.isFinite(row.position))
+        .sort((a, b) => a.position - b.position)
+    : rows;
+  const {
+    width,
+    plotWidth,
+    groupWidth,
+    baseline,
+    y,
+    ticks,
+    readings,
+    formatTick,
+  } = layoutChart(valid, names, options);
   const wrap =
     preferredWidth === undefined &&
     readings.some(({ label }) => label.length > 2);
-  const stride = Math.max(1, Math.ceil(readings.length / 6));
-  const last = readings.length - 1;
-  const labels =
-    wrap && readings.length > 6
-      ? readings.filter(
-          (_, i) =>
-            i === 0 ||
-            i === Math.round(last / 3) ||
-            i === Math.round((2 * last) / 3) ||
-            i === last,
-        )
-      : readings.filter((_, i) => i % stride === 0);
+  const labels = labelReadings(readings, wrap, temporal);
   const svg = h.svg
     .attr("viewBox", `0 0 ${width} ${wrap ? 282 : 260}`)
     .attr("role", "img")
@@ -223,41 +65,88 @@ export const chart = <Message>(
         .attr("y1", String(baseline))
         .attr("y2", String(baseline))
         .attr("stroke", "var(--wb-border, currentColor)"),
-      ...(kind === "area" && data.length
-        ? [
-            h.polygon
-              .attr(
-                "points",
-                `${x(0)},${baseline} ${points} ${x(data.length - 1)},${baseline}`,
-              )
-              .attr("fill", "var(--wb-chart-color, currentColor)")
-              .attr("opacity", "0.08"),
-            h.polyline
-              .attr("points", points)
-              .attr("fill", "none")
-              .class("wb-chart-line")
-              .attr("stroke-width", "2.5"),
-          ]
-        : []),
-      ...readings.map((reading) =>
-        kind === "bar"
-          ? h.rect
-              .attr("x", String(reading.x - barWidth / 2))
-              .attr("y", String(Math.min(baseline, reading.y)))
-              .attr("width", String(barWidth))
-              .attr("height", String(Math.abs(baseline - reading.y)))
-              .attr("rx", "3")
-              .class("wb-chart-bar")
-              .attr("fill", "var(--wb-chart-color, currentColor)")
-              .attr("aria-label", readingText(reading))
-          : h.circle
-              .attr("cx", String(reading.x))
-              .attr("cy", String(reading.y))
-              .attr("r", data.length > 8 ? "2.5" : "4")
-              .class("wb-chart-point")
-              .attr("fill", "var(--wb-chart-color, currentColor)")
-              .attr("aria-label", readingText(reading)),
-      ),
+      ...names.map((name, seriesIndex) => {
+        const secondary = seriesIndex === 1;
+        const seriesColor = secondary
+          ? "var(--wb-chart-comparison-color, currentColor)"
+          : "var(--wb-chart-color, currentColor)";
+        const marks: Child<Message>[] = [];
+        let segment: { x: number; y: number }[] = [];
+        const finishSegment = () => {
+          if (segment.length >= 2) {
+            const points = segment.map(({ x, y }) => `${x},${y}`).join(" ");
+            if (kind === "area")
+              marks.push(
+                h.polygon
+                  .attr(
+                    "points",
+                    `${segment[0]!.x},${baseline} ${points} ${segment.at(-1)!.x},${baseline}`,
+                  )
+                  .attr("fill", seriesColor)
+                  .attr("opacity", "0.08"),
+              );
+            marks.push(
+              h.polyline
+                .attr("points", points)
+                .attr("fill", "none")
+                .class("wb-chart-line")
+                .attr("stroke-width", "2.5")
+                .attr("stroke-dasharray", secondary ? "6 4" : undefined),
+            );
+          }
+          segment = [];
+        };
+        let previousPosition: number | undefined;
+        for (const reading of readings) {
+          const cell = reading.cells[seriesIndex]!;
+          if (
+            cell.y === null ||
+            (previousPosition !== undefined &&
+              maxGapMs !== undefined &&
+              reading.position - previousPosition > maxGapMs)
+          )
+            finishSegment();
+          previousPosition = reading.position;
+          if (cell.y === null) continue;
+          const label =
+            names.length > 1
+              ? `${reading.label}, ${name}: ${cell.text}`
+              : readingText(reading);
+          if (kind === "bar") {
+            const barWidth = groupWidth / names.length;
+            marks.push(
+              h.rect
+                .attr(
+                  "x",
+                  String(reading.x - groupWidth / 2 + barWidth * seriesIndex),
+                )
+                .attr("y", String(Math.min(baseline, cell.y)))
+                .attr("width", String(barWidth))
+                .attr("height", String(Math.abs(baseline - cell.y)))
+                .attr("rx", "3")
+                .class("wb-chart-bar")
+                .attr("fill", seriesColor)
+                .attr("fill-opacity", secondary ? "0.55" : undefined)
+                .attr("aria-label", label),
+            );
+          } else {
+            segment.push({ x: reading.x, y: cell.y });
+            marks.push(
+              h.circle
+                .attr("cx", String(reading.x))
+                .attr("cy", String(cell.y))
+                .attr("r", readings.length > 8 ? "2.5" : "4")
+                .class("wb-chart-point")
+                .attr("fill", seriesColor)
+                .attr("aria-label", label),
+            );
+          }
+        }
+        finishSegment();
+        return h.g
+          .attr("data-wb-chart-series", String(seriesIndex))
+          .children(marks);
+      }),
       ...labels.map(({ x, label }, index) => {
         if (!wrap)
           return h.svgText
@@ -273,14 +162,12 @@ export const chart = <Message>(
         const previous = labels[index - 1];
         const next = labels[index + 1];
         const half = Math.min(
-          previous ? (x - previous.x) / 2 : width,
-          next ? (next.x - x) / 2 : width,
+          previous ? (x - previous.x) / 2 : x,
+          next ? (next.x - x) / 2 : width - x,
         );
-        const left = Math.max(0, x - half);
-        const right = Math.min(width, x + half);
         return h.foreignObject
-          .attr("x", String(left + 3))
-          .attr("width", String(right - left - 6))
+          .attr("x", String(x - half + 3))
+          .attr("width", String(2 * half - 6))
           .attr("y", "223")
           .attr("height", "56")
           .children(
@@ -313,19 +200,114 @@ export const chart = <Message>(
   const frame = h.div
     .class("wb-chart-frame")
     .attr("data-wb-fluid", preferredWidth === undefined ? "" : undefined);
+  const children: Child<Message>[] = [];
+  if (names.length > 1) {
+    children.push(
+      h.ul
+        .class("wb-chart-legend")
+        .attr("aria-label", "Chart series")
+        .children(
+          names.map((name, index) =>
+            h.li.attr("data-wb-chart-series", String(index)).children(name),
+          ),
+        ),
+    );
+  }
   const first = readings[0];
-  if (!first) return frame.children(svg);
+  if (first) {
+    children.push(
+      svg,
+      h.input
+        .class("wb-chart-inspector wb-visually-hidden")
+        .attr("type", "range")
+        .attr("min", "0")
+        .attr("max", String(readings.length - 1))
+        .attr("value", "0")
+        .attr("aria-label", `Inspect ${title}`)
+        .attr("aria-valuetext", readingText(first)),
+      h.div
+        .class("wb-chart-tooltip")
+        .attr("role", "tooltip")
+        .attr("hidden", ""),
+    );
+  } else {
+    children.push(
+      svg,
+      h.p.class("wb-chart-empty").children("No data to display."),
+    );
+  }
+  if (valid.length < rows.length)
+    children.push(
+      h.p
+        .class("wb-chart-empty")
+        .children(
+          rows.length - valid.length === 1
+            ? "One observation has an invalid timestamp and could not be plotted."
+            : `${rows.length - valid.length} observations have invalid timestamps and could not be plotted.`,
+        ),
+    );
+  if (options.showDataTable && first)
+    children.push(
+      h.details
+        .class("wb-chart-values")
+        .children(
+          h.summary.children("View chart data"),
+          h.div
+            .class("wb-table-scroll")
+            .children(
+              h.table.children(
+                h.caption.children(title),
+                h.thead.children(
+                  h.tr.children(
+                    ["Observation", ...names].map((name) =>
+                      h.th.attr("scope", "col").children(name),
+                    ),
+                  ),
+                ),
+                h.tbody.children(
+                  readings.map((row) =>
+                    h.tr.children(
+                      h.th.attr("scope", "row").children(row.label),
+                      ...row.cells.map((cell) => h.td.children(cell.text)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ),
+    );
+  return (
+    first
+      ? frame.onMount(
+          ChartHover({
+            readings: readings.map(({ x, label, value }) => ({
+              x,
+              label,
+              value,
+            })),
+          }),
+        )
+      : frame
+  ).children(children);
+}
 
-  return frame.onMount(ChartHover({ readings })).children(
-    svg,
-    h.input
-      .class("wb-chart-inspector wb-visually-hidden")
-      .attr("type", "range")
-      .attr("min", "0")
-      .attr("max", String(readings.length - 1))
-      .attr("value", "0")
-      .attr("aria-label", `Inspect ${title}`)
-      .attr("aria-valuetext", readingText(first)),
-    h.div.class("wb-chart-tooltip").attr("role", "tooltip").attr("hidden", ""),
+export const chart = <Message>(
+  h: H<Message>,
+  options: ChartOptions & {
+    readonly data: ReadonlyArray<{
+      readonly label: string;
+      readonly value: number | null;
+    }>;
+  },
+) =>
+  renderChart(
+    h,
+    options.data.map((row, position) => ({
+      position,
+      label: row.label,
+      values: [row.value],
+    })),
+    ["Value"],
+    options,
+    false,
   );
-};
