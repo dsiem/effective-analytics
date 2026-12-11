@@ -27,8 +27,8 @@ import type { MapData, MapEvent } from "./mount";
 setWorkerUrl(workerUrl);
 const number = new Intl.NumberFormat("en-US");
 const renderError =
-  "Unable to render the GPS map. Check WebGL support and try again.";
-export function mountGpsMap(
+  "Unable to render the hotspot map. Check WebGL support and try again.";
+export function mountHotspotsMap(
   element: HTMLElement,
   inputs: SubscriptionRef.SubscriptionRef<MapData>,
   queue: Queue.Enqueue<MapEvent>,

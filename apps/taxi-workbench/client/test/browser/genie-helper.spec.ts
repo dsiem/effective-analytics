@@ -375,9 +375,9 @@ test("the page helper and map action send the same filtered geographic coverage"
   });
   await page.goto(`/?${query}`);
   const helper = await openHelper(page);
-  await page.getByRole("link", { name: "GPS hotspots", exact: true }).click();
+  await page.getByRole("link", { name: "Hotspots", exact: true }).click();
   await expect(page).toHaveURL(`/trip-map?${query}`);
-  await expect(helper.getByRole("region")).toContainText("GPS pickups");
+  await expect(helper.getByRole("region")).toContainText("Pickup hotspots");
   await expect(helper.getByRole("region")).toContainText(
     "Displayed data and applied filters included",
   );

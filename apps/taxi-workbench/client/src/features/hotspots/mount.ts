@@ -5,7 +5,7 @@ import { GpsEndpoint } from "@effective-analytics/taxi-contracts/map-dataset";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { Message as M } from "./messages";
 
-export const gpsHostId = "gps-density-map";
+export const hotspotsHostId = "gps-density-map";
 const MapData = Schema.Struct({
   query: Schema.String,
   filters: Filters,
@@ -21,8 +21,8 @@ export type MapEvent =
   | ReturnType<typeof M.LoadedGps>
   | ReturnType<typeof M.GpsReady>
   | ReturnType<typeof M.GpsSelect>;
-export const GpsMount = Mount.makeStream(
-  "GpsMap",
+export const HotspotsMount = Mount.makeStream(
+  "HotspotsMap",
   { args: MapData.fields },
   (element: HTMLElement, initial, changes) =>
     Stream.callback<MapEvent, never, ApiClient>((queue) =>
@@ -34,9 +34,9 @@ export const GpsMount = Mount.makeStream(
         yield* Effect.gen(function* () {
           const renderer = yield* Effect.tryPromise({
             try: () => import("./renderer"),
-            catch: () => "Unable to load the GPS map. Try again.",
+            catch: () => "Unable to load the hotspot map. Try again.",
           });
-          yield* renderer.mountGpsMap(element, inputs, queue);
+          yield* renderer.mountHotspotsMap(element, inputs, queue);
         }).pipe(
           Effect.catch((error) =>
             Effect.gen(function* () {

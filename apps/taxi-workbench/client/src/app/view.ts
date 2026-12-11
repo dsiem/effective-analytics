@@ -11,8 +11,8 @@ import { AnalysisRunsPage } from "../features/analysis-runs/page";
 import { OverviewPage } from "../features/overview/page";
 import { TripCommentEditor } from "../features/trips/comment-editor";
 import { TripsPage } from "../features/trips/page";
-import { atlasPage } from "../features/gps/atlas/page";
-import { GpsPage } from "../features/gps/page";
+import { atlasPage } from "../features/atlas/page";
+import { HotspotsPage } from "../features/hotspots/page";
 import {
   Conversation,
   ConversationSurface,
@@ -40,7 +40,7 @@ import type { H } from "./view-types";
 function atlasHeading(h: H) {
   return title(
     h,
-    "Taxi atlas",
+    "Atlas",
     "Explore a day through taxi activity, trip times, and connections.",
     [badge(h, "NYC yellow taxis · Jan–Feb 2016")],
   );
@@ -72,7 +72,7 @@ function pageHeading(h: H, route: AppRoute): Child[] {
         : [
             title(
               h,
-              "Trip hotspots",
+              "Hotspots",
               "See where journeys begin and end, beyond ZIP boundaries.",
               [badge(h, "NYC yellow taxis")],
             ),
@@ -128,7 +128,7 @@ export function view(
         return atlasPage(h);
       case "TripMap":
         if (showsAtlas(route)) return atlasPage(h);
-        return GpsPage(h, {
+        return HotspotsPage(h, {
           props: { filters: filters ?? {}, query },
         });
       case "Trips": {
@@ -296,7 +296,7 @@ function contextFor(route: AppRoute): GenieContext {
     case "Trips":
       return { page: "trips", title: "Trip records" };
     case "TripMap":
-      return { page: "map", title: "GPS pickups" };
+      return { page: "map", title: "Pickup hotspots" };
     default:
       return { page: "genie", title: "Taxi trip data" };
   }

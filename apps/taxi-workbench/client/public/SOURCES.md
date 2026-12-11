@@ -18,7 +18,7 @@ See the [Lucide license](lucide-LICENSE.txt).
 
 ## Historical taxi atlas
 
-**Taxi atlas** in the Maps group uses a fixed public dataset in both builds.
+**Atlas** in the Maps group uses a fixed public dataset in both builds.
 The date and ZIP filters apply to the GPS map only. The atlas contains
 aggregates from the NYC TLC [January](https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2016-01.parquet)
 and [February](https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2016-02.parquet)
@@ -39,5 +39,5 @@ Only endpoints with a known zone appear on the map.
 To regenerate the aggregates, download the three files above with their
 original names. From their directory run
 `uv run /path/to/apps/taxi-workbench/scripts/build-atlas.py`, then run
-`pnpm exec oxfmt --write apps/taxi-workbench/client/src/features/gps/atlas/atlas.json`
+`pnpm exec oxfmt --write apps/taxi-workbench/client/src/features/atlas/atlas.json`
 from the repository root.

@@ -40,14 +40,14 @@ export const navigation = [
   {
     page: "TripMap",
     path: pagePaths.TripMap,
-    label: "GPS hotspots",
+    label: "Hotspots",
     icon: "map",
     group: "Maps",
   },
   {
     page: "TaxiAtlas",
     path: pagePaths.TaxiAtlas,
-    label: "Taxi atlas",
+    label: "Atlas",
     icon: "route",
     group: "Maps",
   },

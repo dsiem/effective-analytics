@@ -75,5 +75,5 @@ with shapefile.Reader("taxi_zones.zip") as reader:
             ],
         })
 
-output = Path(__file__).resolve().parents[1] / "client/src/features/gps/atlas/atlas.json"
+output = Path(__file__).resolve().parents[1] / "client/src/features/atlas/atlas.json"
 output.write_text(json.dumps({"zones": zones, "routes": routes}))

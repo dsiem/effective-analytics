@@ -79,7 +79,7 @@ test("GPS map selects areas by keyboard and pointer and keeps the same area cent
   const map = await ready(page);
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await expect(
-    navigation.getByRole("link", { name: "GPS hotspots", exact: true }),
+    navigation.getByRole("link", { name: "Hotspots", exact: true }),
   ).toHaveCount(1);
   const area = page.getByRole("button", {
     name: "Area 1, 60 pickups",
@@ -225,7 +225,7 @@ test("date and pickup ZIP filters refresh drop-offs and clear the selection @web
     await expect(area).toHaveCount(0);
 
     await page.getByRole("button", { name: "Ask Genie", exact: true }).click();
-    await expect(genieScope).toContainText("GPS drop-offs");
+    await expect(genieScope).toContainText("Drop-off hotspots");
     await expect(genieScope).toContainText("Pickup ZIP 10001");
     await expect(genieScope).not.toContainText("Displayed data");
     await expect(
@@ -300,7 +300,7 @@ test("selected GPS area reaches Genie with the correct endpoint and coverage", a
   await expect(
     page
       .getByRole("region", { name: "Explore view for your next question" })
-      .getByText(/^GPS pickups · /),
+      .getByText(/^Pickup hotspots · /),
   ).toBeVisible();
 });
 
@@ -344,7 +344,7 @@ test("unmounting during a map request discards it and a remount can load again",
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await nav.getByRole("link", { name: "Records", exact: true }).click();
   release();
-  await nav.getByRole("link", { name: "GPS hotspots", exact: true }).click();
+  await nav.getByRole("link", { name: "Hotspots", exact: true }).click();
   await ready(page);
   await expect(
     page.getByRole("button", { name: "Area 1, 60 pickups", exact: true }),
@@ -357,20 +357,20 @@ test("the historical atlas shares time and route across perspectives @webkit", a
   await page.goto("/trip-map?zip=10001");
   const gpsFilters = page.getByLabel("Pickup ZIP code", { exact: true });
   await expect(gpsFilters).toHaveValue("10001");
-  await page.getByRole("link", { name: "Taxi atlas", exact: true }).click();
+  await page.getByRole("link", { name: "Atlas", exact: true }).click();
   await expect(page).toHaveURL("/taxi-atlas?zip=10001");
   const sidebar = page.getByRole("navigation", { name: "Main navigation" });
   await expect(
     sidebar
       .getByRole("group", { name: "Maps" })
-      .getByRole("link", { name: "Taxi atlas" }),
+      .getByRole("link", { name: "Atlas" }),
   ).toHaveAttribute("aria-current", "page");
   await expect(
     sidebar
       .getByRole("group", { name: "Maps" })
-      .getByRole("link", { name: "GPS hotspots" }),
+      .getByRole("link", { name: "Hotspots" }),
   ).not.toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Taxi atlas" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Atlas" })).toBeVisible();
   await expect(gpsFilters).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ask Genie" })).toHaveCount(0);
   const atlas = page.locator(".taxi-atlas");
@@ -387,7 +387,7 @@ test("the historical atlas shares time and route across perspectives @webkit", a
   await atlas.getByRole("button", { name: "Pause" }).click();
   await page.reload();
   await expect(atlas.getByRole("img")).toHaveAccessibleName(/Taxi tides/);
-  await page.getByRole("link", { name: "GPS hotspots" }).click();
+  await page.getByRole("link", { name: "Hotspots" }).click();
   await expect(page).toHaveURL("/trip-map?zip=10001");
   await expect(gpsFilters).toHaveValue("10001");
   await ready(page);
@@ -407,7 +407,7 @@ test("atlas follows the chart accent and repaints on theme changes @webkit", asy
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await navigation
     .getByRole("group", { name: "Maps" })
-    .getByRole("link", { name: "Taxi atlas", exact: true })
+    .getByRole("link", { name: "Atlas", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "Open navigation" }),

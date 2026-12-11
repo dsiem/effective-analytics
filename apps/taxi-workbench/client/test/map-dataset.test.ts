@@ -6,7 +6,7 @@ import {
   MapSummary,
   TripMap,
 } from "@effective-analytics/taxi-contracts/map-dataset";
-import { jsonMap, pickedIndex } from "../src/features/gps/dataset";
+import { jsonMap, pickedIndex } from "../src/features/hotspots/dataset";
 import { gpsFixture } from "./gps-fixture";
 
 test("map resources preserve cells and picking while keeping geometry out of summaries", () => {
