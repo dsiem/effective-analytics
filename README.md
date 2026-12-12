@@ -20,15 +20,15 @@ The [query playground](https://dsiem.github.io/effective-analytics/query/) runs 
 
 ## Libraries
 
-| Package                                                           | Use it to                                                     |
-| ----------------------------------------------------------------- | ------------------------------------------------------------- |
-| [`@effective-analytics/query`](packages/query/)                   | Compose typed queries and bind data sources.                  |
-| [`@effective-analytics/sql-warehouse`](packages/sql-warehouse/)   | Stream Databricks results with Effect SQL.                    |
-| [`@effective-analytics/genie-client`](packages/genie-client/)     | Add Genie conversations to a report.                          |
-| [`@effective-analytics/table`](packages/table/)                   | Filter, sort, and explore data in an Effect UI table.         |
-| [`@effective-analytics/ui-controls`](packages/ui-controls/)       | Add calendars, form controls, and icons to an Effect UI view. |
-| [`@effective-analytics/workbench-core`](packages/workbench-core/) | Share filters across queries, save views and track jobs.      |
-| [`@effective-analytics/workbench-ui`](packages/workbench-ui/)     | Build reports, record browsers and workspaces in Effect UI.   |
+| Package                                                               | Use it to                                                     |
+| --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| [`@effective-analytics/query`](packages/query/)                       | Compose typed queries and bind data sources.                  |
+| [`@effective-analytics/databricks-sql`](packages/databricks-sql/)     | Stream Databricks results with Effect SQL.                    |
+| [`@effective-analytics/databricks-genie`](packages/databricks-genie/) | Add Genie conversations to a report.                          |
+| [`@effective-analytics/table`](packages/table/)                       | Filter, sort, and explore data in an Effect UI table.         |
+| [`@effective-analytics/ui-controls`](packages/ui-controls/)           | Add calendars, form controls, and icons to an Effect UI view. |
+| [`@effective-analytics/workbench-core`](packages/workbench-core/)     | Share filters across queries, save views and track jobs.      |
+| [`@effective-analytics/workbench-ui`](packages/workbench-ui/)         | Build reports, record browsers and workspaces in Effect UI.   |
 
 ## Build a reporting workbench
 
@@ -82,7 +82,7 @@ With the [quickstart compute instance](packages/query/test/quickstart.ts), `comp
 
 ## Add Databricks SQL and Genie
 
-The [SQL](packages/sql-warehouse/) and [Genie](packages/genie-client/) clients work independently on a Node server. The examples below use your workspace URL (`host`) and a server-side access token (`token`).
+The [SQL](packages/databricks-sql/) and [Genie](packages/databricks-genie/) clients work independently on a Node server. The examples below use your workspace URL (`host`) and a server-side access token (`token`).
 
 ### Query a SQL warehouse
 
@@ -91,7 +91,7 @@ Supply a `warehouseId` to use Effect SQL with Databricks. The adapter binds the 
 ```ts
 import { Effect, Redacted } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
-import { DatabricksClient } from "@effective-analytics/sql-warehouse";
+import { DatabricksClient } from "@effective-analytics/databricks-sql";
 
 const warehouse = DatabricksClient.layer({
   host,
@@ -119,7 +119,7 @@ Use the `spaceId` of a Genie space configured for the trips table. Create the as
 
 ```ts
 import { Effect } from "effect";
-import * as ReportAssistant from "@effective-analytics/genie-client/report-assistant";
+import * as ReportAssistant from "@effective-analytics/databricks-genie/report-assistant";
 
 const ask = ReportAssistant.make(
   { host, token, spaceId },

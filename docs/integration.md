@@ -142,7 +142,7 @@ fields, operators, values and query size. The existing `sort` preset breaks ties
 
 If a cursor expires or the app process restarts, begin again at `/api/trips`.
 Paging still counts toward the warehouse's 25 MiB inline result limit. For
-wide rows, select fewer columns or use [Arrow](../packages/sql-warehouse/README.md#choose-a-result-format),
+wide rows, select fewer columns or use [Arrow](../packages/databricks-sql/README.md#choose-a-result-format),
 as the [map query](../apps/taxi-workbench/server/src/taxi/hotspots.ts) does.
 
 For comments and saved views, decide what should survive navigation. The
@@ -188,7 +188,7 @@ submission response is lost before those IDs arrive, check Genie before asking a
 In the deployed app, the [Genie service](../apps/taxi-workbench/server/src/genie/access.ts) checks a
 signed grant for the current viewer before follow-ups, result reads, cancellation,
 and CSV export. Queries still use the app's data permissions. For a single-user
-report, the [Genie client](../packages/genie-client/README.md) has a smaller example.
+report, the [Genie client](../packages/databricks-genie/README.md) has a smaller example.
 
 ## Keep requests within a deadline
 

@@ -13,7 +13,7 @@
   "dependencies": {
     "@duckdb/node-api": "2.0.1-r.1",
     "@effective-analytics/query": "workspace:*",
-    "@effective-analytics/sql-warehouse": "workspace:*",
+    "@effective-analytics/databricks-sql": "workspace:*",
     "effect": "4.2.1"
   },
   "devDependencies": {

@@ -7,7 +7,7 @@ Inside this workspace, add `"@effective-analytics/query": "workspace:*"` to your
 
 ## Development
 
-Run `pnpm install --frozen-lockfile` and `pnpm --filter @effective-analytics/sql-warehouse run build` at the repository root. Run the commands
+Run `pnpm install --frozen-lockfile` and `pnpm --filter @effective-analytics/databricks-sql run build` at the repository root. Run the commands
 in this guide from `packages/query`. The library exports ESM and TypeScript
 declarations as `@effective-analytics/query`. Use `pnpm typecheck` for Effect diagnostics.
 
@@ -235,7 +235,7 @@ Run returning inserts outside an existing DuckDB transaction. Compute owns the t
 
 ## Run a report on a Databricks SQL warehouse
 
-Install the optional peer `@effective-analytics/sql-warehouse`. Given a
+Install the optional peer `@effective-analytics/databricks-sql`. Given a
 `DatabricksClient` named `sql`, map each logical domain to a catalog. The
 adapter defaults to read-only Spark SQL and uses the client's credentials,
 deadlines and cancellation behavior.

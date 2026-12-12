@@ -3,7 +3,7 @@ import {
   GenieChat,
   GenieAttachmentWarning,
   GenieId,
-} from "@effective-analytics/genie-client";
+} from "@effective-analytics/databricks-genie";
 import { Schema } from "effect";
 import { ResultTable } from "@effective-analytics/workbench-core/contracts";
 import { boundedText } from "./schema.js";

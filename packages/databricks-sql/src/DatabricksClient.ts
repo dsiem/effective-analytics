@@ -63,7 +63,7 @@ export interface DatabricksClient extends Client.Base {
 export const DatabricksClient = Context.Service<
   DatabricksClient,
   DatabricksClient & Client.SqlClient
->("@effective-analytics/sql-warehouse/DatabricksClient");
+>("@effective-analytics/databricks-sql/DatabricksClient");
 
 export interface DatabricksClientConfig {
   readonly host: string;

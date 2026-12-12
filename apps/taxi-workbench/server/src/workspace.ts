@@ -16,8 +16,8 @@ import {
   HttpClientRequest,
   type HttpClientResponse,
 } from "effect/http";
-import { scopedFetchBody } from "@effective-analytics/genie-client";
-import { Credentials } from "@effective-analytics/sql-warehouse";
+import { scopedFetchBody } from "@effective-analytics/databricks-genie";
+import { Credentials } from "@effective-analytics/databricks-sql";
 import {
   OperationTimeout,
   type ServiceUnavailable,

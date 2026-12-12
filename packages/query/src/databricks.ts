@@ -1,4 +1,4 @@
-import type { DatabricksClient } from "@effective-analytics/sql-warehouse";
+import type { DatabricksClient } from "@effective-analytics/databricks-sql";
 import type { SqlError } from "effect/sql/SqlError";
 import type { ReadCell } from "./compute-plans.js";
 import { sparkCapabilities, type SparkTarget } from "./planner.js";

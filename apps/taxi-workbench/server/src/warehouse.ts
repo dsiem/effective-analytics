@@ -3,7 +3,7 @@ import { FetchHttpClient } from "effect/http";
 import { AuthenticationError, isSqlError, SqlError } from "effect/sql/SqlError";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import * as SqlSchema from "effect/sql/SqlSchema";
-import { DatabricksClient } from "@effective-analytics/sql-warehouse";
+import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import { makeAdmission } from "./admission.js";
 import {
   OperationTimeout,

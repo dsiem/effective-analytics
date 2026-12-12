@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { Effect, Redacted, Schema } from "effect";
 import { dataset } from "@effective-analytics/workbench-core";
 import { h3Cells } from "@effective-analytics/workbench-core/spark";
-import { DatabricksClient } from "@effective-analytics/sql-warehouse";
+import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import { gpsFixture } from "../../client/test/gps-fixture.js";
 import { warehouseFetch } from "./warehouse-fixture.js";
 

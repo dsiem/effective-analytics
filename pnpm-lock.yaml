@@ -57,9 +57,9 @@ importers:
       '@effective-analytics/query':
         specifier: workspace:*
         version: link:../../packages/query
-      '@effective-analytics/sql-warehouse':
+      '@effective-analytics/databricks-sql':
         specifier: workspace:*
-        version: link:../../packages/sql-warehouse
+        version: link:../../packages/databricks-sql
       effect:
         specifier: 4.2.1
         version: 4.2.1
@@ -135,15 +135,15 @@ importers:
       '@deck.gl/maplibre':
         specifier: 9.4.2
         version: 9.4.2(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(maplibre-gl@6.21.0)
-      '@effective-analytics/genie-client':
+      '@effective-analytics/databricks-genie':
         specifier: workspace:*
-        version: link:../../packages/genie-client
+        version: link:../../packages/databricks-genie
       '@effective-analytics/query':
         specifier: workspace:*
         version: link:../../packages/query
-      '@effective-analytics/sql-warehouse':
+      '@effective-analytics/databricks-sql':
         specifier: workspace:*
-        version: link:../../packages/sql-warehouse
+        version: link:../../packages/databricks-sql
       '@effective-analytics/table':
         specifier: workspace:*
         version: link:../../packages/table
@@ -211,9 +211,9 @@ importers:
 
   apps/taxi-workbench/contracts:
     dependencies:
-      '@effective-analytics/genie-client':
+      '@effective-analytics/databricks-genie':
         specifier: workspace:*
-        version: link:../../../packages/genie-client
+        version: link:../../../packages/databricks-genie
       '@effective-analytics/workbench-core':
         specifier: workspace:*
         version: link:../../../packages/workbench-core
@@ -221,7 +221,7 @@ importers:
         specifier: ~4.2.0
         version: 4.2.1
 
-  packages/genie-client:
+  packages/databricks-genie:
     dependencies:
       effect:
         specifier: ~4.2.0
@@ -238,9 +238,9 @@ importers:
       '@effect/tsgo':
         specifier: 0.76.2
         version: 0.76.2
-      '@effective-analytics/sql-warehouse':
+      '@effective-analytics/databricks-sql':
         specifier: workspace:*
-        version: link:../sql-warehouse
+        version: link:../databricks-sql
       '@electric-sql/pglite':
         specifier: 0.6.3
         version: 0.6.3
@@ -257,7 +257,7 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
-  packages/sql-warehouse:
+  packages/databricks-sql:
     dependencies:
       apache-arrow:
         specifier: 21.2.0

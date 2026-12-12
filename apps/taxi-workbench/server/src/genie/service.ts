@@ -10,7 +10,7 @@ import {
   GenieDownload,
   GenieId,
   GenieAgent,
-} from "@effective-analytics/genie-client";
+} from "@effective-analytics/databricks-genie";
 import {
   type GenieInput,
   type GenieOperation,
