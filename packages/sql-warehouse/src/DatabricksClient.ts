@@ -7,6 +7,7 @@ import {
   Layer,
   Option,
   type Redacted,
+  Schema,
   Stream,
 } from "effect";
 import type { HttpClient } from "effect/http";
@@ -14,10 +15,12 @@ import * as Reactivity from "effect/reactivity/Reactivity";
 import * as Client from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
 import * as Statement from "effect/sql/Statement";
+import { clientCredentials } from "./Credentials.js";
 import type * as ResultPage from "./ResultPage.js";
 import { makeExecution } from "./internal/execution.js";
 import {
   failure,
+  Identifier,
   TypedParameter,
   UnsupportedSqlFragment,
 } from "./internal/protocol.js";
@@ -256,3 +259,46 @@ export const layerConfig = (
   DatabricksClient | Client.SqlClient,
   Config.ConfigError | SqlError
 > => layerFrom(Effect.flatMap(Config.unwrap(options), make));
+
+/**
+ * Make one client per server from the active ConfigProvider. Databricks Apps
+ * always use managed OAuth. Outside an App a server token takes precedence.
+ * No credentials are exchanged until the first request.
+ */
+export const fromEnv = (
+  options: Pick<
+    DatabricksClientConfig,
+    "byteLimit" | "queryTimeout" | "requestTimeout" | "pollInterval" | "fetch"
+  > = {},
+) =>
+  Effect.gen(function* () {
+    const workspace = yield* Config.NonEmptyString("DATABRICKS_HOST");
+    const host = workspace.includes("://") ? workspace : `https://${workspace}`;
+    const warehouseId = yield* Config.schema(
+      Identifier,
+      "DATABRICKS_WAREHOUSE_ID",
+    );
+    const app = yield* Config.option(
+      Config.NonEmptyString("DATABRICKS_APP_NAME"),
+    );
+    const secret = (name: string) =>
+      Config.schema(Schema.Redacted(Identifier), name);
+    const token = Option.isSome(app)
+      ? Option.none()
+      : yield* Config.option(secret("DATABRICKS_TOKEN"));
+    const accessToken = Option.isSome(token)
+      ? Effect.succeed(token.value)
+      : clientCredentials({
+          host,
+          clientId: yield* Config.schema(Identifier, "DATABRICKS_CLIENT_ID"),
+          clientSecret: yield* secret("DATABRICKS_CLIENT_SECRET"),
+          ...(options.fetch && { fetch: options.fetch }),
+        });
+    return yield* make({
+      ...options,
+      host,
+      warehouseId,
+      accessToken,
+      allowDatabricksStorageProxy: Option.isSome(app),
+    });
+  }).pipe(Effect.provide(Reactivity.layer));
