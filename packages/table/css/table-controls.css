@@ -260,11 +260,6 @@
       opacity: 0.55;
       cursor: default;
     }
-    @media (max-width: 767px), (any-pointer: coarse) {
-      .wb-tq-panel button:where(:not(.wb-btn)) {
-        min-height: var(--wb-control-height);
-      }
-    }
     @media (max-width: 600px) {
       .wb-tq-chips {
         padding-inline: 0.75rem;

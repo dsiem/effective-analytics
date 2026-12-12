@@ -33,7 +33,7 @@
       border-radius: 0.5rem;
       color: var(--wb-foreground);
       background: var(--wb-surface);
-      font-size: 0.8125rem;
+      font-size: var(--wb-control-font-size);
       line-height: var(--wb-control-line-height);
       box-shadow: var(--wb-shadow);
       transition:
@@ -60,11 +60,6 @@
     }
     textarea.wb-input {
       resize: vertical;
-    }
-    @media (pointer: coarse) {
-      :is(input, textarea).wb-input {
-        font-size: 1rem;
-      }
     }
     @media (prefers-reduced-motion: reduce) {
       .wb-input {

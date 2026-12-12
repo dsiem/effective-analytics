@@ -30,12 +30,6 @@
     color: var(--wb-foreground);
     background: var(--wb-subtle);
   }
-  @media (pointer: coarse) {
-    .trip-records .wb-table-scroll .wb-btn-ghost {
-      min-width: 2.75rem;
-      min-height: calc(var(--wb-table-row-height) - 1px);
-    }
-  }
   .trip-records
     .wb-table-layout[data-wide]:has(.wb-table-inspector)
     .wb-table-scroll {
@@ -67,47 +61,39 @@
   @media (max-width: 959px) {
     .trip-records
       .wb-grid-columns:not([data-custom], [data-resizing])
-      .wb-table-scroll
-      table {
+      .wb-table-scroll {
       /* Fixed secondary columns leave the visible space to pickup, route and actions. */
-      --dropoff-width: 7.5rem;
       --distance-width: 5rem;
       --duration-width: 5.5rem;
       --fare-width: 5.5rem;
-      table-layout: fixed;
-      width: calc(
-        100% + var(--dropoff-width) + var(--distance-width) +
-          var(--duration-width) + var(--fare-width)
-      );
-    }
-    .trip-records
-      .wb-grid-columns:not([data-custom], [data-resizing])
-      .wb-table-scroll
+
+      @media (width < 480px) {
+        --dropoff-width: 7.5rem;
+      }
+      table {
+        table-layout: fixed;
+        width: calc(
+          100% + var(--dropoff-width, 0rem) + var(--distance-width) +
+            var(--duration-width) + var(--fare-width)
+        );
+      }
       th[data-field="dropoff_at"] {
-      width: var(--dropoff-width);
-    }
-    .trip-records
-      .wb-grid-columns:not([data-custom], [data-resizing])
-      .wb-table-scroll
+        width: var(--dropoff-width, auto);
+      }
       th[data-field="distance"] {
-      width: var(--distance-width);
-    }
-    .trip-records
-      .wb-grid-columns:not([data-custom], [data-resizing])
-      .wb-table-scroll
+        width: var(--distance-width);
+      }
       th[data-field="duration"] {
-      width: var(--duration-width);
-    }
-    .trip-records
-      .wb-grid-columns:not([data-custom], [data-resizing])
-      .wb-table-scroll
+        width: var(--duration-width);
+      }
       th[data-field="fare"] {
-      width: var(--fare-width);
+        width: var(--fare-width);
+      }
     }
     .trip-records
       .wb-table-scroll
       tr:not([data-virtual-list-spacer])
-      > :is([data-field="pickup_at"], [data-field="pickup_zip"]) {
+      > [data-field="pickup_zip"] {
       white-space: normal;
       line-height: 1.35;
     }
@@ -122,22 +108,6 @@
     .trip-records .wb-table-scroll .trip-comments-button,
     .trip-records .wb-table-scroll .trip-details-button {
       min-width: 2.75rem;
-    }
-  }
-  @media (min-width: 480px) and (max-width: 959px) {
-    .trip-records
-      .wb-grid-columns:not([data-custom], [data-resizing])
-      .wb-table-scroll
-      table {
-      width: calc(
-        100% + var(--distance-width) + var(--duration-width) + var(--fare-width)
-      );
-    }
-    .trip-records
-      .wb-grid-columns:not([data-custom], [data-resizing])
-      .wb-table-scroll
-      th[data-field="dropoff_at"] {
-      width: auto;
     }
   }
   .trip-default-order {

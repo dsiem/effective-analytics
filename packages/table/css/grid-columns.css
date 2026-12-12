@@ -186,17 +186,5 @@
       width: 5.5rem;
       flex: none;
     }
-    @media (pointer: coarse) {
-      .wb-column-option button,
-      .wb-column-option label {
-        min-height: 2.75rem;
-      }
-      .wb-column-option button {
-        min-width: 2.4rem;
-      }
-      .wb-column-grip {
-        width: 12px;
-      }
-    }
   }
 }

@@ -31,9 +31,6 @@
       }
     }
     @container taxi-inline (34rem <= width < 60rem) {
-      .wb-filter-controls {
-        grid-area: 1 / 1;
-      }
       .wb-filter-toolbar {
         grid-area: 1 / 2;
         align-self: end;
@@ -49,11 +46,6 @@
       .filter-view .view-picker-trigger {
         max-width: 10rem;
         padding-inline: 0.625rem;
-      }
-      .wb-filter-pending,
-      .wb-filter-error,
-      .wb-filter-notice {
-        grid-column: 1 / -1;
       }
     }
     @container taxi-inline (34rem <= width < 47rem) {

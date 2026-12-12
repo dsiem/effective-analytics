@@ -78,7 +78,7 @@
     :is(.wb-quick-heading, .wb-quick-editor) .wb-btn {
       min-height: 1.875rem;
       padding: 0.2rem 0.4rem;
-      font-size: 0.8125rem;
+      font-size: var(--wb-control-font-size);
     }
     .wb-quick-editor > :is(.wb-select, .wb-field, .wb-input) {
       flex: 1 1 0;
@@ -93,7 +93,6 @@
       height: 1.875rem;
       min-width: 0;
       padding: 0.25rem 0.4rem;
-      font-size: 0.8125rem;
       gap: 0.25rem;
     }
     .wb-quick-editor .wb-field {

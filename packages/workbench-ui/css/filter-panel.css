@@ -18,6 +18,8 @@
       flex-wrap: wrap;
       gap: 0.75rem;
       min-width: 0;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--wb-border);
     }
     .wb-filter-controls {
       display: flex;
@@ -38,6 +40,9 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 0.5rem;
+    }
+    :is(.wb-filter-pending, .wb-filter-error, .wb-filter-notice) {
+      grid-column: 1 / -1;
     }
     .wb-filter-pending {
       display: flex;
@@ -69,25 +74,19 @@
     @container wb-filters (width >= 60rem) {
       .wb-filter-toolbar {
         align-self: end;
-        grid-column: 2;
-        grid-row: 1;
+        grid-area: 1 / 2;
+        border-top: 0;
         border-left: 1px solid var(--wb-border);
+        padding-top: 0;
         padding-left: 1.25rem;
       }
       .wb-filter-controls {
-        grid-column: 1;
-        grid-row: 1;
         flex-wrap: nowrap;
       }
       .wb-filter-fields {
         grid-auto-flow: column;
         grid-auto-columns: minmax(0, 1fr);
         grid-template-columns: none;
-      }
-      .wb-filter-pending,
-      .wb-filter-error,
-      .wb-filter-notice {
-        grid-column: 1 / -1;
       }
     }
     @container wb-filters (width < 44rem) {
@@ -114,12 +113,6 @@
         grid-column: 1 / -1;
       }
     }
-    @container wb-filters (width < 60rem) {
-      .wb-filter-toolbar {
-        padding-top: 0.75rem;
-        border-top: 1px solid var(--wb-border);
-      }
-    }
     @media (max-width: 767px) {
       .wb-filter-bar {
         padding: 0.875rem;
@@ -130,14 +123,6 @@
       .wb-filter-controls {
         grid-template-columns: 1fr;
         gap: 0.5rem;
-      }
-    }
-    /* Keep a full ISO date beside its trigger. Stack labels in smaller embeds. */
-    @container wb-filters (16rem <= width < 20rem) {
-      .wb-filter-controls
-        .wb-field:not(.wb-date-range-field, .wb-date-range-inputs .wb-field) {
-        grid-template-columns: minmax(0, 1fr) minmax(9.75rem, 1.6fr);
-        align-items: center;
       }
     }
   }
