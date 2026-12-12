@@ -1,4 +1,8 @@
 {
+  "originIds": [161, 186, 230, 79, 132, 138],
+  "hoursPerPeriod": 3,
+  "initialPeriod": 5,
+  "minimumTrips": 30,
   "zones": [
     {
       "i": 1,

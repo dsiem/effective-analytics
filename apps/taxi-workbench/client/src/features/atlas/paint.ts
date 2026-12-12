@@ -1,14 +1,8 @@
-import {
-  byId,
-  zones,
-  routes,
-  type Route,
-  type Point,
-  type Zone,
-  type Mode,
-} from "./data";
-
+import type { Point, Zone } from "./data";
 import type { Palette } from "./palette";
+import { tideProjection, type tideBounds } from "./projection";
+import type { Scene } from "./scene";
+
 const mix = (a: number, b: number, f: number) => a + (b - a) * f;
 type Project = (p: Point) => Point;
 
@@ -55,26 +49,24 @@ function tides(
   palette: Palette,
   w: number,
   h: number,
-  origin: Zone,
-  period: number,
-  prior: number,
-  f: number,
+  zones: readonly Zone[],
+  bounds: ReturnType<typeof tideBounds>,
+  { origin, period, prior }: Extract<Scene, { mode: "Taxi tides" }>,
+  fraction: number,
 ) {
-  const wide = origin.i === 132 || origin.i === 138;
-  const scale = wide
-    ? Math.min(w / 56000, h / 34500)
-    : Math.min(w / 13500, h / 8500);
-  const project: Project = ([x, y]) => [
-    w * (wide ? 0.59 : 0.48) + (x * 0.913 - y * 0.408) * scale,
-    h * (wide ? 0.4 : 0.58) + (x * 0.408 + y * 0.913) * scale * 0.63,
-  ];
+  const { project, heightPerTrip } = tideProjection(
+    w,
+    h,
+    origin.i === 132 || origin.i === 138,
+    bounds,
+  );
   const areas = zones
     .map((z) => ({ z, pos: project(z.c) }))
     .sort((a, b) => a.pos[1] - b.pos[1]);
   let selected: Point = project(origin.c);
   for (const { z, pos } of areas) {
-    const v = mix(z.d[prior]!, z.d[period]!, f);
-    const height = (Math.abs(v) * h) / 1650;
+    const v = mix(z.d[prior]!, z.d[period]!, fraction);
+    const height = Math.abs(v) * heightPerTrip;
     const shape = outline(z, project);
     c.save();
     const wall = c.createLinearGradient(0, pos[1] - height, 0, pos[1] + 15);
@@ -108,24 +100,23 @@ function elastic(
   palette: Palette,
   w: number,
   h: number,
-  origin: Zone,
-  destination: Zone,
-  links: Route[],
-  prior: number,
-  f: number,
+  zones: readonly Zone[],
+  {
+    origin,
+    destination,
+    links,
+    previous,
+  }: Exclude<Scene, { mode: "Taxi tides" }>,
+  fraction: number,
 ) {
   const unit = Math.min(w - 36, h - 40) / 150;
-  const old = new Map(
-    routes
-      .filter((r) => r[0] === origin.i && r[2] === prior)
-      .map((r) => [r[1], r[3]]),
-  );
-  const controls = links.map(([, id, , minutes]) => {
-    const zone = byId.get(id)!;
-    const x = zone.c[0] - origin.c[0],
-      y = zone.c[1] - origin.c[1];
+  const controls = links.map(({ zone, minutes }) => {
+    const x = zone.c[0] - origin.c[0];
+    const y = zone.c[1] - origin.c[1];
     const k =
-      (mix(old.get(id) ?? minutes, minutes, f) * unit) / Math.hypot(x, y);
+      (mix(previous?.get(zone.i)?.minutes ?? minutes, minutes, fraction) *
+        unit) /
+      (Math.hypot(x, y) || 1);
     return { zone, x, y, u: x * k, v: y * k };
   });
   // Interpolate displacement on a coarse grid so adjacent zones share edges.
@@ -167,7 +158,7 @@ function elastic(
       h / 2 + (y * unit) / 450 + interpolate(1),
     ];
   };
-  background(c, palette, warp);
+  background(c, palette, warp, zones);
   c.font = "12px " + palette.font;
   c.textAlign = "right";
   for (const n of [15, 30, 45, 60]) {
@@ -198,7 +189,7 @@ function elastic(
   }
   marker(c, palette, [w / 2, h / 2], origin.n, palette.text);
   const end = controls.find((p) => p.zone === destination);
-  if (end)
+  if (end && destination)
     marker(
       c,
       palette,
@@ -213,6 +204,7 @@ function background(
   c: CanvasRenderingContext2D,
   palette: Palette,
   project: Project,
+  zones: readonly Zone[],
 ) {
   c.fillStyle = palette.land;
   c.strokeStyle = palette.surface;
@@ -230,6 +222,7 @@ function riverMap(
   c: CanvasRenderingContext2D,
   palette: Palette,
   project: Project,
+  zones: readonly Zone[],
 ) {
   const { canvas } = c;
   let layer = backdrops.get(palette);
@@ -241,9 +234,13 @@ function riverMap(
     layer = document.createElement("canvas");
     layer.width = canvas.width;
     layer.height = canvas.height;
-    const context = layer.getContext("2d")!;
+    const context = layer.getContext("2d");
+    if (!context) {
+      background(c, palette, project, zones);
+      return;
+    }
     context.setTransform(c.getTransform());
-    background(context, palette, project);
+    background(context, palette, project, zones);
     backdrops.set(palette, layer);
   }
   c.drawImage(layer, 0, 0, canvas.clientWidth, canvas.clientHeight);
@@ -254,35 +251,34 @@ function rivers(
   palette: Palette,
   w: number,
   h: number,
-  origin: Zone,
-  destination: Zone,
-  links: Route[],
-  now: number,
+  zones: readonly Zone[],
+  { origin, destination, links }: Exclude<Scene, { mode: "Taxi tides" }>,
+  elapsed: number,
 ) {
   const scale = Math.min(w / 48000, h / 39000);
   const project: Project = ([x, y]) => [
     w * 0.48 + x * scale,
     h * 0.43 + y * scale * 0.72,
   ];
-  riverMap(c, palette, project);
+  riverMap(c, palette, project, zones);
   const [x, y] = project(origin.c);
-  const max = Math.max(1, ...links.map((r) => r[4]));
-  for (const [, id, , , count] of links) {
-    const [a, b] = project(byId.get(id)!.c);
+  const max = Math.max(1, ...links.map((link) => link.trips));
+  for (const { zone, trips } of links) {
+    const [a, b] = project(zone.c);
     const peak = Math.max(8, Math.min(y, b) - Math.hypot(x - a, y - b) * 0.47);
-    const strength = Math.sqrt(count / max);
+    const strength = Math.sqrt(trips / max);
     c.beginPath();
     c.moveTo(x, y);
     c.quadraticCurveTo((x + a) / 2, peak, a, b);
-    c.strokeStyle = id === destination.i ? palette.text : palette.chart;
-    c.globalAlpha = id === destination.i ? 1 : 0.17 + 0.65 * strength;
-    c.lineWidth = id === destination.i ? 2 : 1;
+    c.strokeStyle = zone === destination ? palette.text : palette.chart;
+    c.globalAlpha = zone === destination ? 1 : 0.17 + 0.65 * strength;
+    c.lineWidth = zone === destination ? 2 : 1;
     c.stroke();
     c.fillStyle = c.strokeStyle;
     c.globalAlpha = 0.95;
     const particles = Math.ceil(7 * strength);
     for (let i = 0; i < particles; i++) {
-      const t = (now / 4200 + id * 0.371 + i / particles) % 1;
+      const t = (elapsed / 4200 + zone.i * 0.371 + i / particles) % 1;
       c.beginPath();
       c.arc(
         mix(x, a, t),
@@ -295,7 +291,7 @@ function rivers(
     }
   }
   marker(c, palette, [x, y], origin.n, palette.text);
-  if (links.some((r) => r[1] === destination.i))
+  if (destination && links.some((link) => link.zone === destination))
     marker(
       c,
       palette,
@@ -307,20 +303,18 @@ function rivers(
 }
 
 export function paint(
-  canvas: HTMLCanvasElement,
+  c: CanvasRenderingContext2D,
   palette: Palette,
-  mode: Mode,
-  origin: Zone,
-  destination: Zone,
-  links: Route[],
-  period: number,
-  prior: number,
-  f: number,
-  now: number,
+  zones: readonly Zone[],
+  bounds: ReturnType<typeof tideBounds>,
+  scene: Scene,
+  fraction: number,
+  elapsed: number,
 ) {
-  const w = canvas.clientWidth,
-    h = canvas.clientHeight,
-    ratio = Math.min(2, window.devicePixelRatio);
+  const { canvas } = c;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  const ratio = Math.min(2, window.devicePixelRatio);
   if (!w || !h) return;
   if (
     canvas.width !== Math.round(w * ratio) ||
@@ -329,12 +323,15 @@ export function paint(
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
   }
-  const c = canvas.getContext("2d")!;
   c.setTransform(ratio, 0, 0, ratio, 0, 0);
   c.clearRect(0, 0, w, h);
   c.globalAlpha = 1;
-  if (mode === "Taxi tides") tides(c, palette, w, h, origin, period, prior, f);
-  else if (mode === "Elastic city")
-    elastic(c, palette, w, h, origin, destination, links, prior, f);
-  else rivers(c, palette, w, h, origin, destination, links, now);
+  switch (scene.mode) {
+    case "Taxi tides":
+      return tides(c, palette, w, h, zones, bounds, scene, fraction);
+    case "Elastic city":
+      return elastic(c, palette, w, h, zones, scene, fraction);
+    case "Rivers of light":
+      return rivers(c, palette, w, h, zones, scene, elapsed);
+  }
 }

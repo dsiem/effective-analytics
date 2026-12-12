@@ -1,3 +1,4 @@
+import { pagePaths } from "@effective-analytics/taxi-contracts/page-paths";
 import type { UserIdentity } from "@effective-analytics/workbench-core/contracts";
 import type { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
 import { workspaceFrame } from "@effective-analytics/workbench-ui/workspace-frame";
@@ -11,7 +12,7 @@ import { AnalysisRunsPage } from "../features/analysis-runs/page";
 import { OverviewPage } from "../features/overview/page";
 import { TripCommentEditor } from "../features/trips/comment-editor";
 import { TripsPage } from "../features/trips/page";
-import { atlasPage } from "../features/atlas/page";
+import { AtlasPage } from "../features/atlas/page";
 import { HotspotsPage } from "../features/hotspots/page";
 import {
   Conversation,
@@ -121,7 +122,7 @@ export function view(
           },
         });
       case "Atlas":
-        return atlasPage(h);
+        return AtlasPage(h, { props: {} });
       case "Hotspots":
         return HotspotsPage(h, {
           props: { filters: filters ?? {}, query },
@@ -223,16 +224,19 @@ export function view(
                 },
               ]
             : [],
-        links: navigation.map((item) => ({
-          ...item,
-          id: item.path,
-          href: AppRoute.print(
-            (route._tag === "Trips" || route._tag === "Patterns") &&
-              item.page === route._tag
-              ? route
-              : scopedRoute(item.page, search),
-          ),
-          current: route._tag === item.page,
+        groups: navigation.map((group) => ({
+          ...group,
+          links: group.links.map((item) => ({
+            ...item,
+            id: pagePaths[item.page],
+            href: AppRoute.print(
+              (route._tag === "Trips" || route._tag === "Patterns") &&
+                item.page === route._tag
+                ? route
+                : scopedRoute(item.page, search),
+            ),
+            current: route._tag === item.page,
+          })),
         })),
         layout,
         onLayout: (message) => Message.ChangedLayout({ message }),
@@ -296,9 +300,11 @@ function contextFor(route: AppRoute): GenieContext {
   }
 }
 function pageName(route: AppRoute) {
-  return (
-    navigation.find((item) => item.page === route._tag)?.label ?? "Workspace"
-  );
+  for (const group of navigation) {
+    const item = group.links.find((link) => link.page === route._tag);
+    if (item) return item.label;
+  }
+  return "Workspace";
 }
 export function pageTitle(model: Model) {
   const { route } = model;

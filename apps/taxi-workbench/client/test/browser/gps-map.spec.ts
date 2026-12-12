@@ -385,6 +385,13 @@ test("the historical atlas shares time and route across perspectives @webkit", a
   );
   await atlas.getByRole("button", { name: "Play" }).click();
   await atlas.getByRole("button", { name: "Pause" }).click();
+  await atlas
+    .getByRole("combobox", { name: "From" })
+    .selectOption({ label: "JFK Airport" });
+  await expect(atlas.getByRole("combobox", { name: "To" })).toHaveValue("161");
+  await expect(atlas.locator("output")).toContainText(
+    "JFK Airport → Midtown Center",
+  );
   await page.reload();
   await expect(atlas.getByRole("img")).toHaveAccessibleName(/Taxi tides/);
   await page.getByRole("link", { name: "Hotspots" }).click();
@@ -437,4 +444,111 @@ test("atlas follows the chart accent and repaints on theme changes @webkit", asy
   await page.emulateMedia({ colorScheme: "dark" });
   await expect.poll(() => countPixels([157, 187, 204])).toBeGreaterThan(50);
   await fitsViewport(page);
+});
+
+test("Atlas Play and Pause govern both the timeline and the river animation @webkit", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/atlas");
+  const atlas = page.locator(".taxi-atlas");
+  await atlas.getByRole("radio", { name: "Rivers of light" }).check();
+
+  const canvas = atlas.locator("canvas");
+  const changesBetweenFrames = () =>
+    canvas.evaluate(async (node) => {
+      if (!(node instanceof HTMLCanvasElement))
+        throw new Error("Missing atlas canvas");
+      const nextFrame = () => new Promise(requestAnimationFrame);
+      await nextFrame();
+      await nextFrame();
+      const before = node.toDataURL();
+      for (let frame = 0; frame < 5; frame++) await nextFrame();
+      return node.toDataURL() !== before;
+    });
+  const slider = atlas.getByRole("slider", { name: "Time of day" });
+  const play = atlas.getByRole("button", { name: "Play", exact: true });
+  const pause = atlas.getByRole("button", { name: "Pause", exact: true });
+  await expect(play.locator("svg")).toHaveCount(1);
+  await expect.poll(changesBetweenFrames).toBe(false);
+
+  await play.click();
+  await expect(pause.locator("svg")).toHaveCount(1);
+  await expect.poll(changesBetweenFrames).toBe(true);
+  await expect(slider).toHaveValue("6");
+  await pause.click();
+  await expect(play).toBeVisible();
+  await expect.poll(changesBetweenFrames).toBe(false);
+  await expect(slider).toHaveValue("6");
+});
+
+test("Atlas reports canvas failure locally and can retry @webkit", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const getContext = Reflect.get(
+      HTMLCanvasElement.prototype,
+      "getContext",
+    ) as typeof HTMLCanvasElement.prototype.getContext;
+    let fail = true;
+    HTMLCanvasElement.prototype.getContext = new Proxy(getContext, {
+      apply(target, canvas: HTMLCanvasElement, args: unknown[]) {
+        if (fail && canvas.getAttribute("role") === "img" && args[0] === "2d") {
+          fail = false;
+          return null;
+        }
+        return Reflect.apply(target, canvas, args);
+      },
+    });
+  });
+  await page.goto("/atlas");
+  await expect(page.getByRole("alert")).toContainText(
+    "Unable to draw the atlas.",
+  );
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(navigation.getByRole("link", { name: "Atlas" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    page.locator(".taxi-atlas").getByRole("img"),
+  ).toHaveAccessibleName(/Taxi tides/);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("sidebar groups keep link order and the active page in every layout @webkit", async ({
+  page,
+}) => {
+  await page.goto("/atlas");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const groups = nav.getByRole("group");
+  const labels = ["Data", "Maps", "Jobs"];
+  const links = [
+    "Overview",
+    "Records",
+    "Patterns",
+    "Hotspots",
+    "Atlas",
+    "Analysis runs",
+  ];
+  async function expectNavigation() {
+    await expect(groups).toHaveCount(labels.length);
+    for (const [index, label] of labels.entries())
+      await expect(groups.nth(index)).toHaveAccessibleName(label);
+    const groupLinks = groups.getByRole("link");
+    await expect(groupLinks).toHaveCount(links.length);
+    for (const [index, name] of links.entries())
+      await expect(groupLinks.nth(index)).toHaveAccessibleName(name);
+    await expect(groups.getByRole("link", { name: "Atlas" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  }
+  await expectNavigation();
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expectNavigation();
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expectNavigation();
 });

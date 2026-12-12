@@ -13,6 +13,13 @@ import shapefile
 import shapely
 from shapely.ops import polylabel
 
+ORIGIN_IDS = (161, 186, 230, 79, 132, 138)
+HOURS_PER_PERIOD = 3
+INITIAL_PERIOD = 15 // HOURS_PER_PERIOD
+MINIMUM_TRIPS = 30
+PERIOD_COUNT = 24 // HOURS_PER_PERIOD
+DAYS = 60
+
 db = duckdb.connect()
 db.execute("""
     CREATE VIEW trips AS SELECT *
@@ -23,22 +30,22 @@ db.execute("""
       AND trip_distance > 0 AND isfinite(trip_distance)
       AND fare_amount > 0 AND isfinite(fare_amount)
 """)
-routes = db.execute("""
-    SELECT PULocationID, DOLocationID, hour(tpep_pickup_datetime) // 3,
+routes = db.execute(f"""
+    SELECT PULocationID, DOLocationID, hour(tpep_pickup_datetime) // {HOURS_PER_PERIOD},
            round(median(epoch(tpep_dropoff_datetime - tpep_pickup_datetime)) / 60, 1),
            count(*)
     FROM trips
     WHERE PULocationID IN (161, 186, 79, 132, 138, 230)
       AND DOLocationID BETWEEN 1 AND 263 AND DOLocationID <> PULocationID
-    GROUP BY 1, 2, 3 HAVING count(*) >= 30 ORDER BY 1, 3, 2
+    GROUP BY 1, 2, 3 HAVING count(*) >= {MINIMUM_TRIPS} ORDER BY 1, 3, 2
 """).fetchall()
-balance = db.execute("""
+balance = db.execute(f"""
     WITH events AS (
-        SELECT PULocationID AS zone, hour(tpep_pickup_datetime) // 3 AS period, 1 AS delta FROM trips
+        SELECT PULocationID AS zone, hour(tpep_pickup_datetime) // {HOURS_PER_PERIOD} AS period, 1 AS delta FROM trips
         UNION ALL
-        SELECT DOLocationID, hour(tpep_dropoff_datetime) // 3, -1 FROM trips
+        SELECT DOLocationID, hour(tpep_dropoff_datetime) // {HOURS_PER_PERIOD}, -1 FROM trips
     )
-    SELECT zone, period, floor(sum(delta) / 180 + 0.5) FROM events GROUP BY 1, 2
+    SELECT zone, period, floor(sum(delta) / {DAYS * HOURS_PER_PERIOD} + 0.5) FROM events GROUP BY 1, 2
 """).fetchall()
 gaps = {(i, h): int(n) for i, h, n in balance}
 to_degrees = pyproj.Transformer.from_crs(2263, 4326, always_xy=True)
@@ -67,7 +74,7 @@ with shapefile.Reader("taxi_zones.zip") as reader:
         zones.append({
             "i": record.LocationID,
             "n": record.zone,
-            "d": [gaps.get((record.LocationID, h), 0) for h in range(8)],
+            "d": [gaps.get((record.LocationID, h), 0) for h in range(PERIOD_COUNT)],
             "c": project(center.x, center.y),
             "p": [
                 [[project(x, y) for x, y in ring.coords] for ring in shapely.get_rings(part)]
@@ -76,4 +83,11 @@ with shapefile.Reader("taxi_zones.zip") as reader:
         })
 
 output = Path(__file__).resolve().parents[1] / "client/src/features/atlas/atlas.json"
-output.write_text(json.dumps({"zones": zones, "routes": routes}))
+output.write_text(json.dumps({
+    "originIds": ORIGIN_IDS,
+    "hoursPerPeriod": HOURS_PER_PERIOD,
+    "initialPeriod": INITIAL_PERIOD,
+    "minimumTrips": MINIMUM_TRIPS,
+    "zones": zones,
+    "routes": routes,
+}))

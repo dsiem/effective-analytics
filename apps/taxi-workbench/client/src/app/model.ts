@@ -1,4 +1,3 @@
-import { pagePaths } from "@effective-analytics/taxi-contracts/page-paths";
 import { Schema } from "effect";
 import * as Layout from "@effective-analytics/workbench-ui/frame-layout";
 import * as Theme from "@effective-analytics/workbench-ui/frame-theme";
@@ -17,45 +16,25 @@ export type Model = typeof Model.Type;
 
 export const navigation = [
   {
-    page: "Overview",
-    path: pagePaths.Overview,
-    label: "Overview",
-    icon: "layout-dashboard",
-    group: "Data",
+    id: "data",
+    label: "Data",
+    links: [
+      { page: "Overview", label: "Overview", icon: "layout-dashboard" },
+      { page: "Trips", label: "Records", icon: "table-2" },
+      { page: "Patterns", label: "Patterns", icon: "layers" },
+    ],
   },
   {
-    page: "Trips",
-    path: pagePaths.Trips,
-    label: "Records",
-    icon: "table-2",
-    group: "Data",
+    id: "maps",
+    label: "Maps",
+    links: [
+      { page: "Hotspots", label: "Hotspots", icon: "map" },
+      { page: "Atlas", label: "Atlas", icon: "route" },
+    ],
   },
   {
-    page: "Patterns",
-    path: pagePaths.Patterns,
-    label: "Patterns",
-    icon: "layers",
-    group: "Data",
-  },
-  {
-    page: "Hotspots",
-    path: pagePaths.Hotspots,
-    label: "Hotspots",
-    icon: "map",
-    group: "Maps",
-  },
-  {
-    page: "Atlas",
-    path: pagePaths.Atlas,
-    label: "Atlas",
-    icon: "route",
-    group: "Maps",
-  },
-  {
-    page: "AnalysisRuns",
-    path: pagePaths.AnalysisRuns,
-    label: "Analysis runs",
-    icon: "activity",
-    group: "Jobs",
+    id: "jobs",
+    label: "Jobs",
+    links: [{ page: "AnalysisRuns", label: "Analysis runs", icon: "activity" }],
   },
 ] as const;
