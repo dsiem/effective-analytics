@@ -42,7 +42,7 @@
     }
     .wb-calendar-nav input {
       padding: 0.375rem;
-      font-size: 0.8125rem;
+      font-size: var(--wb-control-font-size);
       font-weight: 600;
     }
     .wb-calendar :is(input, button) {
@@ -117,12 +117,6 @@
       .wb-calendar-grid
       button:not([data-range-start], [data-range-end])[data-focused] {
       outline-color: var(--wb-accent);
-    }
-    @media (pointer: coarse) {
-      .wb-calendar-grid button,
-      .wb-calendar-nav button {
-        min-height: 2.75rem;
-      }
     }
   }
 }

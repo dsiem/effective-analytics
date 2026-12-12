@@ -243,9 +243,6 @@
       .wb-cell-hint {
         display: none;
       }
-      .wb-cell-menu button {
-        min-height: var(--wb-control-height);
-      }
     }
   }
 }

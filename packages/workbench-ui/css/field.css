@@ -24,7 +24,7 @@
       align-self: stretch;
       gap: 0 0.375rem;
       padding: 0.5rem 0.625rem;
-      font-size: 0.8125rem;
+      font-size: var(--wb-control-font-size);
       line-height: 1.25rem;
     }
     .wb-visibility .wb-segment > .wb-icon:last-child {

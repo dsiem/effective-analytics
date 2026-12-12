@@ -202,7 +202,7 @@ for (const { width, hasTouch } of [
 ]) {
   test.describe(`overview controls at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 }, hasTouch });
-    test("buttons, fields, and dropdowns share a height @webkit", async ({
+    test("overview controls share height and field text size @webkit", async ({
       page,
     }) => {
       await page.goto(`/${query}`);
@@ -216,6 +216,7 @@ for (const { width, hasTouch } of [
       });
       const zip = page.getByRole("textbox", { name: "Pickup ZIP code" });
       const dates = pickupDateTrigger(page);
+      const apply = page.getByRole("button", { name: "Apply", exact: true });
       await expect(map).toBeVisible();
       for (const control of [
         map,
@@ -224,7 +225,7 @@ for (const { width, hasTouch } of [
         zip,
         dates,
         page.getByRole("tablist", { name: "Daily chart metric" }),
-        page.getByRole("button", { name: "Apply", exact: true }),
+        apply,
         page.getByRole("button", { name: "Saved views", exact: true }),
       ]) {
         await expect(control).toHaveCSS("height", "36px");
@@ -236,17 +237,28 @@ for (const { width, hasTouch } of [
       for (const control of [map, zip, dates]) {
         await expect(control).toHaveCSS("padding-inline-start", inset);
       }
+      const controlFontSize = await apply.evaluate(
+        (control) => getComputedStyle(control).fontSize,
+      );
+      await expect(dates).toHaveCSS("font-size", controlFontSize);
+      await expect(zip).toHaveCSS("font-size", controlFontSize);
+      await zip.fill("10019");
+      await expect(zip).toHaveCSS("font-size", controlFontSize);
       await fitsViewport(page);
 
       await genie.click();
       const helper = page.getByRole("dialog", { name: "Genie", exact: true });
+      const question = helper.getByRole("textbox", {
+        name: "Ask a question about taxi data",
+      });
       for (const control of [
-        helper.getByRole("textbox", { name: "Ask a question about taxi data" }),
+        question,
         helper.getByLabel("Genie mode"),
         helper.getByRole("button", { name: "Send" }),
       ]) {
         await expect(control).toHaveCSS("height", "36px");
       }
+      await expect(question).toHaveCSS("font-size", controlFontSize);
     });
   });
 }

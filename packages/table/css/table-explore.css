@@ -141,10 +141,5 @@
         grid-row: 1;
       }
     }
-    @media (max-width: 767px), (any-pointer: coarse) {
-      .wb-inspector-tabs button {
-        min-height: var(--wb-control-height);
-      }
-    }
   }
 }
