@@ -22,6 +22,7 @@ const count = element("row-count");
 const metadata = element("metadata");
 const sql = element("sql");
 const inspector = element<HTMLDetailsElement>("inspector");
+const previousLink = element<HTMLAnchorElement>("previous");
 const nextLink = element<HTMLAnchorElement>("next");
 const selectedOptions: Partial<Record<Lesson, number>> = {
   read: 2,
@@ -277,6 +278,7 @@ function drawLesson() {
       link.setAttribute("aria-current", "page");
       if (lessonToggle.offsetWidth === 0)
         link.scrollIntoView({ block: "nearest" });
+      drawPager(index);
       element("position").textContent = `${index + 1} of ${lessonLinks.length}`;
     } else link.removeAttribute("aria-current");
   }
@@ -307,14 +309,24 @@ function drawLesson() {
     "prepare",
     "breakdowns",
   ].includes(lesson);
-  const next = order[order.indexOf(lesson) + 1];
-  nextLink.href = next ? `#${next}` : "#read";
-  nextLink.textContent = next
-    ? `Next example · ${examples[next].title} →`
-    : "Back to the first example ↑";
-  element<HTMLAnchorElement>("guide").href =
-    `https://github.com/dsiem/effective-analytics/tree/main/packages/query#${info.guide}`;
   run();
+}
+
+function drawPager(index: number) {
+  const previous = order[index - 1];
+  previousLink.hidden = !previous;
+  if (previous) {
+    previousLink.href = `#${previous}`;
+    previousLink.ariaLabel = `Previous example · ${examples[previous].title}`;
+    element("previous-title").textContent = examples[previous].title;
+  }
+
+  const next = order[index + 1];
+  const destination = next ?? "read";
+  const nextTitle = examples[destination].title;
+  nextLink.href = `#${destination}`;
+  nextLink.ariaLabel = `${next ? "Next example" : "Start again"} · ${nextTitle}`;
+  element("next-title").textContent = next ? nextTitle : "Start again";
 }
 
 window.addEventListener("hashchange", () => {

@@ -1,14 +1,9 @@
 import type { Lesson, LessonInput } from "./protocol.js";
 
-const expressions = "scalar-expressions";
-const contracts = "query-and-provider-contracts";
-const plans = "plans-and-resources";
-
 export const examples = {
   read: {
     group: "Getting started",
     icon: "›_",
-    guide: "run-your-first-query",
     title: "Run a typed query",
     intro:
       "You’ve got a live PostgreSQL database in this tab. Try a different page size and watch the TypeScript and the rows change together.",
@@ -23,7 +18,6 @@ export const examples = {
   stock: {
     group: "Getting started",
     icon: "↓",
-    guide: contracts,
     title: "Filter, sort and limit",
     intro:
       "There’s room for two products on the next truck. Pick a low-stock threshold and give the emptiest bins first dibs.",
@@ -37,7 +31,6 @@ export const examples = {
   sql: {
     group: "Getting started",
     icon: "≡",
-    guide: plans,
     title: "Inspect generated SQL",
     intro:
       "What would a click on a column header send to the database? Switch the sort order and look for ORDER BY in the generated SQL.",
@@ -50,7 +43,6 @@ export const examples = {
   source: {
     group: "Composable queries",
     icon: "⇄",
-    guide: "supply-your-own-relations",
     title: "Swap a source",
     intro:
       "Write a directory against a handful of test users. Now point it at a real table. How much of the query has to change?",
@@ -66,7 +58,6 @@ export const examples = {
   filters: {
     group: "Composable queries",
     icon: "∧",
-    guide: expressions,
     title: "Combine filters",
     intro:
       "You remember a name starting with M and a west account. How much wider does the search get if only one clue has to be right?",
@@ -80,7 +71,6 @@ export const examples = {
   join: {
     group: "Composable queries",
     icon: "⋈",
-    guide: "outer-joins-and-set-operations",
     title: "Join relations",
     intro:
       "Ana signed up yesterday. Why is she missing from the customer report? Join the directory to order counts and see who gets left out.",
@@ -93,7 +83,6 @@ export const examples = {
   sets: {
     group: "Composable queries",
     icon: "∪",
-    guide: "outer-joins-and-set-operations",
     title: "Combine result sets",
     intro:
       "Mei (2) shopped in both regions. Ravi (8) ordered twice in the west. Build a mailing list that never sends the same offer twice.",
@@ -107,7 +96,6 @@ export const examples = {
   aggregate: {
     group: "Analytics",
     icon: "∑",
-    guide: "calculate-a-summary-by-region",
     title: "Group and count",
     intro:
       "Which accounts have enough orders for a volume discount? Move the cutoff and see how a filter on totals becomes a SQL HAVING clause.",
@@ -121,7 +109,6 @@ export const examples = {
   arithmetic: {
     group: "Analytics",
     icon: "÷",
-    guide: expressions,
     title: "Calculate columns",
     intro:
       "The warehouse has 25 washers and three box sizes. Can you pack them all without leaving a single washer loose?",
@@ -135,7 +122,6 @@ export const examples = {
   time: {
     group: "Analytics",
     icon: "◷",
-    guide: expressions,
     title: "Dates and durations",
     intro:
       "Mei clocked in at 23:50 and out at 00:02:30 the next day. Ana’s still working. Calculate elapsed time across midnight.",
@@ -148,7 +134,6 @@ export const examples = {
   missing: {
     group: "Analytics",
     icon: "?",
-    guide: expressions,
     title: "Handle missing values",
     intro:
       "It’s 9 a.m. and Ana hasn’t clocked out. For a snapshot of the morning shift, fill in a cutoff for anyone still on the clock.",
@@ -161,7 +146,6 @@ export const examples = {
   breakdowns: {
     group: "Analytics",
     icon: "⊞",
-    guide: "compare-several-breakdowns",
     title: "Multiple breakdowns",
     intro:
       "Two charts, one query. Count orders by shop for one chart and by channel for the other. Compare those totals with a count for each shop–channel pair.",
@@ -177,7 +161,6 @@ export const examples = {
   prepare: {
     group: "Application patterns",
     icon: "↻",
-    guide: plans,
     title: "Prepare and reuse",
     intro:
       "Every change to a restock alert needs fresh results. Prepare the low-stock query once, then try three thresholds against the same plan.",
@@ -191,7 +174,6 @@ export const examples = {
   report: {
     group: "Application patterns",
     icon: "▥",
-    guide: plans,
     title: "Build a report",
     intro:
       "One sales card, three shops. Switch to the newly opened Hill shop to see what the dashboard shows before the first sale.",
@@ -205,7 +187,6 @@ export const examples = {
   tenant: {
     group: "Application patterns",
     icon: "⚑",
-    guide: "supply-your-own-relations",
     title: "Find the tenant bug",
     intro:
       "Ravi placed two west orders. Mei placed just one. So why does Mei top the west leaderboard? Try changing which orders the report can see.",
@@ -221,7 +202,6 @@ export const examples = {
   plan: {
     group: "Execution",
     icon: "▷",
-    guide: "reuse-a-plan-across-requests",
     title: "Plan and execute",
     intro:
       "See what PostgreSQL will receive before reading a single row. Then run the plan twice with different page sizes.",
@@ -235,7 +215,6 @@ export const examples = {
   dialects: {
     group: "Execution",
     icon: "⇆",
-    guide: "run-a-query-on-apache-spark-sql",
     title: "Compare SQL dialects",
     intro:
       "Take the same restock query from PostgreSQL to Spark SQL. Compare the generated identifiers and parameter markers without connecting to a cluster.",
@@ -255,7 +234,6 @@ export const examples = {
   [Key in Lesson]: {
     group: string;
     icon: string;
-    guide: string;
     title: string;
     intro: string;
     control: string;
