@@ -1095,8 +1095,12 @@ export function bind<
   const Id extends string | symbol,
   const F extends IR.Fields,
   Q extends Query<CompatibleFields<NoInfer<F>>>,
->(
-  logical: Logical<string, F, Id>,
+>(logical: Logical<string, F, Id>, implementation: Q) {
+  return makeBinding(logical, implementation);
+}
+
+function makeBinding<const Id extends string | symbol, Q extends Query>(
+  logical: Logical<string, IR.Fields, Id>,
   implementation: Q,
 ): SourceProvider<BoundImplementation<Id, Q>, Record<SingleLiteral<Id>, true>> {
   return register(
@@ -1180,7 +1184,25 @@ function provideDependencies<
   );
 }
 
+function tableProvider<
+  const Id extends string | symbol,
+  const F extends IR.Fields,
+>(
+  logical: Logical<string, F, Id>,
+  domain: string,
+  location: readonly [schema: string, table: string],
+) {
+  const physical = source<IR.Fields>(
+    domain,
+    location,
+    logical.fields,
+    logical.keys,
+  );
+  return makeBinding(logical, table(physical));
+}
+
 export const Provider = Object.freeze({
+  table: tableProvider,
   bind,
   merge,
   provide: provideDependencies,

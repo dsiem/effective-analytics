@@ -7,7 +7,7 @@ Inside this workspace, add `"@effective-analytics/query": "workspace:*"` to your
 
 ## Development
 
-Run `pnpm install --frozen-lockfile` at the repository root. Run the commands
+Run `pnpm install --frozen-lockfile` and `pnpm --filter @effective-analytics/sql-warehouse run build` at the repository root. Run the commands
 in this guide from `packages/query`. The library exports ESM and TypeScript
 declarations as `@effective-analytics/query`. Use `pnpm typecheck` for Effect diagnostics.
 
@@ -233,6 +233,55 @@ Run returning inserts outside an existing DuckDB transaction. Compute owns the t
 
 `compute.stream` reads incrementally on a dedicated DuckDB connection. On a reserved connection or inside a transaction, DuckDB materializes the query result before delivering it in chunks. This lets the consumer run another query on the same connection between rows.
 
+## Run a report on a Databricks SQL warehouse
+
+Install the optional peer `@effective-analytics/sql-warehouse`. Given a
+`DatabricksClient` named `sql`, map each logical domain to a catalog. The
+adapter defaults to read-only Spark SQL and uses the client's credentials,
+deadlines and cancellation behavior.
+
+```ts
+import { Effect } from "effect";
+import { Provider, Q, Scalar } from "@effective-analytics/query";
+import * as Databricks from "@effective-analytics/query/databricks";
+
+const warehouse = Databricks.make(sql, { catalogs: { taxi: "workspace" } });
+const Trips = Q.relation("Trips", {
+  pickup_zip: Scalar.nullable(Scalar.text),
+});
+const counts = Q.from(Trips).pipe(
+  Q.groupCount(
+    (trip) => ({ zip: Q.coalesce(trip.pickup_zip, "Unknown") }),
+    "trips",
+  ),
+);
+const zones = Q.provide(
+  counts,
+  Provider.table(Trips, "taxi", ["demo", "trips"]),
+);
+
+const read = Effect.gen(function* () {
+  const reports = yield* warehouse.prepare({ zones });
+  return yield* reports.zones.all();
+});
+```
+
+For a one-off read, use `warehouse.run(zones)`. For repeated reads, run
+`prepare` once and keep the returned reports. Call `.all(input)` for a list
+or `.exactlyOne(input)` when the query must return one row. Omit the argument
+when there are no parameters. Inspect `.plan.sql` and `.plan.explanation` on
+each report. Preparation binds execution to the compute that planned it.
+
+Spark and Databricks share one catalog lookup per qualified table within
+each preparation. Every report checks its own source declarations. Prepare
+again to pick up schema changes. The lower-level `planTogether` also accepts
+commands and returns plans for explicit execution. Pass a full Spark target
+to `Databricks.make` to configure access and capabilities explicitly.
+
+Use this adapter for bounded reports. It collects inline JSON results and
+fails on truncation. For exports and paged reads use the warehouse client's
+Arrow and JSON page APIs.
+
 ## Run a query on Apache Spark SQL
 
 Use `Spark.make` with a Spark 4.x session. The executor receives a SQL statement and a map of named parameters and returns an Effect containing the result rows. For example, with an open session from the Databricks SQL driver for Node.js, pass the map as `namedParameters`. [Driver parameter binding](https://github.com/databricks/databricks-sql-nodejs/blob/main/CHANGELOG.md)
@@ -451,6 +500,7 @@ When a query uses the same repeatable fixture-backed relation more than once in 
 | Operation                                     | Behavior                                                                                                                                          |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `compute.run(query, input?)`                  | Plans and executes a read. Pass the input object when the query declares parameters.                                                              |
+| `compute.prepare({ name: query })`            | Returns named reads with `.all(input?)`, `.exactlyOne(input?)` and `.plan`. Inputs are required for parameterized reads.                          |
 | `compute.execute(plan, input)`                | Returns decoded rows for a read or a returning insert. A returning insert decodes its rows before its transaction can commit.                     |
 | `compute.exactlyOne(plan, input)`             | Requires one result row. A returning insert rolls back if the count or decoder fails. PostgreSQL uses a savepoint inside an existing transaction. |
 | `compute.write(plan, input)`                  | Executes an insert without `RETURNING` and returns void. Row consumption methods reject this kind of plan before execution.                       |
