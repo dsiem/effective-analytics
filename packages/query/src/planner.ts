@@ -1,10 +1,9 @@
 import { Result } from "effect";
 import {
-  isCanonicalNumeric,
+  isMeasure,
   sumColumns,
-  averageColumn,
-  operatorIssue,
-  operatorOutput,
+  averageColumns,
+  resolveOperator,
   operatorSql,
 } from "./scalar-operators.js";
 import {
@@ -159,6 +158,19 @@ interface ScalarSql<A = Value> extends ColumnStorage {
   readonly value: ValueSql<A>;
 }
 type ScalarPlan = ScalarSql<Steps<Value>>;
+
+// DuckDB's exact decimal conversion needs a type witness for the whole
+// fallback list. Collect the leaves before generating any conversions.
+function fallbackValues(expression: Expression) {
+  const pending = [expression];
+  const values: Expression[] = [];
+  for (let node = pending.pop(); node; node = pending.pop()) {
+    if (node._tag === "ScalarCall" && node.operator === "coalesce") {
+      pending.push(node.args[1], node.args[0]);
+    } else values.push(node);
+  }
+  return values;
+}
 
 interface ParameterUse extends ParameterOrigin {
   readonly id: symbol;
@@ -457,7 +469,11 @@ class Compiler {
             ]),
           );
         } else {
-          for (const [index, arg] of expression.args.entries()) {
+          const args =
+            this.dialect === "duckdb" && operator === "coalesce"
+              ? fallbackValues(expression)
+              : expression.args;
+          for (const [index, arg] of args.entries()) {
             operands.push(
               yield this.planScalar(arg, scope, [
                 ...path,
@@ -467,9 +483,8 @@ class Compiler {
             );
           }
         }
-        const issue = operatorIssue(operator, operands);
+        const { issue, column: output } = resolveOperator(operator, operands);
         if (issue) return fail("InvalidExpression", path, issue);
-        const output = operatorOutput(operator, operands);
         const { dialect } = this;
         return {
           ...output,
@@ -538,22 +553,21 @@ class Compiler {
         };
       case "sum":
       case "avg": {
-        if (!argument || !isCanonicalNumeric(argument))
+        if (!argument || !isMeasure(argument))
           return fail(
             "InvalidExpression",
             path,
             `${call.name} requires a canonical numeric argument`,
           );
         const output =
-          call.name === "sum" ? sumColumns[argument.sqlType] : averageColumn;
+          call.name === "sum"
+            ? sumColumns[argument.sqlType]
+            : averageColumns[argument.sqlType];
         return { ...output, value };
       }
       case "min":
       case "max":
-        if (
-          !argument ||
-          !["text", "int4", "int8", "numeric"].includes(argument.sqlType)
-        )
+        if (!argument || argument.sqlType === "boolean")
           return fail(
             "InvalidExpression",
             path,

@@ -9,7 +9,8 @@ import {
   type SourceAssumption,
 } from "./planner.js";
 import type { CatalogError } from "./catalog.js";
-import type { Fields } from "./ir.js";
+import type { Fields, SqlType, Wire } from "./ir.js";
+import * as Scalar from "./scalar.js";
 import { dialectName, sqlTypeName } from "./sql-dialect.js";
 import { encodeFixedDecimal, numericKey, numericPattern } from "./numeric.js";
 import {
@@ -46,7 +47,7 @@ export function decodeExactlyOne<A, E, R>(
     : Effect.fail(new CardinalityError({ actual: rows.length }));
 }
 
-export type SqlValue = string | number | boolean | null;
+export type SqlValue = Wire[SqlType] | null;
 
 declare const planBrand: unique symbol;
 declare const targetBrand: unique symbol;
@@ -132,12 +133,18 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
 const validSqlValue = (
-  type: string,
+  type: SqlType,
   nullable: boolean,
   value: unknown,
 ): value is SqlValue => {
   if (value === null) return nullable;
   switch (type) {
+    case "date":
+      return Schema.is(Scalar.date.schema)(value);
+    case "timestamp":
+      return Schema.is(Scalar.timestamp.schema)(value);
+    case "double":
+      return typeof value === "number" && Number.isFinite(value);
     case "text":
       return (
         typeof value === "string" &&
@@ -160,8 +167,6 @@ const validSqlValue = (
     }
     case "numeric":
       return typeof value === "string" && numericPattern.test(value);
-    default:
-      return false;
   }
 };
 
@@ -229,6 +234,8 @@ const encode = (compiled: CompiledQuery, input: unknown) =>
           if (typeof value !== "string") return value;
           if (type === "int8") return BigInt(value).toString();
           if (type === "numeric") return numericKey(value);
+          if (type === "timestamp" && value.includes("."))
+            return value.replace(/0+$/, "").replace(/\.$/, "");
           return value;
         });
         if (tuple.some((value) => value === undefined || value === null)) {

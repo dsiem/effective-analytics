@@ -387,7 +387,10 @@ export function eq<A extends Expr, B extends ComparisonOperand>(
 ): ComparisonResult<A, B> {
   const lhs = checked(left, expressions);
   const rhs = checked(comparisonOperand(lhs, right), expressions);
-  const output = Operators.operatorOutput("eq", [lhs.column, rhs.column]);
+  const output = Operators.resolveOperator("eq", [
+    lhs.column,
+    rhs.column,
+  ]).column;
   return expr(output as ComparisonColumn<A, B>, {
     _tag: "Eq",
     left: lhs.node,
@@ -414,10 +417,10 @@ function scalarCall<C extends IR.Column, I, R>(
   );
   const node = { _tag: "ScalarCall", operator, args } as IR.ScalarCall;
   return expr(
-    Operators.operatorOutput(
+    Operators.resolveOperator(
       operator,
       operands.map((value) => value.column),
-    ) as C,
+    ).column as C,
     node,
   );
 }
@@ -513,8 +516,96 @@ function arithmetic(
 export const add = arithmetic("add");
 export const subtract = arithmetic("subtract");
 export const multiply = arithmetic("multiply");
-export const divide = arithmetic("divide");
+export function divide<A extends Numeric, B extends Numeric>(
+  left: A,
+  right: B,
+): Expr<
+  Operators.NumericResult<A["column"], B["column"]>,
+  ExprInput<A> & ExprInput<B>,
+  ExprServices<A> | ExprServices<B>
+>;
+export function divide<
+  A extends Canonical<"double">,
+  B extends Canonical<"double">,
+>(
+  left: A,
+  right: B,
+): Expr<
+  Operators.DoubleResult<A["column"] | B["column"]>,
+  ExprInput<A> & ExprInput<B>,
+  ExprServices<A> | ExprServices<B>
+>;
+export function divide<A extends Canonical<"double">>(
+  left: A,
+  right: number,
+): Expr<Operators.DoubleResult<A["column"]>, ExprInput<A>, ExprServices<A>>;
+export function divide(left: Expr, right: Expr | number): Expr {
+  return scalarCall("divide", [
+    left,
+    typeof right === "number" ? literal(Scalar.double, right) : right,
+  ]);
+}
 export const mod = arithmetic("mod");
+
+export function dateOf<E extends Canonical<"timestamp">>(
+  value: E,
+): Expr<Operators.DateResult<E["column"]>, ExprInput<E>, ExprServices<E>> {
+  return scalarCall("dateOf", [value]);
+}
+
+export function hour<E extends Canonical<"timestamp">>(
+  value: E,
+): Expr<Operators.IntResult<E["column"]>, ExprInput<E>, ExprServices<E>> {
+  return scalarCall("hour", [value]);
+}
+
+export function timestampDiffSeconds<
+  A extends Canonical<"timestamp">,
+  B extends Canonical<"timestamp">,
+>(
+  start: A,
+  end: B,
+): Expr<
+  Operators.DoubleResult<A["column"] | B["column"]>,
+  ExprInput<A> & ExprInput<B>,
+  ExprServices<A> | ExprServices<B>
+> {
+  return scalarCall("timestampDiffSeconds", [start, end]);
+}
+
+type BuiltinOf<A extends Expr> =
+  (typeof Scalar.builtins)[A["column"]["sqlType"]];
+export function coalesce<
+  A extends Canonical<IR.SqlType>,
+  B extends Canonical<IR.SqlType>,
+>(
+  value: A,
+  fallback: B &
+    NoInfer<
+      [IR.StorageMismatch<A["column"], B["column"]>] extends [never]
+        ? unknown
+        : never
+    >,
+): Expr<
+  Operators.CoalesceResult<A["column"], B["column"]>,
+  ExprInput<A> & ExprInput<B>,
+  ExprServices<A> | ExprServices<B>
+>;
+export function coalesce<A extends Canonical<IR.SqlType>>(
+  value: A,
+  fallback: NoInfer<InputValue<BuiltinOf<A>>>,
+): Expr<BuiltinOf<A>, ExprInput<A>, ExprServices<A>>;
+export function coalesce(
+  value: Expr,
+  fallback: Expr | Exclude<LiteralOperand, null>,
+): Expr {
+  const column: IR.Column =
+    Scalar.builtins[checked(value, expressions).column.sqlType];
+  return scalarCall("coalesce", [
+    value,
+    typeof fallback === "object" ? fallback : literal(column, fallback),
+  ]);
+}
 
 export function reinterpret<
   E extends Expr,
@@ -728,7 +819,7 @@ export const intersect = setOperation("intersect");
 export const except = setOperation("except");
 
 type OrderedScalar = Scalar.Scalar<
-  Operators.NumericType | "text",
+  Exclude<IR.SqlType, "boolean">,
   Schema.Top,
   boolean
 >;
@@ -759,32 +850,28 @@ function aggregateRows<F extends IR.Fields>(fields: F, scope: symbol) {
       ...(select !== undefined && { argument: argument(select).argument }),
     });
   }
-  function sum<E extends Numeric>(select: AggregateSelector<F, E>) {
-    const value = argument(select);
-    type T = E["column"]["sqlType"];
-    const type: T = value.column.sqlType;
-    return expr<
-      (typeof Operators.sumColumns)[T],
-      ExprInput<E>,
-      ExprServices<E>
-    >(Operators.sumColumns[type] ?? Operators.averageColumn, {
-      _tag: "AggregateCall",
-      scope,
-      name: "sum",
-      argument: value.argument,
-    });
+  function measure<const M extends Record<Operators.Measure, IR.Column>>(
+    name: "sum" | "avg",
+    outputs: M,
+  ) {
+    return <E extends Canonical<Operators.Measure>>(
+      select: AggregateSelector<F, E>,
+    ) => {
+      const value = argument(select);
+      const type: E["column"]["sqlType"] = value.column.sqlType;
+      return expr<M[E["column"]["sqlType"]], ExprInput<E>, ExprServices<E>>(
+        outputs[type],
+        {
+          _tag: "AggregateCall",
+          scope,
+          name,
+          argument: value.argument,
+        },
+      );
+    };
   }
-  function avg<E extends Numeric>(select: AggregateSelector<F, E>) {
-    return expr<typeof Operators.averageColumn, ExprInput<E>, ExprServices<E>>(
-      Operators.averageColumn,
-      {
-        _tag: "AggregateCall",
-        scope,
-        name: "avg",
-        argument: argument(select).argument,
-      },
-    );
-  }
+  const sum = measure("sum", Operators.sumColumns);
+  const avg = measure("avg", Operators.averageColumns);
   function extremum(name: "min" | "max") {
     return <E extends Expr<OrderedScalar>>(select: AggregateSelector<F, E>) => {
       const value = argument(select);
