@@ -1,4 +1,4 @@
-import { Effect, Redacted, Schema } from "effect";
+import { Effect, Redacted, Schema, Struct } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import {
   Compute,
@@ -41,7 +41,6 @@ const report = Q.groupCount(
 );
 
 export const statuses = {
-  all: "All statuses",
   O: "Open",
   P: "Partially fulfilled",
   F: "Fulfilled",
@@ -49,7 +48,7 @@ export const statuses = {
 const Filters = Schema.Struct({
   from: Scalar.date.schema,
   to: Scalar.date.schema,
-  status: Schema.Literals(["all", "O", "P", "F"]),
+  status: Schema.Literals(["all", ...Struct.keys(statuses)]),
 }).check(Schema.makeFilter(({ from, to }) => from <= to));
 export function parseFilters(params: URLSearchParams) {
   return Schema.decodeUnknownOption(Filters)({

@@ -8,51 +8,46 @@ const labels = new Map([
   ["5-LOW", "Low"],
 ]);
 
-function count(rows: readonly Row[], status?: string) {
-  return rows.reduce(
-    (sum, row) =>
-      sum + (status === undefined || row.status === status ? row.orders : 0n),
-    0n,
-  );
-}
 const format = (n: bigint) => n.toLocaleString("en-US");
 
 export function page(filters: Filters, rows: readonly Row[], live: boolean) {
-  const total = count(rows);
-  const groups = Map.groupBy(rows, (row) => row.priority);
-  const priorities = [...groups.keys()].sort((a, b) =>
-    (a ?? "z").localeCompare(b ?? "z"),
-  );
-  const max = Math.max(
-    ...[...groups.values()].map((group) => Number(count(group))),
-    1,
-  );
+  const groups = new Map<
+    string | null,
+    { size: bigint; counts: Map<string, bigint> }
+  >();
+  let total = 0n;
+  let max = 1n;
+  let hasOther = false;
+  for (const { priority, status, orders } of rows) {
+    const group = groups.get(priority) ?? {
+      size: 0n,
+      counts: new Map<string, bigint>(),
+    };
+    const key =
+      status !== null && Object.hasOwn(statuses, status) ? status : "other";
+    if (key === "other") hasOther = true;
+    group.counts.set(key, (group.counts.get(key) ?? 0n) + orders);
+    group.size += orders;
+    groups.set(priority, group);
+    total += orders;
+    if (group.size > max) max = group.size;
+  }
   const columns = Object.entries(statuses).filter(
-    ([key]) =>
-      key !== "all" && (filters.status === "all" || filters.status === key),
+    ([key]) => filters.status === "all" || filters.status === key,
   );
-  if (
-    rows.some(
-      (row) => row.status !== "O" && row.status !== "F" && row.status !== "P",
-    )
-  )
-    columns.push(["other", "Other"]);
-  const body = priorities
-    .map((priority) => {
-      const group = groups.get(priority) ?? [];
-      const size = count(group);
-      const segments = columns.map(([key]) => {
-        const n =
-          key === "other"
-            ? size - count(group, "O") - count(group, "F") - count(group, "P")
-            : count(group, key);
-        return { key, n };
-      });
+  if (hasOther) columns.push(["other", "Other"]);
+  const body = [...groups]
+    .sort(([a], [b]) => (a ?? "z").localeCompare(b ?? "z"))
+    .map(([priority, { size, counts }]) => {
+      const segments = columns.map(([key]) => ({
+        key,
+        n: counts.get(key) ?? 0n,
+      }));
       return `<tr><th scope="row">${labels.get(priority ?? "") ?? "Unknown"}</th>
       <td class="bar" aria-hidden="true"><div>${segments
         .map(
           ({ key, n }) =>
-            `<i class="${key}" style="width:${(100 * Number(n)) / max}%"></i>`,
+            `<i class="${key}" style="width:${(100 * Number(n)) / Number(max)}%"></i>`,
         )
         .join("")}</div></td>
       ${segments.map(({ n }) => `<td>${format(n)}</td>`).join("")}
@@ -89,7 +84,10 @@ Order insights<small>${live ? "Databricks SQL · TPC-H" : "DuckDB · Demo data"}
 <form action="/" method="get">
 <label>From<input type="date" name="from" required value="${filters.from}"></label>
 <label>Through<input type="date" name="to" required value="${filters.to}"></label>
-<label>Status<select name="status">${Object.entries(statuses)
+<label>Status<select name="status">${Object.entries({
+    all: "All statuses",
+    ...statuses,
+  })
     .map(
       ([key, title]) =>
         `<option value="${key}"${filters.status === key ? " selected" : ""}>${title}</option>`,

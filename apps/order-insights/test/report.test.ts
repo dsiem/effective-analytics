@@ -38,3 +38,25 @@ test("DuckDB binds both inclusive bounds and status on the same plan", async () 
     ),
   );
 });
+
+test("each order contributes to one visible status bucket", () => {
+  const filters = Option.getOrThrow(parseFilters(new URLSearchParams()));
+  const priority = "1-URGENT";
+  const open = { priority, status: "O", orders: 2n };
+  const mixed = page(
+    filters,
+    [
+      open,
+      { priority, status: null, orders: 3n },
+      { priority, status: "Z", orders: 4n },
+    ],
+    false,
+  );
+  assert.match(
+    mixed,
+    /<td>2<\/td><td>0<\/td><td>0<\/td><td>7<\/td>\s*<td><strong>9<\/strong>/,
+  );
+  const filtered = page({ ...filters, status: "O" }, [open], false);
+  assert.doesNotMatch(filtered, /class="(?:F|P|other)"/);
+  assert.match(filtered, /<td>2<\/td>\s*<td><strong>2<\/strong>/);
+});
