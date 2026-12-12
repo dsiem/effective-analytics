@@ -36,7 +36,7 @@ await Effect.runPromise(
         const input = filters.value;
         const controller = new AbortController();
         response.once("close", () => controller.abort());
-        void Effect.runPromise(run(input), { signal: controller.signal })
+        void Effect.runPromise(run(input.day), { signal: controller.signal })
           .then((rows) => {
             response
               .writeHead(200, {

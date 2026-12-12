@@ -21,7 +21,7 @@ await Effect.runPromise(
     Effect.gen(function* () {
       const run = yield* localReport;
       for (const day of days) {
-        const rows = yield* run({ day, product: "All" });
+        const rows = yield* run(day);
         for (const product of products) {
           writeFileSync(
             join(output, filename(day, product)),

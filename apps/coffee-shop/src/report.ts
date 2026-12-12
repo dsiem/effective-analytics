@@ -1,4 +1,4 @@
-import { Effect, Redacted, Schema } from "effect";
+import { Effect, Redacted, Schema, Struct } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import {
   Compute,
@@ -42,7 +42,7 @@ const report = Q.where(Q.from(Sales), (sale) =>
 );
 export type Row = Q.Row<typeof report>;
 
-export const products = ["All", ...Object.keys(menu)];
+export const products = ["All", ...Struct.keys(menu)] as const;
 
 const Filters = Schema.Struct({
   day: Schema.Literals(days),
@@ -98,7 +98,7 @@ export const localReport = Effect.gen(function* () {
     },
   });
   const { read } = yield* compute.prepare({ read: dailySales });
-  return ({ day }: Filters) => read.all({ day });
+  return (day: Filters["day"]) => read.all({ day });
 });
 
 function required(name: string) {
@@ -124,5 +124,5 @@ export const liveReport = Effect.gen(function* () {
   });
   const compute = Databricks.make(client, { catalogs: {} });
   const { read } = yield* compute.prepare({ read: dailySales });
-  return ({ day }: Filters) => read.all({ day });
+  return (day: Filters["day"]) => read.all({ day });
 }).pipe(Effect.provide(Reactivity.layer));

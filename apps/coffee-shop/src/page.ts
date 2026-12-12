@@ -45,6 +45,8 @@ export function page(
     .filter((row) => product === "All" || row.product === product)
     .sort((a, b) => b.time.localeCompare(a.time));
 
+  const subtotal = receipts.reduce((sum, row) => sum + row.cents, 0);
+
   return `<!doctype html>
 <html lang="en" data-analytics-ui><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -84,7 +86,7 @@ ${ranked
 </section>
 <section id="transactions" class="wb-card receipts"><div class="heading"><h2>Transactions</h2>
 ${product === "All" ? "" : `<a href="${link(day, "All")}">Show all</a>`}</div>
-<p>${product === "All" ? "All drinks" : product} · ${receipts.length} ${receipts.length === 1 ? "order" : "orders"} · ${money(totals.get(product) ?? revenue)}</p>
+<p>${product === "All" ? "All drinks" : product} · ${receipts.length} ${receipts.length === 1 ? "order" : "orders"} · ${money(subtotal)}</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Transactions">
 <table><thead><tr><th>Time</th><th>Product</th><th>Amount</th></tr></thead>
 <tbody>${receipts.map((row) => `<tr><td>${row.time}</td><td>${row.product}</td><td>${money(row.cents)}</td></tr>`).join("")}</tbody>

@@ -16,9 +16,9 @@ test("DuckDB binds each day on the same plan", async () => {
       Effect.gen(function* () {
         const run = yield* localReport;
         const defaults = Option.getOrThrow(parseFilters(new URLSearchParams()));
-        assert.equal((yield* run(defaults)).length, 23);
+        assert.equal((yield* run(defaults.day)).length, 23);
         for (const day of days) {
-          const rows = yield* run({ ...defaults, day });
+          const rows = yield* run(day);
           assert.ok(rows.length > 0 && rows.every((row) => row.day === day));
         }
       }),
@@ -40,4 +40,18 @@ test("a drink selection narrows receipts and preserves daily totals", () => {
   assert.match(html, /Latte · 2 orders · €9.00/);
   assert.match(html, /08:32.*08:12/);
   assert.doesNotMatch(html, /08:20/);
+});
+
+test("an unsold drink has zero revenue even when other drinks sold", () => {
+  const day = days[0];
+  const rows = [{ day, time: "08:20", product: "Mocha", cents: 500 }];
+  const html = page({ day, product: "Latte" }, rows);
+  assert.ok(html.includes("Latte · 0 orders · €0.00"));
+  assert.ok(html.includes('<p class="wb-metric-value">€5.00</p>'));
+  assert.doesNotMatch(html, /08:20/);
+  assert.ok(
+    page({ day, product: "All" }, rows).includes(
+      "All drinks · 1 order · €5.00",
+    ),
+  );
 });
