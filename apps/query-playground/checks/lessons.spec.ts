@@ -65,11 +65,20 @@ test("inspect the read, source, and tenant lessons", async ({ page }) => {
   await expect(resultRows.first()).toContainText("Mei");
   await expect(resultRows.last()).toContainText("2n");
 
-  await page.setViewportSize({ width: 375, height: 812 });
+  await page.setViewportSize({ width: 320, height: 812 });
   await page.locator("summary").click();
+  for (const block of [page.locator(".code-pane pre"), page.locator("#sql")]) {
+    await expect(block).toHaveCSS("white-space", "pre");
+    expect(
+      await block.evaluate((element) => {
+        element.scrollLeft = 20;
+        return element.scrollLeft;
+      }),
+    ).toBeGreaterThan(0);
+  }
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(375);
+  ).toBeLessThanOrEqual(320);
 });
 
 test("inspect a plan before executing it with different limits", async ({
