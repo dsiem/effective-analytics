@@ -133,32 +133,50 @@ test("invalid calendar values, non-finite doubles and duplicate timestamps fail 
   }
 });
 
-test("joint planning shares one table observation, validates every declaration and refreshes on retry", async () => {
-  let calls = 0;
+test("joint planning shares observations, checks every declaration and refreshes on retry", async () => {
+  let type = "int";
+  const calls: string[] = [];
   const compute = Spark.make(
-    () =>
+    (_, parameters) =>
       Effect.sync(() => {
-        calls++;
+        calls.push(String(parameters.p1));
         return [
           {
             json_metadata: JSON.stringify({
-              columns: [{ name: "id", type: { name: "int" }, nullable: false }],
+              columns: [{ name: "id", type: { name: type }, nullable: false }],
             }),
           },
         ];
       }),
     target,
   );
-  const source = (id: typeof Scalar.int4 | typeof Scalar.int8) =>
-    Q.table(Q.source("reports", ["demo", "events"], { id }));
-  const plans = compute.planTogether((plan) =>
-    Effect.all([plan(source(Scalar.int4)), plan(source(Scalar.int8))], {
-      concurrency: 2,
-    }),
+  const source = (table: string, id: typeof Scalar.int4 | typeof Scalar.int8) =>
+    Q.table(Q.source("reports", ["demo", table], { id }));
+  const events = source("events", Scalar.int4);
+  const conflict = compute.planTogether({
+    events,
+    other: source("events", Scalar.int8),
+  });
+  assert.equal(
+    (await Effect.runPromise(Effect.flip(conflict)))._tag,
+    "CatalogError",
   );
-  for (const count of [1, 2]) {
-    const error = await Effect.runPromise(Effect.flip(plans));
-    assert.equal(error._tag, "CatalogError");
-    assert.equal(calls, count);
-  }
+  assert.equal(calls.length, 1);
+
+  const batch = compute.planTogether({
+    events,
+    copy: events,
+    users: source("users", Scalar.int4),
+  });
+  await Effect.runPromise(batch);
+  assert.equal(calls.length, 3);
+  assert.equal(new Set(calls).size, 2);
+  type = "bigint";
+  assert.equal(
+    (await Effect.runPromise(Effect.flip(batch)))._tag,
+    "CatalogError",
+  );
+  type = "int";
+  await Effect.runPromise(batch);
+  assert.equal(calls.length, 6);
 });

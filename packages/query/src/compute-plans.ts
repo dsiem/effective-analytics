@@ -65,7 +65,7 @@ export interface TargetPlan<
       readonly access: SqlTarget["access"];
     };
 }
-type ClosedStatement = Statement<Fields, never, never>;
+export type ClosedStatement = Statement<Fields, never, never>;
 type ClosedRead = Query<Fields, never, never>;
 type RunInput<Q extends ClosedRead> = keyof Input<Q> extends never
   ? [input?: Input<Q>]

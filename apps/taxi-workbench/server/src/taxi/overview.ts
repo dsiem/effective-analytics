@@ -23,16 +23,7 @@ const prepare = (taxi: TaxiSnapshot) =>
       domains: [{ domain: "taxi", database: location.catalog }],
     });
     const reports = snapshotReports(location);
-    const plans = yield* run(
-      compute.planTogether((plan) =>
-        Effect.all({
-          summary: plan(reports.summary),
-          daily: plan(reports.daily),
-          hourly: plan(reports.hourly),
-          zones: plan(reports.zones),
-        }),
-      ),
-    );
+    const plans = yield* run(compute.planTogether(reports));
     return (filters: Filters) =>
       Effect.gen(function* () {
         const input = reportInput(filters);

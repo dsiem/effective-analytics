@@ -1,4 +1,4 @@
-import { Cache, Effect } from "effect";
+import { Effect } from "effect";
 import {
   decodeExactlyOne,
   makePlans,
@@ -7,7 +7,11 @@ import {
 } from "./compute-plans.js";
 import type { SparkTarget } from "./planner.js";
 import type { Command, Query } from "./query.js";
-import { describeTable, validateSparkCatalog } from "./spark-catalog.js";
+import {
+  catalogObservations,
+  describeTable,
+  validateSparkCatalog,
+} from "./spark-catalog.js";
 import type { Plan, Compute } from "./spark.js";
 
 export type ExecuteOrdered<E> = (
@@ -46,17 +50,21 @@ export function makeSpark<const Target extends string, E>(
     });
   return {
     plan: planDynamic,
-    planTogether: (build) =>
+    planTogether: (statements) =>
       Effect.gen(function* () {
-        const tables = yield* Cache.make({
-          lookup: describe,
-          capacity: Infinity,
-        });
-        return yield* build(
-          planWith((sources) =>
-            validateSparkCatalog((table) => Cache.get(tables, table), sources),
-          ),
+        const observations = catalogObservations();
+        const plan = planWith((sources) =>
+          validateSparkCatalog(describe, sources, observations),
         );
+        const entries = yield* Effect.forEach(
+          Object.entries(statements),
+          ([key, statement]) =>
+            Effect.map(plan(statement), (planned) => [key, planned] as const),
+        );
+        // Object.entries erases the relationship between each name and its statement.
+        return Object.fromEntries(entries) as {
+          [K in keyof typeof statements]: Plan<(typeof statements)[K], Target>;
+        };
       }),
     planDynamic,
     run: (query, ...[input = {}]) =>

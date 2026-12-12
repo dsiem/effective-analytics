@@ -40,12 +40,16 @@ export const describeTable =
       [table],
     );
 
+export const catalogObservations = () =>
+  new Map<string, ReadonlyMap<string, CatalogField>>();
+
 export function validateSparkCatalog<E>(
   describe: (table: string) => Effect.Effect<readonly object[], E>,
   sources: readonly SourceAssumption[],
+  shared?: ReturnType<typeof catalogObservations>,
 ) {
   return Effect.gen(function* () {
-    const observations = new Map<string, ReadonlyMap<string, CatalogField>>();
+    const observations = shared ?? catalogObservations();
     for (const source of sources) {
       const table = [source.database, ...source.table]
         .map((name) => identifier("spark", name, source.path))

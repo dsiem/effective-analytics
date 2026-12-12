@@ -227,7 +227,7 @@ To provide the SQL client to an Effect service, import `layer as duckdbLayer` fr
 
 For an Effect service built with `Compute.layer`, use `Compute.Compute<"reports", "duckdb">` as its service type. Plans carry both the target ID and the dialect. DuckDB requires a binary database default collation for fixture keys and uses binary comparisons on physical text columns.
 
-DuckDB binds `Scalar.numeric` parameters and literals as `DECIMAL(28,9)`. Inputs must be finite and fit exactly within 19 integer and nine fractional digits. Numeric results decode to strings with the result column's scale. Decimal division returns nine fractional digits. Intermediate decimal calculations must fit DuckDB’s 38-digit precision limit. Physical `DECIMAL(p,s)` columns retain their declared scale, and inserts fail if a value would round. Integer division truncates toward zero.
+DuckDB binds `Scalar.numeric` parameters and literals as `DECIMAL(28,9)`. Inputs must be finite and fit exactly within 19 integer and nine fractional digits. Numeric results decode to strings with the result column's scale. Decimal division returns nine fractional digits. Intermediate decimal calculations must fit DuckDB’s 38-digit precision limit. Physical `DECIMAL(p,s)` columns retain their declared scale, and inserts fail if a value would round. When two decimal scales differ, `Q.coalesce` fails if DuckDB’s common type would round the selected value. Integer division truncates toward zero.
 
 Run returning inserts outside an existing DuckDB transaction. Compute owns the transaction so it can roll back a failed decode or cardinality check. Use `compute.write` for inserts inside a caller-owned transaction.
 
@@ -279,9 +279,7 @@ source declarations. Each execution of the planning effect reads fresh
 metadata. Keep the returned plans on the same compute.
 
 ```ts
-const prepare = compute.planTogether((plan) =>
-  Effect.all({ daily: plan(daily), hourly: plan(hourly) }),
-);
+const prepare = compute.planTogether({ daily, hourly });
 ```
 
 See the [taxi overview](../../apps/taxi-workbench/server/src/taxi/overview.ts)

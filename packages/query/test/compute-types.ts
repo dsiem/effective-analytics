@@ -105,7 +105,13 @@ export function sparkPlanning(
     yield* spark.plan(byId);
     // @ts-expect-error Spark writes cannot return rows.
     yield* spark.plan(Q.insertInto(table, bound, (row) => row));
-    const plan = yield* spark.plan(bound);
+    // @ts-expect-error A batch cannot return its catalog-bound planner.
+    spark.planTogether((plan) => Effect.succeed(plan));
+    // @ts-expect-error Every report in a batch needs a provider.
+    spark.planTogether({ byId });
+    // @ts-expect-error Spark batches cannot contain returning writes.
+    spark.planTogether({ insert: Q.insertInto(table, bound, (row) => row) });
+    const { plan } = yield* spark.planTogether({ plan: bound });
     // @ts-expect-error A PostgreSQL compute cannot execute a Spark plan.
     yield* postgres.execute(plan, { id: 1n });
     // @ts-expect-error Spark execution requires the declared bigint parameter.

@@ -1,10 +1,12 @@
 import type { Effect } from "effect";
 import {
+  type ClosedStatement,
   type Operations,
   type SqlValue,
   type TargetPlan,
 } from "./compute-plans.js";
-import type { SparkTarget } from "./planner.js";
+import type { CatalogError } from "./catalog.js";
+import type { PlanningError, SparkTarget } from "./planner.js";
 import type { Statement } from "./query.js";
 import { makeSpark } from "./spark-compute.js";
 import { sparkParameterName } from "./sql-dialect.js";
@@ -26,10 +28,15 @@ export interface Compute<Target extends string, E> extends Operations<
   { readonly dialect: "spark" },
   E
 > {
-  /** Share catalog observations across a group of plans for one execution of build. */
-  readonly planTogether: <A, Err, R>(
-    build: (plan: Compute<Target, E>["plan"]) => Effect.Effect<A, Err, R>,
-  ) => Effect.Effect<A, Err, R>;
+  /** Each execution shares one catalog observation per physical table. */
+  readonly planTogether: <
+    S extends Record<string, Exclude<ClosedStatement, { kind: "returning" }>>,
+  >(
+    statements: S,
+  ) => Effect.Effect<
+    { [K in keyof S]: Plan<S[K], Target> },
+    PlanningError | CatalogError | E
+  >;
 }
 
 export function make<const Target extends string, E>(

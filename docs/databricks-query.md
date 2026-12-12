@@ -9,9 +9,7 @@ import { Effect } from "effect";
 import * as Databricks from "@effective-analytics/query/databricks";
 
 const compute = Databricks.make(sql, target);
-const prepare = compute.planTogether((plan) =>
-  Effect.all({ summary: plan(reports.summary), zones: plan(reports.zones) }),
-);
+const prepare = compute.planTogether(reports);
 const read = Effect.gen(function* () {
   const plans = yield* prepare;
   return yield* Effect.all({
