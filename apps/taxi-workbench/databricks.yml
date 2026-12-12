@@ -29,6 +29,7 @@ sync:
     - ../../docs/
     - ../../scripts/
     - ../../test/
+    - ../../apps/order-insights/
     - ../../apps/query-playground/
     - ../../apps/table-playground/
     - scripts/
