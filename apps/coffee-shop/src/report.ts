@@ -42,9 +42,11 @@ const report = Q.where(Q.from(Sales), (sale) =>
 );
 export type Row = Q.Row<typeof report>;
 
+export const products = ["All", ...Object.keys(menu)];
+
 const Filters = Schema.Struct({
   day: Schema.Literals(days),
-  product: Schema.Literals(["All", ...Object.keys(menu)]),
+  product: Schema.Literals(products),
 });
 export type Filters = typeof Filters.Type;
 export function parseFilters(params: URLSearchParams) {

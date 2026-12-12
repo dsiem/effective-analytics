@@ -19,7 +19,19 @@ function metric(label: string, value: string, path: string) {
     <p class="wb-metric-value">${value}</p></div>`;
 }
 
-export function page({ day, product }: Filters, rows: readonly Row[]) {
+const serverLink = (date: Filters["day"], drink: string) =>
+  `/?day=${date}&amp;product=${encodeURIComponent(drink)}`;
+
+export function page(
+  { day, product }: Filters,
+  rows: readonly Row[],
+  links = {
+    sales: serverLink,
+    css: "/style.css",
+    examples: "https://dsiem.github.io/effective-analytics/",
+  },
+) {
+  const link = links.sales;
   const totals = new Map<string, number>();
   let revenue = 0;
   for (const sale of rows) {
@@ -32,18 +44,16 @@ export function page({ day, product }: Filters, rows: readonly Row[]) {
   const receipts = rows
     .filter((row) => product === "All" || row.product === product)
     .sort((a, b) => b.time.localeCompare(a.time));
-  const link = (date: string, drink: string) =>
-    `/?day=${date}&amp;product=${encodeURIComponent(drink)}`;
 
   return `<!doctype html>
 <html lang="en" data-analytics-ui><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Coffee Shop · Effective Analytics</title><link rel="icon" href="data:,">
-<link rel="stylesheet" href="/style.css"></head>
+<link rel="stylesheet" href="${links.css}"></head>
 <body><div class="wb-workspace"><div class="wb-workspace-main">
 <header class="wb-workspace-header">
 <span class="wb-workspace-page-icon">${icon("M3 9h15v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM18 10h1a3 3 0 0 1 0 6h-1M6 3v2m4-2v2m4-2v2")}</span>
-<a href="https://dsiem.github.io/effective-analytics/">Examples</a>
+<a href="${links.examples}">Examples</a>
 <span class="separator">›</span><strong>Coffee Shop</strong>
 </header>
 <main class="wb-workspace-content">

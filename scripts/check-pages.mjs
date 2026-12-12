@@ -12,6 +12,17 @@ try {
   });
   try {
     const page = await browser.newPage();
+    await page.goto(server.resolvedUrls.local[0]);
+    await page.getByRole("link", { name: "Coffee Shop" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Daily sales" }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Latte €36.00" }).click();
+    await expect(page.getByText("Latte · 8 orders · €36.00")).toBeVisible();
+    await page.getByRole("link", { name: "Sun", exact: true }).click();
+    await expect(page.getByText("Latte · 9 orders · €40.50")).toBeVisible();
+    await page.getByRole("link", { name: "Examples", exact: true }).click();
+    await expect(page).toHaveURL(server.resolvedUrls.local[0]);
     for (const [name, content] of [
       ["Query playground", () => page.locator("tbody tr").first()],
       [
@@ -19,7 +30,7 @@ try {
         () => page.getByText("Market", { exact: true }).first(),
       ],
       [
-        "Databricks starter app",
+        "NYC Taxi Workbench",
         () => page.getByText("Average fare", { exact: true }).first(),
       ],
     ]) {

@@ -10,9 +10,9 @@ Effective Analytics is a collection of [Effect](https://effect.website/) package
 
 Where did Monday’s **€36 in latte sales** come from? Select **Latte** to see all eight €4.50 transactions. Switch days to compare sales across the week.
 
-[![Coffee Shop shows daily totals, revenue by drink and the transactions behind each bar](.github/assets/coffee-shop.png)](apps/coffee-shop/)
+[![Coffee Shop shows daily totals, revenue by drink and the transactions behind each bar](.github/assets/coffee-shop.png)](https://dsiem.github.io/effective-analytics/coffee/)
 
-[Run Coffee Shop locally](apps/coffee-shop/#run-the-demo) · [Read the query](apps/coffee-shop/src/report.ts) · [Run it on Databricks SQL](apps/coffee-shop/#use-databricks-sql)
+[Try Coffee Shop in your browser](https://dsiem.github.io/effective-analytics/coffee/) · [Run Coffee Shop locally](apps/coffee-shop/#run-the-demo) · [Read the query](apps/coffee-shop/src/report.ts) · [Run it on Databricks SQL](apps/coffee-shop/#use-databricks-sql)
 
 ## Two charts, one query
 
