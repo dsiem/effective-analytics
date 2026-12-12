@@ -67,6 +67,30 @@ You can then [develop locally](DEPLOYMENT.md#develop-locally) against the same r
 The deployed app queries data as its service principal. Before sharing private
 data, [decide what each viewer may see](../../docs/integration.md#decide-who-can-see-the-data).
 
+## Check the typed ZIP report
+
+The [pilot](scripts/zones.ts) runs the same report against DuckDB fixtures
+and a configured Databricks trip snapshot. The dashboard continues using
+its existing SQL. From the repository root, build the packages and run the
+offline test first.
+
+```sh
+pnpm --filter '@effective-analytics/taxi-workbench^...' run build
+pnpm --filter @effective-analytics/taxi-workbench exec node --conditions=analytics-source --import tsx --test server/test/typed-zones.test.ts
+```
+
+With the [local warehouse configuration](DEPLOYMENT.md#develop-locally)
+in place, compare one or more filter sets. This read-only check runs the
+typed report and the existing overview for each set and can incur warehouse
+charges. Omitting all arguments checks the entire snapshot.
+
+```sh
+pnpm --filter @effective-analytics/taxi-workbench run check:zones 'from=2016-01-01&to=2016-01-02' 'zip=10001'
+```
+
+The check reuses one plan and fails on a missing ZIP, a different trip
+count or a fare difference larger than the [comparison tolerance](../../docs/databricks-query.md).
+
 ## Use your own data
 
 Start with one measure you can check by hand. The [integration guide](../../docs/integration.md)

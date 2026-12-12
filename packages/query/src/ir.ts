@@ -1,6 +1,16 @@
 import type { Schema } from "effect";
 
-export type SqlType = "text" | "int4" | "int8" | "numeric" | "boolean";
+export interface Wire {
+  readonly text: string;
+  readonly int4: number;
+  readonly int8: string;
+  readonly numeric: string;
+  readonly boolean: boolean;
+  readonly date: string;
+  readonly timestamp: string;
+  readonly double: number;
+}
+export type SqlType = keyof Wire;
 export type Representation = SqlType | symbol;
 export interface ColumnStorage {
   readonly sqlType: SqlType;
@@ -71,7 +81,7 @@ export type ScalarCall =
     }
   | {
       readonly _tag: "ScalarCall";
-      readonly operator: "not";
+      readonly operator: "not" | "dateOf";
       readonly args: readonly [Expression];
     }
   | {

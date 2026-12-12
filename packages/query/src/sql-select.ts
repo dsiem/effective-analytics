@@ -81,7 +81,10 @@ export function resultItems(
     const origin = [...path, field];
     const value = columnValue(columns, field, origin);
     const output =
-      column.sqlType === "int8" || column.sqlType === "numeric"
+      column.sqlType === "int8" ||
+      column.sqlType === "numeric" ||
+      column.sqlType === "date" ||
+      column.sqlType === "timestamp"
         ? { sql: cast(dialect, value.sql, "text", origin) }
         : value;
     return selectItem(output, identifier(dialect, field, origin));

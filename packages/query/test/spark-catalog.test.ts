@@ -61,8 +61,8 @@ test("Spark describes each qualified table once and checks every declaration", (
   assert.deepEqual(error.path, ["Join", "right", "Table"]);
   assert.deepEqual(calls, [
     [
-      "DESCRIBE TABLE EXTENDED IDENTIFIER(:table) AS JSON",
-      { table: "`spark_catalog`.`sales`.`order``summary`" },
+      "DESCRIBE TABLE EXTENDED IDENTIFIER(:p1) AS JSON",
+      ["`spark_catalog`.`sales`.`order``summary`"],
     ],
   ]);
 });

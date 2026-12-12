@@ -1,8 +1,8 @@
 import { Result } from "effect";
 import {
-  isCanonicalNumeric,
+  isMeasure,
   sumColumns,
-  averageColumn,
+  averageColumns,
   operatorIssue,
   operatorOutput,
   operatorSql,
@@ -538,22 +538,21 @@ class Compiler {
         };
       case "sum":
       case "avg": {
-        if (!argument || !isCanonicalNumeric(argument))
+        if (!argument || !isMeasure(argument))
           return fail(
             "InvalidExpression",
             path,
             `${call.name} requires a canonical numeric argument`,
           );
         const output =
-          call.name === "sum" ? sumColumns[argument.sqlType] : averageColumn;
+          call.name === "sum"
+            ? sumColumns[argument.sqlType]
+            : averageColumns[argument.sqlType];
         return { ...output, value };
       }
       case "min":
       case "max":
-        if (
-          !argument ||
-          !["text", "int4", "int8", "numeric"].includes(argument.sqlType)
-        )
+        if (!argument || argument.sqlType === "boolean")
           return fail(
             "InvalidExpression",
             path,

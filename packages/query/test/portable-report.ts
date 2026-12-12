@@ -26,6 +26,31 @@ export function checkPortableReport<
   E,
 >(compute: Compute.QueryOperations<T, D, E>) {
   return Effect.gen(function* () {
+    const events = Q.values({ at: Scalar.timestamp, amount: Scalar.double }, [
+      { at: "2024-02-29 23:59:59.123456", amount: 1.25 },
+      { at: "2024-02-29 00:00:00", amount: 3.75 },
+      { at: "2024-03-01 00:00:00", amount: 5 },
+    ]);
+    const daily = Q.aggregate(
+      Q.where(events, (row) =>
+        Q.eq(Q.dateOf(row.at), Q.param("day", Scalar.date)),
+      ),
+      (row) => ({ day: Q.dateOf(row.at) }),
+      ({ key, rows }) => ({
+        day: key.day,
+        last: rows.max((row) => row.at),
+        total: rows.sum((row) => row.amount),
+        average: rows.avg((row) => row.amount),
+      }),
+    );
+    assert.deepEqual(yield* compute.run(daily, { day: "2024-02-29" }), [
+      {
+        day: "2024-02-29",
+        last: "2024-02-29 23:59:59.123456",
+        total: 5,
+        average: 2.5,
+      },
+    ]);
     const all = yield* compute.plan(countExcept([]));
     assert.deepEqual(yield* compute.exactlyOne(all, { minimum: 1 }), {
       count: 3n,

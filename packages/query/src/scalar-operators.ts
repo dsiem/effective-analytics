@@ -11,7 +11,7 @@ import { alignDuckDBDecimal, duckdbDecimalZero } from "./sql-dialect.js";
 import * as Scalar from "./scalar.js";
 
 type Operator = ScalarOperator | "eq";
-type Family = "boolean" | "comparison" | "text" | "numeric";
+type Family = "timestamp" | "boolean" | "comparison" | "text" | "numeric";
 interface Policy {
   readonly family: Family;
   readonly min: number;
@@ -81,6 +81,12 @@ function logical(keyword: "AND" | "OR"): Policy {
   };
 }
 const policies = {
+  dateOf: {
+    family: "timestamp",
+    min: 1,
+    max: 1,
+    render: ([value]) => `CAST(${value} AS DATE)`,
+  },
   and: logical("AND"),
   or: logical("OR"),
   not: {
@@ -130,6 +136,8 @@ const numericColumns = {
   numeric: Scalar.numeric,
 };
 const nullableColumns = {
+  date: Scalar.nullable(Scalar.date),
+  double: Scalar.nullable(Scalar.double),
   boolean: Scalar.nullable(Scalar.bool),
   int4: Scalar.nullable(Scalar.int4),
   int8: Scalar.nullable(Scalar.int8),
@@ -168,13 +176,31 @@ export function isCanonicalNumeric(
   );
 }
 
+export type DateResult<C extends Column> = true extends C["nullable"]
+  ? typeof nullableColumns.date
+  : typeof Scalar.date;
+export type Measure = NumericType | "double";
+
 export const sumColumns = {
+  double: nullableColumns.double,
   int4: nullableColumns.int8,
   int8: nullableColumns.numeric,
   numeric: nullableColumns.numeric,
-} satisfies Record<NumericType, Column>;
+} satisfies Record<Measure, Column>;
 
-export const averageColumn = nullableColumns.numeric;
+export function isMeasure(
+  column: ColumnStorage,
+): column is ColumnStorage & { readonly sqlType: Measure } {
+  return (
+    column.sqlType === column.representation &&
+    Object.hasOwn(sumColumns, column.sqlType)
+  );
+}
+
+export const averageColumns = {
+  ...sumColumns,
+  int4: nullableColumns.numeric,
+};
 
 export function operatorIssue(
   operator: Operator,
@@ -185,6 +211,12 @@ export function operatorIssue(
   if (operands.length < policy.min || operands.length > policy.max)
     return `${operator} received an invalid number of operands`;
   switch (policy.family) {
+    case "timestamp":
+      return operands.every(
+        (c) => c.sqlType === "timestamp" && c.representation === "timestamp",
+      )
+        ? undefined
+        : "dateOf requires a timestamp";
     case "boolean":
       return operands.every(
         (c) => c.sqlType === "boolean" && c.representation === "boolean",
@@ -217,6 +249,8 @@ export function operatorOutput(
   const nullable =
     !(operator === "inList" && operands.length === 1) &&
     operands.some((c) => c.nullable);
+  if (operator === "dateOf")
+    return nullable ? nullableColumns.date : Scalar.date;
   if (policies[operator].family === "numeric") {
     const type = operands.some((c) => c.sqlType === "numeric")
       ? "numeric"

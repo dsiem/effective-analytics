@@ -39,6 +39,7 @@ export const makeTaxiSnapshot = (
   });
   return Effect.succeed({
     sql,
+    location: { catalog, schema, table },
     source,
     ...queries({
       deniedMessage:

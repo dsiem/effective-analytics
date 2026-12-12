@@ -516,6 +516,12 @@ export const multiply = arithmetic("multiply");
 export const divide = arithmetic("divide");
 export const mod = arithmetic("mod");
 
+export function dateOf<E extends Canonical<"timestamp">>(
+  value: E,
+): Expr<Operators.DateResult<E["column"]>, ExprInput<E>, ExprServices<E>> {
+  return scalarCall("dateOf", [value]);
+}
+
 export function reinterpret<
   E extends Expr,
   C extends IR.Column & {
@@ -728,7 +734,7 @@ export const intersect = setOperation("intersect");
 export const except = setOperation("except");
 
 type OrderedScalar = Scalar.Scalar<
-  Operators.NumericType | "text",
+  Exclude<IR.SqlType, "boolean">,
   Schema.Top,
   boolean
 >;
@@ -759,32 +765,28 @@ function aggregateRows<F extends IR.Fields>(fields: F, scope: symbol) {
       ...(select !== undefined && { argument: argument(select).argument }),
     });
   }
-  function sum<E extends Numeric>(select: AggregateSelector<F, E>) {
-    const value = argument(select);
-    type T = E["column"]["sqlType"];
-    const type: T = value.column.sqlType;
-    return expr<
-      (typeof Operators.sumColumns)[T],
-      ExprInput<E>,
-      ExprServices<E>
-    >(Operators.sumColumns[type] ?? Operators.averageColumn, {
-      _tag: "AggregateCall",
-      scope,
-      name: "sum",
-      argument: value.argument,
-    });
+  function measure<const M extends Record<Operators.Measure, IR.Column>>(
+    name: "sum" | "avg",
+    outputs: M,
+  ) {
+    return <E extends Canonical<Operators.Measure>>(
+      select: AggregateSelector<F, E>,
+    ) => {
+      const value = argument(select);
+      const type: E["column"]["sqlType"] = value.column.sqlType;
+      return expr<M[E["column"]["sqlType"]], ExprInput<E>, ExprServices<E>>(
+        outputs[type],
+        {
+          _tag: "AggregateCall",
+          scope,
+          name,
+          argument: value.argument,
+        },
+      );
+    };
   }
-  function avg<E extends Numeric>(select: AggregateSelector<F, E>) {
-    return expr<typeof Operators.averageColumn, ExprInput<E>, ExprServices<E>>(
-      Operators.averageColumn,
-      {
-        _tag: "AggregateCall",
-        scope,
-        name: "avg",
-        argument: argument(select).argument,
-      },
-    );
-  }
+  const sum = measure("sum", Operators.sumColumns);
+  const avg = measure("avg", Operators.averageColumns);
   function extremum(name: "min" | "max") {
     return <E extends Expr<OrderedScalar>>(select: AggregateSelector<F, E>) => {
       const value = argument(select);

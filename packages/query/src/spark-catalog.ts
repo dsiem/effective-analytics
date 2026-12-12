@@ -1,8 +1,8 @@
 import { Effect, Schema } from "effect";
 import { CatalogError, type CatalogField, fieldMismatch } from "./catalog.js";
 import type { SourceAssumption } from "./planner-contracts.js";
-import type { ExecuteSql } from "./spark.js";
-import { identifier, sqlTypeName } from "./sql-dialect.js";
+import type { ExecuteOrdered } from "./spark-compute.js";
+import { identifier, sparkParameterName, sqlTypeName } from "./sql-dialect.js";
 
 const column = Schema.Struct({
   name: Schema.String,
@@ -33,7 +33,7 @@ function mismatch(source: SourceAssumption, message: string) {
 }
 
 export function validateSparkCatalog<E>(
-  execute: ExecuteSql<E>,
+  execute: ExecuteOrdered<E>,
   sources: readonly SourceAssumption[],
 ) {
   return Effect.gen(function* () {
@@ -45,8 +45,8 @@ export function validateSparkCatalog<E>(
       let columns = observations.get(table);
       if (!columns) {
         const rows = yield* execute(
-          "DESCRIBE TABLE EXTENDED IDENTIFIER(:table) AS JSON",
-          { table },
+          `DESCRIBE TABLE EXTENDED IDENTIFIER(:${sparkParameterName(0)}) AS JSON`,
+          [table],
         );
         const [row] = yield* describeResult(rows).pipe(
           Effect.mapError(() =>

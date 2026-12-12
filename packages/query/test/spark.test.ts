@@ -107,3 +107,28 @@ test("Spark enforces plan ownership, access and engine capabilities", () => {
   if (identifier._tag === "PlanningError")
     assert.equal(identifier.reason, "InvalidIdentifier");
 });
+
+test("invalid calendar values, non-finite doubles and duplicate timestamps fail before submission", () => {
+  const compute = Spark.make(
+    () => Effect.die("Unexpected SQL execution"),
+    target,
+  );
+  const fields = {
+    at: Scalar.timestamp,
+    day: Scalar.date,
+    amount: Scalar.double,
+  };
+  const valid = { at: "2024-02-29 12:00:00", day: "2024-02-29", amount: 1.5 };
+  for (const data of [
+    [{ ...valid, day: "2023-02-29" }],
+    [{ ...valid, at: "2024-02-29 12:00:00Z" }],
+    [{ ...valid, at: "2024-02-29 24:00:00" }],
+    [{ ...valid, amount: Infinity }],
+    [valid, { ...valid, at: valid.at + ".000" }],
+  ]) {
+    const report = Q.values(fields, data, [["at"]]);
+    const error = Effect.runSync(Effect.flip(compute.run(report)));
+    assert.ok(error instanceof Compute.ExecutionError);
+    assert.equal(error.reason, "Input");
+  }
+});

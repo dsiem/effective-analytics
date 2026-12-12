@@ -7,7 +7,7 @@ Inside this workspace, add `"@effective-analytics/query": "workspace:*"` to your
 
 ## Development
 
-Run `pnpm install --frozen-lockfile` at the repository root. Run the commands
+Run `pnpm install --frozen-lockfile` and `pnpm --filter @effective-analytics/sql-warehouse run build` at the repository root. Run the commands
 in this guide from `packages/query`. The library exports ESM and TypeScript
 declarations as `@effective-analytics/query`. Use `pnpm typecheck` for Effect diagnostics.
 
@@ -233,6 +233,44 @@ Run returning inserts outside an existing DuckDB transaction. Compute owns the t
 
 `compute.stream` reads incrementally on a dedicated DuckDB connection. On a reserved connection or inside a transaction, DuckDB materializes the query result before delivering it in chunks. This lets the consumer run another query on the same connection between rows.
 
+## Run a report on a Databricks SQL warehouse
+
+Install the optional peer `@effective-analytics/sql-warehouse`. Given a
+`DatabricksClient` named `sql`, use the read-only Spark target below. The client retains its existing credentials, deadlines and
+cancellation behavior.
+
+```ts
+import { Q, Scalar, sparkCapabilities } from "@effective-analytics/query";
+import { Effect } from "effect";
+import * as Databricks from "@effective-analytics/query/databricks";
+
+const compute = Databricks.make(sql, {
+  id: "taxi",
+  dialect: "spark",
+  access: "read-only",
+  domains: [{ domain: "taxi", database: "workspace" }],
+  capabilities: sparkCapabilities,
+});
+const trips = Q.source("taxi", ["demo", "trips"], {
+  pickup_zip: Scalar.nullable(Scalar.text),
+});
+const counts = Q.groupCount(
+  Q.table(trips),
+  (row) => ({ zip: row.pickup_zip }),
+  "trips",
+);
+const read = Effect.gen(function* () {
+  const plan = yield* compute.plan(counts);
+  return yield* compute.execute(plan, {});
+});
+```
+
+Planning reads table metadata from the warehouse. Reuse the plan across
+requests on that compute to avoid repeating the lookup. Execution collects
+inline JSON results and fails on truncation. Use this adapter for bounded
+reports. Keep large exports and paged reads on the warehouse client's Arrow
+and JSON page APIs. See the [Taxi Workbench comparison](../../apps/taxi-workbench/README.md#check-the-typed-zip-report).
+
 ## Run a query on Apache Spark SQL
 
 Use `Spark.make` with a Spark 4.x session. The executor receives a SQL statement and a map of named parameters and returns an Effect containing the result rows. For example, with an open session from the Databricks SQL driver for Node.js, pass the map as `namedParameters`. [Driver parameter binding](https://github.com/databricks/databricks-sql-nodejs/blob/main/CHANGELOG.md)
@@ -319,12 +357,12 @@ const summary = Q.aggregate(
 
 The final callback chooses the output fields. Use `key` to project grouping expressions and a `rows` selector to build each aggregate argument. Pass `() => ({})` as the grouping callback for a global summary. It returns one row even when the input is empty. A keyed summary over empty input returns zero rows. Use `Q.where` on the summary to filter groups.
 
-| Aggregate                                  | Result                                                                        |
-| ------------------------------------------ | ----------------------------------------------------------------------------- |
-| `rows.count()` or `rows.count(selector)`   | A `bigint` counting all rows or all non-null selected values, respectively    |
-| `rows.sum(selector)`                       | A `bigint` for `int4` inputs, a decimal string for `int8` or `numeric` inputs |
-| `rows.avg(selector)`                       | A decimal string for any supported numeric input                              |
-| `rows.min(selector)`, `rows.max(selector)` | A value decoded with the input column's codec for text and numeric types      |
+| Aggregate                                  | Result                                                                                    |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `rows.count()` or `rows.count(selector)`   | A `bigint` counting all rows or all non-null selected values, respectively                |
+| `rows.sum(selector)`                       | A `bigint` for `int4`, a decimal string for `int8` or `numeric`, a number for `double`    |
+| `rows.avg(selector)`                       | A number for `double`, a decimal string for integer and decimal inputs                    |
+| `rows.min(selector)`, `rows.max(selector)` | A value decoded with the input column's codec for text, date, timestamp and numeric types |
 
 Aggregates with a selector skip null inputs. When the selector yields no non-null values, `count(selector)` returns `0n` and the other value aggregates return `null`.
 
@@ -365,6 +403,17 @@ Comparisons, ranges, membership tests, and `LIKE` take an expression first. You 
 
 SQL predicates can evaluate to unknown, which decodes as `null`. Filters keep only true rows. Use `Q.isNull(row.field)` to test for SQL null. A dynamically assembled list of predicates can be spread into `Q.and(...filters)` or `Q.or(...filters)`. With no operands, `Q.and()` yields true and `Q.or()` yields false. With one operand, both preserve its SQL truth value, including null. An empty membership list yields false.
 
+`Scalar.date` accepts calendar dates in `YYYY-MM-DD` format.
+`Scalar.timestamp` represents a local wall clock without a time zone
+(`TIMESTAMP_NTZ` on Spark). Use `YYYY-MM-DD HH:mm:ss` with optional fractional
+seconds up to six digits. SQL engines may omit trailing fractional zeros.
+`Q.dateOf(row.pickup)` extracts the calendar date and preserves nullability.
+Use ISO date output on PostgreSQL.
+
+`Scalar.double` supports finite floating-point values, comparisons and
+aggregates. Use `Scalar.numeric` for exact decimals. The arithmetic operators
+below only accept exact operands.
+
 Arithmetic takes expressions such as columns, `Q.literal`, or `Q.param` with `int4`, `int8`, or `numeric` codecs. Mixed operands use the wider SQL type. Integer division truncates toward zero.
 
 Keep DuckDB’s `error_on_division_by_zero` and Spark’s `spark.sql.ansi.enabled` set to `true` so integer division and remainder raise an error for a non-null dividend and a zero divisor, as PostgreSQL does.
@@ -389,7 +438,7 @@ const namesById = Q.from(Users).pipe(
 ```
 
 - `Q.select`, `Q.where`, `Q.innerJoin`, `Q.groupCount`, `Q.orderBy` and `Q.take` construct inspectable syntax. Each callback runs once against symbolic columns. The join's projection names the result fields. Choose a single literal name for the count field. If a computed group key has the same name, planning fails with a `PlanningError` at that key. An empty grouping key produces a global count, including zero on empty input.
-- `Scalar.int4`, `Scalar.int8`, `Scalar.numeric`, `Scalar.text` and `Scalar.bool` describe SQL values. `Scalar.numeric` reads and writes exact decimal strings. `Scalar.nullable` admits SQL null. `Q.isNull` tests for null.
+- `Scalar.int4`, `Scalar.int8`, `Scalar.numeric`, `Scalar.text` and `Scalar.bool` describe SQL values alongside `Scalar.date`, `Scalar.timestamp` and `Scalar.double`. `Scalar.numeric` reads and writes exact decimal strings. `Scalar.nullable` admits SQL null. `Q.isNull` tests for null.
 - `Scalar.make(sqlType, schema)` adds an application codec. For `int8` the wire representation is decimal text, preserving the full signed 64-bit range. Parameter encoders and result decoders run in the caller's Effect context. Keep object-valued literals immutable when using custom codecs.
 - A custom scalar has its own storage representation. Reuse its declaration for provider fields, SQL equality and insert targets. Two codecs can explicitly declare the same representation with the third argument to `Scalar.make`. For example, a string refinement that preserves PostgreSQL text can pass `Scalar.text.representation`. Sharing a representation asserts that equal application values have compatible stored meanings. Use a provider projection to convert values that use a different encoding. To deliberately read the existing SQL value in a different representation, project `Q.reinterpret(row.field, destination)`. The SQL type must match and the destination must admit any source nulls. The expression leaves the stored value intact. Nullable descriptors retain their column's representation. They handle SQL null before invoking the wrapped codec, so a custom fallback cannot turn a missing outer-join value into an application value.
 - `Q.Input<typeof query>`, `Q.Row<typeof query>` and `Q.Needs<typeof query>` expose inferred contracts. Reuse a parameter declaration wherever its value is shared. The planner reports independent declarations with the same parameter name. If the query is chosen at runtime, supply the inputs and codec services needed by every possible branch.
