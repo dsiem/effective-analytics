@@ -70,49 +70,20 @@ test("the overview API returns numeric aggregates and preserves ZIP strings from
     { hour: 10, trips: 2, avg_fare: 22.5 },
   ];
   const zones = [{ zip: "01234", trips: 4, revenue: 70, avg_fare: 17.5 }];
-  const db = await PGlite.create();
-  t.after(() => db.close());
-  await db.exec(`
-    CREATE DOMAIN STRING AS text;
-    CREATE DOMAIN DOUBLE AS float8;
-    CREATE TABLE trips AS SELECT pickup AS tpep_pickup_datetime,
-      pickup + INTERVAL '10 minutes' AS tpep_dropoff_datetime,
-      pickup_zip, fare_amount, trip_distance
-    FROM (VALUES
-      (timestamp '2016-01-01 09:00', '01234', 10, 1),
-      (timestamp '2016-01-01 10:00', '01234', 20, 2),
-      (timestamp '2016-01-02 09:00', '01234', 15, 3),
-      (timestamp '2016-01-02 10:00', '01234', 25, 4),
-      (timestamp '2015-12-31 23:59', '01234', 99, 5),
-      (timestamp '2016-01-03 00:00', '01234', 99, 5),
-      (timestamp '2016-01-01 09:00', '98765', 99, 5)
-    ) AS source(pickup, pickup_zip, fare_amount, trip_distance)
-  `);
   let descriptions = 0;
   const fetch = warehouseFetch(async (statement, _, bindings) => {
     if (statement.startsWith("DESCRIBE TABLE")) {
       descriptions++;
       return tripCatalog;
     }
-    const query = statement
-      .replaceAll("`", '"')
-      .replace('"catalog"."schema"."trips"', "trips")
-      .replace(/:p(\d+)/g, (_marker, index: string) => "$" + index)
-      .replaceAll("INTERVAL 1 DAY", "INTERVAL '1 day'")
-      .replaceAll(
-        'timestampdiff(SECOND, q0."tpep_pickup_datetime", q0."tpep_dropoff_datetime")',
-        "timestampdiff(SECOND, tpep_pickup_datetime, tpep_dropoff_datetime)",
-      )
-      .replaceAll(
-        "timestampdiff(SECOND, tpep_pickup_datetime, tpep_dropoff_datetime)",
-        "EXTRACT(EPOCH FROM tpep_dropoff_datetime - tpep_pickup_datetime)",
-      );
-    return (
-      await db.query<Record<string, number | string | null>>(
-        query,
-        bindings.map(({ value }) => value),
-      )
-    ).rows;
+    const values = bindings.map(({ value }) => value);
+    for (const filter of ["2016-01-01", "2016-01-02", "01234"])
+      assert.ok(values.includes(filter));
+    if (statement.includes("AS `avg_duration`")) return [summary];
+    if (statement.includes("AS `day`")) return daily;
+    if (statement.includes("AS `hour`")) return hourly;
+    if (statement.includes("AS `zip`")) return zones;
+    assert.fail("Unexpected overview report");
   });
   const app = analyticsApp(fetch);
   t.after(app.dispose);
@@ -141,60 +112,6 @@ test("the overview API returns numeric aggregates and preserves ZIP strings from
         queriedAt: start,
       });
 
-      const response = yield* Effect.promise(() =>
-        app.handler(
-          new Request(
-            "http://localhost/api/patterns?from=2016-01-01&to=2016-01-02&zip=01234",
-          ),
-          context,
-        ),
-      );
-      assert.equal(response.status, 200);
-      const groups = Schema.decodeUnknownSync(Patterns)(
-        yield* Effect.promise(() => response.json()),
-      );
-      assert.deepEqual(
-        groups.toSorted((a, b) => a.miles - b.miles),
-        [
-          {
-            distanceBand: 1,
-            fareBand: 2,
-            durationBand: 2,
-            trips: 1,
-            revenue: 10,
-            miles: 1,
-            minutes: 10,
-          },
-          {
-            distanceBand: 2,
-            fareBand: 5,
-            durationBand: 2,
-            trips: 1,
-            revenue: 20,
-            miles: 2,
-            minutes: 10,
-          },
-          {
-            distanceBand: 3,
-            fareBand: 4,
-            durationBand: 2,
-            trips: 1,
-            revenue: 15,
-            miles: 3,
-            minutes: 10,
-          },
-          {
-            distanceBand: 4,
-            fareBand: 6,
-            durationBand: 2,
-            trips: 1,
-            revenue: 25,
-            miles: 4,
-            minutes: 10,
-          },
-        ],
-      );
-
       yield* TestClock.adjust("59 seconds");
       assert.deepEqual(yield* load, first);
 
@@ -213,6 +130,94 @@ test("the overview API returns numeric aggregates and preserves ZIP strings from
         "expired plans must recheck the snapshot schema",
       );
     }).pipe(Effect.provide(TestClock.layer())),
+  );
+});
+
+test("patterns group the filtered trips into distance, fare and duration bands", async (t) => {
+  const db = await PGlite.create();
+  t.after(() => db.close());
+  await db.exec(`
+    CREATE DOMAIN STRING AS text;
+    CREATE DOMAIN DOUBLE AS float8;
+    CREATE TABLE trips AS SELECT pickup AS tpep_pickup_datetime,
+      pickup + INTERVAL '10 minutes' AS tpep_dropoff_datetime,
+      pickup_zip, fare_amount, trip_distance
+    FROM (VALUES
+      (timestamp '2016-01-01 09:00', '01234', 10, 1),
+      (timestamp '2016-01-01 10:00', '01234', 20, 2),
+      (timestamp '2016-01-02 09:00', '01234', 15, 3),
+      (timestamp '2016-01-02 10:00', '01234', 25, 4),
+      (timestamp '2015-12-31 23:59', '01234', 99, 5),
+      (timestamp '2016-01-03 00:00', '01234', 99, 5),
+      (timestamp '2016-01-01 09:00', '98765', 99, 5)
+    ) AS source(pickup, pickup_zip, fare_amount, trip_distance)
+  `);
+  const fetch = warehouseFetch(async (statement, _, bindings) => {
+    const query = statement
+      .replaceAll("`", '"')
+      .replace('"catalog"."schema"."trips"', "trips")
+      .replace(/:p(\d+)/g, (_marker, index: string) => "$" + index)
+      .replaceAll("INTERVAL 1 DAY", "INTERVAL '1 day'")
+      .replaceAll(
+        "timestampdiff(SECOND, tpep_pickup_datetime, tpep_dropoff_datetime)",
+        "EXTRACT(EPOCH FROM tpep_dropoff_datetime - tpep_pickup_datetime)",
+      );
+    return (
+      await db.query<Record<string, number | string | null>>(
+        query,
+        bindings.map(({ value }) => value),
+      )
+    ).rows;
+  });
+  const app = analyticsApp(fetch);
+  t.after(app.dispose);
+  const response = await app.handler(
+    new Request(
+      "http://localhost/api/patterns?from=2016-01-01&to=2016-01-02&zip=01234",
+    ),
+  );
+  assert.equal(response.status, 200);
+  const groups = Schema.decodeUnknownSync(Patterns)(await response.json());
+  assert.deepEqual(
+    groups.toSorted((a, b) => a.miles - b.miles),
+    [
+      {
+        distanceBand: 1,
+        fareBand: 2,
+        durationBand: 2,
+        trips: 1,
+        revenue: 10,
+        miles: 1,
+        minutes: 10,
+      },
+      {
+        distanceBand: 2,
+        fareBand: 5,
+        durationBand: 2,
+        trips: 1,
+        revenue: 20,
+        miles: 2,
+        minutes: 10,
+      },
+      {
+        distanceBand: 3,
+        fareBand: 4,
+        durationBand: 2,
+        trips: 1,
+        revenue: 15,
+        miles: 3,
+        minutes: 10,
+      },
+      {
+        distanceBand: 4,
+        fareBand: 6,
+        durationBand: 2,
+        trips: 1,
+        revenue: 25,
+        miles: 4,
+        minutes: 10,
+      },
+    ],
   );
 });
 
