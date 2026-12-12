@@ -24,13 +24,41 @@ test("Next moves keyboard focus to the new example on mobile", async ({
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/#report");
   await page
-    .getByRole("link", { name: "Next example · Find the tenant bug" })
+    .getByRole("link", { name: /Next example .*Find the tenant bug/ })
     .press("Enter");
   const heading = page.getByRole("heading", { name: "Find the tenant bug" });
   await expect(heading).toBeFocused();
   await expect(heading).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("Tab");
   await expect(page.getByRole("radio", { name: "All orders" })).toBeFocused();
+});
+
+test("the pager follows the sidebar order and restarts at the first example", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("/#dialects");
+  const pager = page.getByRole("navigation", { name: "Example navigation" });
+  const previous = pager.getByRole("link", { name: /Previous example/ });
+  await expect(previous).toHaveAccessibleName(
+    "Previous example · Plan and execute",
+  );
+  await previous.click();
+  await expect(page).toHaveURL(/#plan$/);
+  await pager
+    .getByRole("link", { name: /Next example .*Compare SQL dialects/ })
+    .click();
+  await pager
+    .getByRole("link", { name: /Start again .*Run a typed query/ })
+    .click();
+  await expect(page).toHaveURL(/#read$/);
+  await expect(previous).toHaveCount(0);
+  await expect(pager.getByRole("link")).toHaveAccessibleName(
+    "Next example · Filter, sort and limit",
+  );
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
 });
 
 test("inspect the read, source, and tenant examples", async ({ page }) => {
@@ -151,7 +179,7 @@ test("count orders by tenant and filter the groups", async ({ page }) => {
 test("combine and negate directory filters", async ({ page }) => {
   await page.goto("/#source");
   await page
-    .getByRole("link", { name: "Next example · Combine filters" })
+    .getByRole("link", { name: /Next example .*Combine filters/ })
     .click();
 
   const rows = page.locator("tbody tr");
