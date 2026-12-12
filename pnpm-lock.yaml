@@ -49,6 +49,31 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
+  apps/order-insights:
+    dependencies:
+      '@duckdb/node-api':
+        specifier: 2.0.1-r.1
+        version: 2.0.1-r.1
+      '@effective-analytics/query':
+        specifier: workspace:*
+        version: link:../../packages/query
+      '@effective-analytics/sql-warehouse':
+        specifier: workspace:*
+        version: link:../../packages/sql-warehouse
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.7
+        version: 22.20.7
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
   apps/query-playground:
     dependencies:
       '@effective-analytics/query':

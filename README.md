@@ -24,6 +24,10 @@ Use `localTable` for rows already in the browser. Use `interactiveTable` when yo
 
 [Try the table](https://dsiem.github.io/effective-analytics/table/) · [See the component](apps/table-playground/main.ts) · [Explore the controls](docs/table/)
 
+## Order Insights
+
+[Run Order Insights](apps/order-insights/) to compare order counts by priority and fulfillment status. One typed report runs locally with DuckDB fixtures or on a Databricks SQL warehouse against `samples.tpch.orders`.
+
 ## Effective Query
 
 Write a report against a typed relation. Decide where the rows come from when you run it. Here the report counts trips by pickup ZIP.
