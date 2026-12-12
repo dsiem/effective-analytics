@@ -1,12 +1,13 @@
 import type { Effect } from "effect";
 import {
   type ClosedStatement,
+  type Named,
   type Operations,
   type SqlValue,
   type TargetPlan,
 } from "./compute-plans.js";
 import type { CatalogError } from "./catalog.js";
-import type { PlanningError, SparkTarget } from "./planner.js";
+import type { PlanningError, PlanOptions, SparkTarget } from "./planner.js";
 import type { Statement } from "./query.js";
 import { makeSpark } from "./spark-compute.js";
 import { sparkParameterName } from "./sql-dialect.js";
@@ -33,8 +34,9 @@ export interface Compute<Target extends string, E> extends Operations<
     S extends Record<string, Exclude<ClosedStatement, { kind: "returning" }>>,
   >(
     statements: S,
+    options?: PlanOptions,
   ) => Effect.Effect<
-    { [K in keyof S]: Plan<S[K], Target> },
+    { [K in Named<S>]: Plan<S[K], Target> },
     PlanningError | CatalogError | E
   >;
 }

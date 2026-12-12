@@ -9,12 +9,8 @@ import {
 } from "@effective-analytics/query";
 import { makeClient } from "@effective-analytics/query/duckdb";
 import type { Filters } from "@effective-analytics/taxi-contracts/filters";
-import {
-  Trips,
-  snapshotReports,
-  zones,
-  reportInput,
-} from "../src/taxi/reports.js";
+import { Trips, snapshotReports, breakdowns } from "../src/taxi/reports.js";
+import { tripInput } from "../src/taxi/selection.js";
 
 test("overview reports filter, aggregate and rank trips on a physical DuckDB snapshot", async () => {
   await Effect.runPromise(
@@ -76,21 +72,24 @@ test("overview reports filter, aggregate and rank trips on a physical DuckDB sna
           yield* sql`INSERT INTO trips VALUES (${row.tpep_pickup_datetime}, ${row.pickup_zip}, ${row.fare_amount},${row.tpep_dropoff_datetime},${row.trip_distance})`;
         }
         const fixtures = Provider.bind(Trips, Q.values(Trips.fields, data));
-        const fixturePlan = yield* compute.plan(Q.provide(zones, fixtures));
         const reports = snapshotReports({ schema: "main", table: "trips" });
-        const tablePlan = yield* compute.plan(reports.zones);
+        const prepared = yield* compute.prepare({
+          fixtures: Q.provide(breakdowns, fixtures),
+          ...reports,
+        });
         const read = (filters: Filters) =>
           Effect.gen(function* () {
-            const expected = yield* compute.execute(
-              fixturePlan,
-              reportInput(filters),
-            );
-            const actual = yield* compute.execute(
-              tablePlan,
-              reportInput(filters),
-            );
+            const expected = yield* prepared.fixtures.all(tripInput(filters));
+            const actual = yield* prepared.breakdowns.all(tripInput(filters));
             assert.deepEqual(actual, expected);
-            return actual;
+            return actual
+              .filter((r) => r.dimension === "zip")
+              .map(({ zip, trips, revenue, avg_fare }) => ({
+                zip,
+                trips,
+                revenue,
+                avg_fare,
+              }));
           });
         const day = { from: "2016-01-02", to: "2016-01-02" };
         const zone = {
@@ -107,7 +106,7 @@ test("overview reports filter, aggregate and rank trips on a physical DuckDB sna
         assert.deepEqual(yield* read({ ...day, zip: "01234" }), [zone]);
         assert.deepEqual(yield* read({ zip: "99999" }), []);
         assert.equal((yield* read({})).length, 3);
-        const input = reportInput(day);
+        const input = tripInput(day);
         assert.deepEqual(yield* compute.run(reports.summary, input), [
           {
             trips: 4n,
@@ -117,15 +116,24 @@ test("overview reports filter, aggregate and rank trips on a physical DuckDB sna
             avg_duration: (1 / 60 + 3 / 60) / 2,
           },
         ]);
-        assert.deepEqual(yield* compute.run(reports.daily, input), [
-          { day: day.from, trips: 4n, revenue: 39.5 },
-        ]);
-        assert.deepEqual(yield* compute.run(reports.hourly, input), [
-          { hour: 0, trips: 1n, avg_fare: 10 },
-          { hour: 12, trips: 2n, avg_fare: 7 },
-          { hour: 23, trips: 1n, avg_fare: 15.5 },
-        ]);
-        const empty = reportInput({ zip: "99999" });
+        const groups = yield* prepared.breakdowns.all(input);
+        assert.deepEqual(
+          groups
+            .filter((r) => r.dimension === "day")
+            .map(({ day, trips, revenue }) => ({ day, trips, revenue })),
+          [{ day: day.from, trips: 4n, revenue: 39.5 }],
+        );
+        assert.deepEqual(
+          groups
+            .filter((r) => r.dimension === "hour")
+            .map(({ hour, trips, avg_fare }) => ({ hour, trips, avg_fare })),
+          [
+            { hour: 0, trips: 1n, avg_fare: 10 },
+            { hour: 12, trips: 2n, avg_fare: 7 },
+            { hour: 23, trips: 1n, avg_fare: 15.5 },
+          ],
+        );
+        const empty = tripInput({ zip: "99999" });
         assert.deepEqual(yield* compute.run(reports.summary, empty), [
           {
             trips: 0n,
@@ -135,8 +143,7 @@ test("overview reports filter, aggregate and rank trips on a physical DuckDB sna
             avg_duration: 0,
           },
         ]);
-        assert.deepEqual(yield* compute.run(reports.daily, empty), []);
-        assert.deepEqual(yield* compute.run(reports.hourly, empty), []);
+        assert.deepEqual(yield* prepared.breakdowns.all(empty), []);
       }),
     ),
   );

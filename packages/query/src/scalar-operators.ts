@@ -185,13 +185,13 @@ const policies = {
       );
     },
     min: 2,
-    max: 2,
-    render: ([left = "", right = ""], dialect, type) => {
-      const result = `COALESCE(${left}, ${right})`;
+    max: Infinity,
+    render: (values, dialect, type) => {
+      const result = `COALESCE(${values.join(", ")})`;
       if (dialect !== "duckdb" || type !== "numeric") return result;
       // Infer the common DECIMAL without evaluating the unused fallback.
       const witness = `CASE WHEN FALSE THEN ${result} END`;
-      return `COALESCE(${exactDuckDBDecimal(left, witness)}, ${exactDuckDBDecimal(right, witness)})`;
+      return `COALESCE(${values.map((value) => exactDuckDBDecimal(value, witness)).join(", ")})`;
     },
   },
   and: logical("AND"),

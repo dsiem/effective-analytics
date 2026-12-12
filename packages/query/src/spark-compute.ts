@@ -2,6 +2,8 @@ import { Effect } from "effect";
 import {
   decodeExactlyOne,
   makePlans,
+  planRecord,
+  prepareReads,
   type SqlValue,
   type ReadCell,
 } from "./compute-plans.js";
@@ -48,32 +50,26 @@ export function makeSpark<const Target extends string, E>(
       const { rows, decode } = yield* submit(plan, input, "read");
       return yield* Effect.forEach(rows, decode);
     });
+  const batchPlanner = () => {
+    const observations = catalogObservations();
+    return planWith((sources) =>
+      validateSparkCatalog(describe, sources, observations),
+    );
+  };
+  const exactlyOne = <Q extends Query>(plan: Plan<Q, Target>, input: unknown) =>
+    Effect.flatMap(submit(plan, input, "read"), ({ rows, decode }) =>
+      decodeExactlyOne(rows, decode),
+    );
   return {
     plan: planDynamic,
-    planTogether: (statements) =>
-      Effect.gen(function* () {
-        const observations = catalogObservations();
-        const plan = planWith((sources) =>
-          validateSparkCatalog(describe, sources, observations),
-        );
-        const entries = yield* Effect.forEach(
-          Object.entries(statements),
-          ([key, statement]) =>
-            Effect.map(plan(statement), (planned) => [key, planned] as const),
-        );
-        // Object.entries erases the relationship between each name and its statement.
-        return Object.fromEntries(entries) as {
-          [K in keyof typeof statements]: Plan<(typeof statements)[K], Target>;
-        };
-      }),
+    prepare: prepareReads(batchPlanner, execute, exactlyOne),
+    planTogether: (statements, options) =>
+      Effect.suspend(() => planRecord(statements, batchPlanner(), options)),
     planDynamic,
     run: (query, ...[input = {}]) =>
       Effect.flatMap(planDynamic(query), (plan) => execute(plan, input)),
     execute,
-    exactlyOne: (plan, input) =>
-      Effect.flatMap(submit(plan, input, "read"), ({ rows, decode }) =>
-        decodeExactlyOne(rows, decode),
-      ),
+    exactlyOne,
     write: (plan, input) => Effect.asVoid(submit(plan, input, "command")),
   };
 }

@@ -194,6 +194,14 @@ export type RelNode = Output &
         readonly left: RelNode;
         readonly right: RelNode;
       }
+    | {
+        readonly _tag: "Breakdowns";
+        readonly input: RelNode;
+        readonly binder: symbol;
+        readonly group: Projection;
+        readonly aggregateScope: symbol;
+        readonly projection: Projection;
+      }
     | (GroupOperation & {
         readonly input: RelNode;
         readonly binder: symbol;

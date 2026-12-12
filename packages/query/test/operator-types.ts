@@ -379,3 +379,14 @@ Q.divide(measure, one);
 Q.divide(decimal, measure);
 // @ts-expect-error coalesce requires the same SQL storage type
 Q.coalesce(optionalMeasure, one);
+
+// @ts-expect-error a numeric default for a double must be a number
+Q.coalesce(optionalMeasure, "zero");
+// @ts-expect-error an int8 requires a bigint fallback
+Q.coalesce(big, 0);
+// @ts-expect-error an untyped divisor is only accepted for floating point division
+Q.divide(big, 2);
+const literalFallback = Q.coalesce(optionalMeasure, 0);
+export type NonNullDefault = Assert<
+  Equal<typeof literalFallback.column.schema.Type, number>
+>;

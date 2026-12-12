@@ -236,54 +236,52 @@ Run returning inserts outside an existing DuckDB transaction. Compute owns the t
 ## Run a report on a Databricks SQL warehouse
 
 Install the optional peer `@effective-analytics/sql-warehouse`. Given a
-`DatabricksClient` named `sql`, use the read-only Spark target below. The client retains its existing credentials, deadlines and
-cancellation behavior.
+`DatabricksClient` named `sql`, map each logical domain to a catalog. The
+adapter defaults to read-only Spark SQL and uses the client's credentials,
+deadlines and cancellation behavior.
 
 ```ts
-import { Q, Scalar, sparkCapabilities } from "@effective-analytics/query";
 import { Effect } from "effect";
+import { Provider, Q, Scalar } from "@effective-analytics/query";
 import * as Databricks from "@effective-analytics/query/databricks";
 
-const compute = Databricks.make(sql, {
-  id: "taxi",
-  dialect: "spark",
-  access: "read-only",
-  domains: [{ domain: "taxi", database: "workspace" }],
-  capabilities: sparkCapabilities,
-});
-const trips = Q.source("taxi", ["demo", "trips"], {
+const warehouse = Databricks.make(sql, { catalogs: { taxi: "workspace" } });
+const Trips = Q.relation("Trips", {
   pickup_zip: Scalar.nullable(Scalar.text),
 });
-const counts = Q.groupCount(
-  Q.table(trips),
-  (row) => ({ zip: row.pickup_zip }),
-  "trips",
+const counts = Q.from(Trips).pipe(
+  Q.groupCount(
+    (trip) => ({ zip: Q.coalesce(trip.pickup_zip, "Unknown") }),
+    "trips",
+  ),
 );
+const zones = Q.provide(
+  counts,
+  Provider.table(Trips, "taxi", ["demo", "trips"]),
+);
+
 const read = Effect.gen(function* () {
-  const plan = yield* compute.plan(counts);
-  return yield* compute.execute(plan, {});
+  const reports = yield* warehouse.prepare({ zones });
+  return yield* reports.zones.all();
 });
 ```
 
-Planning reads table metadata from the warehouse. Reuse the plan across
-requests on that compute to avoid repeating the lookup. Execution collects
-inline JSON results and fails on truncation. Use this adapter for bounded
-reports. Keep large exports and paged reads on the warehouse client's Arrow
-and JSON page APIs. See the [Taxi Workbench comparison](../../apps/taxi-workbench/README.md#benchmark-the-typed-overview).
+For a one-off read, use `warehouse.run(zones)`. For repeated reads, run
+`prepare` once and keep the returned reports. Call `.all(input)` for a list
+or `.exactlyOne(input)` when the query must return one row. Omit the argument
+when there are no parameters. Inspect `.plan.sql` and `.plan.explanation` on
+each report. Preparation binds execution to the compute that planned it.
 
-### Plan several reports against the same snapshot
+Spark and Databricks share one catalog lookup per qualified table within
+each preparation. Every report checks its own source declarations. Prepare
+again to pick up schema changes. The lower-level `planTogether` also accepts
+commands and returns plans for explicit execution. Pass a full Spark target
+to `Databricks.make` to configure access and capabilities explicitly.
 
-`compute.planTogether` on a Spark or Databricks compute lets related plans
-share a catalog lookup per qualified table. Each plan still checks its own
-source declarations. Each execution of the planning effect reads fresh
-metadata. Keep the returned plans on the same compute.
-
-```ts
-const prepare = compute.planTogether({ daily, hourly });
-```
-
-See the [taxi overview](../../apps/taxi-workbench/server/src/taxi/overview.ts)
-for a bounded plan cache and independent result cache.
+Use this adapter for bounded reports. It collects inline JSON results and
+fails on truncation. For exports and paged reads use the warehouse client's
+Arrow and JSON page APIs. See [Taxi Workbench](../../docs/databricks-query.md)
+for independent plan and response caches and a statement budget.
 
 ## Run a query on Apache Spark SQL
 
@@ -380,6 +378,44 @@ The final callback chooses the output fields. Use `key` to project grouping expr
 
 Aggregates with a selector skip null inputs. When the selector yields no non-null values, `count(selector)` returns `0n` and the other value aggregates return `null`.
 
+### Compare several breakdowns
+
+Use `Q.aggregate` to group by a combination of keys. Use `Q.breakdowns` to
+group by each key independently in one statement. For example, the following
+query counts sales by region and separately by price.
+
+```ts
+const measures = (rows: Q.AggregateRows<typeof sales>) => ({
+  sales: rows.count(),
+  units: Q.coalesce(
+    rows.sum((sale) => sale.units),
+    0n,
+  ),
+});
+const groups = eligible.pipe(
+  Q.breakdowns(
+    (sale) => ({ region: sale.region, price: sale.price }),
+    measures,
+  ),
+);
+const total = eligible.pipe(
+  Q.aggregate(
+    () => ({}),
+    ({ rows }) => measures(rows),
+  ),
+);
+```
+
+Each group has a `dimension` label (`"region" | "price"`), both keys and
+the measures. Inactive keys are null. Read the label to distinguish a real
+null group from an inactive key. Use at least one key and distinct names
+for keys, measures and the reserved `dimension` field. Empty input yields
+no groups and one total. Add `Q.orderBy` when order matters.
+
+The planner emits `GROUP BY GROUPING SETS`. Every group computes every
+measure. Separate reports can be cheaper when their inputs or measures
+differ substantially. Preparing several queries keeps them separate.
+
 ## Outer joins and set operations
 
 `Q.leftJoin`, `Q.rightJoin` and `Q.fullJoin` take the same predicate and projection callbacks as `Q.innerJoin`. The predicate sees each input's original fields. In the projection, columns from a missing row are nullable, and `Q.isNull` can test them.
@@ -431,11 +467,11 @@ aggregates. Use `Scalar.numeric` for exact decimals. Use `Q.divide` for floating
 
 Arithmetic takes expressions such as columns, `Q.literal`, or `Q.param` with `int4`, `int8`, or `numeric` codecs. Mixed operands use the wider SQL type. Integer division truncates toward zero.
 
-`Q.divide` also accepts two `double` expressions and returns a `double`. It does not mix `double` with exact numeric types. A null operand produces null.
+`Q.divide` accepts a `double` expression and either another `double` or a number, as in `Q.divide(seconds, 60)`. Both forms return a `double`. It does not mix `double` with exact numeric types. A null operand produces null.
 
 `Q.hour(timestamp)` returns the wall-clock hour from 0 to 23 as `int4`. `Q.timestampDiffSeconds(start, end)` returns elapsed whole seconds as `double`, truncating fractional seconds toward zero. For example, a difference of -1.9 seconds returns -1. Both operations preserve null inputs and use timestamps without time zones.
 
-`Q.coalesce(value, fallback)` returns the first non-null value. Both expressions must have the same canonical SQL type and storage representation. The result uses that type's built-in codec and is non-nullable when either expression is non-nullable. A non-null default therefore removes null from the result type:
+`Q.coalesce(value, fallback)` returns the first non-null value. A plain fallback such as `0` or `"Unknown"` binds as a literal of the first expression’s built-in type. Two expressions must have the same canonical SQL type and storage representation. The result uses that type's built-in codec and is non-nullable when either expression is non-nullable. A non-null default therefore removes null from the result type:
 
 ```ts
 const trips = Q.values(
@@ -451,7 +487,7 @@ const duration = Q.aggregate(
   ({ rows }) => ({
     seconds: Q.coalesce(
       rows.avg((trip) => Q.timestampDiffSeconds(trip.pickup, trip.dropoff)),
-      Q.literal(Scalar.double, 0),
+      0,
     ),
   }),
 );
@@ -503,6 +539,7 @@ When a query uses the same repeatable fixture-backed relation more than once in 
 | Operation                                     | Behavior                                                                                                                                          |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `compute.run(query, input?)`                  | Plans and executes a read. Pass the input object when the query declares parameters.                                                              |
+| `compute.prepare({ name: query })`            | Returns named reads with `.all(input?)`, `.exactlyOne(input?)` and `.plan`. Inputs are required for parameterized reads.                          |
 | `compute.execute(plan, input)`                | Returns decoded rows for a read or a returning insert. A returning insert decodes its rows before its transaction can commit.                     |
 | `compute.exactlyOne(plan, input)`             | Requires one result row. A returning insert rolls back if the count or decoder fails. PostgreSQL uses a savepoint inside an existing transaction. |
 | `compute.write(plan, input)`                  | Executes an insert without `RETURNING` and returns void. Row consumption methods reject this kind of plan before execution.                       |

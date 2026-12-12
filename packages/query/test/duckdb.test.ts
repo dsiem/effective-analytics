@@ -56,6 +56,24 @@ test("a portable report plans and executes on DuckDB", () =>
     ),
   ));
 
+test("preparation rejects a returning write before catalog access", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { compute } = yield* setup;
+        const items = Q.source("sales", ["main", "items"], { id: Scalar.int4 });
+        const insert = Q.insertInto(
+          items,
+          Q.values(items.fields, [{ id: 1 }]),
+          (row) => row,
+        );
+        // @ts-expect-error Untyped callers cannot prepare a returning write as a report.
+        const error = yield* Effect.flip(compute.prepare({ insert }));
+        assert.equal(error._tag, "PlanningError");
+      }),
+    ),
+  ));
+
 test("DuckDB stream consumers can use their transaction and roll back its writes", async () => {
   await Effect.runPromise(
     Effect.scoped(
@@ -467,6 +485,40 @@ test("a DuckDB file persists after scope exit and supports streaming after reope
     ),
   );
 });
+
+test("nested decimal defaults stay compact and short-circuit in either order", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { compute } = yield* setup;
+        const decimal = Scalar.nullable(Scalar.numeric);
+        const source = Q.values({ n: decimal }, [{ n: null }, { n: "7" }]);
+        const report = Q.select(source, ({ n }) => {
+          const defaults = Array.from({ length: 10 }, () => n);
+          const fallback = Q.literal(Scalar.numeric, "1.25");
+          return {
+            left: Q.coalesce(
+              defaults.reduce((a, b) => Q.coalesce(a, b)),
+              fallback,
+            ),
+            right: Q.coalesce(
+              defaults.reduceRight((a, b) => Q.coalesce(b, a)),
+              fallback,
+            ),
+          };
+        });
+        const plan = yield* compute.plan(report);
+        assert.ok(
+          plan.sql.length < 50_000,
+          `Unexpected SQL size ${plan.sql.length}`,
+        );
+        assert.deepEqual(yield* compute.execute(plan, {}), [
+          { left: "1.250000000", right: "1.250000000" },
+          { left: "7.000000000", right: "7.000000000" },
+        ]);
+      }),
+    ),
+  ));
 
 test("decimal coalesce rejects rounding only on the selected branch", async () => {
   await Effect.runPromise(

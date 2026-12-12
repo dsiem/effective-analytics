@@ -1,4 +1,4 @@
-import type { Schema } from "effect";
+import { Schema } from "effect";
 import { dual } from "effect/Function";
 import { type Pipeable, Prototype } from "effect/Pipeable";
 import type * as IR from "./ir.js";
@@ -11,6 +11,8 @@ import {
   type SetMismatch,
   joinProjectionFields,
   nullableField,
+  paddedFields,
+  type Padded,
   setOutputFields,
 } from "./relational-fields.js";
 import * as Operators from "./scalar-operators.js";
@@ -535,8 +537,15 @@ export function divide<
   ExprInput<A> & ExprInput<B>,
   ExprServices<A> | ExprServices<B>
 >;
-export function divide(left: Expr, right: Expr): Expr {
-  return scalarCall("divide", [left, right]);
+export function divide<A extends Canonical<"double">>(
+  left: A,
+  right: number,
+): Expr<Operators.DoubleResult<A["column"]>, ExprInput<A>, ExprServices<A>>;
+export function divide(left: Expr, right: Expr | number): Expr {
+  return scalarCall("divide", [
+    left,
+    typeof right === "number" ? literal(Scalar.double, right) : right,
+  ]);
 }
 export const mod = arithmetic("mod");
 
@@ -566,6 +575,8 @@ export function timestampDiffSeconds<
   return scalarCall("timestampDiffSeconds", [start, end]);
 }
 
+type BuiltinOf<A extends Expr> =
+  (typeof Scalar.builtins)[A["column"]["sqlType"]];
 export function coalesce<
   A extends Canonical<IR.SqlType>,
   B extends Canonical<IR.SqlType>,
@@ -581,8 +592,21 @@ export function coalesce<
   Operators.CoalesceResult<A["column"], B["column"]>,
   ExprInput<A> & ExprInput<B>,
   ExprServices<A> | ExprServices<B>
-> {
-  return scalarCall("coalesce", [value, fallback]);
+>;
+export function coalesce<A extends Canonical<IR.SqlType>>(
+  value: A,
+  fallback: NoInfer<InputValue<BuiltinOf<A>>>,
+): Expr<BuiltinOf<A>, ExprInput<A>, ExprServices<A>>;
+export function coalesce(
+  value: Expr,
+  fallback: Expr | Exclude<LiteralOperand, null>,
+): Expr {
+  const column: IR.Column =
+    Scalar.builtins[checked(value, expressions).column.sqlType];
+  return scalarCall("coalesce", [
+    value,
+    typeof fallback === "object" ? fallback : literal(column, fallback),
+  ]);
 }
 
 export function reinterpret<
@@ -871,6 +895,10 @@ function aggregateRows<F extends IR.Fields>(fields: F, scope: symbol) {
   });
 }
 
+/** A measure recipe receives fresh aggregate expressions for each group. */
+export type AggregateRows<Q extends { readonly fields: IR.Fields }> =
+  ReturnType<typeof aggregateRows<Q["fields"]>>;
+
 type GroupContext<F extends IR.Fields, K extends Selection> = {
   readonly key: Columns<Selected<K>>;
   readonly rows: ReturnType<typeof aggregateRows<F>>;
@@ -885,12 +913,7 @@ function aggregateQuery<
   input: Q,
   group: (row: Columns<Q["fields"]>) => K,
   pick: (group: GroupContext<Q["fields"], K>) => S,
-): Query<
-  Selected<S>,
-  Input<Q> & ExprInput<EntryValue<K>> & ExprInput<EntryValue<S>>,
-  Needs<Q>,
-  Encoding<Q> | ExprServices<EntryValue<K>> | ExprServices<EntryValue<S>>
-> {
+): Aggregated<Q, K, S> {
   const binder = Symbol("group.input");
   const keyBinder = Symbol("group.key");
   const aggregateScope = Symbol("aggregate.scope");
@@ -914,7 +937,7 @@ function aggregateQuery<
   });
 }
 
-export function aggregate<
+function aggregateWithKeys<
   Q extends Query,
   K extends Selection,
   S extends Selection,
@@ -925,6 +948,122 @@ export function aggregate<
 ) {
   return aggregateQuery({ _tag: "Aggregate" }, input, group, pick);
 }
+
+type Aggregated<
+  Q extends Query,
+  K extends Selection,
+  S extends Selection,
+  Output extends IR.Fields = Selected<S>,
+> = Query<
+  Output,
+  Input<Q> & ExprInput<EntryValue<K>> & ExprInput<EntryValue<S>>,
+  Needs<Q>,
+  Encoding<Q> | ExprServices<EntryValue<K>> | ExprServices<EntryValue<S>>
+>;
+
+export const aggregate = dual<
+  <
+    Q extends Query<F>,
+    K extends Selection,
+    S extends Selection,
+    F extends IR.Fields = Q["fields"],
+  >(
+    group: (row: Columns<F>) => K,
+    pick: (group: GroupContext<F, K>) => S,
+  ) => Query<F> extends Q
+    ? <Self extends Q>(input: Self) => Aggregated<Self, K, S>
+    : (input: Q) => Aggregated<Q, K, S>,
+  typeof aggregateWithKeys
+>(3, aggregateWithKeys);
+
+type ReservedMeasureNames<K> = Partial<
+  Record<
+    "dimension" | (string extends FieldKey<K> ? never : FieldKey<K>),
+    never
+  >
+>;
+
+type BreakdownFields<K extends Selection, S extends Selection> = {
+  readonly dimension: Scalar.Scalar<
+    "text",
+    Schema.Literals<readonly FieldKey<K>[]>,
+    false,
+    "text"
+  >;
+} & Padded<Selected<K>> &
+  Selected<S>;
+
+type Breakdown<
+  Q extends Query,
+  K extends Selection,
+  S extends Selection,
+> = Aggregated<Q, K, S, BreakdownFields<K, S>>;
+
+function breakdownQuery<
+  Q extends Query,
+  K extends Selection,
+  S extends Selection,
+>(
+  input: Q,
+  dimensions: (row: Columns<Q["fields"]>) => K & { readonly dimension?: never },
+  measures: (rows: AggregateRows<Q>) => S & ReservedMeasureNames<NoInfer<K>>,
+): Breakdown<Q, K, S> {
+  const binder = Symbol("breakdowns.input");
+  const aggregateScope = Symbol("breakdowns.rows");
+  const keys = project<K>(dimensions(columns(input.fields, binder)));
+  const values = project<S>(
+    measures(aggregateRows(input.fields, aggregateScope)),
+  );
+  const names = Object.keys(keys.fields) as FieldKey<K>[];
+  if (!names.length)
+    throw new TypeError("Breakdowns require at least one dimension");
+  if (
+    Object.hasOwn(values.fields, "dimension") ||
+    names.some(
+      (name) => name === "dimension" || Object.hasOwn(values.fields, name),
+    )
+  )
+    throw new TypeError(
+      "Dimensions, measures and the dimension label must have distinct names",
+    );
+  const fields = {
+    dimension: Scalar.make(
+      "text",
+      Schema.Literals<readonly FieldKey<K>[]>(names),
+      "text",
+    ),
+    ...paddedFields(keys.fields),
+    ...values.fields,
+  };
+  Object.freeze(fields);
+  return query({
+    _tag: "Breakdowns",
+    input: readNode(input),
+    binder,
+    aggregateScope,
+    group: keys.projection,
+    projection: values.projection,
+    fields,
+  });
+}
+
+/** One grouping set per dimension. The dimension label distinguishes real nulls from omitted keys. */
+export const breakdowns = dual<
+  <
+    Q extends Query<F>,
+    K extends Selection,
+    S extends Selection,
+    F extends IR.Fields = Q["fields"],
+  >(
+    dimensions: (row: Columns<F>) => K & { readonly dimension?: never },
+    measures: (
+      rows: AggregateRows<Query<F>>,
+    ) => S & ReservedMeasureNames<NoInfer<K>>,
+  ) => Query<F> extends Q
+    ? <Self extends Q>(input: Self) => Breakdown<Self, K, S>
+    : (input: Q) => Breakdown<Q, K, S>,
+  typeof breakdownQuery
+>(3, breakdownQuery);
 
 type Counted<Q extends Query, S extends Selection, Name extends string> = Query<
   Selected<S> & Readonly<Record<Name, typeof Scalar.int8>>,
@@ -1073,8 +1212,12 @@ export function bind<
   const Id extends string | symbol,
   const F extends IR.Fields,
   Q extends Query<CompatibleFields<NoInfer<F>>>,
->(
-  logical: Logical<string, F, Id>,
+>(logical: Logical<string, F, Id>, implementation: Q) {
+  return makeBinding(logical, implementation);
+}
+
+function makeBinding<const Id extends string | symbol, Q extends Query>(
+  logical: Logical<string, IR.Fields, Id>,
   implementation: Q,
 ): SourceProvider<BoundImplementation<Id, Q>, Record<SingleLiteral<Id>, true>> {
   return register(
@@ -1158,7 +1301,25 @@ function provideDependencies<
   );
 }
 
+function tableProvider<
+  const Id extends string | symbol,
+  const F extends IR.Fields,
+>(
+  logical: Logical<string, F, Id>,
+  domain: string,
+  location: readonly [schema: string, table: string],
+) {
+  const physical = source<IR.Fields>(
+    domain,
+    location,
+    logical.fields,
+    logical.keys,
+  );
+  return makeBinding(logical, table(physical));
+}
+
 export const Provider = Object.freeze({
+  table: tableProvider,
   bind,
   merge,
   provide: provideDependencies,

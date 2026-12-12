@@ -70,7 +70,20 @@ test("the warehouse adapter binds catalog and report parameters and decodes inli
   });
   await Effect.runPromise(
     Effect.gen(function* () {
-      const compute = Databricks.make(yield* client, {
+      const sql = yield* client;
+      const defaults = Databricks.make(sql, {
+        catalogs: { taxi: "workspace" },
+      });
+      const rows = Q.values({ zip: Scalar.text }, [{ zip: "01234" }]);
+      const target = Q.source("taxi", ["dev", "trips"], rows.fields);
+      const denied = yield* Effect.flip(
+        defaults.plan(Q.insertInto(target, rows)),
+      );
+      assert.equal(denied._tag, "PlanningError");
+      if (denied._tag === "PlanningError")
+        assert.equal(denied.reason, "ReadOnlyTarget");
+      assert.equal(calls.length, 0);
+      const compute = Databricks.make(sql, {
         dialect: "spark",
         id: "reports",
         access: "read-only",

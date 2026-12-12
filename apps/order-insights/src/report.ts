@@ -6,7 +6,6 @@ import {
   Q,
   Scalar,
   duckdbCapabilities,
-  sparkCapabilities,
 } from "@effective-analytics/query";
 import * as Databricks from "@effective-analytics/query/databricks";
 import {
@@ -89,10 +88,13 @@ export const localReport = Effect.gen(function* () {
       domains: [],
     },
   });
-  const plan = yield* compute.plan(
-    Q.provide(report, Provider.bind(Orders, Q.values(Orders.fields, fixtures))),
-  );
-  return (input: Filters) => compute.execute(plan, input);
+  const { orders } = yield* compute.prepare({
+    orders: Q.provide(
+      report,
+      Provider.bind(Orders, Q.values(Orders.fields, fixtures)),
+    ),
+  });
+  return (input: Filters) => orders.all(input);
 });
 
 function required(name: string) {
@@ -116,16 +118,12 @@ export const liveReport = Effect.gen(function* () {
     warehouseId: required("DATABRICKS_WAREHOUSE_ID"),
     accessToken,
   });
-  const compute = Databricks.make(client, {
-    dialect: "spark",
-    id: "warehouse",
-    access: "read-only",
-    capabilities: sparkCapabilities,
-    domains: [{ domain: "sales", database: "samples" }],
+  const compute = Databricks.make(client, { catalogs: { sales: "samples" } });
+  const { orders } = yield* compute.prepare({
+    orders: Q.provide(
+      report,
+      Provider.table(Orders, "sales", ["tpch", "orders"]),
+    ),
   });
-  const table = Q.source("sales", ["tpch", "orders"], Orders.fields);
-  const plan = yield* compute.plan(
-    Q.provide(report, Provider.bind(Orders, Q.table(table))),
-  );
-  return (input: Filters) => compute.execute(plan, input);
+  return (input: Filters) => orders.all(input);
 }).pipe(Effect.provide(Reactivity.layer));

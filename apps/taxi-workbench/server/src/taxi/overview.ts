@@ -2,10 +2,11 @@ import { Cache, DateTime, Effect, Exit, Schema } from "effect";
 import { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
 import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { Overview } from "@effective-analytics/taxi-contracts/overview";
-import { sparkCapabilities } from "@effective-analytics/query";
 import * as Databricks from "@effective-analytics/query/databricks";
-import { reportInput, snapshotReports } from "./reports.js";
-import { taxiQueryUnavailable, type TaxiSnapshot } from "./snapshot.js";
+import { unavailable } from "../errors.js";
+import { tripInput } from "./selection.js";
+import { snapshotReports } from "./reports.js";
+import type { TaxiSnapshot } from "./snapshot.js";
 
 const counts = <A extends { readonly trips: bigint }>({
   trips,
@@ -15,34 +16,35 @@ const counts = <A extends { readonly trips: bigint }>({
 const prepare = (taxi: TaxiSnapshot) =>
   Effect.gen(function* () {
     const { sql, location, run } = yield* taxi;
-    const compute = Databricks.make(sql, {
-      dialect: "spark",
-      id: "taxi",
-      access: "read-only",
-      capabilities: sparkCapabilities,
-      domains: [{ domain: "taxi", database: location.catalog }],
+    const warehouse = Databricks.make(sql, {
+      catalogs: { taxi: location.catalog },
     });
-    const reports = snapshotReports(location);
-    const plans = yield* run(compute.planTogether(reports));
+    const { summary, breakdowns } = yield* run(
+      warehouse.prepare(snapshotReports(location)),
+    );
     return (filters: Filters) =>
       Effect.gen(function* () {
-        const input = reportInput(filters);
-        const result = yield* Effect.all(
-          {
-            summary: run(compute.exactlyOne(plans.summary, input)),
-            daily: run(compute.execute(plans.daily, input)),
-            hourly: run(compute.execute(plans.hourly, input)),
-            zones: run(compute.execute(plans.zones, input)),
-          },
-          { concurrency: 3 },
+        const input = tripInput(filters);
+        const [total, groups] = yield* Effect.all(
+          [run(summary.exactlyOne(input)), run(breakdowns.all(input))],
+          { concurrency: 2 },
         );
+        const data = groups.map(counts);
         return yield* Schema.decodeUnknownEffect(Overview)({
-          summary: counts(result.summary),
-          daily: result.daily.map(counts),
-          hourly: result.hourly.map(counts),
-          zones: result.zones.map(counts),
+          summary: counts(total),
+          daily: data.filter((r) => r.dimension === "day"),
+          hourly: data.filter((r) => r.dimension === "hour"),
+          zones: data.filter((r) => r.dimension === "zip"),
           queriedAt: DateTime.formatIso(yield* DateTime.now),
-        }).pipe(Effect.mapError(taxiQueryUnavailable));
+        }).pipe(
+          Effect.mapError((cause) =>
+            unavailable(
+              "warehouse",
+              "The trip report does not match the expected overview.",
+              cause,
+            ),
+          ),
+        );
       });
   });
 
@@ -63,7 +65,13 @@ export const makeOverview = (taxi: TaxiSnapshot) =>
               },
             }),
           );
-          return row ?? (yield* taxiQueryUnavailable());
+          return (
+            row ??
+            (yield* unavailable(
+              "warehouse",
+              "The trip snapshot has no metadata.",
+            ))
+          );
         }),
       {
         capacity: 1,

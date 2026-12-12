@@ -70,12 +70,22 @@ data, [decide what each viewer may see](../../docs/integration.md#decide-who-can
 ## Benchmark the typed overview
 
 The [overview reports](server/src/taxi/reports.ts) share a filtered trip
-relation. The server caches successful plans for five minutes and results
+relation. One statement returns totals and another groups by day, hour and ZIP.
+The server caches successful plans for five minutes and results
 for one minute. To test locally with DuckDB, run these from the repository root.
 
 ```sh
 pnpm --filter '@effective-analytics/taxi-workbench^...' run build
 pnpm --filter @effective-analytics/taxi-workbench exec node --conditions=analytics-source --import tsx --test server/test/typed-zones.test.ts
+```
+
+To compare the typed overview with the SQL patterns endpoint locally, set
+`SPARK_TEST_PYTHON` to a Python executable with PySpark 4 installed and
+configure `JAVA_HOME` for Spark. Run the following from the repository root
+after the build above.
+
+```sh
+pnpm --filter @effective-analytics/taxi-workbench exec node --conditions=analytics-source --import tsx --test server/test/overview.test.ts
 ```
 
 With the [local warehouse configuration](DEPLOYMENT.md#develop-locally)

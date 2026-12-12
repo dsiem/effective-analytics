@@ -1,4 +1,5 @@
 import { Cache, DateTime, Effect, Exit, Schema } from "effect";
+import { dataset } from "@effective-analytics/workbench-core";
 import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import {
   Daily,
@@ -14,7 +15,19 @@ export const makeOverview = (taxi: TaxiSnapshot) =>
     const overviewCache = yield* Cache.makeWith(
       (filters: Filters) =>
         Effect.gen(function* () {
-          const { sql, source, read } = yield* taxi;
+          // Freeze the previous filter SQL as well as the four projections.
+          const { sql, location, read } = yield* taxi;
+          const { catalog, schema, table } = location;
+          const source = dataset(sql, {
+            table: sql`${sql(catalog)}.${sql(schema)}.${sql(table)} AS snapshot`,
+            predicates: ({ from, to, zip }: Filters) => [
+              from !== undefined &&
+                sql`tpep_pickup_datetime >= CAST(${from} AS TIMESTAMP)`,
+              to !== undefined &&
+                sql`tpep_pickup_datetime < CAST(${to} AS TIMESTAMP) + INTERVAL 1 DAY`,
+              zip !== undefined && sql`CAST(pickup_zip AS STRING) = ${zip}`,
+            ],
+          });
           const trips = sql`CAST(COUNT(*) AS DOUBLE)`;
           const revenue = sql`CAST(COALESCE(SUM(fare_amount), 0) AS DOUBLE)`;
           const avg_fare = sql`CAST(COALESCE(AVG(fare_amount), 0) AS DOUBLE)`;

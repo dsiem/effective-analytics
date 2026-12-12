@@ -180,3 +180,29 @@ test("joint planning shares observations, checks every declaration and refreshes
   await Effect.runPromise(batch);
   assert.equal(calls.length, 6);
 });
+
+test("prepared reads retain their compute, input, cardinality and plan options", () => {
+  let submissions = 0;
+  const compute = Spark.make((_, args) => {
+    submissions++;
+    return Effect.succeed([{ id: args.p1 }]);
+  }, target);
+  const source = Q.select(Q.values({}, [{}]), () => ({
+    id: Q.param("id", Scalar.int4),
+  }));
+  const hidden = Symbol("metadata");
+  const reports = Effect.runSync(
+    compute.prepare(
+      { byId: source, 0: source, [hidden]: "metadata" },
+      { singleDomain: true },
+    ),
+  );
+  assert.deepEqual(Reflect.ownKeys(reports), ["0", "byId"]);
+  assert.equal(submissions, 0);
+  assert.equal(reports.byId.plan.explanation.singleDomain, true);
+  assert.deepEqual(Effect.runSync(reports.byId.exactlyOne({ id: 8 })), {
+    id: 8,
+  });
+  assert.deepEqual(Effect.runSync(reports[0].all({ id: 10 })), [{ id: 10 }]);
+  assert.equal(submissions, 2);
+});

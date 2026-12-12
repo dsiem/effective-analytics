@@ -84,12 +84,117 @@ type PlanStatement<
   PlanningError | CatalogError | E
 >;
 
+export interface Prepared<
+  Q extends ClosedRead,
+  Target extends string,
+  Info extends object,
+  E,
+> {
+  readonly plan: TargetPlan<Q, Target, Info>;
+  readonly all: (
+    ...args: RunInput<Q>
+  ) => Effect.Effect<ReadonlyArray<Row<Q>>, ExecutionError | E, Services<Q>>;
+  readonly exactlyOne: (
+    ...args: RunInput<Q>
+  ) => Effect.Effect<
+    Row<Q>,
+    CardinalityError | ExecutionError | E,
+    Services<Q>
+  >;
+}
+
+export type Named<S> = Extract<keyof S, string | number>;
+
+// JS records expose own enumerable string keys (including numeric property names).
+// TypeScript cannot retain the per-key result of a heterogeneous traversal.
+export function planRecord<
+  S extends Record<string, ClosedStatement>,
+  Target extends string,
+  Info extends object,
+  E,
+>(
+  statements: S,
+  plan: PlanStatement<Target, Info, E, ClosedStatement>,
+  options?: PlanOptions,
+) {
+  return Effect.map(
+    Effect.forEach(Object.entries(statements), ([key, statement]) =>
+      Effect.map(plan(statement, options), (value) => [key, value] as const),
+    ),
+    (entries) =>
+      Object.fromEntries(entries) as {
+        [K in Named<S>]: TargetPlan<S[K], Target, Info>;
+      },
+  );
+}
+
+export function prepareReads<Target extends string, Info extends object, E>(
+  planner: () => PlanStatement<Target, Info, E, ClosedStatement>,
+  execute: <Q extends ClosedRead>(
+    plan: TargetPlan<Q, Target, Info>,
+    input: unknown,
+  ) => Effect.Effect<ReadonlyArray<Row<Q>>, ExecutionError | E, Services<Q>>,
+  exactlyOne: <Q extends ClosedRead>(
+    plan: TargetPlan<Q, Target, Info>,
+    input: unknown,
+  ) => Effect.Effect<
+    Row<Q>,
+    CardinalityError | ExecutionError | E,
+    Services<Q>
+  >,
+) {
+  return <S extends Record<string, ClosedRead>>(
+    reports: S,
+    options?: PlanOptions,
+  ) =>
+    Effect.gen(function* () {
+      const planRead = planner();
+      const prepared = yield* Effect.forEach(
+        Object.entries(reports),
+        ([name, report]) => {
+          if (!isStatement(report) || report.kind !== "read")
+            return Effect.fail(
+              new PlanningError({
+                reason: "InvalidExpression",
+                path: [],
+                message: `Expected a read query for ${name}`,
+              }),
+            );
+          return Effect.map(
+            planRead(report, options),
+            (
+              plan,
+            ): readonly [string, Prepared<ClosedRead, Target, Info, E>] => [
+              name,
+              {
+                plan,
+                all: (input: unknown = {}) => execute(plan, input),
+                exactlyOne: (input: unknown = {}) => exactlyOne(plan, input),
+              },
+            ],
+          );
+        },
+      );
+      return Object.fromEntries(prepared) as {
+        [K in Named<S>]: Prepared<S[K], Target, Info, E>;
+      };
+    });
+}
+
 export interface Operations<
   Target extends string,
   Info extends object,
   E,
   Supported extends Statement = Query | Command,
 > {
+  /** Bind each named read to its plan and owning compute once. */
+  readonly prepare: <S extends Record<string, ClosedRead>>(
+    reports: S,
+    options?: PlanOptions,
+  ) => Effect.Effect<
+    { [K in Named<S>]: Prepared<S[K], Target, Info, E> },
+    PlanningError | CatalogError | E
+  >;
   readonly plan: PlanStatement<
     Target,
     Info,
