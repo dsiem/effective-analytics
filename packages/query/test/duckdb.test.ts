@@ -56,6 +56,24 @@ test("a portable report plans and executes on DuckDB", () =>
     ),
   ));
 
+test("preparation rejects a returning write before catalog access", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { compute } = yield* setup;
+        const items = Q.source("sales", ["main", "items"], { id: Scalar.int4 });
+        const insert = Q.insertInto(
+          items,
+          Q.values(items.fields, [{ id: 1 }]),
+          (row) => row,
+        );
+        // @ts-expect-error Untyped callers cannot prepare a returning write as a report.
+        const error = yield* Effect.flip(compute.prepare({ insert }));
+        assert.equal(error._tag, "PlanningError");
+      }),
+    ),
+  ));
+
 test("DuckDB stream consumers can use their transaction and roll back its writes", async () => {
   await Effect.runPromise(
     Effect.scoped(

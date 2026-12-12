@@ -207,6 +207,9 @@ importers:
       '@effect/tsgo':
         specifier: 0.76.2
         version: 0.76.2
+      '@effective-analytics/sql-warehouse':
+        specifier: workspace:*
+        version: link:../sql-warehouse
       '@electric-sql/pglite':
         specifier: 0.6.3
         version: 0.6.3

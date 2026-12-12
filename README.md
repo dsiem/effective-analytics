@@ -44,7 +44,7 @@ const report = Q.provide(pickups, Provider.bind(Trips, sample));
 type Row = Q.Row<typeof report>; // { readonly zip: string; readonly trips: bigint }
 ```
 
-With the [quickstart compute instance](packages/query/test/quickstart.ts), `compute.run(report)` returns an Effect that yields `[{ zip: "10001", trips: 2n }]`. Replace the sample with a table or a filtered query and reuse the same aggregation. Effective Query supports PostgreSQL, DuckDB and Spark SQL.
+With the [quickstart compute instance](packages/query/test/quickstart.ts), `compute.run(report)` returns an Effect that yields `[{ zip: "10001", trips: 2n }]`. Replace the sample with a table or a filtered query and reuse the same aggregation. Effective Query supports PostgreSQL, DuckDB and Spark SQL, including [Databricks SQL warehouses](packages/query/README.md#run-a-report-on-a-databricks-sql-warehouse).
 
 [Run queries in your browser](https://dsiem.github.io/effective-analytics/query/) · [Follow the walkthrough](packages/query/examples/walkthrough.md) · [Query guide](packages/query/)
 
