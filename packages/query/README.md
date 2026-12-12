@@ -280,7 +280,8 @@ to `Databricks.make` to configure access and capabilities explicitly.
 
 Use this adapter for bounded reports. It collects inline JSON results and
 fails on truncation. For exports and paged reads use the warehouse client's
-Arrow and JSON page APIs.
+Arrow and JSON page APIs. See [Taxi Workbench](../../docs/databricks-query.md)
+for independent plan and response caches and a statement budget.
 
 ## Run a query on Apache Spark SQL
 
