@@ -5,7 +5,7 @@
 *::after {
   box-sizing: border-box;
 }
-.wb-workspace {
+.wb-workspace:not(:has(> .wb-sidebar)) {
   padding-left: var(--wb-workspace-gutter);
 }
 .wb-workspace-header {

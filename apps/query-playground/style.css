@@ -18,21 +18,14 @@
 #runtime[data-ready="true"]::before {
   background: var(--wb-success);
 }
-.shell {
-  display: grid;
-  grid-template-columns: 14rem minmax(0, 1fr);
-  flex: 1;
-}
-aside {
-  background: var(--wb-surface-soft);
-  padding: 1.5rem 0.75rem;
-  border-right: 1px solid var(--wb-panel-border);
-  border-bottom-left-radius: var(--wb-workspace-radius);
+@media (min-width: 768px) {
+  .wb-sidebar {
+    min-width: 14.5rem;
+  }
 }
 #lesson-toggle {
   display: none;
 }
-nav h2,
 legend,
 .pane-heading span,
 dt,
@@ -40,13 +33,6 @@ dt,
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--wb-muted);
-}
-nav h2 {
-  margin: 0 0 0.5rem 0.625rem;
-}
-.wb-nav-link {
-  text-decoration: none;
-  margin-block: 0.125rem;
 }
 .wb-nav-icon {
   display: grid;
@@ -195,15 +181,27 @@ footer {
   margin-top: 1.375rem;
   text-align: right;
 }
-@media (max-width: 800px) {
-  .shell {
-    display: block;
+@media (max-width: 767px) {
+  .wb-workspace {
+    flex-direction: column;
+    background: var(--wb-workspace-content-background);
   }
-  aside {
-    padding: 0.25rem 1rem;
-    border: 0;
+  .wb-workspace-main {
+    display: contents;
+  }
+  .wb-workspace-header {
+    order: -1;
+  }
+  .wb-sidebar {
+    display: flex;
+    position: static;
+    width: auto;
+    height: auto;
+    background: var(--wb-surface-soft);
     border-bottom: 1px solid var(--wb-panel-border);
-    border-radius: 0;
+  }
+  .wb-sidebar-top {
+    display: none;
   }
   #lesson-toggle {
     display: flex;
@@ -211,7 +209,7 @@ footer {
     align-items: center;
     gap: 0.5rem;
     font-weight: 500;
-    padding: 0.5rem 0;
+    padding: 0.75rem 1rem;
     background: none;
     border: 0;
   }
