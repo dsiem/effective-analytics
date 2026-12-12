@@ -1,4 +1,3 @@
-import "./style.css";
 import type {
   Lesson,
   LessonInput,
@@ -323,6 +322,7 @@ function showFailure(message: string) {
   detail.className = "message";
   detail.textContent = message;
   const retry = document.createElement("button");
+  retry.className = "wb-btn";
   retry.textContent = "Retry query";
   retry.onclick = () => {
     worker?.terminate();
@@ -414,6 +414,12 @@ function run() {
   }
 }
 
+const lessonToggle = element("lesson-toggle");
+const lessonLinks = document.querySelectorAll<HTMLAnchorElement>("#lessons a");
+lessonToggle.onclick = () => {
+  lessonToggle.ariaExpanded = String(lessonToggle.ariaExpanded !== "true");
+};
+
 function drawLesson() {
   const lesson = selectedLesson();
   const info = lessons[lesson];
@@ -421,9 +427,12 @@ function drawLesson() {
   title.textContent = info.title;
   element("intro").textContent = info.intro;
   element("control-label").textContent = info.control;
-  for (const link of document.querySelectorAll<HTMLAnchorElement>("nav a")) {
-    if (link.hash === `#${lesson}`) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
+  lessonToggle.ariaExpanded = "false";
+  for (const [index, link] of lessonLinks.entries()) {
+    if (link.hash === `#${lesson}`) {
+      link.setAttribute("aria-current", "page");
+      element("position").textContent = `${index + 1} of ${lessonLinks.length}`;
+    } else link.removeAttribute("aria-current");
   }
   const selection = selectedOptions[lesson] ?? 0;
   options.replaceChildren(
@@ -439,6 +448,7 @@ function drawLesson() {
         run();
       };
       const text = document.createElement("span");
+      text.className = "wb-segment";
       text.textContent = name;
       label.append(radio, text);
       return label;

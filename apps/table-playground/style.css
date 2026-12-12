@@ -1,55 +1,15 @@
-body {
-  margin: 0;
-  background: #f7f7f7;
-  color: #211f1e;
-  font:
-    0.875rem/1.5 system-ui,
-    sans-serif;
-}
+@import "../../docs/examples.css";
 
 main {
-  max-width: 72rem;
-  margin: auto;
-  padding: clamp(1rem, 3%, 2rem);
+  width: min(100%, 75rem);
+  margin-inline: auto;
 }
-
-#table {
-  min-width: 0;
-  border: 1px solid var(--wb-panel-border);
-  border-radius: var(--wb-radius);
-  background: var(--wb-surface);
-  box-shadow: var(--wb-shadow);
-}
-
-main > header {
-  margin-block: 1rem 1.5rem;
-  max-width: 65ch;
-  line-height: 1.6;
-}
-
-main > header p:first-child {
-  margin: 0;
-  color: #2459d3;
-  font-weight: 600;
-}
-
-main > header h1 {
-  margin-block: 0.35rem 0.5rem;
-  font-size: clamp(1.65rem, 4vw, 2.25rem);
-  line-height: 1.2;
-  letter-spacing: -0.035em;
-}
-
-main > footer {
+footer {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.5rem;
   margin-top: 1rem;
   font-size: 0.8125rem;
-  color: #686762;
-}
-
-main > footer a {
-  color: #2459d3;
+  color: var(--wb-muted);
 }

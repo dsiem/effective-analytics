@@ -1,30 +1,46 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-analytics-ui>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Table playground · Effective Analytics</title>
+    <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <main>
-      <header>
-        <p>Effective Analytics / Table playground</p>
-        <h1>Rooftop solar output</h1>
-        <p>
-          Which roof generated the most electricity on a single day? Sort by
-          energy, then open <strong>Explore</strong> to compare days at one
-          site.
-        </p>
-      </header>
-      <div id="table" data-analytics-ui></div>
-      <footer>
-        Fictional meter readings. All filtering runs in your browser.
-        <a
-          href="https://github.com/dsiem/effective-analytics/tree/main/apps/table-playground"
-          >View source</a
-        >
-      </footer>
-    </main>
-    <script type="module" src="./main.ts"></script>
+    <div class="wb-workspace">
+      <div class="wb-workspace-main">
+        <header class="wb-workspace-header">
+          <span class="wb-workspace-page-icon" aria-hidden="true"
+            ><svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 4h18v16H3zM3 10h18M10 10v10" /></svg
+          ></span>
+          <a href="../" id="examples">Examples</a>
+          <span class="separator" aria-hidden="true">›</span>
+          <strong>Table playground</strong>
+        </header>
+        <main class="wb-workspace-content">
+          <header>
+            <h1>Rooftop solar output</h1>
+            <p class="wb-page-description">
+              Which roof generated the most electricity on a single day? Sort by
+              energy, then open <strong>Explore</strong> to compare days at one
+              site.
+            </p>
+          </header>
+          <div id="table" class="wb-card"></div>
+          <footer>
+            Fictional meter readings. All filtering runs in your browser.
+            <a
+              href="https://github.com/dsiem/effective-analytics/tree/main/apps/table-playground"
+              >View source</a
+            >
+          </footer>
+        </main>
+        <script type="module">
+          import "../playground.ts";
+          import "./main.ts";
+        </script>
+      </div>
+    </div>
   </body>
 </html>
