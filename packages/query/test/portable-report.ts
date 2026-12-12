@@ -51,6 +51,41 @@ export function checkPortableReport<
         average: 2.5,
       },
     ]);
+    const sales = Q.values(
+      {
+        region: Scalar.nullable(Scalar.text),
+        day: Scalar.int4,
+        amount: Scalar.double,
+      },
+      [
+        { region: null, day: 1, amount: 2 },
+        { region: "west", day: 1, amount: 4 },
+        { region: "west", day: 2, amount: 6 },
+      ],
+    );
+    const byDimension = sales.pipe(
+      Q.breakdowns(
+        ({ region, day }) => ({ region, day }),
+        (rows) => ({
+          n: rows.count(),
+          total: rows.sum((row) => row.amount),
+        }),
+      ),
+      Q.orderBy((r) => [Q.asc(r.dimension), Q.asc(r.day), Q.asc(r.region)]),
+    );
+    assert.deepEqual(yield* compute.run(byDimension), [
+      { dimension: "day", region: null, day: 1, n: 2n, total: 6 },
+      { dimension: "day", region: null, day: 2, n: 1n, total: 6 },
+      { dimension: "region", region: "west", day: null, n: 2n, total: 10 },
+      { dimension: "region", region: null, day: null, n: 1n, total: 2 },
+    ]);
+    const empty = Q.values(sales.fields, []).pipe(
+      Q.breakdowns(
+        (row) => ({ day: row.day }),
+        (rows) => ({ n: rows.count() }),
+      ),
+    );
+    assert.deepEqual(yield* compute.run(empty), []);
     const durations = Q.values(
       {
         start: Scalar.nullable(Scalar.timestamp),

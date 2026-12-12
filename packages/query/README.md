@@ -377,6 +377,44 @@ The final callback chooses the output fields. Use `key` to project grouping expr
 
 Aggregates with a selector skip null inputs. When the selector yields no non-null values, `count(selector)` returns `0n` and the other value aggregates return `null`.
 
+### Compare several breakdowns
+
+Use `Q.aggregate` to group by a combination of keys. Use `Q.breakdowns` to
+group by each key independently in one statement. For example, the following
+query counts sales by region and separately by price.
+
+```ts
+const measures = (rows: Q.AggregateRows<typeof sales>) => ({
+  sales: rows.count(),
+  units: Q.coalesce(
+    rows.sum((sale) => sale.units),
+    0n,
+  ),
+});
+const groups = eligible.pipe(
+  Q.breakdowns(
+    (sale) => ({ region: sale.region, price: sale.price }),
+    measures,
+  ),
+);
+const total = eligible.pipe(
+  Q.aggregate(
+    () => ({}),
+    ({ rows }) => measures(rows),
+  ),
+);
+```
+
+Each group has a `dimension` label (`"region" | "price"`), both keys and
+the measures. Inactive keys are null. Read the label to distinguish a real
+null group from an inactive key. Use at least one key and distinct names
+for keys, measures and the reserved `dimension` field. Empty input yields
+no groups and one total. Add `Q.orderBy` when order matters.
+
+The planner emits `GROUP BY GROUPING SETS`. Every group computes every
+measure. Separate reports can be cheaper when their inputs or measures
+differ substantially. Preparing several queries keeps them separate.
+
 ## Outer joins and set operations
 
 `Q.leftJoin`, `Q.rightJoin` and `Q.fullJoin` take the same predicate and projection callbacks as `Q.innerJoin`. The predicate sees each input's original fields. In the projection, columns from a missing row are nullable, and `Q.isNull` can test them.
