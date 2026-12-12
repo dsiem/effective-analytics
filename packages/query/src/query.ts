@@ -387,7 +387,10 @@ export function eq<A extends Expr, B extends ComparisonOperand>(
 ): ComparisonResult<A, B> {
   const lhs = checked(left, expressions);
   const rhs = checked(comparisonOperand(lhs, right), expressions);
-  const output = Operators.operatorOutput("eq", [lhs.column, rhs.column]);
+  const output = Operators.resolveOperator("eq", [
+    lhs.column,
+    rhs.column,
+  ]).column;
   return expr(output as ComparisonColumn<A, B>, {
     _tag: "Eq",
     left: lhs.node,
@@ -414,10 +417,10 @@ function scalarCall<C extends IR.Column, I, R>(
   );
   const node = { _tag: "ScalarCall", operator, args } as IR.ScalarCall;
   return expr(
-    Operators.operatorOutput(
+    Operators.resolveOperator(
       operator,
       operands.map((value) => value.column),
-    ) as C,
+    ).column as C,
     node,
   );
 }

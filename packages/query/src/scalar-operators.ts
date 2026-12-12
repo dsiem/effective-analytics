@@ -7,19 +7,79 @@ import {
 } from "./ir.js";
 import { fixedDecimals } from "./numeric.js";
 import type { Dialect } from "./planner-contracts.js";
-import { alignDuckDBDecimal, duckdbDecimalZero } from "./sql-dialect.js";
+import {
+  exactDuckDBDecimal,
+  alignDuckDBDecimal,
+  duckdbDecimalZero,
+} from "./sql-dialect.js";
 import * as Scalar from "./scalar.js";
 
 type Operator = ScalarOperator | "eq";
-type Family =
-  | "coalesce"
-  | "timestamp"
-  | "boolean"
-  | "comparison"
-  | "text"
-  | "numeric";
+type Resolve = (operands: readonly ColumnStorage[]) => {
+  column: Column;
+  issue?: string;
+};
+
+function result(type: SqlType, nullable: boolean, issue?: string) {
+  const column = nullable ? nullableColumns[type] : Scalar.builtins[type];
+  return issue ? { column, issue } : { column };
+}
+
+const hasNull = (operands: readonly ColumnStorage[]) =>
+  operands.some((c) => c.nullable);
+
+function canonical(input: SqlType, output: SqlType): Resolve {
+  return (operands) =>
+    result(
+      output,
+      hasNull(operands),
+      operands.every((c) => c.sqlType === input && c.representation === input)
+        ? undefined
+        : `requires canonical ${input} operands`,
+    );
+}
+
+const comparison: Resolve = (operands) => {
+  const first = operands[0];
+  return result(
+    "boolean",
+    operands.length > 1 && hasNull(operands),
+    first && operands.every((c) => sameStorage(first, c))
+      ? undefined
+      : "requires a shared SQL type and storage representation",
+  );
+};
+
+const arithmetic: Resolve = (operands) => {
+  const type = operands.some((c) => c.sqlType === "numeric")
+    ? "numeric"
+    : operands.some((c) => c.sqlType === "int8")
+      ? "int8"
+      : "int4";
+  return result(
+    type,
+    hasNull(operands),
+    operands.every(isCanonicalNumeric)
+      ? undefined
+      : "requires canonical int4, int8, or numeric operands",
+  );
+};
+
+const division: Resolve = (operands) => {
+  if (
+    operands.every(
+      (c) => c.sqlType === "double" && c.representation === "double",
+    )
+  )
+    return result("double", hasNull(operands));
+  const exact = arithmetic(operands);
+  return exact.issue
+    ? { column: exact.column, issue: exact.issue + " or two canonical doubles" }
+    : exact;
+};
+
 interface Policy {
-  readonly family: Family;
+  readonly resolve: Resolve;
   readonly min: number;
   readonly max: number;
   readonly render: (
@@ -41,12 +101,9 @@ type BinarySymbol =
   | "*"
   | "/"
   | "%";
-function binary(
-  family: "comparison" | "numeric" | "text",
-  symbol: BinarySymbol,
-): Policy {
+function binary(resolve: Resolve, symbol: BinarySymbol): Policy {
   return {
-    family,
+    resolve,
     min: 2,
     max: 2,
     render: ([left = "", right = ""], dialect, resultType) => {
@@ -78,7 +135,7 @@ function binary(
 function logical(keyword: "AND" | "OR"): Policy {
   const identity = keyword === "AND" ? "TRUE" : "FALSE";
   return {
-    family: "boolean",
+    resolve: canonical("boolean", "boolean"),
     min: 0,
     max: Infinity,
     render: (values) =>
@@ -89,20 +146,20 @@ function logical(keyword: "AND" | "OR"): Policy {
 }
 const policies = {
   dateOf: {
-    family: "timestamp",
+    resolve: canonical("timestamp", "date"),
     min: 1,
     max: 1,
     render: ([value]) => `CAST(${value} AS DATE)`,
   },
   hour: {
-    family: "timestamp",
+    resolve: canonical("timestamp", "int4"),
     min: 1,
     max: 1,
     render: ([value], dialect) =>
       `CAST(EXTRACT(HOUR FROM ${value}) AS ${dialect === "postgres" ? "int" : "INT"})`,
   },
   timestampDiffSeconds: {
-    family: "timestamp",
+    resolve: canonical("timestamp", "double"),
     min: 2,
     max: 2,
     render: ([start, end], dialect) => {
@@ -114,27 +171,45 @@ const policies = {
     },
   },
   coalesce: {
-    family: "coalesce",
+    resolve: (operands) => {
+      const first = operands[0];
+      if (!first) throw new TypeError("coalesce requires operands");
+      return result(
+        first.sqlType,
+        operands.every((c) => c.nullable),
+        operands.every(
+          (c) => c.sqlType === c.representation && sameStorage(first, c),
+        )
+          ? undefined
+          : "requires matching canonical SQL representations",
+      );
+    },
     min: 2,
     max: 2,
-    render: (values) => `COALESCE(${values.join(", ")})`,
+    render: ([left = "", right = ""], dialect, type) => {
+      const result = `COALESCE(${left}, ${right})`;
+      if (dialect !== "duckdb" || type !== "numeric") return result;
+      // Infer the common DECIMAL without evaluating the unused fallback.
+      const witness = `CASE WHEN FALSE THEN ${result} END`;
+      return `COALESCE(${exactDuckDBDecimal(left, witness)}, ${exactDuckDBDecimal(right, witness)})`;
+    },
   },
   and: logical("AND"),
   or: logical("OR"),
   not: {
-    family: "boolean",
+    resolve: canonical("boolean", "boolean"),
     min: 1,
     max: 1,
     render: ([value]) => `(NOT ${value})`,
   },
-  eq: binary("comparison", "="),
-  ne: binary("comparison", "<>"),
-  lt: binary("comparison", "<"),
-  lte: binary("comparison", "<="),
-  gt: binary("comparison", ">"),
-  gte: binary("comparison", ">="),
+  eq: binary(comparison, "="),
+  ne: binary(comparison, "<>"),
+  lt: binary(comparison, "<"),
+  lte: binary(comparison, "<="),
+  gt: binary(comparison, ">"),
+  gte: binary(comparison, ">="),
   between: {
-    family: "comparison",
+    resolve: comparison,
     min: 3,
     max: 3,
     render: ([value, lower, upper], dialect) =>
@@ -143,7 +218,7 @@ const policies = {
         : `((${value} OPERATOR(pg_catalog.>=) ${lower}) AND (${value} OPERATOR(pg_catalog.<=) ${upper}))`,
   },
   inList: {
-    family: "comparison",
+    resolve: comparison,
     min: 1,
     max: Infinity,
     render: (values, dialect) => {
@@ -154,12 +229,12 @@ const policies = {
         : `(${values[0]} OPERATOR(pg_catalog.=) ANY(ARRAY[${choices}]))`;
     },
   },
-  like: binary("text", "~~"),
-  add: binary("numeric", "+"),
-  subtract: binary("numeric", "-"),
-  multiply: binary("numeric", "*"),
-  divide: binary("numeric", "/"),
-  mod: binary("numeric", "%"),
+  like: binary(canonical("text", "boolean"), "~~"),
+  add: binary(arithmetic, "+"),
+  subtract: binary(arithmetic, "-"),
+  multiply: binary(arithmetic, "*"),
+  divide: binary(division, "/"),
+  mod: binary(arithmetic, "%"),
 } satisfies Record<Operator, Policy>;
 
 const numericColumns = {
@@ -167,14 +242,6 @@ const numericColumns = {
   int8: Scalar.int8,
   numeric: Scalar.numeric,
 };
-const canonicalColumns = {
-  ...numericColumns,
-  text: Scalar.text,
-  timestamp: Scalar.timestamp,
-  date: Scalar.date,
-  double: Scalar.double,
-  boolean: Scalar.bool,
-} satisfies Record<SqlType, Column>;
 const nullableColumns = {
   text: Scalar.nullable(Scalar.text),
   timestamp: Scalar.nullable(Scalar.timestamp),
@@ -233,8 +300,8 @@ export type CoalesceResult<
 > = true extends A["nullable"]
   ? true extends B["nullable"]
     ? (typeof nullableColumns)[A["sqlType"]]
-    : (typeof canonicalColumns)[A["sqlType"]]
-  : (typeof canonicalColumns)[A["sqlType"]];
+    : (typeof Scalar.builtins)[A["sqlType"]]
+  : (typeof Scalar.builtins)[A["sqlType"]];
 export type Measure = NumericType | "double";
 
 export const sumColumns = {
@@ -258,90 +325,23 @@ export const averageColumns = {
   int4: nullableColumns.numeric,
 };
 
-export function operatorIssue(
+export function resolveOperator(
   operator: Operator,
   operands: readonly ColumnStorage[],
-): string | undefined {
-  if (!Object.hasOwn(policies, operator)) return "Unknown scalar operator";
+) {
+  if (!Object.hasOwn(policies, operator))
+    return result("boolean", false, "Unknown scalar operator");
   const policy = policies[operator];
   if (operands.length < policy.min || operands.length > policy.max)
-    return `${operator} received an invalid number of operands`;
-  switch (policy.family) {
-    case "coalesce": {
-      const first = operands[0];
-      return first &&
-        operands.every(
-          (c) => c.sqlType === c.representation && sameStorage(first, c),
-        )
-        ? undefined
-        : "coalesce requires matching canonical SQL representations";
-    }
-    case "timestamp":
-      return operands.every(
-        (c) => c.sqlType === "timestamp" && c.representation === "timestamp",
-      )
-        ? undefined
-        : `${operator} requires a timestamp`;
-    case "boolean":
-      return operands.every(
-        (c) => c.sqlType === "boolean" && c.representation === "boolean",
-      )
-        ? undefined
-        : `${operator} requires the SQL boolean representation`;
-    case "text":
-      return operands.every(
-        (c) => c.sqlType === "text" && c.representation === "text",
-      )
-        ? undefined
-        : `${operator} requires the SQL text representation`;
-    case "comparison": {
-      const first = operands[0];
-      return first && operands.every((operand) => sameStorage(first, operand))
-        ? undefined
-        : `${operator} requires a shared SQL type and storage representation`;
-    }
-    case "numeric":
-      return (operator === "divide" &&
-        operands.every(
-          (c) => c.sqlType === "double" && c.representation === "double",
-        )) ||
-        operands.every(isCanonicalNumeric)
-        ? undefined
-        : `${operator} requires canonical int4, int8, or numeric operands`;
-  }
-}
-
-export function operatorOutput(
-  operator: Operator,
-  operands: readonly ColumnStorage[],
-): Column {
-  const nullable =
-    !(operator === "inList" && operands.length === 1) &&
-    operands.some((c) => c.nullable);
-  if (operator === "coalesce") {
-    const first = operands[0];
-    if (!first) throw new TypeError("coalesce requires operands");
-    return operands.every((c) => c.nullable)
-      ? nullableColumns[first.sqlType]
-      : canonicalColumns[first.sqlType];
-  }
-  if (operator === "hour") return nullable ? nullableColumns.int4 : Scalar.int4;
-  if (
-    operator === "timestampDiffSeconds" ||
-    (operator === "divide" && operands.every((c) => c.sqlType === "double"))
-  )
-    return nullable ? nullableColumns.double : Scalar.double;
-  if (operator === "dateOf")
-    return nullable ? nullableColumns.date : Scalar.date;
-  if (policies[operator].family === "numeric") {
-    const type = operands.some((c) => c.sqlType === "numeric")
-      ? "numeric"
-      : operands.some((c) => c.sqlType === "int8")
-        ? "int8"
-        : "int4";
-    return nullable ? nullableColumns[type] : numericColumns[type];
-  }
-  return nullable ? nullableColumns.boolean : Scalar.bool;
+    return result(
+      "boolean",
+      false,
+      `${operator} received an invalid number of operands`,
+    );
+  const resolved = policy.resolve(operands);
+  return resolved.issue
+    ? { column: resolved.column, issue: `${operator} ${resolved.issue}` }
+    : resolved;
 }
 
 export function operatorSql(

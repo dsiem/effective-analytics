@@ -3,8 +3,7 @@ import {
   isMeasure,
   sumColumns,
   averageColumns,
-  operatorIssue,
-  operatorOutput,
+  resolveOperator,
   operatorSql,
 } from "./scalar-operators.js";
 import {
@@ -467,9 +466,8 @@ class Compiler {
             );
           }
         }
-        const issue = operatorIssue(operator, operands);
+        const { issue, column: output } = resolveOperator(operator, operands);
         if (issue) return fail("InvalidExpression", path, issue);
-        const output = operatorOutput(operator, operands);
         const { dialect } = this;
         return {
           ...output,

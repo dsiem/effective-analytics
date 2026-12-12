@@ -154,7 +154,7 @@ export const timestamp = builtin(
   ),
 );
 
-const builtins = {
+export const builtins = Object.freeze({
   text,
   int4,
   int8,
@@ -163,4 +163,4 @@ const builtins = {
   date,
   timestamp,
   double,
-} satisfies Record<SqlType, Column>;
+} satisfies Record<SqlType, Column>);

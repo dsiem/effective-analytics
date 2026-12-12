@@ -467,3 +467,45 @@ test("a DuckDB file persists after scope exit and supports streaming after reope
     ),
   );
 });
+
+test("decimal coalesce rejects rounding only on the selected branch", async () => {
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { sql, compute } = yield* setup;
+        yield* sql`CREATE TABLE amounts (whole DECIMAL(38,0), fraction DECIMAL(38,18), small DECIMAL(8,2))`;
+        const decimal = Scalar.nullable(Scalar.numeric);
+        const amounts = Q.table(
+          Q.source("sales", ["main", "amounts"], {
+            whole: decimal,
+            fraction: decimal,
+            small: decimal,
+          }),
+        );
+        const forward = Q.select(amounts, (r) => ({
+          value: Q.coalesce(r.whole, r.fraction),
+        }));
+        const reverse = Q.select(amounts, (r) => ({
+          value: Q.coalesce(r.fraction, r.whole),
+        }));
+        yield* sql`INSERT INTO amounts VALUES (NULL, 1.123456789123456789, NULL)`;
+        for (const query of [forward, reverse]) {
+          const error = yield* Effect.flip(compute.run(query));
+          assert.match(String(error.cause), /Inexact decimal conversion/);
+        }
+        assert.deepEqual(
+          yield* compute.run(
+            Q.select(amounts, (r) => ({
+              value: Q.coalesce(r.small, r.fraction),
+            })),
+          ),
+          [{ value: "1.123456789123456789" }],
+        );
+        yield* sql`UPDATE amounts SET whole = 7`;
+        assert.deepEqual(yield* compute.run(forward), [{ value: "7" }]);
+        yield* sql`UPDATE amounts SET whole = NULL, fraction = NULL`;
+        assert.deepEqual(yield* compute.run(forward), [{ value: null }]);
+      }),
+    ),
+  );
+});
