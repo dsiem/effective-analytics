@@ -68,10 +68,9 @@ row for the grouping sets, which can increase shuffle work. Each group
 also computes all three shared measures, even when the response uses only
 two. Statement counts alone cannot predict latency or spend.
 
-[Order Insights](../apps/order-insights/src/report.ts) uses the same
-`prepare` and `.all` calls for one order report. It binds synthetic DuckDB
-rows locally or `samples.tpch.orders` on a warehouse. It prepares once at
-startup, so restart it after a schema change.
+[Coffee Shop](../apps/coffee-shop/src/report.ts) prepares one sales query at
+startup and binds the selected day on each request. DuckDB and Databricks
+SQL both read the same synthetic rows supplied through `Q.values`.
 
 ## Measuring the overview
 

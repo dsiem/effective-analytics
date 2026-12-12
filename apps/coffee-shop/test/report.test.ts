@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Effect, Option } from "effect";
+import { days, localReport, parseFilters } from "../src/report.js";
+import { page } from "../src/page.js";
+
+test("rejects unknown days and drinks", () => {
+  for (const search of ["day=2026-12-14", "day=invalid", "product=<script>"]) {
+    assert.ok(Option.isNone(parseFilters(new URLSearchParams(search))));
+  }
+});
+
+test("DuckDB binds each day on the same plan", async () => {
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const run = yield* localReport;
+        const defaults = Option.getOrThrow(parseFilters(new URLSearchParams()));
+        assert.equal((yield* run(defaults)).length, 23);
+        for (const day of days) {
+          const rows = yield* run({ ...defaults, day });
+          assert.ok(rows.length > 0 && rows.every((row) => row.day === day));
+        }
+      }),
+    ),
+  );
+});
+
+test("a drink selection narrows receipts and preserves daily totals", () => {
+  const filters = Option.getOrThrow(
+    parseFilters(new URLSearchParams("product=Latte")),
+  );
+  const html = page(filters, [
+    { day: days[0], time: "08:12", product: "Latte", cents: 450 },
+    { day: days[0], time: "08:20", product: "Mocha", cents: 500 },
+    { day: days[0], time: "08:32", product: "Latte", cents: 450 },
+  ]);
+  assert.match(html, /€14.00/);
+  assert.match(html, /€4.67/);
+  assert.match(html, /Latte · 2 orders · €9.00/);
+  assert.match(html, /08:32.*08:12/);
+  assert.doesNotMatch(html, /08:20/);
+});
