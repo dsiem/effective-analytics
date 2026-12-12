@@ -64,10 +64,17 @@ test("inspect the read, source, and tenant lessons", async ({ page }) => {
   await page.getByRole("radio", { name: "All orders", exact: true }).check();
   await expect(resultRows.first()).toContainText("Mei");
   await expect(resultRows.last()).toContainText("2n");
+});
 
+test("long TypeScript and SQL lines scroll within their blocks on mobile", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 812 });
+  await page.goto("/#source");
   await page.locator("summary").click();
-  for (const block of [page.locator(".code-pane pre"), page.locator("#sql")]) {
+  const sql = page.locator("#sql");
+  await expect(sql).toContainText("VALUES");
+  for (const block of [page.locator(".code-pane pre"), sql]) {
     await expect(block).toHaveCSS("white-space", "pre");
     expect(
       await block.evaluate((element) => {
