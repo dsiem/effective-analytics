@@ -64,9 +64,16 @@ test("an external application can use the packed table with Effect", async (t) =
   const consumer = await mkdtemp(join(tmpdir(), "table-consumer-"));
   t.after(() => rm(consumer, { recursive: true, force: true }));
   const playground = new URL("../../apps/table-playground/", import.meta.url);
-  for (const name of ["index.html", "main.ts", "style.css"]) {
-    await copyFile(new URL(name, playground), join(consumer, name));
-  }
+  await copyFile(new URL("main.ts", playground), join(consumer, "main.ts"));
+  await writeFile(
+    join(consumer, "index.html"),
+    `<!doctype html>
+     <div id="table" data-analytics-ui></div>
+     <script type="module">
+       import "@effective-analytics/table/styles.css";
+       import "./main.ts";
+     </script>`,
+  );
   const { dependencies } = JSON.parse(
     await readFile(new URL("package.json", playground), "utf8"),
   );

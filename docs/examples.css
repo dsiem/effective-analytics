@@ -1,0 +1,46 @@
+@import "../packages/workbench-ui/styles.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+.wb-workspace {
+  padding-left: var(--wb-workspace-gutter);
+}
+.wb-workspace-header {
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+.wb-workspace-page-icon {
+  display: grid;
+}
+.wb-workspace-page-icon svg,
+.example-icon {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+footer a {
+  color: var(--wb-accent);
+  text-underline-offset: 0.2em;
+}
+.wb-workspace-header a {
+  color: var(--wb-muted);
+  text-decoration: none;
+}
+.wb-workspace-header a:hover {
+  color: var(--wb-foreground);
+  text-decoration: underline;
+}
+.separator {
+  color: var(--wb-muted);
+}
+.wb-page-description {
+  max-width: 80ch;
+  margin-block: 0.375rem 1.25rem;
+}

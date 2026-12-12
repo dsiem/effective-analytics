@@ -1,10 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 const output = resolve("dist/pages");
-mkdirSync(output, { recursive: true });
-copyFileSync("docs/index.html", resolve(output, "index.html"));
 
 function pnpm(...args) {
   execFileSync("pnpm", args, { stdio: "inherit" });
@@ -17,6 +14,7 @@ pnpm(
   "run",
   "build",
 );
+pnpm("exec", "vite", "build", "docs", "--base", "./", "--outDir", output);
 for (const [path, app, script] of [
   ["query", "query-playground", "build"],
   ["table", "table-playground", "build"],
@@ -27,6 +25,7 @@ for (const [path, app, script] of [
     "@effective-analytics/" + app,
     "run",
     script,
+    ...(path === "taxi" ? [] : ["--mode", "pages"]),
     "--base",
     "./",
     "--outDir",

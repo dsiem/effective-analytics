@@ -4,6 +4,10 @@ test("find the highest daily output by sorting the energy column", async ({
   page,
 }) => {
   await page.goto("/");
+  await expect(page.getByRole("link", { name: "Examples" })).toHaveAttribute(
+    "href",
+    "https://dsiem.github.io/effective-analytics/",
+  );
   const readings = page.getByRole("table", {
     name: "Daily rooftop solar readings",
   });

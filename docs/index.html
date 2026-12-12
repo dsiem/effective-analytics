@@ -1,80 +1,106 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-analytics-ui>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Effective Analytics</title>
-    <style>
-      body {
-        margin: 0 auto;
-        max-width: 48rem;
-        padding: clamp(2rem, 9vw, 6rem) 1.5rem;
-        font:
-          1.1rem/1.55 system-ui,
-          sans-serif;
-        color: #162f38;
-        background: #f7faf9;
-      }
-      h1 {
-        font-size: clamp(2.4rem, 7vw, 4.3rem);
-        letter-spacing: -0.055em;
-        line-height: 1.05;
-        margin: 0;
-      }
-      nav {
-        margin: 3rem 0 2rem;
-        border-top: 1px solid #bacfca;
-      }
-      a {
-        color: #006957;
-        text-underline-offset: 0.2em;
-      }
-      nav a {
-        display: block;
-        padding: 1.4rem 0;
-        border-bottom: 1px solid #bacfca;
-        text-decoration: none;
-        color: inherit;
-      }
-      strong {
-        display: block;
-        font-size: 1.45rem;
-        letter-spacing: -0.022em;
-        color: #006957;
-      }
-      strong::after {
-        content: " →";
-      }
-      nav a:hover strong,
-      nav a:focus strong {
-        text-decoration: underline;
-      }
-    </style>
+    <link rel="stylesheet" href="./examples.css" />
+    <link rel="stylesheet" href="./index.css" />
   </head>
   <body>
-    <main>
-      <h1>Effective Analytics</h1>
-      <p>
-        Explore data with TypeScript and Effect. All three examples run in your
-        browser.
-      </p>
-      <nav aria-label="Examples">
-        <a href="./query/"
-          ><strong>Query playground</strong>Build a typed query, inspect the SQL
-          and run it on PostgreSQL.</a
-        >
-        <a href="./table/"
-          ><strong>Table playground</strong>Compare solar generation across
-          rooftops with filters and selection statistics.</a
-        >
-        <a href="./taxi/"
-          ><strong>NYC Taxi Workbench</strong>Trace a fare from a chart to
-          individual trips in the read-only demo.</a
-        >
-      </nav>
-      <a href="https://github.com/dsiem/effective-analytics"
-        >Source code and guides on GitHub</a
-      >
-    </main>
+    <div class="wb-workspace">
+      <div class="wb-workspace-main">
+        <header class="wb-workspace-header">
+          <span class="wb-workspace-page-icon" aria-hidden="true"
+            ><svg aria-hidden="true" viewBox="0 0 24 24">
+              <path
+                d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"
+              /></svg
+          ></span>
+          <strong>Effective Analytics</strong>
+          <a
+            class="wb-workspace-header-actions"
+            href="https://github.com/dsiem/effective-analytics"
+            >GitHub <span aria-hidden="true">↗</span></a
+          >
+        </header>
+        <main class="wb-workspace-content">
+          <h1>Examples</h1>
+          <p class="wb-page-description">
+            Explore how to build analytics apps with TypeScript and Effect. Try
+            all three examples in your browser.
+          </p>
+          <nav class="wb-card" aria-label="Examples">
+            <a href="./query/">
+              <svg class="preview" aria-hidden="true" viewBox="0 0 112 56">
+                <rect x="1" y="1" width="110" height="54" rx="4" />
+                <path d="M5 11h102" />
+                <g stroke-width="2" stroke-linecap="round">
+                  <path stroke="var(--wb-muted)" d="M6 6h19" />
+                  <path d="M56 1v44M5 45h102" />
+                  <path stroke="currentColor" d="M6 17h30m-25 16h26" />
+                  <path
+                    d="M11 22h21m-21 6h34m-34 10h26M62 17h9m6 0h24m-39 8h9m6 0h24m-39 8h9m6 0h24M6 50h26"
+                  />
+                </g>
+              </svg>
+              <svg class="example-icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M4 5l7 7-7 7M12 19h8" />
+              </svg>
+              <span
+                ><strong>Query playground</strong>Experiment with typed queries
+                and inspect the generated SQL and results.</span
+              ></a
+            ><a href="./table/">
+              <svg class="preview" aria-hidden="true" viewBox="0 0 112 56">
+                <rect x="1" y="1" width="110" height="54" rx="4" />
+                <path d="M5 11h102" />
+                <g stroke-width="2" stroke-linecap="round">
+                  <path stroke="var(--wb-muted)" d="M6 6h19" />
+                  <path
+                    d="M6 17h23m-23 8h23m-23 8h23m-23 8h23m-23 8h23M39 17h18m-18 8h18m-18 8h18m-18 8h18m-18 8h18"
+                  />
+                  <path
+                    stroke="currentColor"
+                    d="M68 17h25m-25 8h35m-35 8h15m-15 8h29m-29 8h12"
+                  />
+                </g>
+              </svg>
+              <svg class="example-icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M3 4h18v16H3zM3 10h18M10 10v10" />
+              </svg>
+              <span
+                ><strong>Table playground</strong>Sort and filter rows, then
+                select cells to see totals and averages.</span
+              ></a
+            ><a href="./taxi/">
+              <svg class="preview" aria-hidden="true" viewBox="0 0 112 56">
+                <rect x="1" y="1" width="110" height="54" rx="4" />
+                <path d="M5 11h102" />
+                <g stroke-width="2" stroke-linecap="round">
+                  <path stroke="var(--wb-muted)" d="M6 6h19" />
+                  <path
+                    d="M5 38h102M6 44h24m11 0h24m11 0h24M6 50h13m22 0h13m22 0h13"
+                  />
+                  <path
+                    fill="none"
+                    stroke="currentColor"
+                    d="M6 33l9-4 8 2 8-11 7 7 10-8 7 4 11-7 8 7 7 2 7-4 10 6 8-9"
+                  />
+                </g>
+              </svg>
+              <svg class="example-icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M3 3v18h18M8 16v-5m5 5V6m5 10v-8" />
+              </svg>
+              <span
+                ><strong>Databricks starter app</strong>Explore linked charts,
+                filters and record views in the read-only NYC Taxi Workbench
+                demo.</span
+              ></a
+            >
+          </nav>
+        </main>
+      </div>
+    </div>
   </body>
 </html>

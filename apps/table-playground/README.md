@@ -22,4 +22,6 @@ Use a string for each value and `null` for a missing reading. The column
 kind determines how the table compares those strings. For example, the
 energy column sorts 136 above 92 because its kind is `number`.
 
-The playground imports the table and stylesheet from [`@effective-analytics/table`](../../packages/table/).
+The playground imports `localTable` from [`@effective-analytics/table`](../../packages/table/).
+The [examples stylesheet](../../docs/examples.css) includes the table styles.
+For a standalone table, import `@effective-analytics/table/styles.css`.

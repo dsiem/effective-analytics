@@ -19,13 +19,17 @@ try {
         () => page.getByText("Market", { exact: true }).first(),
       ],
       [
-        "NYC Taxi Workbench",
+        "Databricks starter app",
         () => page.getByText("Average fare", { exact: true }).first(),
       ],
     ]) {
       await page.goto(server.resolvedUrls.local[0]);
       await page.getByRole("link", { name }).click();
       await expect(content()).toBeVisible({ timeout: 15000 });
+      if (name.endsWith("playground")) {
+        await page.getByRole("link", { name: "Examples", exact: true }).click();
+        await expect(page).toHaveURL(server.resolvedUrls.local[0]);
+      }
     }
   } finally {
     await browser.close();

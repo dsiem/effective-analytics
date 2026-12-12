@@ -34,9 +34,9 @@ test("inspect the read, source, and tenant lessons", async ({ page }) => {
   await page.goto("/");
   const resultRows = page.locator("tbody tr");
   await expect(resultRows).toHaveCount(2);
-  await page.locator("label").filter({ hasText: /^0$/ }).click();
+  await page.getByRole("radio", { name: "0" }).check();
   await expect(page.getByText("The query returned zero rows.")).toBeVisible();
-  await page.locator("label").filter({ hasText: /^3$/ }).click();
+  await page.getByRole("radio", { name: "3" }).check();
   await expect(resultRows).toHaveCount(3);
   const names = await resultRows.allTextContents();
   await page.getByText("Inspect plan", { exact: false }).first().click();
@@ -47,17 +47,21 @@ test("inspect the read, source, and tenant lessons", async ({ page }) => {
   await expect(resultRows).toHaveText(names);
   await page.locator("summary").click();
   await expect(page.locator("#sql")).toContainText("VALUES");
-  await page.getByText("PostgreSQL table", { exact: true }).click();
+  await page
+    .getByRole("radio", { name: "PostgreSQL table", exact: true })
+    .check();
   await expect(page.locator("#metadata")).toContainText("public.users");
   await expect(resultRows).toHaveText(names);
   await expect(page.locator("#sql")).toContainText('"public"."users"');
 
   await page.locator('nav a[href="#tenant"]').click();
   await expect(resultRows.first()).toContainText("Mei");
-  await page.getByText("West orders only", { exact: true }).click();
+  await page
+    .getByRole("radio", { name: "West orders only", exact: true })
+    .check();
   await expect(resultRows.first()).toContainText("Ravi");
   await expect(resultRows.last()).toContainText("1n");
-  await page.getByText("All orders", { exact: true }).click();
+  await page.getByRole("radio", { name: "All orders", exact: true }).check();
   await expect(resultRows.first()).toContainText("Mei");
   await expect(resultRows.last()).toContainText("2n");
 
@@ -87,20 +91,20 @@ test("inspect a plan before executing it with different limits", async ({
   await expect(sql).toContainText(/LIMIT\s+\$\d+/);
   const parameterizedSql = await sql.innerText();
 
-  await page.getByText("Limit 1", { exact: true }).click();
+  await page.getByRole("radio", { name: "Limit 1", exact: true }).check();
   await expect(code).toContainText("compute.execute(plan");
   await expect(code).toContainText("limit: 1");
   await expect(resultRows).toHaveCount(1);
   await expect(resultRows.first()).toContainText("Mei");
   await expect(sql).toHaveText(parameterizedSql);
 
-  await page.getByText("Limit 3", { exact: true }).click();
+  await page.getByRole("radio", { name: "Limit 3", exact: true }).check();
   await expect(code).toContainText("limit: 3");
   await expect(resultRows).toHaveCount(3);
   await expect(resultRows.last()).toContainText("Ravi");
   await expect(sql).toHaveText(parameterizedSql);
 
-  await page.getByText("Plan only", { exact: true }).click();
+  await page.getByRole("radio", { name: "Plan only", exact: true }).check();
   await expect(
     page.getByText("Choose a limit to execute the plan."),
   ).toBeVisible();
@@ -114,14 +118,14 @@ test("count orders by tenant and filter the groups", async ({ page }) => {
   const resultRows = page.locator("tbody tr");
   await expect(resultRows).toHaveText(["east1n", "west3n"]);
   const minimumOrders = page.getByRole("group", { name: "Minimum orders" });
-  await minimumOrders.getByText("2", { exact: true }).click();
+  await minimumOrders.getByRole("radio", { name: "2", exact: true }).check();
   await expect(resultRows).toHaveText(["west3n"]);
   await page.locator("summary").click();
   await expect(page.locator("#sql")).toContainText("GROUP BY");
   await expect(page.locator("#sql")).toContainText("HAVING");
   await expect(page.locator("#metadata")).toContainText("minOrders");
 
-  await minimumOrders.getByText("4", { exact: true }).click();
+  await minimumOrders.getByRole("radio", { name: "4", exact: true }).check();
   await expect(page.getByText("The query returned zero rows.")).toBeVisible();
 });
 
@@ -136,11 +140,11 @@ test("combine and negate directory filters", async ({ page }) => {
   await expect(sql).toContainText(" AND ");
   await expect(sql).toContainText("OPERATOR(pg_catalog.~~)");
 
-  await page.getByText("Either", { exact: true }).click();
+  await page.getByRole("radio", { name: "Either", exact: true }).check();
   await expect(rows).toHaveText(["2Meiwest", "8Raviwest"]);
   await expect(sql).toContainText(" OR ");
 
-  await page.getByText("Neither", { exact: true }).click();
+  await page.getByRole("radio", { name: "Neither", exact: true }).check();
   await expect(rows).toHaveText(["3Anaeast"]);
   await expect(sql).toContainText("NOT");
 });
@@ -157,9 +161,9 @@ test("calculate full boxes and loose units", async ({ page }) => {
   await expect(sql).toContainText("OPERATOR(pg_catalog.%)");
 
   const size = page.getByRole("group", { name: "Units per box" });
-  await size.getByText("6", { exact: true }).click();
+  await size.getByRole("radio", { name: "6", exact: true }).check();
   await expect(bolts).toHaveText(["Bolts", "7", "1", "1"]);
-  await size.getByText("12", { exact: true }).click();
+  await size.getByRole("radio", { name: "12", exact: true }).check();
   await expect(bolts).toHaveText(["Bolts", "7", "0", "7"]);
 });
 
@@ -172,11 +176,25 @@ test("compare distinct customers across tenants", async ({ page }) => {
   await page.getByText("Inspect plan").click();
   await expect(sql).toContainText(" UNION ");
 
-  await page.getByText("Intersect", { exact: true }).click();
+  await page.getByRole("radio", { name: "Intersect", exact: true }).check();
   await expect(rows).toHaveText(["2"]);
   await expect(sql).toContainText(" INTERSECT ");
 
-  await page.getByText("Except", { exact: true }).click();
+  await page.getByRole("radio", { name: "Except", exact: true }).check();
   await expect(rows).toHaveText(["8"]);
   await expect(sql).toContainText(" EXCEPT ");
+});
+
+test("choose a lesson from the mobile menu", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const toggle = page.getByRole("button", { name: /Lessons/ });
+  await expect(toggle).toHaveAccessibleName("Lessons 1 of 8");
+  await toggle.press("Enter");
+  await page.getByRole("link", { name: "Swap a source" }).press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Swap a source" }),
+  ).toBeFocused();
+  await expect(toggle).toHaveAccessibleName("Lessons 3 of 8");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
 });
