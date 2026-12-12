@@ -513,13 +513,73 @@ function arithmetic(
 export const add = arithmetic("add");
 export const subtract = arithmetic("subtract");
 export const multiply = arithmetic("multiply");
-export const divide = arithmetic("divide");
+export function divide<A extends Numeric, B extends Numeric>(
+  left: A,
+  right: B,
+): Expr<
+  Operators.NumericResult<A["column"], B["column"]>,
+  ExprInput<A> & ExprInput<B>,
+  ExprServices<A> | ExprServices<B>
+>;
+export function divide<
+  A extends Canonical<"double">,
+  B extends Canonical<"double">,
+>(
+  left: A,
+  right: B,
+): Expr<
+  Operators.DoubleResult<A["column"] | B["column"]>,
+  ExprInput<A> & ExprInput<B>,
+  ExprServices<A> | ExprServices<B>
+>;
+export function divide(left: Expr, right: Expr): Expr {
+  return scalarCall("divide", [left, right]);
+}
 export const mod = arithmetic("mod");
 
 export function dateOf<E extends Canonical<"timestamp">>(
   value: E,
 ): Expr<Operators.DateResult<E["column"]>, ExprInput<E>, ExprServices<E>> {
   return scalarCall("dateOf", [value]);
+}
+
+export function hour<E extends Canonical<"timestamp">>(
+  value: E,
+): Expr<Operators.IntResult<E["column"]>, ExprInput<E>, ExprServices<E>> {
+  return scalarCall("hour", [value]);
+}
+
+export function timestampDiffSeconds<
+  A extends Canonical<"timestamp">,
+  B extends Canonical<"timestamp">,
+>(
+  start: A,
+  end: B,
+): Expr<
+  Operators.DoubleResult<A["column"] | B["column"]>,
+  ExprInput<A> & ExprInput<B>,
+  ExprServices<A> | ExprServices<B>
+> {
+  return scalarCall("timestampDiffSeconds", [start, end]);
+}
+
+export function coalesce<
+  A extends Canonical<IR.SqlType>,
+  B extends Canonical<IR.SqlType>,
+>(
+  value: A,
+  fallback: B &
+    NoInfer<
+      [IR.StorageMismatch<A["column"], B["column"]>] extends [never]
+        ? unknown
+        : never
+    >,
+): Expr<
+  Operators.CoalesceResult<A["column"], B["column"]>,
+  ExprInput<A> & ExprInput<B>,
+  ExprServices<A> | ExprServices<B>
+> {
+  return scalarCall("coalesce", [value, fallback]);
 }
 
 export function reinterpret<

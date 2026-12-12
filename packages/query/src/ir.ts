@@ -81,12 +81,14 @@ export type ScalarCall =
     }
   | {
       readonly _tag: "ScalarCall";
-      readonly operator: "not" | "dateOf";
+      readonly operator: "not" | "dateOf" | "hour";
       readonly args: readonly [Expression];
     }
   | {
       readonly _tag: "ScalarCall";
       readonly operator:
+        | "timestampDiffSeconds"
+        | "coalesce"
         | "ne"
         | "lt"
         | "lte"

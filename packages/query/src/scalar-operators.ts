@@ -11,7 +11,13 @@ import { alignDuckDBDecimal, duckdbDecimalZero } from "./sql-dialect.js";
 import * as Scalar from "./scalar.js";
 
 type Operator = ScalarOperator | "eq";
-type Family = "timestamp" | "boolean" | "comparison" | "text" | "numeric";
+type Family =
+  | "coalesce"
+  | "timestamp"
+  | "boolean"
+  | "comparison"
+  | "text"
+  | "numeric";
 interface Policy {
   readonly family: Family;
   readonly min: number;
@@ -58,7 +64,8 @@ function binary(
           const numerator = `${left} + (${right} * ${duckdbDecimalZero})`;
           return `system.main.decimal_division(${numerator}, ${right}, ${fixedDecimals.duckdb.scale})`;
         }
-        if (symbol === "/") return `(${left} // ${right})`;
+        if (symbol === "/" && resultType !== "double")
+          return `(${left} // ${right})`;
       }
       if (symbol === "/" && (resultType === "int4" || resultType === "int8")) {
         const quotient = `(${left} DIV ${right})`;
@@ -86,6 +93,31 @@ const policies = {
     min: 1,
     max: 1,
     render: ([value]) => `CAST(${value} AS DATE)`,
+  },
+  hour: {
+    family: "timestamp",
+    min: 1,
+    max: 1,
+    render: ([value], dialect) =>
+      `CAST(EXTRACT(HOUR FROM ${value}) AS ${dialect === "postgres" ? "int" : "INT"})`,
+  },
+  timestampDiffSeconds: {
+    family: "timestamp",
+    min: 2,
+    max: 2,
+    render: ([start, end], dialect) => {
+      if (dialect === "postgres")
+        return `CAST(pg_catalog.trunc(EXTRACT(EPOCH FROM (${end} OPERATOR(pg_catalog.-) ${start}))) AS double precision)`;
+      if (dialect === "duckdb")
+        return `CAST((date_diff('microseconds', ${start}, ${end}) // 1000000) AS DOUBLE)`;
+      return `CAST(timestampdiff(SECOND, ${start}, ${end}) AS DOUBLE)`;
+    },
+  },
+  coalesce: {
+    family: "coalesce",
+    min: 2,
+    max: 2,
+    render: (values) => `COALESCE(${values.join(", ")})`,
   },
   and: logical("AND"),
   or: logical("OR"),
@@ -135,7 +167,17 @@ const numericColumns = {
   int8: Scalar.int8,
   numeric: Scalar.numeric,
 };
+const canonicalColumns = {
+  ...numericColumns,
+  text: Scalar.text,
+  timestamp: Scalar.timestamp,
+  date: Scalar.date,
+  double: Scalar.double,
+  boolean: Scalar.bool,
+} satisfies Record<SqlType, Column>;
 const nullableColumns = {
+  text: Scalar.nullable(Scalar.text),
+  timestamp: Scalar.nullable(Scalar.timestamp),
   date: Scalar.nullable(Scalar.date),
   double: Scalar.nullable(Scalar.double),
   boolean: Scalar.nullable(Scalar.bool),
@@ -179,6 +221,20 @@ export function isCanonicalNumeric(
 export type DateResult<C extends Column> = true extends C["nullable"]
   ? typeof nullableColumns.date
   : typeof Scalar.date;
+export type IntResult<C extends Column> = true extends C["nullable"]
+  ? typeof nullableColumns.int4
+  : typeof Scalar.int4;
+export type DoubleResult<C extends Column> = true extends C["nullable"]
+  ? typeof nullableColumns.double
+  : typeof Scalar.double;
+export type CoalesceResult<
+  A extends ColumnStorage,
+  B extends ColumnStorage,
+> = true extends A["nullable"]
+  ? true extends B["nullable"]
+    ? (typeof nullableColumns)[A["sqlType"]]
+    : (typeof canonicalColumns)[A["sqlType"]]
+  : (typeof canonicalColumns)[A["sqlType"]];
 export type Measure = NumericType | "double";
 
 export const sumColumns = {
@@ -211,12 +267,21 @@ export function operatorIssue(
   if (operands.length < policy.min || operands.length > policy.max)
     return `${operator} received an invalid number of operands`;
   switch (policy.family) {
+    case "coalesce": {
+      const first = operands[0];
+      return first &&
+        operands.every(
+          (c) => c.sqlType === c.representation && sameStorage(first, c),
+        )
+        ? undefined
+        : "coalesce requires matching canonical SQL representations";
+    }
     case "timestamp":
       return operands.every(
         (c) => c.sqlType === "timestamp" && c.representation === "timestamp",
       )
         ? undefined
-        : "dateOf requires a timestamp";
+        : `${operator} requires a timestamp`;
     case "boolean":
       return operands.every(
         (c) => c.sqlType === "boolean" && c.representation === "boolean",
@@ -236,7 +301,11 @@ export function operatorIssue(
         : `${operator} requires a shared SQL type and storage representation`;
     }
     case "numeric":
-      return operands.every(isCanonicalNumeric)
+      return (operator === "divide" &&
+        operands.every(
+          (c) => c.sqlType === "double" && c.representation === "double",
+        )) ||
+        operands.every(isCanonicalNumeric)
         ? undefined
         : `${operator} requires canonical int4, int8, or numeric operands`;
   }
@@ -249,6 +318,19 @@ export function operatorOutput(
   const nullable =
     !(operator === "inList" && operands.length === 1) &&
     operands.some((c) => c.nullable);
+  if (operator === "coalesce") {
+    const first = operands[0];
+    if (!first) throw new TypeError("coalesce requires operands");
+    return operands.every((c) => c.nullable)
+      ? nullableColumns[first.sqlType]
+      : canonicalColumns[first.sqlType];
+  }
+  if (operator === "hour") return nullable ? nullableColumns.int4 : Scalar.int4;
+  if (
+    operator === "timestampDiffSeconds" ||
+    (operator === "divide" && operands.every((c) => c.sqlType === "double"))
+  )
+    return nullable ? nullableColumns.double : Scalar.double;
   if (operator === "dateOf")
     return nullable ? nullableColumns.date : Scalar.date;
   if (policies[operator].family === "numeric") {

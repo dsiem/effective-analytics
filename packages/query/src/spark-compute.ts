@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Cache, Effect } from "effect";
 import {
   decodeExactlyOne,
   makePlans,
@@ -7,7 +7,7 @@ import {
 } from "./compute-plans.js";
 import type { SparkTarget } from "./planner.js";
 import type { Command, Query } from "./query.js";
-import { validateSparkCatalog } from "./spark-catalog.js";
+import { describeTable, validateSparkCatalog } from "./spark-catalog.js";
 import type { Plan, Compute } from "./spark.js";
 
 export type ExecuteOrdered<E> = (
@@ -20,10 +20,11 @@ export function makeSpark<const Target extends string, E>(
   target: SparkTarget & { readonly id: Target },
   readCell?: ReadCell,
 ): Compute<Target, E> {
-  const { checked, planDynamic } = makePlans(
+  const describe = describeTable(executeSql);
+  const { checked, planDynamic, planWith } = makePlans(
     { ...target, dialect: "spark" },
     {},
-    (sources) => validateSparkCatalog(executeSql, sources),
+    (sources) => validateSparkCatalog(describe, sources),
     readCell,
   );
   const submit = <Q extends Query | Command>(
@@ -45,6 +46,18 @@ export function makeSpark<const Target extends string, E>(
     });
   return {
     plan: planDynamic,
+    planTogether: (build) =>
+      Effect.gen(function* () {
+        const tables = yield* Cache.make({
+          lookup: describe,
+          capacity: Infinity,
+        });
+        return yield* build(
+          planWith((sources) =>
+            validateSparkCatalog((table) => Cache.get(tables, table), sources),
+          ),
+        );
+      }),
     planDynamic,
     run: (query, ...[input = {}]) =>
       Effect.flatMap(planDynamic(query), (plan) => execute(plan, input)),

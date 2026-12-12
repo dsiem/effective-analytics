@@ -21,11 +21,16 @@ export type Plan<
   Target extends string = string,
 > = TargetPlan<Q, Target, { readonly dialect: "spark" }>;
 
-export type Compute<Target extends string, E> = Operations<
+export interface Compute<Target extends string, E> extends Operations<
   Target,
   { readonly dialect: "spark" },
   E
->;
+> {
+  /** Share catalog observations across a group of plans for one execution of build. */
+  readonly planTogether: <A, Err, R>(
+    build: (plan: Compute<Target, E>["plan"]) => Effect.Effect<A, Err, R>,
+  ) => Effect.Effect<A, Err, R>;
+}
 
 export function make<const Target extends string, E>(
   executeSql: ExecuteSql<E>,

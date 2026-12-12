@@ -132,3 +132,33 @@ test("invalid calendar values, non-finite doubles and duplicate timestamps fail 
     assert.equal(error.reason, "Input");
   }
 });
+
+test("joint planning shares one table observation, validates every declaration and refreshes on retry", async () => {
+  let calls = 0;
+  const compute = Spark.make(
+    () =>
+      Effect.sync(() => {
+        calls++;
+        return [
+          {
+            json_metadata: JSON.stringify({
+              columns: [{ name: "id", type: { name: "int" }, nullable: false }],
+            }),
+          },
+        ];
+      }),
+    target,
+  );
+  const source = (id: typeof Scalar.int4 | typeof Scalar.int8) =>
+    Q.table(Q.source("reports", ["demo", "events"], { id }));
+  const plans = compute.planTogether((plan) =>
+    Effect.all([plan(source(Scalar.int4)), plan(source(Scalar.int8))], {
+      concurrency: 2,
+    }),
+  );
+  for (const count of [1, 2]) {
+    const error = await Effect.runPromise(Effect.flip(plans));
+    assert.equal(error._tag, "CatalogError");
+    assert.equal(calls, count);
+  }
+});

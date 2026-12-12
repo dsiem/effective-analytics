@@ -32,8 +32,16 @@ function mismatch(source: SourceAssumption, message: string) {
   });
 }
 
+export const describeTable =
+  <E>(execute: ExecuteOrdered<E>) =>
+  (table: string) =>
+    execute(
+      `DESCRIBE TABLE EXTENDED IDENTIFIER(:${sparkParameterName(0)}) AS JSON`,
+      [table],
+    );
+
 export function validateSparkCatalog<E>(
-  execute: ExecuteOrdered<E>,
+  describe: (table: string) => Effect.Effect<readonly object[], E>,
   sources: readonly SourceAssumption[],
 ) {
   return Effect.gen(function* () {
@@ -44,10 +52,7 @@ export function validateSparkCatalog<E>(
         .join(".");
       let columns = observations.get(table);
       if (!columns) {
-        const rows = yield* execute(
-          `DESCRIBE TABLE EXTENDED IDENTIFIER(:${sparkParameterName(0)}) AS JSON`,
-          [table],
-        );
+        const rows = yield* describe(table);
         const [row] = yield* describeResult(rows).pipe(
           Effect.mapError(() =>
             mismatch(source, "Invalid Spark table metadata"),

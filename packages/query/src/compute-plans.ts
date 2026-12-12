@@ -354,29 +354,31 @@ export function makePlans<
         >,
     });
   };
-  const planDynamic = <Q extends Statement>(query: Q, options?: PlanOptions) =>
-    Effect.gen(function* () {
-      if (!isStatement(query))
-        return yield* new PlanningError({
-          reason: "InvalidExpression",
-          path: [],
-          message: "Query was not created by this package",
-        });
-      const compiled = yield* Effect.fromResult(
-        compile(query.node, target, options),
-      );
-      yield* validate(compiled.sources);
-      const plan = Object.freeze({
-        kind: query.kind,
-        sql: compiled.sql,
-        explanation: freezeExplanation({
-          ...compiled.explanation,
-          ...metadata,
-          access: target.access,
-        }),
-      }) as TargetPlan<Q, Id, Info>;
-      plans.set(plan, compiled);
-      return plan;
-    });
-  return { checked, planDynamic };
+  const planWith =
+    (check: typeof validate) =>
+    <Q extends Statement>(query: Q, options?: PlanOptions) =>
+      Effect.gen(function* () {
+        if (!isStatement(query))
+          return yield* new PlanningError({
+            reason: "InvalidExpression",
+            path: [],
+            message: "Query was not created by this package",
+          });
+        const compiled = yield* Effect.fromResult(
+          compile(query.node, target, options),
+        );
+        yield* check(compiled.sources);
+        const plan = Object.freeze({
+          kind: query.kind,
+          sql: compiled.sql,
+          explanation: freezeExplanation({
+            ...compiled.explanation,
+            ...metadata,
+            access: target.access,
+          }),
+        }) as TargetPlan<Q, Id, Info>;
+        plans.set(plan, compiled);
+        return plan;
+      });
+  return { checked, planDynamic: planWith(validate), planWith };
 }

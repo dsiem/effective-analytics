@@ -269,7 +269,23 @@ Planning reads table metadata from the warehouse. Reuse the plan across
 requests on that compute to avoid repeating the lookup. Execution collects
 inline JSON results and fails on truncation. Use this adapter for bounded
 reports. Keep large exports and paged reads on the warehouse client's Arrow
-and JSON page APIs. See the [Taxi Workbench comparison](../../apps/taxi-workbench/README.md#check-the-typed-zip-report).
+and JSON page APIs. See the [Taxi Workbench comparison](../../apps/taxi-workbench/README.md#benchmark-the-typed-overview).
+
+### Plan several reports against the same snapshot
+
+`compute.planTogether` on a Spark or Databricks compute lets related plans
+share a catalog lookup per qualified table. Each plan still checks its own
+source declarations. Each execution of the planning effect reads fresh
+metadata. Keep the returned plans on the same compute.
+
+```ts
+const prepare = compute.planTogether((plan) =>
+  Effect.all({ daily: plan(daily), hourly: plan(hourly) }),
+);
+```
+
+See the [taxi overview](../../apps/taxi-workbench/server/src/taxi/overview.ts)
+for a bounded plan cache and independent result cache.
 
 ## Run a query on Apache Spark SQL
 
@@ -398,6 +414,8 @@ Set operands must expose the same field names, SQL types and storage representat
 | Comparison                     | `Q.eq`, `Q.ne`, `Q.lt`, `Q.lte`, `Q.gt`, `Q.gte`                                                                                                                                   |
 | Range, membership, and pattern | `Q.between(value, low, high)` includes both endpoints. `Q.inList(value, choices)` tests membership. `Q.like(value, pattern)` accepts SQL text patterns with `%` and `_` wildcards. |
 | Arithmetic                     | `Q.add`, `Q.subtract`, `Q.multiply`, `Q.divide`, `Q.mod`                                                                                                                           |
+| Timestamp                      | `Q.dateOf(value)`, `Q.hour(value)`, `Q.timestampDiffSeconds(start, end)`                                                                                                           |
+| Null fallback                  | `Q.coalesce(value, fallback)`                                                                                                                                                      |
 
 Comparisons, ranges, membership tests, and `LIKE` take an expression first. You can pass direct values in the remaining positions, as in `Q.eq(row.tenant, "west")`, `Q.between(row.units, 1, 10)`, and `Q.like(row.name, "M%")`. The first expression's codec checks and encodes each direct value as a bound SQL argument. Direct values can be strings, numbers, bigints, booleans, or null, as allowed by that codec. Use `Q.literal` for object-valued codecs or to supply an explicit codec. Use `Q.param` for named inputs supplied at execution.
 
@@ -411,10 +429,36 @@ seconds up to six digits. SQL engines may omit trailing fractional zeros.
 Use ISO date output on PostgreSQL.
 
 `Scalar.double` supports finite floating-point values, comparisons and
-aggregates. Use `Scalar.numeric` for exact decimals. The arithmetic operators
-below only accept exact operands.
+aggregates. Use `Scalar.numeric` for exact decimals. Use `Q.divide` for floating-point division.
 
 Arithmetic takes expressions such as columns, `Q.literal`, or `Q.param` with `int4`, `int8`, or `numeric` codecs. Mixed operands use the wider SQL type. Integer division truncates toward zero.
+
+`Q.divide` also accepts two `double` expressions and returns a `double`. It does not mix `double` with exact numeric types. A null operand produces null.
+
+`Q.hour(timestamp)` returns the wall-clock hour from 0 to 23 as `int4`. `Q.timestampDiffSeconds(start, end)` returns elapsed whole seconds as `double`, truncating fractional seconds toward zero. For example, a difference of -1.9 seconds returns -1. Both operations preserve null inputs and use timestamps without time zones.
+
+`Q.coalesce(value, fallback)` returns the first non-null value. Both expressions must have the same canonical SQL type and storage representation. The result uses that type's built-in codec and is non-nullable when either expression is non-nullable. A non-null default therefore removes null from the result type:
+
+```ts
+const trips = Q.values(
+  {
+    pickup: Scalar.timestamp,
+    dropoff: Scalar.timestamp,
+  },
+  [{ pickup: "2024-02-29 23:59:59.9", dropoff: "2024-03-01 00:00:01.1" }],
+);
+const duration = Q.aggregate(
+  trips,
+  () => ({}),
+  ({ rows }) => ({
+    seconds: Q.coalesce(
+      rows.avg((trip) => Q.timestampDiffSeconds(trip.pickup, trip.dropoff)),
+      Q.literal(Scalar.double, 0),
+    ),
+  }),
+);
+// yield* compute.run(duration) → [{ seconds: 1 }]
+```
 
 Keep DuckDB’s `error_on_division_by_zero` and Spark’s `spark.sql.ansi.enabled` set to `true` so integer division and remainder raise an error for a non-null dividend and a zero divisor, as PostgreSQL does.
 
