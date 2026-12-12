@@ -1,4 +1,5 @@
 import { Result } from "effect";
+import * as Scalar from "./scalar.js";
 import {
   isMeasure,
   sumColumns,
@@ -16,6 +17,7 @@ import {
 import { SharedDefinitions } from "./shared-definitions.js";
 import { completed, evaluate, type Steps } from "./planner-traversal.js";
 import {
+  breakdownRows,
   columnValue,
   combineRows,
   distinctRows,
@@ -700,6 +702,34 @@ class Compiler {
               right.build,
               this.alias,
             ),
+        };
+      }
+      case "Breakdowns": {
+        this.require("aggregate", path);
+        const input = yield this.plan(node.input, providers, path);
+        const group = this.projections(
+          fields,
+          node.group,
+          [[node.binder, input.fields]],
+          path,
+        );
+        const measures = this.projections(
+          fields,
+          node.projection,
+          [[node.aggregateScope, input.fields, "aggregate"]],
+          path,
+        );
+        const labels = Object.keys(node.group).map((value) =>
+          this.argument({ _tag: "Literal", column: Scalar.text, value }, path),
+        );
+        return {
+          fields,
+          order: "none",
+          keys: declaredKeys([]),
+          cardinality: input.cardinality === "zero" ? "zero" : "unbounded",
+          build: mapSelect(input.build, (query) =>
+            breakdownRows(query, group, measures, labels, this.alias),
+          ),
         };
       }
       case "GroupCount":

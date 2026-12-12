@@ -184,3 +184,37 @@ export type Daily = Assert<
 Q.dateOf(Q.param("date", Scalar.date));
 // @ts-expect-error approximate and exact measures are distinct
 Q.eq(Q.param("amount", Scalar.double), Q.param("exact", Scalar.numeric));
+
+const byTime = measurements.pipe(
+  Q.where((row) => Q.gt(row.amount, Q.param("min", Scalar.double))),
+  Q.breakdowns(
+    (row) => ({ day: Q.dateOf(row.instant), amount: row.amount }),
+    (rows) => ({ count: rows.count() }),
+  ),
+);
+export type ByTime = [
+  Assert<Equal<Q.Input<typeof byTime>, { readonly min: number }>>,
+  Assert<
+    Equal<
+      Q.Row<typeof byTime>,
+      {
+        readonly dimension: "day" | "amount";
+        readonly day: string | null;
+        readonly amount: number | null;
+        readonly count: bigint;
+      }
+    >
+  >,
+];
+Q.breakdowns(
+  measurements,
+  // @ts-expect-error The dimension name identifies the active grouping.
+  (r) => ({ dimension: r.amount }),
+  (rows) => ({ n: rows.count() }),
+);
+Q.breakdowns(
+  measurements,
+  (r) => ({ amount: r.amount }),
+  // @ts-expect-error A measure cannot overwrite a dimension.
+  (rows) => ({ amount: rows.count() }),
+);
