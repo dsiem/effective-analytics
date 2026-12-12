@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import {
   Compute,
   Q,
+  Report,
   Scalar,
   Spark,
   sparkCapabilities,
@@ -206,3 +207,22 @@ test("prepared reads retain their compute, input, cardinality and plan options",
   assert.deepEqual(Effect.runSync(reports[0].all({ id: 10 })), [{ id: 10 }]);
   assert.equal(submissions, 2);
 });
+
+test("a cached parameterless report shares all three empty call forms", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      let calls = 0;
+      const compute = Spark.make(
+        () => Effect.sync(() => [{ n: ++calls }]),
+        target,
+      );
+      const query = Q.values({ n: Scalar.int4 }, [{ n: 1 }]);
+      const read = yield* Report.cached(Report.prepare(compute, query), {
+        planTTL: "1 minute",
+        results: { capacity: 1, ttl: "10 seconds" },
+      });
+      for (const result of [read(), read({}), read(undefined)])
+        assert.deepEqual(yield* result, [{ n: 1 }]);
+      assert.equal(calls, 1);
+    }),
+  ));

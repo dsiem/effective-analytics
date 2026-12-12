@@ -1,4 +1,5 @@
 export * as Q from "./query.js";
+export * as Report from "./report.js";
 export * as Scalar from "./scalar.js";
 export * as Compute from "./compute.js";
 export * as Spark from "./spark.js";
