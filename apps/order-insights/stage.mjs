@@ -1,49 +1,30 @@
-import { execFileSync } from "node:child_process";
-import {
-  copyFileSync,
-  cpSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
-import { resolve } from "node:path";
+import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
+import { build } from "esbuild";
 
-const { name, dependencies } = JSON.parse(readFileSync("package.json", "utf8"));
-const target = resolve("dist/app");
-mkdirSync(target, { recursive: true });
-cpSync("dist/src", target + "/src", { recursive: true });
-copyFileSync("app.yaml", target + "/app.yaml");
-const runtime = { effect: dependencies.effect };
-for (const pkg of ["sql-warehouse", "query"]) {
-  const file = execFileSync(
-    "npm",
-    [
-      "pack",
-      "--ignore-scripts",
-      "--cache",
-      resolve("dist/npm-cache"),
-      "--loglevel",
-      "error",
-      "--pack-destination",
-      target,
-    ],
-    {
-      cwd: resolve("../../packages", pkg),
-      encoding: "utf8",
-    },
-  ).trim();
-  runtime["@effective-analytics/" + pkg] = "file:" + file;
-}
-writeFileSync(
+const target = "dist/app";
+const bundle = await build({
+  entryPoints: ["src/main.ts"],
+  bundle: true,
+  platform: "node",
+  target: "node22",
+  format: "esm",
+  banner: {
+    js: 'const require = process.getBuiltinModule("node:module").createRequire(import.meta.url);',
+  },
+  legalComments: "eof",
+  write: false,
+});
+
+await rm(target, { recursive: true, force: true });
+await mkdir(target, { recursive: true });
+await writeFile(target + "/main.js", bundle.outputFiles[0].contents);
+await writeFile(
   target + "/package.json",
-  JSON.stringify(
-    {
-      name,
-      private: true,
-      type: "module",
-      dependencies: runtime,
-    },
-    null,
-    2,
-  ) + "\n",
+  JSON.stringify({ private: true, type: "module" }) + "\n",
+);
+await copyFile("app.yaml", target + "/app.yaml");
+await copyFile("src/style.css", target + "/style.css");
+console.log(
+  "Databricks App ready in",
+  new URL("./dist/app", import.meta.url).pathname,
 );

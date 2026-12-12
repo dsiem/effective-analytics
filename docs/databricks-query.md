@@ -68,10 +68,28 @@ row for the grouping sets, which can increase shuffle work. Each group
 also computes all three shared measures, even when the response uses only
 two. Statement counts alone cannot predict latency or spend.
 
-[Order Insights](../apps/order-insights/src/report.ts) uses the same
-`prepare` and `.all` calls for one order report. It binds synthetic DuckDB
-rows locally or `samples.tpch.orders` on a warehouse. It prepares once at
-startup, so restart it after a schema change.
+## Why a status change can cost zero statements
+
+[Order Insights](../apps/order-insights/#statement-budget) uses the same
+[`Report.cached` helper](../packages/query/#share-a-report-across-requests)
+with a single grouped read. It filters the date range in SQL and selects
+a status from the authorized counts on the server. Changing status can
+reuse the same result. This trades a few more groups per filtered read
+for fewer submissions. Keep high-cardinality dimensions and all access
+restrictions in SQL.
+
+A local comparison against `804ff29` counted Statement Execution submissions
+with a simulated warehouse. Starting cold, read all statuses, open, partially
+fulfilled, fulfilled and all again for the same dates, then change the start
+date. Within a minute the previous version submitted one catalog check and
+six reads. The starter submitted one catalog check and two reads.
+
+The [staged app test](../apps/order-insights/test/stage.test.mjs) checks the
+submission budget, retries and cancellation over HTTP. To also run the
+[report against a local Spark table](../test/built/order-insights-spark.test.mjs),
+build the workspace and set `SPARK_TEST_PYTHON` to a Python with PySpark 4
+before running `pnpm run test:dist`. The test substitutes the local table
+name and passes the generated SQL and bound values to Spark.
 
 ## Measuring the overview
 

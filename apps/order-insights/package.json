@@ -3,22 +3,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc",
-    "stage": "pnpm run build && node stage.mjs",
-    "start": "node dist/src/main.js",
-    "dev": "node --import tsx src/main.ts",
+    "build": "tsc && node -e \"require('node:fs').copyFileSync('src/style.css','dist/src/style.css')\"",
+    "stage": "pnpm run typecheck && pnpm test && node stage.mjs && node --import tsx --test test/stage.test.mjs",
+    "start": "node dist/src/local.js",
+    "dev": "tsx watch --include src/style.css src/local.ts --demo",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test/*.test.ts"
+    "test": "node --import tsx --test test/*.test.ts",
+    "live": "node --import tsx src/main.ts"
   },
   "dependencies": {
     "@duckdb/node-api": "2.0.1-r.1",
     "@effective-analytics/query": "workspace:*",
     "@effective-analytics/sql-warehouse": "workspace:*",
-    "effect": "4.2.1"
+    "effect": "4.2.1",
+    "@effect/platform-node": "4.2.1"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
     "tsx": "4.23.15",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "esbuild": "0.28.2"
   }
 }

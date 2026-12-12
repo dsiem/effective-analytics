@@ -8,6 +8,10 @@
   },
   "packageManager": "pnpm@11.29.0",
   "scripts": {
+    "create-app": "pnpm --filter @effective-analytics/order-insights^... run build && node scripts/create-app.mjs",
+    "starter": "pnpm --filter @effective-analytics/order-insights^... run build && pnpm --filter @effective-analytics/order-insights run dev",
+    "starter:live": "pnpm --filter @effective-analytics/order-insights^... run build && pnpm --filter @effective-analytics/order-insights run live",
+    "starter:stage": "pnpm --filter @effective-analytics/order-insights^... run build && pnpm --filter @effective-analytics/order-insights run stage",
     "dev": "pnpm --filter @effective-analytics/taxi-workbench run dev",
     "start": "pnpm --filter @effective-analytics/taxi-workbench run start",
     "test:play": "pnpm --filter @effective-analytics/taxi-workbench run test:play",
