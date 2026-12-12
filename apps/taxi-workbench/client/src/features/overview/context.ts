@@ -1,6 +1,6 @@
 import { AsyncResult } from "effect/reactivity";
 import type { OverviewResult } from "./query";
-import { recentRowsSnapshot } from "@effective-analytics/genie-client";
+import { recentRowsSnapshot } from "@effective-analytics/databricks-genie";
 import {
   genieContextDataLimit,
   type GenieContext,

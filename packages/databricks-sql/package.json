@@ -1,12 +1,12 @@
 {
-  "name": "@effective-analytics/sql-warehouse",
+  "name": "@effective-analytics/databricks-sql",
   "version": "0.1.0",
-  "description": "Effect 4 adapter for Databricks SQL warehouses with inline JSON and Apache Arrow results",
+  "description": "Independent Effect 4 adapter for Databricks SQL warehouses with inline JSON and Apache Arrow results",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/dsiem/effective-analytics.git",
-    "directory": "packages/sql-warehouse"
+    "directory": "packages/databricks-sql"
   },
   "type": "module",
   "files": [

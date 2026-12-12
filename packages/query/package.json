@@ -37,13 +37,13 @@
   "peerDependencies": {
     "@duckdb/node-api": "^2.0.1-r.1",
     "effect": "~4.2.0",
-    "@effective-analytics/sql-warehouse": "^0.1.0"
+    "@effective-analytics/databricks-sql": "^0.1.0"
   },
   "peerDependenciesMeta": {
     "@duckdb/node-api": {
       "optional": true
     },
-    "@effective-analytics/sql-warehouse": {
+    "@effective-analytics/databricks-sql": {
       "optional": true
     }
   },
@@ -56,6 +56,6 @@
     "effect": "4.2.1",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
-    "@effective-analytics/sql-warehouse": "workspace:*"
+    "@effective-analytics/databricks-sql": "workspace:*"
   }
 }

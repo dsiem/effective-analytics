@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Effect, Redacted } from "effect";
-import type { GenieAgent } from "@effective-analytics/genie-client";
+import type { GenieAgent } from "@effective-analytics/databricks-genie";
 import type {
   GenieInput,
   GenieOperation,

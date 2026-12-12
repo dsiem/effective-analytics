@@ -1,9 +1,9 @@
-# Ask Genie from Effect
+# Ask Databricks Genie from Effect
 
-Use `@effective-analytics/genie-client` on the server with Node.js 22.19+ and Effect
+Use `@effective-analytics/databricks-genie` on the server with Node.js 22.19+ and Effect
 `~4.2.0`. The client supports Chat and Agent mode.
 From the repository root, run `pnpm install --frozen-lockfile` and
-`pnpm --filter @effective-analytics/genie-client run build`.
+`pnpm --filter @effective-analytics/databricks-genie run build`.
 
 For a single-user report, start with the helper below. If you already have
 an authenticated HTTP client or need to manage conversations for several
@@ -17,7 +17,7 @@ the filters on your page correspond to columns in the table.
 
 ```ts
 import { Effect } from "effect";
-import * as ReportAssistant from "@effective-analytics/genie-client/report-assistant";
+import * as ReportAssistant from "@effective-analytics/databricks-genie/report-assistant";
 
 const assistant = ReportAssistant.make(
   { host, token, spaceId },
@@ -52,7 +52,7 @@ that rejects redirects and does not retry submissions.
 ```ts
 import { Effect, Layer, Redacted } from "effect";
 import { FetchHttpClient } from "effect/http";
-import * as ReportAssistant from "@effective-analytics/genie-client/report-assistant";
+import * as ReportAssistant from "@effective-analytics/databricks-genie/report-assistant";
 
 const live = ReportAssistant.layer(
   { host, token: Redacted.make(token), spaceId },
@@ -97,7 +97,7 @@ and the [Genie API](https://docs.databricks.com/api/genie/v1/conversation).
 
 ```ts
 import { Effect } from "effect";
-import { GenieChat } from "@effective-analytics/genie-client";
+import { GenieChat } from "@effective-analytics/databricks-genie";
 
 const client = GenieChat.make({ spaceId, request });
 const operation = await Effect.runPromise(
@@ -147,7 +147,7 @@ visible report. Both modes accept the resulting string as `content`.
 import {
   analysisQuestion,
   recentRowsSnapshot,
-} from "@effective-analytics/genie-client";
+} from "@effective-analytics/databricks-genie";
 
 const data = recentRowsSnapshot({
   fields: { stationCount: 2, unit: "°C" },
@@ -178,4 +178,4 @@ JSON character limit. When the fixed fields alone exceed the limit,
 summary. The table and filter instructions come from server configuration.
 Filter values and snapshots come from the current view.
 
-This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.
+Effective Analytics is independently maintained and is not affiliated with or endorsed by Databricks, Inc.

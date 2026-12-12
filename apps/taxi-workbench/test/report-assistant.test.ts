@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import * as ReportAssistant from "@effective-analytics/genie-client/report-assistant";
+import * as ReportAssistant from "@effective-analytics/databricks-genie/report-assistant";
 import * as Assistant from "@effective-analytics/workbench-ui/assistant";
 import { Effect, Schema } from "effect";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";

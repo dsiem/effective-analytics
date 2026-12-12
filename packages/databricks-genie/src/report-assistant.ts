@@ -86,7 +86,7 @@ export function make(
 export class Assistant extends Context.Service<
   Assistant,
   ReturnType<typeof make>
->()("@effective-analytics/genie-client/report-assistant/Assistant") {}
+>()("@effective-analytics/databricks-genie/report-assistant/Assistant") {}
 
 export const layer = ({ spaceId, token, host }: Config, dataset: Dataset) =>
   Layer.effect(

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Redacted, Schema } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
-import { DatabricksClient } from "@effective-analytics/sql-warehouse";
+import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import { Q, Scalar, sparkCapabilities } from "@effective-analytics/query";
 import * as Databricks from "@effective-analytics/query/databricks";
 

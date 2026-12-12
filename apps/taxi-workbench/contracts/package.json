@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@effective-analytics/genie-client": "workspace:*",
+    "@effective-analytics/databricks-genie": "workspace:*",
     "@effective-analytics/workbench-core": "workspace:*"
   },
   "peerDependencies": {

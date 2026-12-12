@@ -10,11 +10,11 @@ From the repository root, pack the adapter.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @effective-analytics/sql-warehouse pack --out "$PWD/sql-warehouse.tgz"
+pnpm --filter @effective-analytics/databricks-sql pack --out "$PWD/databricks-sql.tgz"
 ```
 
 Copy the archive into your application and run
-`npm install ./sql-warehouse.tgz effect@4.2.1`.
+`npm install ./databricks-sql.tgz effect@4.2.1`.
 
 ## Count rows in a table
 
@@ -27,7 +27,7 @@ a table your identity can read. This example prints its row count as a
 import { Config, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
-import { DatabricksClient } from "@effective-analytics/sql-warehouse";
+import { DatabricksClient } from "@effective-analytics/databricks-sql";
 
 const countRows = SqlSchema.findOne({
   Request: Schema.String,
@@ -94,7 +94,7 @@ import { Effect, Schema } from "effect";
 import {
   DatabricksClient,
   ResultPage,
-} from "@effective-analytics/sql-warehouse";
+} from "@effective-analytics/databricks-sql";
 
 const IdRow = Schema.Struct({ id: Schema.String });
 const consumePages = Effect.gen(function* () {
@@ -141,4 +141,4 @@ non-retryable `SqlError`. Inspect `error.reason.operation` for the phase.
 On `error.reason.cause`, look for `reason: "StatementTimeoutError"` and a
 `statementId` when available.
 
-This project is independently maintained and is not affiliated with or endorsed by Databricks, Inc.
+Effective Analytics is independently maintained and is not affiliated with or endorsed by Databricks, Inc.

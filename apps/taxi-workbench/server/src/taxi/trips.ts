@@ -2,7 +2,7 @@ import { Effect, Schema, SchemaTransformation } from "effect";
 import {
   type DatabricksClient,
   ResultPage,
-} from "@effective-analytics/sql-warehouse";
+} from "@effective-analytics/databricks-sql";
 import { Day } from "@effective-analytics/taxi-contracts/schema";
 import {
   decodeRefinement,

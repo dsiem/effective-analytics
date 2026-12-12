@@ -9,12 +9,12 @@ import { Config, ConfigProvider, Effect, Stream } from "effect";
 
 // Import and execute the actual distribution, outside the source tree. This
 // catches missing runtime files and bad package exports without a registry.
-const directory = mkdtempSync(join(tmpdir(), "sql-warehouse-package-"));
+const directory = mkdtempSync(join(tmpdir(), "databricks-sql-package-"));
 try {
-  const tarball = join(directory, "sql-warehouse.tgz");
+  const tarball = join(directory, "databricks-sql.tgz");
   execFileSync("pnpm", [
     "--filter",
-    "@effective-analytics/sql-warehouse",
+    "@effective-analytics/databricks-sql",
     "pack",
     "--ignore-scripts",
     "--out",
@@ -25,7 +25,7 @@ try {
   const consumer = join(directory, "package/consumer.mjs");
   writeFileSync(
     consumer,
-    'export * from "@effective-analytics/sql-warehouse";\n',
+    'export * from "@effective-analytics/databricks-sql";\n',
   );
   const exports = await import(pathToFileURL(consumer));
   assert.equal("makeCompiler" in exports.DatabricksClient, false);

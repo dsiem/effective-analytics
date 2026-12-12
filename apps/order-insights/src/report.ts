@@ -11,7 +11,7 @@ import * as Databricks from "@effective-analytics/query/databricks";
 import {
   Credentials,
   DatabricksClient,
-} from "@effective-analytics/sql-warehouse";
+} from "@effective-analytics/databricks-sql";
 
 const Orders = Q.relation("Orders", {
   o_orderdate: Scalar.nullable(Scalar.date),

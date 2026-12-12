@@ -380,7 +380,7 @@ application loads.
 
 Let readers ask about the selection on screen. Pass its schema to
 `Assistant.make`. Your server decides which evidence and instructions to
-send to Genie. The [Genie client](../genie-client/README.md) shows how to
+send to Genie. The [Genie client](../databricks-genie/README.md) shows how to
 submit a question and retrieve its answer separately.
 
 ```ts

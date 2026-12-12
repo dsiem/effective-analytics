@@ -1,4 +1,4 @@
-import { analysisQuestion } from "@effective-analytics/genie-client";
+import { analysisQuestion } from "@effective-analytics/databricks-genie";
 import type { GenieInput } from "@effective-analytics/taxi-contracts/genie";
 
 export function taxiQuestion(table: string, question: typeof GenieInput.Type) {
