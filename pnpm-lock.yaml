@@ -113,6 +113,9 @@ importers:
       '@effective-analytics/genie-client':
         specifier: workspace:*
         version: link:../../packages/genie-client
+      '@effective-analytics/query':
+        specifier: workspace:*
+        version: link:../../packages/query
       '@effective-analytics/sql-warehouse':
         specifier: workspace:*
         version: link:../../packages/sql-warehouse
@@ -168,9 +171,6 @@ importers:
       '@duckdb/node-api':
         specifier: 2.0.1-r.1
         version: 2.0.1-r.1
-      '@effective-analytics/query':
-        specifier: workspace:*
-        version: link:../../packages/query
       '@electric-sql/pglite':
         specifier: 0.6.3
         version: 0.6.3

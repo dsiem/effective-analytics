@@ -67,12 +67,11 @@ You can then [develop locally](DEPLOYMENT.md#develop-locally) against the same r
 The deployed app queries data as its service principal. Before sharing private
 data, [decide what each viewer may see](../../docs/integration.md#decide-who-can-see-the-data).
 
-## Check the typed ZIP report
+## Benchmark the typed overview
 
-The [pilot](scripts/zones.ts) runs the same report against DuckDB fixtures
-and a configured Databricks trip snapshot. The dashboard continues using
-its existing SQL. From the repository root, build the packages and run the
-offline test first.
+The [overview reports](server/src/taxi/reports.ts) share a filtered trip
+relation. The server caches successful plans for five minutes and results
+for one minute. To test locally with DuckDB, run these from the repository root.
 
 ```sh
 pnpm --filter '@effective-analytics/taxi-workbench^...' run build
@@ -80,16 +79,18 @@ pnpm --filter @effective-analytics/taxi-workbench exec node --conditions=analyti
 ```
 
 With the [local warehouse configuration](DEPLOYMENT.md#develop-locally)
-in place, compare one or more filter sets. This read-only check runs the
-typed report and the existing overview for each set and can incur warehouse
-charges. Omitting all arguments checks the entire snapshot.
+in place, compare the current overview with its previous SQL. Each round runs
+both versions for every distinct query string. The first filter includes
+planning and subsequent filters reuse plans. Warehouse caches stay enabled.
+The command incurs warehouse usage and exits unsuccessfully on a query failure
+or mismatched results. Omit `--history` to skip statement metric collection.
 
 ```sh
-pnpm --filter @effective-analytics/taxi-workbench run check:zones 'from=2016-01-01&to=2016-01-02' 'zip=10001'
+pnpm --filter @effective-analytics/taxi-workbench run benchmark:overview --runs 2 --history 'from=2016-01-08&to=2016-01-08' 'from=2016-01-04&to=2016-02-20' 'zip=10001' ''
 ```
 
-The check reuses one plan and fails on a missing ZIP, a different trip
-count or a fare difference larger than the [comparison tolerance](../../docs/databricks-query.md).
+The [benchmark notes](../../docs/databricks-query.md) explain the timings
+and comparison tolerance. An empty filter string scans the whole snapshot.
 
 ## Use your own data
 

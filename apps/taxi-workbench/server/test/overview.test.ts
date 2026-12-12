@@ -16,7 +16,7 @@ import { Settings } from "../src/settings.js";
 import { TripComments } from "../src/trip-comments.js";
 import { Warehouse } from "../src/warehouse.js";
 import { Workspace } from "../src/workspace.js";
-import { warehouseFetch } from "./warehouse-fixture.js";
+import { tripCatalog, warehouseFetch } from "./warehouse-fixture.js";
 
 const analyticsApp = (fetch: typeof globalThis.fetch) => {
   const services = Layer.mergeAll(
@@ -88,15 +88,20 @@ test("the overview API returns numeric aggregates and preserves ZIP strings from
       (timestamp '2016-01-01 09:00', '98765', 99, 5)
     ) AS source(pickup, pickup_zip, fare_amount, trip_distance)
   `);
+  let descriptions = 0;
   const fetch = warehouseFetch(async (statement, _, bindings) => {
+    if (statement.startsWith("DESCRIBE TABLE")) {
+      descriptions++;
+      return tripCatalog;
+    }
     const query = statement
       .replaceAll("`", '"')
       .replace('"catalog"."schema"."trips"', "trips")
       .replace(/:p(\d+)/g, (_marker, index: string) => "$" + index)
       .replaceAll("INTERVAL 1 DAY", "INTERVAL '1 day'")
-      .replace(
-        "HOUR(tpep_pickup_datetime)",
-        "EXTRACT(HOUR FROM tpep_pickup_datetime)",
+      .replaceAll(
+        'timestampdiff(SECOND, q0."tpep_pickup_datetime", q0."tpep_dropoff_datetime")',
+        "timestampdiff(SECOND, tpep_pickup_datetime, tpep_dropoff_datetime)",
       )
       .replaceAll(
         "timestampdiff(SECOND, tpep_pickup_datetime, tpep_dropoff_datetime)",
@@ -195,6 +200,18 @@ test("the overview API returns numeric aggregates and preserves ZIP strings from
 
       yield* TestClock.adjust("2 seconds");
       assert.equal((yield* load).queriedAt, "2026-01-01T00:01:01.000Z");
+      assert.equal(
+        descriptions,
+        1,
+        "all four reports share a catalog check across data refreshes",
+      );
+      yield* TestClock.adjust("5 minutes");
+      yield* load;
+      assert.equal(
+        descriptions,
+        2,
+        "expired plans must recheck the snapshot schema",
+      );
     }).pipe(Effect.provide(TestClock.layer())),
   );
 });

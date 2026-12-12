@@ -9,7 +9,12 @@ import {
 } from "@effective-analytics/query";
 import { makeClient } from "@effective-analytics/query/duckdb";
 import type { Filters } from "@effective-analytics/taxi-contracts/filters";
-import { Trips, snapshotZones, zones, zoneInput } from "../../scripts/zones.js";
+import {
+  Trips,
+  snapshotReports,
+  zones,
+  reportInput,
+} from "../src/taxi/reports.js";
 
 test("the ZIP report agrees on inline fixtures and a physical DuckDB snapshot", async () => {
   await Effect.runPromise(
@@ -52,25 +57,29 @@ test("the ZIP report agrees on inline fixtures and a physical DuckDB snapshot", 
             pickup_zip: "01234",
             fare_amount: 40,
           },
-        ];
-        yield* sql`CREATE TABLE trips(tpep_pickup_datetime TIMESTAMP, pickup_zip VARCHAR, fare_amount DOUBLE)`;
+        ].map((row) => ({
+          ...row,
+          tpep_dropoff_datetime: null,
+          trip_distance: null,
+        }));
+        yield* sql`CREATE TABLE trips(tpep_pickup_datetime TIMESTAMP, pickup_zip VARCHAR, fare_amount DOUBLE, tpep_dropoff_datetime TIMESTAMP,trip_distance DOUBLE)`;
         for (const row of data) {
-          yield* sql`INSERT INTO trips VALUES (${row.tpep_pickup_datetime}, ${row.pickup_zip}, ${row.fare_amount})`;
+          yield* sql`INSERT INTO trips VALUES (${row.tpep_pickup_datetime}, ${row.pickup_zip}, ${row.fare_amount},NULL,NULL)`;
         }
         const fixtures = Provider.bind(Trips, Q.values(Trips.fields, data));
         const fixturePlan = yield* compute.plan(Q.provide(zones, fixtures));
         const tablePlan = yield* compute.plan(
-          snapshotZones({ schema: "main", table: "trips" }),
+          snapshotReports({ schema: "main", table: "trips" }).zones,
         );
         const read = (filters: Filters) =>
           Effect.gen(function* () {
             const expected = yield* compute.execute(
               fixturePlan,
-              zoneInput(filters),
+              reportInput(filters),
             );
             const actual = yield* compute.execute(
               tablePlan,
-              zoneInput(filters),
+              reportInput(filters),
             );
             assert.deepEqual(new Set(actual), new Set(expected));
             return actual;
@@ -84,7 +93,10 @@ test("the ZIP report agrees on inline fixtures and a physical DuckDB snapshot", 
         };
         assert.deepEqual(
           new Set(yield* read(day)),
-          new Set([zone, { zip: null, trips: 1n, revenue: 5, avg_fare: 5 }]),
+          new Set([
+            zone,
+            { zip: "Unknown", trips: 1n, revenue: 5, avg_fare: 5 },
+          ]),
         );
         assert.deepEqual(yield* read({ ...day, zip: "01234" }), [zone]);
         assert.deepEqual(yield* read({ zip: "99999" }), []);
