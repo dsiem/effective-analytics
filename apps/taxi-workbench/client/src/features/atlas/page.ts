@@ -4,7 +4,7 @@ import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { makeRadioGroup } from "effect/ui/kit";
 import { segmentedControlClasses } from "@effective-analytics/workbench-ui";
-import { icon } from "@effective-analytics/ui-controls";
+import { icon, selectOptions } from "@effective-analytics/ui-controls";
 import { button, error, loading } from "../../ui/primitives";
 import { AtlasCanvas } from "./canvas";
 import {
@@ -94,44 +94,32 @@ function atlasView(h: Html.H<Message>, model: Model, atlas: Atlas) {
             ),
       }),
       h.div.class("atlas-fields").children(
-        h.label.children(
-          "From",
-          h.select
-            .class("wb-input")
-            .on("change", ({ value }) =>
-              Message.ChangedOrigin({ id: Number(value) }),
-            )
-            .children(
-              [...atlas.origins.values()].map(({ zone }) =>
-                h.option
-                  .key(String(zone.i))
-                  .attr("value", String(zone.i))
-                  .selected(zone === origin.zone)
-                  .children(zone.n),
-              ),
-            ),
+        h.div.class("atlas-field").children(
+          h.span.children("From"),
+          selectOptions(
+            h,
+            "From",
+            String(origin.zone.i),
+            [...atlas.origins.values()].map(({ zone }) => [
+              String(zone.i),
+              zone.n,
+            ]),
+            (id) => Message.ChangedOrigin({ id: Number(id) }),
+          ),
         ),
         !tides &&
-          h.label.children(
-            "To",
-            h.select
-              .key(String(origin.zone.i))
-              .class("wb-input")
-              .disabled(destination === null)
-              .on("change", ({ value }) =>
-                Message.ChangedDestination({ id: Number(value) }),
-              )
-              .children(
-                destination
-                  ? origin.destinations.map((zone) =>
-                      h.option
-                        .key(String(zone.i))
-                        .attr("value", String(zone.i))
-                        .selected(zone === destination)
-                        .children(zone.n),
-                    )
-                  : h.option.children("No published routes"),
-              ),
+          h.div.class("atlas-field").children(
+            h.span.children("To"),
+            selectOptions(
+              h,
+              "To",
+              destination ? String(destination.i) : "",
+              destination
+                ? origin.destinations.map((zone) => [String(zone.i), zone.n])
+                : [["", "No published routes"]],
+              (id) => Message.ChangedDestination({ id: Number(id) }),
+              { key: `to-${origin.zone.i}`, disabled: destination === null },
+            ),
           ),
       ),
     ),

@@ -385,12 +385,19 @@ test("the historical atlas shares time and route across perspectives @webkit", a
   );
   await atlas.getByRole("button", { name: "Play" }).click();
   await atlas.getByRole("button", { name: "Pause" }).click();
-  await atlas
-    .getByRole("combobox", { name: "From" })
-    .selectOption({ label: "JFK Airport" });
-  await expect(atlas.getByRole("combobox", { name: "To" })).toHaveValue("161");
+  const from = atlas.getByLabel("From", { exact: true });
+  const to = atlas.getByLabel("To", { exact: true });
+  await from.press("Enter");
+  await page.getByRole("option", { name: "JFK Airport", exact: true }).click();
+  await expect(from).toHaveText("JFK Airport");
+  await expect(to).toHaveText("Midtown Center");
+  await to.click();
+  await page
+    .getByRole("option", { name: "Midtown North", exact: true })
+    .click();
+  await expect(to).toHaveText("Midtown North");
   await expect(atlas.locator("output")).toContainText(
-    "JFK Airport → Midtown Center",
+    "JFK Airport → Midtown North",
   );
   await page.reload();
   await expect(atlas.getByRole("img")).toHaveAccessibleName(/Taxi tides/);
@@ -469,6 +476,14 @@ test("Atlas Play and Pause govern both the timeline and the river animation @web
   const slider = atlas.getByRole("slider", { name: "Time of day" });
   const play = atlas.getByRole("button", { name: "Play", exact: true });
   const pause = atlas.getByRole("button", { name: "Pause", exact: true });
+  await slider.click();
+  await expect(slider).toHaveCSS("outline-style", "none");
+  await slider.fill("5");
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveValue("6");
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveCSS("outline-style", "solid");
+  await slider.fill("5");
   await expect(play.locator("svg")).toHaveCount(1);
   await expect.poll(changesBetweenFrames).toBe(false);
 

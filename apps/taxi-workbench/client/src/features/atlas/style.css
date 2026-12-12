@@ -8,7 +8,7 @@
     border-bottom: 1px solid var(--wb-row-border);
   }
   .atlas-fields,
-  .atlas-fields label,
+  .atlas-field,
   .atlas-time,
   .atlas-legend {
     display: flex;
@@ -17,13 +17,16 @@
     flex-wrap: wrap;
     min-width: 0;
   }
-  .atlas-fields label {
+  .atlas-field > span {
     font-size: 0.75rem;
     color: var(--wb-muted);
   }
-  .atlas-fields select {
+  .atlas-field .wb-select {
     width: 10.5rem;
     max-width: 100%;
+  }
+  .atlas-field .wb-input {
+    width: 100%;
   }
   .taxi-atlas canvas {
     display: block;
@@ -40,6 +43,9 @@
     flex: 1;
     min-width: 5rem;
     accent-color: var(--wb-chart-color);
+  }
+  .atlas-time input:focus:not(:focus-visible) {
+    outline: none;
   }
   .taxi-atlas output {
     color: var(--wb-foreground);
@@ -76,10 +82,10 @@
     .atlas-fields {
       width: 100%;
     }
-    .atlas-fields label {
+    .atlas-field {
       flex: 1;
     }
-    .atlas-fields select {
+    .atlas-field .wb-select {
       width: 100%;
     }
     .atlas-time input {
