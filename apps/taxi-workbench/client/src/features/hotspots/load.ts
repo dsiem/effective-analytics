@@ -9,7 +9,7 @@ type MapQuery = Pick<MapData, "query" | "filters" | "endpoint" | "revision">;
 const loadGps = ({ filters, endpoint }: MapQuery) =>
   Effect.gen(function* () {
     const response = yield* request((client) =>
-      client.analytics.tripMap({ query: { ...filters, endpoint } }),
+      client.analytics.hotspots({ query: { ...filters, endpoint } }),
     );
     if (response.endpoint !== endpoint)
       return yield* Effect.fail(new Error("Invalid map endpoint"));

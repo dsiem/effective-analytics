@@ -58,7 +58,7 @@ test.beforeEach(async ({ page }) => {
       json: { from: "2016-01-01", to: "2016-02-29", trips: 21932 },
     }),
   );
-  await page.route("**/api/trip-map**", (route) =>
+  await page.route("**/api/hotspots**", (route) =>
     route.fulfill({ json: gpsFixture() }),
   );
   await page.route("**/api/overview**", (route) =>
@@ -302,7 +302,7 @@ test("a Records follow-up sends the applied filters after viewing a chart", asyn
     helper.getByRole("button", { name: "Stop Agent response", exact: true }),
   ).toHaveCount(0);
   await helper.getByRole("button", { name: "Close Genie" }).click();
-  await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
+  await page.getByRole("link", { name: "Records", exact: true }).click();
   await expect(page).toHaveURL(/\/trips\?/);
   await page.goBack();
   await expect(page).toHaveURL(`/?${query}`);
@@ -375,9 +375,9 @@ test("the page helper and map action send the same filtered geographic coverage"
   });
   await page.goto(`/?${query}`);
   const helper = await openHelper(page);
-  await page.getByRole("link", { name: "Trip map", exact: true }).click();
-  await expect(page).toHaveURL(`/trip-map?${query}`);
-  await expect(helper.getByRole("region")).toContainText("GPS pickups");
+  await page.getByRole("link", { name: "Hotspots", exact: true }).click();
+  await expect(page).toHaveURL(`/hotspots?${query}`);
+  await expect(helper.getByRole("region")).toContainText("Pickup hotspots");
   await expect(helper.getByRole("region")).toContainText(
     "Displayed data and applied filters included",
   );

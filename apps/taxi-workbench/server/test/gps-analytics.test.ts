@@ -73,8 +73,8 @@ for (const truncated of [false, true])
         const analytics = yield* Analytics;
         return yield* Effect.all(
           [
-            analytics.tripMap({ endpoint: "dropoff" }),
-            analytics.tripMap({ endpoint: "dropoff" }),
+            analytics.hotspots({ endpoint: "dropoff" }),
+            analytics.hotspots({ endpoint: "dropoff" }),
           ],
           { concurrency: 2 },
         );
@@ -108,7 +108,7 @@ test("trip map distinguishes warehouse access denials from authentication failur
   await Effect.runPromise(
     Effect.gen(function* () {
       const analytics = yield* Analytics;
-      const map = analytics.tripMap({ endpoint: "pickup" });
+      const map = analytics.hotspots({ endpoint: "pickup" });
       const denied = yield* Effect.result(map);
       assert.ok(
         denied._tag === "Failure" && denied.failure._tag === "PermissionDenied",

@@ -4,9 +4,9 @@ import { Schema } from "effect";
 import {
   mapCellLimit,
   MapSummary,
-  TripMap,
+  HotspotMap,
 } from "@effective-analytics/taxi-contracts/map-dataset";
-import { jsonMap, pickedIndex } from "../src/features/gps/dataset";
+import { jsonMap, pickedIndex } from "../src/features/hotspots/dataset";
 import { gpsFixture } from "./gps-fixture";
 
 test("map resources preserve cells and picking while keeping geometry out of summaries", () => {
@@ -58,9 +58,9 @@ test("the map API rejects responses over the cell limit", () => {
   const fixture = gpsFixture();
   const cell = fixture.cells[0];
   assert.ok(cell);
-  assert.ok(Schema.is(TripMap)(fixture));
+  assert.ok(Schema.is(HotspotMap)(fixture));
   assert.equal(
-    Schema.is(TripMap)({
+    Schema.is(HotspotMap)({
       ...fixture,
       cells: Array.from({ length: mapCellLimit + 1 }, () => cell),
     }),

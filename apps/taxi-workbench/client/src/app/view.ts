@@ -1,3 +1,4 @@
+import { pagePaths } from "@effective-analytics/taxi-contracts/page-paths";
 import type { UserIdentity } from "@effective-analytics/workbench-core/contracts";
 import type { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
 import { workspaceFrame } from "@effective-analytics/workbench-ui/workspace-frame";
@@ -11,7 +12,8 @@ import { AnalysisRunsPage } from "../features/analysis-runs/page";
 import { OverviewPage } from "../features/overview/page";
 import { TripCommentEditor } from "../features/trips/comment-editor";
 import { TripsPage } from "../features/trips/page";
-import { GpsPage } from "../features/gps/page";
+import { AtlasPage } from "../features/atlas/page";
+import { HotspotsPage } from "../features/hotspots/page";
 import {
   Conversation,
   ConversationSurface,
@@ -35,7 +37,16 @@ import {
 } from "./route";
 import type { H } from "./view-types";
 
-function exploreHeading(h: H, route: AppRoute): Child[] {
+function atlasHeading(h: H) {
+  return title(
+    h,
+    "Atlas",
+    "Explore a day through taxi activity, trip times, and connections.",
+    [badge(h, "NYC yellow taxis · Jan–Feb 2016")],
+  );
+}
+
+function pageHeading(h: H, route: AppRoute): Child[] {
   return AppRoute.match(route, {
     Overview: () => [
       title(h, "Trip overview", "Trip activity, fares, and pickup patterns."),
@@ -54,10 +65,11 @@ function exploreHeading(h: H, route: AppRoute): Child[] {
         "Explore how fares, distances and travel times fit together.",
       ),
     ],
-    TripMap: () => [
+    Atlas: () => [atlasHeading(h)],
+    Hotspots: () => [
       title(
         h,
-        "Trip hotspots",
+        "Hotspots",
         "See where journeys begin and end, beyond ZIP boundaries.",
         [badge(h, "NYC yellow taxis")],
       ),
@@ -79,7 +91,7 @@ export function view(
   const explore = showsExplore(route);
   const search = scopeSearch(route);
   function page() {
-    if (!filters && route._tag !== "AnalysisRuns")
+    if (!filters && route._tag !== "AnalysisRuns" && route._tag !== "Atlas")
       return card(
         h,
         [
@@ -109,8 +121,10 @@ export function view(
             ),
           },
         });
-      case "TripMap":
-        return GpsPage(h, {
+      case "Atlas":
+        return AtlasPage(h, { props: { mobile: layout.mobile } });
+      case "Hotspots":
+        return HotspotsPage(h, {
           props: { filters: filters ?? {}, query },
         });
       case "Trips": {
@@ -210,36 +224,41 @@ export function view(
                 },
               ]
             : [],
-        links: navigation.map((item) => ({
-          ...item,
-          id: item.path,
-          href: AppRoute.print(
-            (route._tag === "Trips" || route._tag === "Patterns") &&
-              item.page === route._tag
-              ? route
-              : scopedRoute(item.page, search),
-          ),
-          current: route._tag === item.page,
+        groups: navigation.map((group) => ({
+          ...group,
+          links: group.links.map((item) => ({
+            ...item,
+            id: pagePaths[item.page],
+            href: AppRoute.print(
+              (route._tag === "Trips" || route._tag === "Patterns") &&
+                item.page === route._tag
+                ? route
+                : scopedRoute(item.page, search),
+            ),
+            current: route._tag === item.page,
+          })),
         })),
         layout,
         onLayout: (message) => Message.ChangedLayout({ message }),
         theme: model.theme,
         onTheme: (message) => Message.ChangedTheme({ message }),
         ...(user ? { user } : {}),
-        toolbar: explore
-          ? [
-              ...(filters ? exploreHeading(h, route) : []),
-              FilterToolbar(h, {
-                props: {
-                  route,
-                  visit: model.filterVisit,
-                  metadata,
-                  saved: model.savedViews,
-                },
-                onEmit: (action) => Message.SavedViewAction({ action }),
-              }),
-            ]
-          : [],
+        toolbar: [
+          ...(filters || route._tag === "Atlas" ? pageHeading(h, route) : []),
+          ...(explore
+            ? [
+                FilterToolbar(h, {
+                  props: {
+                    route,
+                    visit: model.filterVisit,
+                    metadata,
+                    saved: model.savedViews,
+                  },
+                  onEmit: (action) => Message.SavedViewAction({ action }),
+                }),
+              ]
+            : []),
+        ],
         content: [
           TripCommentEditor<
             Message,
@@ -274,16 +293,18 @@ function contextFor(route: AppRoute): GenieContext {
       return { page: "patterns", title: "Trip patterns" };
     case "Trips":
       return { page: "trips", title: "Trip records" };
-    case "TripMap":
-      return { page: "map", title: "GPS pickups" };
+    case "Hotspots":
+      return { page: "map", title: "Pickup hotspots" };
     default:
       return { page: "genie", title: "Taxi trip data" };
   }
 }
 function pageName(route: AppRoute) {
-  return (
-    navigation.find((item) => item.page === route._tag)?.label ?? "Workspace"
-  );
+  for (const group of navigation) {
+    const item = group.links.find((link) => link.page === route._tag);
+    if (item) return item.label;
+  }
+  return "Workspace";
 }
 export function pageTitle(model: Model) {
   const { route } = model;

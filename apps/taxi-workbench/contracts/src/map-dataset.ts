@@ -26,7 +26,7 @@ export const GpsCell = Schema.Struct({
 });
 export type GpsCell = typeof GpsCell.Type;
 export const mapCellLimit = 100_000;
-export const TripMap = Schema.Struct({
+export const HotspotMap = Schema.Struct({
   endpoint: GpsEndpoint,
   matchingTrips: Schema.Natural,
   locatedTrips: Schema.Natural,
@@ -36,12 +36,12 @@ export const TripMap = Schema.Struct({
   cells: Schema.Array(GpsCell).check(Schema.isMaxLength(mapCellLimit)),
   queriedAt: Schema.String,
 });
-export type TripMap = typeof TripMap.Type;
+export type HotspotMap = typeof HotspotMap.Type;
 
 export const MapCellSummary = GpsCell.mapFields(Struct.omit(["boundary"]));
 export type MapCellSummary = typeof MapCellSummary.Type;
 export const MapSummary = Schema.Struct({
-  ...Struct.omit(TripMap.fields, ["cells"]),
+  ...Struct.omit(HotspotMap.fields, ["cells"]),
   loaded: Schema.Natural,
   cells: Schema.Array(MapCellSummary).check(Schema.isMaxLength(5)),
 });

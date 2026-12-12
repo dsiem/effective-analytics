@@ -33,7 +33,8 @@ export const AppRoute = Route.union({
       preview: field,
     },
   }),
-  TripMap: Route.make(pagePaths.TripMap, { search }),
+  Atlas: Route.make(pagePaths.Atlas, { search }),
+  Hotspots: Route.make(pagePaths.Hotspots, { search }),
   AnalysisRuns: Route.make(pagePaths.AnalysisRuns, {
     search: { ...search, run: Schema.optionalKey(analysisRunLink) },
   }),
@@ -72,7 +73,8 @@ export function nextRunAccessVisit(
   return visit + 1;
 }
 
-export const showsExplore = (route: AppRoute) => route._tag !== "AnalysisRuns";
+export const showsExplore = (route: AppRoute) =>
+  route._tag !== "AnalysisRuns" && route._tag !== "Atlas";
 export const scopeSearch = (route: AppRoute) =>
   route._tag === "NotFound"
     ? {}

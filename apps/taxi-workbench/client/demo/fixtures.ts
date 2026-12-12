@@ -3,7 +3,7 @@ import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import type {
   GpsCell,
   GpsEndpoint,
-  TripMap,
+  HotspotMap,
 } from "@effective-analytics/taxi-contracts/map-dataset";
 import {
   bandIndex,
@@ -157,7 +157,10 @@ export function overview(rows: readonly Trip[]): Overview {
   };
 }
 
-export function tripMap(rows: readonly Trip[], endpoint: GpsEndpoint): TripMap {
+export function hotspots(
+  rows: readonly Trip[],
+  endpoint: GpsEndpoint,
+): HotspotMap {
   const cells = locations.flatMap(({ zip, longitude, latitude }): GpsCell[] => {
     const local = rows.filter((trip) => trip[`${endpoint}_zip`] === zip);
     if (!local.length) return [];

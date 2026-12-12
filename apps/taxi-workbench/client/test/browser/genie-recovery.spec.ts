@@ -65,7 +65,7 @@ test("result retry survives navigation and reload, and follow-ups reuse the conv
   await geniePanel(page)
     .getByRole("button", { name: "Close Genie", exact: true })
     .click();
-  await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
+  await page.getByRole("link", { name: "Records", exact: true }).click();
   await openGenie(page);
   await expect(
     geniePanel(page).getByText("Count trips", { exact: true }),
@@ -241,7 +241,7 @@ test("submission responses are saved when navigating away before acceptance", as
   await geniePanel(page)
     .getByRole("button", { name: "Close Genie", exact: true })
     .click();
-  await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
+  await page.getByRole("link", { name: "Records", exact: true }).click();
   accept();
   await expect
     .poll(() =>

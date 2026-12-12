@@ -2,12 +2,13 @@ import { AsyncResult } from "effect/reactivity";
 import { Option } from "effect";
 import type { GenieContext } from "@effective-analytics/taxi-contracts/genie";
 import type { Filters } from "@effective-analytics/taxi-contracts/filters";
-import { endpointName, type Model } from "./model";
-export function gpsContext(model: Model, filters: Filters): GenieContext {
+import type { Model } from "./model";
+export function hotspotsContext(model: Model, filters: Filters): GenieContext {
   const { activity, selectedCell } = model;
   return {
     page: "map",
-    title: `GPS ${endpointName(model.endpoint)}`,
+    title:
+      model.endpoint === "pickup" ? "Pickup hotspots" : "Drop-off hotspots",
     ...(AsyncResult.isSuccess(activity) && !activity.waiting && !model.mapError
       ? {
           data: JSON.stringify({

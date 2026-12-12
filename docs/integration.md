@@ -141,7 +141,7 @@ fields, operators, values and query size. The existing `sort` preset breaks ties
 If a cursor expires or the app process restarts, begin again at `/api/trips`.
 Paging still counts toward the warehouse's 25 MiB inline result limit. For
 wide rows, select fewer columns or use [Arrow](../packages/sql-warehouse/README.md#choose-a-result-format),
-as the [map query](../apps/taxi-workbench/server/src/taxi/trip-map.ts) does.
+as the [map query](../apps/taxi-workbench/server/src/taxi/hotspots.ts) does.
 
 For comments and saved views, decide what should survive navigation. The
 [workspace](../apps/taxi-workbench/client/src/app/component.ts) keeps drafts and pending writes

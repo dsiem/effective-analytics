@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Fiber, Queue, Result, Stream, SubscriptionRef } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { mapLoads } from "../src/features/gps/load";
-import { dataKey, frameKey } from "../src/features/gps/model";
-import type { MapData } from "../src/features/gps/mount";
+import { mapLoads } from "../src/features/hotspots/load";
+import { dataKey, frameKey } from "../src/features/hotspots/model";
+import type { MapData } from "../src/features/hotspots/mount";
 import { apiLayer } from "./app-fixture";
 import { gpsFixture } from "./gps-fixture";
 

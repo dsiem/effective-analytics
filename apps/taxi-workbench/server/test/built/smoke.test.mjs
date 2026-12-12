@@ -75,8 +75,17 @@ try {
     assert.match(response.contentType ?? "", /javascript/);
     assert.ok(response.body.length > 0, `${asset} contains executable code`);
   }
-  for (const path of ["/patterns", "/trips", "/trip-map", "/analysis"]) {
+  for (const path of [
+    "/patterns",
+    "/trips",
+    "/hotspots",
+    "/atlas",
+    "/analysis",
+  ]) {
     assert.equal((await request(path)).status, 200);
+  }
+  for (const path of ["/trip-map?map=atlas", "/taxi-atlas", "/api/trip-map"]) {
+    assert.equal((await request(path)).status, 404, `${path} was removed`);
   }
   const savedViews = await request("/api/saved-views");
   assert.equal(savedViews.status, 503);

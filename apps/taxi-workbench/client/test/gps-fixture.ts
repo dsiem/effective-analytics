@@ -1,7 +1,7 @@
 import type {
   GpsCell,
   GpsEndpoint,
-  TripMap,
+  HotspotMap,
 } from "@effective-analytics/taxi-contracts/map-dataset";
 
 const cells: GpsCell[] = [
@@ -53,7 +53,7 @@ const cells: GpsCell[] = [
   },
 ];
 
-export const gpsFixture = (endpoint: GpsEndpoint = "pickup"): TripMap => ({
+export const gpsFixture = (endpoint: GpsEndpoint = "pickup"): HotspotMap => ({
   endpoint,
   matchingTrips: 100,
   locatedTrips: 80,

@@ -1,0 +1,132 @@
+@layer components {
+  .taxi-atlas {
+    min-width: 0;
+    container-type: inline-size;
+    font-variant-numeric: tabular-nums;
+  }
+  .taxi-atlas .wb-panel-header {
+    border-bottom: 1px solid var(--wb-row-border);
+  }
+  .atlas-time,
+  .atlas-legend {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .atlas-route {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: stretch;
+    max-width: 100%;
+  }
+  .atlas-route:has(.atlas-zone:only-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atlas-zone {
+    display: flex;
+    min-width: 0;
+  }
+  .atlas-zone > .wb-segment {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.375rem;
+    text-align: start;
+  }
+  .atlas-zone > .wb-segment[aria-expanded="true"] {
+    background: var(--wb-surface);
+    border-color: var(--wb-border);
+    color: var(--wb-foreground);
+    box-shadow: var(--wb-shadow);
+  }
+  .atlas-zone > .wb-segment span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .atlas-zone > .wb-segment svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex: none;
+  }
+  .atlas-route-arrow {
+    align-self: center;
+    color: var(--wb-muted);
+  }
+  .atlas-zone-popup {
+    width: min(max(19rem, var(--anchor-width, 0px)), calc(100vw - 1rem));
+  }
+  .atlas-zone-sheet {
+    width: min(var(--anchor-width, 0px), calc(100vw - 1rem));
+    max-height: min(60dvh, var(--available-height, 60dvh));
+  }
+  .atlas-picker-anchor {
+    position: fixed;
+    inset-inline: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    height: 1px;
+    pointer-events: none;
+  }
+  .taxi-atlas canvas {
+    display: block;
+    width: 100%;
+    height: clamp(340px, 55vh, 610px);
+  }
+  .atlas-time {
+    padding: 0.875rem 1.25rem;
+    border-top: 1px solid var(--wb-row-border);
+    gap: 1rem;
+    font-size: 0.8125rem;
+  }
+  .atlas-time input {
+    flex: 1;
+    min-width: 5rem;
+    accent-color: var(--wb-chart-color);
+  }
+  .atlas-time input:focus:not(:focus-visible) {
+    outline: none;
+  }
+  .taxi-atlas output {
+    color: var(--wb-foreground);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+  .atlas-legend span::before {
+    content: "";
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 0.125rem;
+    margin-right: 0.25rem;
+    background: var(--wb-chart-color);
+  }
+  .atlas-legend span:nth-child(2)::before {
+    background: var(--wb-warning);
+  }
+  @container (max-width: 32rem) {
+    .taxi-atlas .wb-panel-header,
+    .taxi-atlas .wb-panel-footer,
+    .atlas-time {
+      padding: 0.75rem;
+    }
+    .atlas-perspectives {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      width: 100%;
+      align-items: stretch;
+    }
+    .atlas-perspectives .wb-segment {
+      padding-inline: 0.25rem;
+    }
+    .atlas-route {
+      width: 100%;
+    }
+    .atlas-zone > .wb-segment {
+      min-height: 44px;
+      padding-inline: 0.5rem;
+    }
+    .atlas-time input {
+      flex-basis: 100%;
+    }
+  }
+}

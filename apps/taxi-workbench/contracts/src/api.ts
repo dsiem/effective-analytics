@@ -35,7 +35,7 @@ import {
   GenieReply,
 } from "./genie.js";
 import { Patterns } from "./patterns.js";
-import { GpsSearch, TripMap } from "./map-dataset.js";
+import { GpsSearch, HotspotMap } from "./map-dataset.js";
 import { Overview } from "./overview.js";
 import {
   TripCommentCountSearch,
@@ -298,9 +298,9 @@ export const AppApi = HttpApi.make("taxi")
       })
         .middleware(RequestValidationErrors)
         .annotate(HttpApi.QueryParseOptions, { onExcessProperty: "error" }),
-      HttpApiEndpoint.get("tripMap", "/api/trip-map", {
+      HttpApiEndpoint.get("hotspots", "/api/hotspots", {
         query: GpsSearch,
-        success: TripMap,
+        success: HotspotMap,
         error: warehouseErrors,
       }).middleware(RequestValidationErrors),
     ),

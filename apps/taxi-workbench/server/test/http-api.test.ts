@@ -135,7 +135,7 @@ const fixture = (
             metadata: Effect.succeed(metadata),
             overview: (input) => record("overview", input, overview),
             patterns: (input) => record("patterns", input, []),
-            tripMap: (input) =>
+            hotspots: (input) =>
               record("gps", input, {
                 endpoint: input.endpoint ?? "pickup",
                 matchingTrips: 10,
@@ -400,7 +400,7 @@ test("generated client round-trips typed JSON endpoints through the real HTTP co
         overview,
       );
       assert.equal(
-        (yield* client.analytics.tripMap({
+        (yield* client.analytics.hotspots({
           query: { ...filters, endpoint: "dropoff" },
         })).matchingTrips,
         10,
@@ -582,8 +582,8 @@ test("invalid query, path and JSON inputs never reach services", async (t) => {
     ["/api/patterns?zip=invalid", undefined],
     ["/api/overview?from=2016-02-01&to=2016-01-01", undefined],
     ["/api/trips?from=2016-02-01&to=2016-01-01", undefined],
-    ["/api/trip-map?from=2016-02-01&to=2016-01-01", undefined],
-    ["/api/trip-map?endpoint=coordinates", undefined],
+    ["/api/hotspots?from=2016-02-01&to=2016-01-01", undefined],
+    ["/api/hotspots?endpoint=coordinates", undefined],
     [
       "/api/saved-views",
       {

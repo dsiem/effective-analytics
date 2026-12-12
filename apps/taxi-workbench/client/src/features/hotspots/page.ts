@@ -3,14 +3,14 @@ import { Schema } from "effect";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { Conversation } from "../genie/conversation";
 import { Actions } from "../genie/messages";
-import { gpsContext } from "./context";
+import { hotspotsContext } from "./context";
 import { Model, init } from "./model";
 import { Message } from "./messages";
 import { updateGps } from "./update";
-import { gpsMapView } from "./view";
+import { hotspotsView } from "./view";
 
-export const GpsPage = Html.component({
-  name: "GpsPage",
+export const HotspotsPage = Html.component({
+  name: "HotspotsPage",
   restore: ({ endpoint }, { query }) => ({ ...init(query), endpoint }),
   model: Model,
   message: Message,
@@ -20,7 +20,7 @@ export const GpsPage = Html.component({
       provider: Conversation,
       report: (model, { filters }) => ({
         filters,
-        context: gpsContext(model, filters),
+        context: hotspotsContext(model, filters),
       }),
     },
   },
@@ -34,12 +34,12 @@ export const GpsPage = Html.component({
       ? $.send(
           Conversation,
           Actions.OpenGenie({
-            context: gpsContext(model, $.props.filters),
+            context: hotspotsContext(model, $.props.filters),
             question:
               "Explain the spatial pattern and the selected area, including any limits of this map.",
           }),
         )
       : updateGps(model, message);
   },
-  view: (h, model) => gpsMapView(h, model, h.props),
+  view: (h, model) => hotspotsView(h, model, h.props),
 });

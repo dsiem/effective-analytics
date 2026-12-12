@@ -23,9 +23,16 @@ export type FrameLink = {
   readonly icon: IconName;
   readonly current: boolean;
 };
-export type FrameNavigation = {
-  readonly brand: FrameBrand;
+export type FrameGroup = {
+  readonly id: string;
+  readonly label: string;
   readonly links: readonly FrameLink[];
+};
+export type FrameNavigation = (
+  | { readonly links: readonly FrameLink[]; readonly groups?: never }
+  | { readonly groups: readonly FrameGroup[]; readonly links?: never }
+) & {
+  readonly brand: FrameBrand;
   readonly current: string;
   readonly breadcrumbParents?: readonly Pick<FrameLink, "label" | "href">[];
   readonly navigationLabel?: string;
@@ -50,6 +57,7 @@ export type FrameOptions<M, R = never> = FrameNavigation & {
 function sidebar<M, R = never>(
   h: H<M>,
   options: FrameOptions<M, R>,
+  groups: readonly FrameGroup[],
   navigationButton?: View.Content<M, R>,
 ) {
   const { layout, brand, user, onLayout } = options;
@@ -115,23 +123,30 @@ function sidebar<M, R = never>(
             ]
           : navigationButton,
       ),
-      h.div.class("wb-sidebar-group").children(
-        h.p
-          .class("wb-sidebar-section-label wb-sidebar-label")
-          .children("Workspace"),
-        options.links.map((item) => {
-          const link = h.a
-            .key(item.id)
-            .attr("href", item.href)
-            .attr("aria-current", item.current ? "page" : undefined)
-            .class("wb-nav-link")
-            .attr("aria-label", item.label)
-            .children(
-              h.span.class("wb-nav-icon").children(icon(h, item.icon)),
-              h.span.class("wb-sidebar-label").children(item.label),
-            );
-          return collapsed ? tip(item.id, item.label, link) : link;
-        }),
+      groups.map(({ id, label, links }) =>
+        h.div
+          .key(id)
+          .class("wb-sidebar-group")
+          .attr("role", "group")
+          .attr("aria-label", label)
+          .children(
+            h.p
+              .class("wb-sidebar-section-label wb-sidebar-label")
+              .children(label),
+            links.map((item) => {
+              const link = h.a
+                .key(item.id)
+                .attr("href", item.href)
+                .attr("aria-current", item.current ? "page" : undefined)
+                .class("wb-nav-link")
+                .attr("aria-label", item.label)
+                .children(
+                  h.span.class("wb-nav-icon").children(icon(h, item.icon)),
+                  h.span.class("wb-sidebar-label").children(item.label),
+                );
+              return collapsed ? tip(item.id, item.label, link) : link;
+            }),
+          ),
       ),
       options.controls ?? [],
       h.div
@@ -147,7 +162,12 @@ export function workspaceFrame<M, R = never>(
   options: FrameOptions<M, R>,
 ) {
   const { layout } = options;
-  const activeLink = options.links.find((link) => link.current);
+  const groups = options.groups ?? [
+    { id: "workspace", label: "Workspace", links: options.links },
+  ];
+  const activeLink = groups
+    .flatMap((group) => group.links)
+    .find((link) => link.current);
   const content = options.contentLandmark === "div" ? h.div : h.main;
   const label = layout.mobile
     ? layout.mobileNavigation
@@ -177,7 +197,7 @@ export function workspaceFrame<M, R = never>(
         })
         .on("click", toggle);
   return h.div.class("wb-workspace").children(
-    !layout.mobile && sidebar(h, options, navigationButton),
+    !layout.mobile && sidebar(h, options, groups, navigationButton),
     h.div.class("wb-workspace-main").children(
       h.header.class("wb-workspace-header").children(
         layout.mobile && navigationButton,
@@ -225,7 +245,7 @@ export function workspaceFrame<M, R = never>(
         initialFocus: false,
         children: (title) => [
           title.class("wb-visually-hidden").children("Sidebar"),
-          sidebar(h, options),
+          sidebar(h, options, groups),
         ],
       }),
     options.overlays ?? [],

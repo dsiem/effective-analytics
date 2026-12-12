@@ -24,7 +24,7 @@ import {
   patterns,
   report,
   run,
-  tripMap,
+  hotspots,
   trips,
 } from "./fixtures";
 
@@ -70,16 +70,16 @@ const fixtureFetch: typeof fetch = async (input, init) => {
     case "/api/patterns":
     case "/api/overview":
     case "/api/trips":
-    case "/api/trip-map": {
+    case "/api/hotspots": {
       const filters = decodeFilters(query);
       if (Option.isNone(filters))
         return Response.json(invalidRequestBody(), { status: 400 });
       const rows = matchingTrips(filters.value);
       if (pathname === "/api/patterns") return Response.json(patterns(rows));
       if (pathname === "/api/overview") return Response.json(overview(rows));
-      if (pathname === "/api/trip-map") {
+      if (pathname === "/api/hotspots") {
         return Response.json(
-          tripMap(rows, query.endpoint === "dropoff" ? "dropoff" : "pickup"),
+          hotspots(rows, query.endpoint === "dropoff" ? "dropoff" : "pickup"),
         );
       }
       const search = decodeTrips(query);

@@ -2,7 +2,7 @@ import type {
   GpsCell,
   MapCellSummary,
   MapSummary,
-  TripMap,
+  HotspotMap,
 } from "@effective-analytics/taxi-contracts/map-dataset";
 
 export interface MapResource {
@@ -16,7 +16,7 @@ export const summarizeCell = ({
   boundary: _,
   ...cell
 }: GpsCell): MapCellSummary => cell;
-export function jsonMap(data: TripMap): MapResource {
+export function jsonMap(data: HotspotMap): MapResource {
   const { cells: rows, ...totals } = data;
   const indices = new Map(rows.map((cell, i) => [cell.id, i]));
   if (indices.size !== rows.length) throw new Error("Duplicate map cell");

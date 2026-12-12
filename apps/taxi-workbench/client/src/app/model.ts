@@ -1,4 +1,3 @@
-import { pagePaths } from "@effective-analytics/taxi-contracts/page-paths";
 import { Schema } from "effect";
 import * as Layout from "@effective-analytics/workbench-ui/frame-layout";
 import * as Theme from "@effective-analytics/workbench-ui/frame-theme";
@@ -17,28 +16,25 @@ export type Model = typeof Model.Type;
 
 export const navigation = [
   {
-    page: "Overview",
-    path: pagePaths.Overview,
-    label: "Trip overview",
-    icon: "layout-dashboard",
+    id: "data",
+    label: "Data",
+    links: [
+      { page: "Overview", label: "Overview", icon: "layout-dashboard" },
+      { page: "Trips", label: "Records", icon: "table-2" },
+      { page: "Patterns", label: "Patterns", icon: "layers" },
+    ],
   },
   {
-    page: "Trips",
-    path: pagePaths.Trips,
-    label: "Trip explorer",
-    icon: "table-2",
+    id: "maps",
+    label: "Maps",
+    links: [
+      { page: "Hotspots", label: "Hotspots", icon: "map" },
+      { page: "Atlas", label: "Atlas", icon: "route" },
+    ],
   },
   {
-    page: "Patterns",
-    path: pagePaths.Patterns,
-    label: "Trip patterns",
-    icon: "layers",
-  },
-  { page: "TripMap", path: pagePaths.TripMap, label: "Trip map", icon: "map" },
-  {
-    page: "AnalysisRuns",
-    path: pagePaths.AnalysisRuns,
-    label: "Analysis runs",
-    icon: "activity",
+    id: "jobs",
+    label: "Jobs",
+    links: [{ page: "AnalysisRuns", label: "Analysis runs", icon: "activity" }],
   },
 ] as const;

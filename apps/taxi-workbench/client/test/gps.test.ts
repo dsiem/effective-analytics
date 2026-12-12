@@ -7,22 +7,22 @@ import { Story } from "effect/ui/testing";
 import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { Conversation } from "../src/features/genie/conversation";
 import * as Genie from "../src/features/genie/model";
-import { jsonMap } from "../src/features/gps/dataset";
-import { Message as M } from "../src/features/gps/messages";
-import { dataKey, frameKey } from "../src/features/gps/model";
-import { GpsPage } from "../src/features/gps/page";
+import { jsonMap } from "../src/features/hotspots/dataset";
+import { Message as M } from "../src/features/hotspots/messages";
+import { dataKey, frameKey } from "../src/features/hotspots/model";
+import { HotspotsPage } from "../src/features/hotspots/page";
 import { gpsFixture } from "./gps-fixture";
 
 const summary = (endpoint: "pickup" | "dropoff" = "pickup") =>
   jsonMap(gpsFixture(endpoint)).summary;
 
 function gpsStory(query = "", filters: Filters = {}) {
-  return Effect.map(Story.make(GpsPage, { query, filters }), (gps) =>
+  return Effect.map(Story.make(HotspotsPage, { query, filters }), (gps) =>
     gps.shared(Conversation, {
       model: Genie.init(),
       mobile: false,
       filters,
-      context: { page: "map", title: "GPS pickups" },
+      context: { page: "map", title: "Pickup hotspots" },
     }),
   );
 }
@@ -108,7 +108,7 @@ test("selection and Genie use the same GPS endpoint, counts and area without cop
       gps.current.reports.conversation,
     );
     assert.deepEqual(report.filters, filters);
-    assert.equal(report.context.title, "GPS drop-offs");
+    assert.equal(report.context.title, "Drop-off hotspots");
     const data = JSON.parse(report.context.data ?? "{}");
     assert.deepEqual(data.query.filters, filters);
     assert.equal(data.endpoint, "dropoff");

@@ -2,6 +2,7 @@ export {
   workspaceFrame,
   type FrameBrand,
   type FrameLink,
+  type FrameGroup,
   type FrameNavigation,
   type FrameOptions,
 } from "./frame/view.js";

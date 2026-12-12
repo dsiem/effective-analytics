@@ -2,6 +2,7 @@ export const pagePaths = {
   Overview: "/",
   Patterns: "/patterns",
   Trips: "/trips",
-  TripMap: "/trip-map",
+  Atlas: "/atlas",
+  Hotspots: "/hotspots",
   AnalysisRuns: "/analysis",
 } as const;

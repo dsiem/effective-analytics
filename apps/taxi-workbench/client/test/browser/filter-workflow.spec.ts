@@ -42,7 +42,7 @@ test("browser history closes the Saved Views picker when it leaves Explore @webk
     route.fulfill({ json: [] }),
   );
   await page.goto("/analysis");
-  await page.getByRole("link", { name: "Trip explorer", exact: true }).click();
+  await page.getByRole("link", { name: "Records", exact: true }).click();
   const trigger = page.getByRole("button", {
     name: "Saved views",
     exact: true,

@@ -72,7 +72,7 @@ test("filters and scrolls live trip records and opens their source details", asy
 });
 
 test("loads live pickup and drop-off hotspots", async ({ page }) => {
-  await openApp(page, `/trip-map?${filters}`);
+  await openApp(page, `/hotspots?${filters}`);
   await expect(
     page.getByRole("button", { name: /^Area 1, .+ pickups$/ }),
   ).toBeVisible({

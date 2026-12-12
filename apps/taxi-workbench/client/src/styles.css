@@ -5,7 +5,8 @@
 @import "./features/overview/styles.css";
 @import "./features/patterns/styles.css";
 @import "./features/trips/styles.css";
-@import "./features/gps/styles.css";
+@import "./features/hotspots/styles.css";
+@import "./features/atlas/style.css";
 @import "./features/genie/styles.css";
 @import "./features/genie/result.css";
 @import "./features/analysis-runs/styles.css";

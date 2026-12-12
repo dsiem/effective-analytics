@@ -9,7 +9,7 @@ import { icon } from "@effective-analytics/ui-controls";
 import { card, error } from "../../ui/primitives";
 import { mapInsights } from "./insights-view";
 import { endpointName, frameKey, type Model } from "./model";
-import { GpsMount, gpsHostId, type MapData } from "./mount";
+import { HotspotsMount, hotspotsHostId, type MapData } from "./mount";
 import type { Html } from "effect/ui/html";
 import { Message as M } from "./messages";
 
@@ -27,8 +27,8 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
   const ready = !loading && model.renderedKey === key;
   return h.div.class("relative").children(
     h.div
-      .id(gpsHostId)
-      .key(gpsHostId)
+      .id(hotspotsHostId)
+      .key(hotspotsHostId)
       .class("map-panel gps-panel")
       .attrs({
         role: "region",
@@ -37,7 +37,7 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
         "data-gps-ready": String(ready),
       })
       .onMount(
-        GpsMount({
+        HotspotsMount({
           query,
           endpoint,
           showDensity: model.showDensity,
@@ -158,5 +158,5 @@ function gpsMap(h: H, model: Model, inputs: ViewInputs) {
       ),
   ];
 }
-export const gpsMapView = (h: H, model: Model, inputs: ViewInputs) =>
+export const hotspotsView = (h: H, model: Model, inputs: ViewInputs) =>
   h.div.class("contents").children(gpsMap(h, model, inputs));
