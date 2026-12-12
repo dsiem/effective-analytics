@@ -4,7 +4,7 @@ import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { makeRadioGroup } from "effect/ui/kit";
 import { segmentedControlClasses } from "@effective-analytics/workbench-ui";
-import { icon, selectOptions } from "@effective-analytics/ui-controls";
+import { icon } from "@effective-analytics/ui-controls";
 import { button, error, loading } from "../../ui/primitives";
 import { AtlasCanvas } from "./canvas";
 import {
@@ -14,8 +14,10 @@ import {
   selection,
   timeInterval,
   type Atlas,
+  type Zone,
 } from "./data";
 import { AtlasSnapshot, atlasLoadError } from "./load";
+import { atlasPickerAnchor, ZonePicker } from "./zone-picker";
 
 const Message = UiSchema.TaggedEnum({
   ChangedMode: { mode: Mode },
@@ -45,7 +47,14 @@ const ReloadAtlas = Command.make("ReloadAtlas", {}, () =>
   AtlasSnapshot.invalidate({}).pipe(Effect.as(Component.noop)),
 );
 
-function atlasView(h: Html.H<Message>, model: Model, atlas: Atlas) {
+const zoneItem = (zone: Zone) => ({ value: String(zone.i), label: zone.n });
+
+function atlasView(
+  h: Html.H<Message>,
+  model: Model,
+  atlas: Atlas,
+  mobile: boolean,
+) {
   const { mode, playing } = model;
   const period = model.period ?? atlas.initialPeriod;
   const { origin, destination } = selection(
@@ -79,7 +88,7 @@ function atlasView(h: Html.H<Message>, model: Model, atlas: Atlas) {
           group
             .root(
               h.div
-                .class(segmentedControlClasses.group)
+                .class(segmentedControlClasses.group, "atlas-perspectives")
                 .attr("aria-label", "Perspective"),
             )
             .children(
@@ -93,35 +102,49 @@ function atlasView(h: Html.H<Message>, model: Model, atlas: Atlas) {
               ),
             ),
       }),
-      h.div.class("atlas-fields").children(
-        h.div.class("atlas-field").children(
-          h.span.children("From"),
-          selectOptions(
-            h,
-            "From",
-            String(origin.zone.i),
-            [...atlas.origins.values()].map(({ zone }) => [
-              String(zone.i),
-              zone.n,
-            ]),
-            (id) => Message.ChangedOrigin({ id: Number(id) }),
-          ),
+      h.div
+        .class(segmentedControlClasses.group, "atlas-route")
+        .attrs({
+          role: "group",
+          "aria-label": tides ? "Selected origin" : "Selected route",
+        })
+        .children(
+          ZonePicker(h, {
+            key: "origin",
+            props: {
+              endpoint: "From",
+              mobile,
+              selected: zoneItem(origin.zone),
+              items: [...atlas.origins.values()].map(({ zone }) =>
+                zoneItem(zone),
+              ),
+            },
+            onEmit: { Picked: ({ id }) => Message.ChangedOrigin({ id }) },
+          }),
+          !tides &&
+            h.span
+              .class("atlas-route-arrow")
+              .attr("aria-hidden", "true")
+              .children("→"),
+          !tides &&
+            ZonePicker(h, {
+              key: "destination",
+              props: {
+                endpoint: "To",
+                mobile,
+                selected: destination && zoneItem(destination),
+                items: origin.destinations.map(zoneItem),
+              },
+              onEmit: {
+                Picked: ({ id }) => Message.ChangedDestination({ id }),
+              },
+            }),
         ),
-        !tides &&
-          h.div.class("atlas-field").children(
-            h.span.children("To"),
-            selectOptions(
-              h,
-              "To",
-              destination ? String(destination.i) : "",
-              destination
-                ? origin.destinations.map((zone) => [String(zone.i), zone.n])
-                : [["", "No published routes"]],
-              (id) => Message.ChangedDestination({ id: Number(id) }),
-              { key: `to-${origin.zone.i}`, disabled: destination === null },
-            ),
-          ),
-      ),
+      mobile &&
+        h.div
+          .id(atlasPickerAnchor)
+          .class("atlas-picker-anchor")
+          .attr("aria-hidden", "true"),
     ),
     h.canvas
       .attrs({ role: "img", "aria-label": `${mode} · ${interval} · ${detail}` })
@@ -181,6 +204,7 @@ function atlasView(h: Html.H<Message>, model: Model, atlas: Atlas) {
 
 export const AtlasPage = Html.component({
   name: "AtlasPage",
+  props: Schema.Struct({ mobile: Schema.Boolean }),
   restore: false,
   model: Model,
   message: Message,
@@ -273,7 +297,8 @@ export const AtlasPage = Html.component({
         onInitial: () => loading(h),
         onError: (message) => error(h, message, retry),
         onDefect: () => error(h, atlasLoadError, retry),
-        onSuccess: ({ value }) => atlasView(h, model, atlasIndex(value)),
+        onSuccess: ({ value }) =>
+          atlasView(h, model, atlasIndex(value), h.props.mobile),
       });
     },
   })

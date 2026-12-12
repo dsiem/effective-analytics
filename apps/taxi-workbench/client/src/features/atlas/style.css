@@ -7,8 +7,6 @@
   .taxi-atlas .wb-panel-header {
     border-bottom: 1px solid var(--wb-row-border);
   }
-  .atlas-fields,
-  .atlas-field,
   .atlas-time,
   .atlas-legend {
     display: flex;
@@ -17,16 +15,57 @@
     flex-wrap: wrap;
     min-width: 0;
   }
-  .atlas-field > span {
-    font-size: 0.75rem;
-    color: var(--wb-muted);
-  }
-  .atlas-field .wb-select {
-    width: 10.5rem;
+  .atlas-route {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: stretch;
     max-width: 100%;
   }
-  .atlas-field .wb-input {
+  .atlas-route:has(.atlas-zone:only-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atlas-zone {
+    display: flex;
+    min-width: 0;
+  }
+  .atlas-zone > .wb-segment {
     width: 100%;
+    justify-content: space-between;
+    gap: 0.375rem;
+    text-align: start;
+  }
+  .atlas-zone > .wb-segment[aria-expanded="true"] {
+    background: var(--wb-surface);
+    border-color: var(--wb-border);
+    color: var(--wb-foreground);
+    box-shadow: var(--wb-shadow);
+  }
+  .atlas-zone > .wb-segment span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .atlas-zone > .wb-segment svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex: none;
+  }
+  .atlas-route-arrow {
+    align-self: center;
+    color: var(--wb-muted);
+  }
+  .atlas-zone-popup {
+    width: min(max(19rem, var(--anchor-width, 0px)), calc(100vw - 1rem));
+  }
+  .atlas-zone-sheet {
+    width: min(var(--anchor-width, 0px), calc(100vw - 1rem));
+    max-height: min(60dvh, var(--available-height, 60dvh));
+  }
+  .atlas-picker-anchor {
+    position: fixed;
+    inset-inline: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    height: 1px;
+    pointer-events: none;
   }
   .taxi-atlas canvas {
     display: block;
@@ -70,23 +109,21 @@
     .atlas-time {
       padding: 0.75rem;
     }
-    .taxi-atlas .wb-segments {
+    .atlas-perspectives {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       width: 100%;
       align-items: stretch;
     }
-    .taxi-atlas .wb-segment {
+    .atlas-perspectives .wb-segment {
       padding-inline: 0.25rem;
     }
-    .atlas-fields {
+    .atlas-route {
       width: 100%;
     }
-    .atlas-field {
-      flex: 1;
-    }
-    .atlas-field .wb-select {
-      width: 100%;
+    .atlas-zone > .wb-segment {
+      min-height: 44px;
+      padding-inline: 0.5rem;
     }
     .atlas-time input {
       flex-basis: 100%;

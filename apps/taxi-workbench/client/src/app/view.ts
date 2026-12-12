@@ -122,7 +122,7 @@ export function view(
           },
         });
       case "Atlas":
-        return AtlasPage(h, { props: {} });
+        return AtlasPage(h, { props: { mobile: layout.mobile } });
       case "Hotspots":
         return HotspotsPage(h, {
           props: { filters: filters ?? {}, query },

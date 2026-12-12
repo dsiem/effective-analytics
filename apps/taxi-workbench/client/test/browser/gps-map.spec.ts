@@ -385,17 +385,26 @@ test("the historical atlas shares time and route across perspectives @webkit", a
   );
   await atlas.getByRole("button", { name: "Play" }).click();
   await atlas.getByRole("button", { name: "Pause" }).click();
-  const from = atlas.getByLabel("From", { exact: true });
-  const to = atlas.getByLabel("To", { exact: true });
+  const from = atlas.getByRole("combobox", { name: /^From:/ });
+  const to = atlas.getByRole("combobox", { name: /^To:/ });
   await from.press("Enter");
   await page.getByRole("option", { name: "JFK Airport", exact: true }).click();
   await expect(from).toHaveText("JFK Airport");
   await expect(to).toHaveText("Midtown Center");
-  await to.click();
-  await page
-    .getByRole("option", { name: "Midtown North", exact: true })
-    .click();
+  await to.press("Enter");
+  const search = page.getByRole("combobox", { name: "Find a taxi zone" });
+  await expect(search).toBeFocused();
+  await search.fill("Midtown North");
+  await expect(
+    page.getByRole("option", { name: "Midtown North", exact: true }),
+  ).toBeVisible();
+  await search.press("Enter");
+  await expect(to).toBeFocused();
   await expect(to).toHaveText("Midtown North");
+  await to.press("Enter");
+  await expect(search).toHaveValue("");
+  await search.press("Escape");
+  await expect(to).toBeFocused();
   await expect(atlas.locator("output")).toContainText(
     "JFK Airport → Midtown North",
   );
@@ -405,6 +414,65 @@ test("the historical atlas shares time and route across perspectives @webkit", a
   await expect(page).toHaveURL("/hotspots?zip=10001");
   await expect(gpsFilters).toHaveValue("10001");
   await ready(page);
+});
+
+test("the Atlas route fits long names and opens a bottom picker on mobile @webkit", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/atlas");
+  const atlas = page.locator(".taxi-atlas");
+  const from = atlas.getByRole("combobox", { name: /^From:/ });
+  const to = atlas.getByRole("combobox", { name: /^To:/ });
+  await expect(to).toHaveCount(0);
+  await atlas.getByRole("radio", { name: "Rivers of light" }).click();
+
+  const search = page.getByRole("combobox", { name: "Find a taxi zone" });
+  await from.click();
+  await search.fill("Times Sq");
+  await page
+    .getByRole("option", { name: "Times Sq/Theatre District", exact: true })
+    .click();
+  await to.click();
+  const picker = page.getByRole("dialog", { name: "Choose a destination" });
+  await expect(picker).toBeVisible();
+  const bounds = await picker.boundingBox();
+  expect(bounds?.width).toBeGreaterThan(350);
+  expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeGreaterThan(880);
+
+  await search.fill("no matching taxi location");
+  await expect(picker.getByRole("status")).toHaveText(
+    "No matching taxi zones.",
+  );
+  await search.fill("Upper East Side North");
+  await page
+    .getByRole("option", { name: "Upper East Side North", exact: true })
+    .click();
+  await expect(to).toHaveText("Upper East Side North");
+  const route = atlas.getByRole("group", { name: "Selected route" });
+  const perspectives = atlas.getByRole("radiogroup", { name: "Perspective" });
+  await expect(route).toHaveCSS(
+    "background-color",
+    await perspectives.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    ),
+  );
+  await expect(route).toContainText("Times Sq/Theatre District");
+  await expect
+    .poll(() =>
+      route
+        .locator(".atlas-zone > button > span")
+        .evaluateAll(
+          (spans) =>
+            spans.length === 2 &&
+            spans.every((span) => span.scrollWidth <= span.clientWidth),
+        ),
+    )
+    .toBe(true);
+  await atlas.getByRole("radio", { name: "Taxi tides" }).click();
+  await expect(to).toHaveCount(0);
+  await atlas.getByRole("radio", { name: "Rivers of light" }).click();
+  await expect(to).toHaveText("Upper East Side North");
 });
 
 test("atlas follows the chart accent and repaints on theme changes @webkit", async ({
