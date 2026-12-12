@@ -9,12 +9,24 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage({
     baseURL: server.resolvedUrls.local[0],
-    viewport: { width: 1440, height: 1220 },
+    viewport: { width: 1320, height: 890 },
     colorScheme: "light",
     timezoneId: "America/New_York",
     deviceScaleFactor: 1.5,
   });
 
+  await page.goto("/query/#breakdowns");
+  await expect(
+    page.getByText("Orders by channel", { exact: true }),
+  ).toBeVisible();
+  await page.locator("#inspector summary").click();
+  await page.mouse.move(0, 0);
+  await page.screenshot({
+    path: ".github/assets/query-breakdowns.png",
+    animations: "disabled",
+  });
+
+  await page.setViewportSize({ width: 1440, height: 1220 });
   await page.goto("/taxi/");
   await page.getByRole("button", { name: "Dismiss demo notice" }).click();
 

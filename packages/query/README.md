@@ -38,7 +38,7 @@ Build up from a parameterized read to providers, joins, reusable plans, and writ
 
 ## Try the interactive playground
 
-Run the lessons in your browser. [Open the playground on GitHub Pages](https://dsiem.github.io/effective-analytics/query/)
+[Run a typed query in your browser](https://dsiem.github.io/effective-analytics/query/). Follow the first three examples to filter rows and inspect the generated SQL. Or jump straight to [two charts from one query](https://dsiem.github.io/effective-analytics/query/#breakdowns), [reusable reads](https://dsiem.github.io/effective-analytics/query/#prepare) or [a comparison of PostgreSQL and Spark SQL](https://dsiem.github.io/effective-analytics/query/#dialects).
 
 From the package directory, start the playground and open the local URL printed by Vite.
 
@@ -47,7 +47,7 @@ pnpm run build
 pnpm --filter @effective-analytics/query-playground dev
 ```
 
-Change a row limit, switch between inline rows and a table, toggle the order filter in the tenant leaderboard, or count orders by tenant. Open **Inspect plan** to see the SQL, parameters, and source bindings. In **Plan and execute**, inspect the plan before running the query, then choose different limits to execute the same plan. PostgreSQL runs in a browser worker.
+Open **Inspect plan** to see SQL, parameters and source bindings. PostgreSQL runs in a browser worker. Spark SQL is a plan preview only.
 
 See the [playground guide](../../apps/query-playground/README.md) for browser tests and static builds.
 

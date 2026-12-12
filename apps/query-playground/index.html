@@ -32,43 +32,13 @@
           aria-expanded="false"
           aria-controls="lessons"
         >
-          Lessons <span id="position"></span>
+          Examples <span id="position"></span>
         </button>
-        <nav class="wb-sidebar-group" id="lessons" aria-label="Lessons">
-          <h2 class="wb-sidebar-section-label">Lessons</h2>
-          <a class="wb-nav-link" href="#read"
-            ><span class="wb-nav-icon" aria-hidden="true">›_</span>Run a
-            query</a
-          >
-          <a class="wb-nav-link" href="#plan"
-            ><span class="wb-nav-icon" aria-hidden="true">▷</span>Plan and
-            execute</a
-          >
-          <a class="wb-nav-link" href="#source"
-            ><span class="wb-nav-icon" aria-hidden="true">⇄</span>Swap a
-            source</a
-          >
-          <a class="wb-nav-link" href="#tenant"
-            ><span class="wb-nav-icon" aria-hidden="true">⑂</span>Find the
-            tenant bug</a
-          >
-          <a class="wb-nav-link" href="#aggregate"
-            ><span class="wb-nav-icon" aria-hidden="true">∑</span>Count orders
-            by tenant</a
-          >
-          <a class="wb-nav-link" href="#filters"
-            ><span class="wb-nav-icon" aria-hidden="true">∧</span>Combine
-            filters</a
-          >
-          <a class="wb-nav-link" href="#arithmetic"
-            ><span class="wb-nav-icon" aria-hidden="true">÷</span>Calculate
-            columns</a
-          >
-          <a class="wb-nav-link" href="#sets"
-            ><span class="wb-nav-icon" aria-hidden="true">∪</span>Combine result
-            sets</a
-          >
-        </nav>
+        <nav
+          class="wb-sidebar-group"
+          id="lessons"
+          aria-label="Query examples"
+        ></nav>
       </aside>
       <div class="wb-workspace-main">
         <header class="wb-workspace-header">
@@ -79,7 +49,6 @@
           <a href="../" id="examples">Examples</a>
           <span class="separator" aria-hidden="true">›</span>
           <strong>Query playground</strong>
-          <span id="runtime" role="status">Starting PostgreSQL…</span>
         </header>
         <main class="wb-workspace-content">
           <h1 id="lesson-title" tabindex="-1">Run a query</h1>
@@ -118,7 +87,7 @@
               <pre tabindex="0" id="sql"></pre>
             </div>
           </details>
-          <footer><a id="next"></a></footer>
+          <footer><a id="guide">Read the guide ↗</a><a id="next"></a></footer>
         </main>
         <script type="module">
           import "../playground.ts";

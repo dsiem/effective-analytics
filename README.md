@@ -1,8 +1,22 @@
 # Effective Analytics
 
-Build database and analytics apps in TypeScript with [Effect](https://effect.website/). Use individual packages to write typed queries, stream results or add an interactive table. Combine them to build a dashboard where readers can follow a metric back to the records behind it.
+**Build the app behind the dashboard.** Write a typed query in TypeScript, turn it into a live report, and let people follow a surprising number all the way down to the rows behind it.
 
-[Try the examples](https://dsiem.github.io/effective-analytics/) · [Adapt the workbench](docs/integration.md)
+Effective Analytics is a collection of [Effect](https://effect.website/) packages for database and analytics apps. Start with one interactive table or a single query. When you need a whole workbench, the same packages handle shared filters, saved views, warehouse reads and conversations with Genie.
+
+[Try the examples in your browser](https://dsiem.github.io/effective-analytics/) · [Choose a package](#libraries) · [Adapt the workbench](docs/integration.md)
+
+## Two charts, one query
+
+Your dashboard needs sales by shop **and** sales by channel. Group by both columns and you get every shop–channel pair. With [`Q.breakdowns`](https://dsiem.github.io/effective-analytics/query/#breakdowns), you get two independent sets of totals in a single SQL statement. Flip the switch in the playground and watch the charts, TypeScript and SQL change together.
+
+[![The query playground shows a single Q.breakdowns query, its result rows and two charts for orders by channel and shop](.github/assets/query-breakdowns.png)](https://dsiem.github.io/effective-analytics/query/#breakdowns)
+
+The [query playground](https://dsiem.github.io/effective-analytics/query/) runs PostgreSQL right in your tab. Start with a typed query or jump straight to a problem.
+
+- [Why did the wrong person win?](https://dsiem.github.io/effective-analytics/query/#tenant) Fix a leaderboard that counts another tenant’s orders.
+- [Can I test this report without a warehouse?](https://dsiem.github.io/effective-analytics/query/#source) Swap sample rows for a real table and keep the query intact.
+- [What happens when someone changes a filter?](https://dsiem.github.io/effective-analytics/query/#prepare) Prepare a read once and run it with fresh inputs.
 
 ## Libraries
 
@@ -18,7 +32,7 @@ Build database and analytics apps in TypeScript with [Effect](https://effect.web
 
 ## Build a reporting workbench
 
-The [NYC Taxi Workbench](apps/taxi-workbench/) shows how to connect a dashboard to a record browser. Apply a date range on **Overview**, then open **Records** to inspect the rows behind the totals. Use `workbench-core` to share filters across queries and `workbench-ui` to build both views.
+A spike in revenue is interesting. The next question is usually “Which transactions caused it?” In the [NYC Taxi Workbench](https://dsiem.github.io/effective-analytics/taxi/), narrow the date range on **Overview** and open **Records**. Your filters go with you. `workbench-core` shares them across queries and `workbench-ui` supplies both views.
 
 [![Daily fare revenue, hourly pickup counts and the busiest pickup ZIP codes in NYC Taxi Workbench](.github/assets/taxi-overview.png)](https://dsiem.github.io/effective-analytics/taxi/)
 
@@ -28,7 +42,7 @@ The read-only demo runs in your browser with synthetic data. Deploy the app to D
 
 ## Add an interactive table
 
-The table playground shows how to explore results without writing another query. Sort a column, use its histogram to narrow the range, then drag across numeric cells to see their sum and average.
+Give people the part of a spreadsheet they keep exporting data for. In the [table playground](https://dsiem.github.io/effective-analytics/table/), narrow a range with the histogram, then drag across a handful of cells for an instant sum and average.
 
 [![Solar readings sorted by energy, with a range filter, a histogram and statistics for five selected cells](.github/assets/solar-table.png)](https://dsiem.github.io/effective-analytics/table/)
 
@@ -38,15 +52,13 @@ Use `localTable` for rows already in the browser. Use `interactiveTable` when yo
 
 ## Run one report on two databases
 
-[Order Insights](apps/order-insights/) defines a typed report once. A provider connects it to sample rows in DuckDB for local development or a table in Databricks SQL for deployment. Each server plans the query once and binds the selected dates on each request.
+Develop against DuckDB on your laptop. Deploy against Databricks SQL with the same report. [Order Insights](apps/order-insights/) keeps the database choice in a provider so the report only needs to know what an order looks like. Each server plans the query once and binds the selected dates on each request.
 
 [Run the app locally](apps/order-insights/#run-the-demo) · [Read the report](apps/order-insights/src/report.ts) · [Connect to Databricks SQL](docs/databricks-query.md)
 
-## Effective Query
+## Try a typed query
 
-Try the [query playground](https://dsiem.github.io/effective-analytics/query/) to inspect generated SQL and parameters, then run the same plan with different inputs.
-
-The example below defines a grouped count against a typed relation. `Provider.bind` supplies in-memory rows so you can test the aggregation without a database table.
+Define the report against a relation, then supply a couple of rows with `Provider.bind`. TypeScript infers the result, right down to the `bigint` count.
 
 ```ts
 import { Provider, Q, Scalar } from "@effective-analytics/query";

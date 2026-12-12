@@ -5,6 +5,8 @@ import {
   Q,
   Scalar,
   postgresCapabilities,
+  Spark,
+  sparkCapabilities,
 } from "@effective-analytics/query";
 import {
   leaderboard,
@@ -54,6 +56,59 @@ const inventory = Q.values({ product: Scalar.text, units: Scalar.int4 }, [
   { product: "Nuts", units: 12 },
   { product: "Washers", units: 25 },
 ]);
+const lowStock = inventory.pipe(
+  Q.where((row) => Q.lt(row.units, Q.param("threshold", Scalar.int4))),
+  Q.orderBy((row) => [Q.asc(row.units)]),
+  (sorted) => Q.take(sorted, Q.literal(Scalar.int4, 2)),
+);
+const counts = orderRecords.pipe(
+  Q.groupCount((order) => ({ userId: order.userId }), "orders"),
+);
+
+const sales = Q.values(
+  { shop: Scalar.text, channel: Scalar.text, amount: Scalar.double },
+  [
+    { shop: "Pier", channel: "Web", amount: 24 },
+    { shop: "Pier", channel: "Counter", amount: 18 },
+    { shop: "Park", channel: "Counter", amount: 12 },
+    { shop: "Park", channel: "Counter", amount: 8 },
+  ],
+);
+const byShop = sales.pipe(
+  Q.where((sale) => Q.eq(sale.shop, Q.param("shop", Scalar.text))),
+  Q.aggregate(
+    () => ({}),
+    ({ rows }) => ({
+      orders: rows.count(),
+      revenue: Q.coalesce(
+        rows.sum((sale) => sale.amount),
+        0,
+      ),
+    }),
+  ),
+);
+const shifts = Q.values(
+  {
+    name: Scalar.text,
+    start: Scalar.timestamp,
+    end: Scalar.nullable(Scalar.timestamp),
+  },
+  [
+    { name: "Mei", start: "2026-03-01 23:50:00", end: "2026-03-02 00:02:30" },
+    { name: "Ana", start: "2026-03-02 08:00:00", end: null },
+  ],
+);
+const spark = Spark.make(
+  () => Effect.die("The playground only generates Spark SQL."),
+  {
+    dialect: "spark",
+    id: "preview",
+    access: "read-only",
+    capabilities: sparkCapabilities,
+    domains: [],
+  },
+);
+
 const boxSize = Q.param("boxSize", Scalar.int4);
 const packed = Q.select(inventory, (row) => ({
   product: row.product,
@@ -106,6 +161,12 @@ const planFirstUsers = Effect.runSync(
   Effect.cached(BrowserCompute.use((compute) => compute.plan(firstUsers))),
 );
 
+const prepared = Effect.runSync(
+  Effect.cached(
+    BrowserCompute.use((compute) => compute.prepare({ lowStock, byShop })),
+  ),
+);
+
 function readLesson(request: PlaygroundRequest) {
   return Effect.gen(function* () {
     const compute = yield* BrowserCompute;
@@ -116,6 +177,105 @@ function readLesson(request: PlaygroundRequest) {
           plan,
           rows: yield* compute.execute(plan, { limit: request.limit }),
         };
+      }
+      case "stock": {
+        const plan = yield* compute.plan(lowStock);
+        return {
+          plan,
+          rows: yield* compute.execute(plan, { threshold: request.threshold }),
+        };
+      }
+      case "sql": {
+        const query = inventory.pipe(
+          Q.orderBy((row) => [
+            request.by === "units" ? Q.desc(row.units) : Q.asc(row.product),
+          ]),
+        );
+        const plan = yield* compute.plan(query);
+        return { plan, rows: yield* compute.execute(plan, {}) };
+      }
+      case "join": {
+        const join = request.includeAll ? Q.leftJoin : Q.innerJoin;
+        const query = join(
+          inline,
+          counts,
+          (user, count) => Q.eq(user.id, count.userId),
+          (user, count) => ({ name: user.name, orders: count.orders }),
+        ).pipe(Q.orderBy((row) => [Q.asc(row.name)]));
+        const plan = yield* compute.plan(query);
+        return { plan, rows: yield* compute.execute(plan, {}) };
+      }
+      case "time": {
+        const query = shifts.pipe(
+          Q.select((row) => {
+            const seconds = Q.timestampDiffSeconds(row.start, row.end);
+            return {
+              name: row.name,
+              day: Q.dateOf(row.start),
+              hour: Q.hour(row.start),
+              duration: request.minutes ? Q.divide(seconds, 60) : seconds,
+            };
+          }),
+          Q.orderBy((row) => [Q.asc(row.day)]),
+        );
+        const plan = yield* compute.plan(query);
+        return { plan, rows: yield* compute.execute(plan, {}) };
+      }
+      case "missing": {
+        const query = shifts.pipe(
+          Q.select((row) => ({
+            name: row.name,
+            end: request.fallback
+              ? Q.coalesce(row.end, "2026-03-02 09:00:00")
+              : row.end,
+          })),
+          Q.orderBy((row) => [Q.asc(row.name)]),
+        );
+        const plan = yield* compute.plan(query);
+        return { plan, rows: yield* compute.execute(plan, {}) };
+      }
+      case "breakdowns": {
+        if (request.separate) {
+          const query = sales.pipe(
+            Q.breakdowns(
+              ({ shop, channel }) => ({ shop, channel }),
+              (rows) => ({ orders: rows.count() }),
+            ),
+            Q.orderBy((row) => [
+              Q.asc(row.dimension),
+              Q.asc(row.shop),
+              Q.asc(row.channel),
+            ]),
+          );
+          const plan = yield* compute.plan(query);
+          return { plan, rows: yield* compute.execute(plan, {}) };
+        }
+        const query = sales.pipe(
+          Q.groupCount(({ shop, channel }) => ({ shop, channel }), "orders"),
+          Q.orderBy((row) => [Q.asc(row.shop), Q.asc(row.channel)]),
+        );
+        const plan = yield* compute.plan(query);
+        return { plan, rows: yield* compute.execute(plan, {}) };
+      }
+      case "prepare": {
+        const { lowStock } = yield* prepared;
+        return {
+          plan: lowStock.plan,
+          rows: yield* lowStock.all({ threshold: request.threshold }),
+        };
+      }
+      case "report": {
+        const { byShop } = yield* prepared;
+        return {
+          plan: byShop.plan,
+          rows: [yield* byShop.exactlyOne({ shop: request.shop })],
+        };
+      }
+      case "dialects": {
+        if (request.dialect === "spark")
+          return { plan: yield* spark.plan(lowStock), rows: null };
+        const plan = yield* compute.plan(lowStock);
+        return { plan, rows: yield* compute.execute(plan, { threshold: 15 }) };
       }
       case "plan": {
         const plan = yield* planFirstUsers;

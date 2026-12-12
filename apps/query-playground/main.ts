@@ -1,3 +1,5 @@
+import { examples } from "./examples.js";
+import { codeFor, observationFor } from "./snippets.js";
 import type {
   Lesson,
   LessonInput,
@@ -12,122 +14,6 @@ function element<T extends HTMLElement = HTMLElement>(id: string): T {
   return match;
 }
 
-const lessons = {
-  read: {
-    title: "Run a query",
-    intro:
-      "Read a directory of three users with compute.run. Change the limit to see how many rows come back in user ID order.",
-    control: "Row limit",
-    options: [
-      { label: "0", input: { lesson: "read", limit: 0 } },
-      { label: "1", input: { lesson: "read", limit: 1 } },
-      { label: "2", input: { lesson: "read", limit: 2 } },
-      { label: "3", input: { lesson: "read", limit: 3 } },
-    ],
-    next: "plan",
-  },
-  plan: {
-    title: "Plan and execute",
-    intro:
-      "Use compute.plan to inspect the SQL and its parameters before reading any rows. Choose a limit to pass the same plan and a new input to compute.execute.",
-    control: "Execution",
-    options: [
-      { label: "Plan only", input: { lesson: "plan", limit: null } },
-      { label: "Limit 1", input: { lesson: "plan", limit: 1 } },
-      { label: "Limit 3", input: { lesson: "plan", limit: 3 } },
-    ],
-    next: "source",
-  },
-  source: {
-    title: "Swap a source",
-    intro:
-      "The directory reads from a logical Users relation. Switch its provider and inspect the plan to see where the rows came from.",
-    control: "Users provider",
-    options: [
-      { label: "Inline rows", input: { lesson: "source", source: "inline" } },
-      {
-        label: "PostgreSQL table",
-        input: { lesson: "source", source: "table" },
-      },
-    ],
-    next: "tenant",
-  },
-  tenant: {
-    title: "Find the tenant bug",
-    intro:
-      "Mei has one west order and one east order. Ravi has two west orders. Which orders should count toward the west leaderboard?",
-    control: "Orders provider",
-    options: [
-      { label: "All orders", input: { lesson: "tenant", filtered: false } },
-      {
-        label: "West orders only",
-        input: { lesson: "tenant", filtered: true },
-      },
-    ],
-    next: "aggregate",
-  },
-  aggregate: {
-    title: "Count orders by tenant",
-    intro:
-      "Group the four orders by tenant and count the rows in each group. Change the minimum order count to filter the groups. Inspect the plan to see the SQL HAVING clause.",
-    control: "Minimum orders",
-    options: [
-      { label: "1", input: { lesson: "aggregate", minOrders: 1n } },
-      { label: "2", input: { lesson: "aggregate", minOrders: 2n } },
-      { label: "4", input: { lesson: "aggregate", minOrders: 4n } },
-    ],
-    next: "filters",
-  },
-  filters: {
-    title: "Combine filters",
-    intro:
-      "Filter the directory by west tenant and names starting with M. Choose whether users must match both conditions, either condition, or neither.",
-    control: "Conditions to match",
-    options: [
-      { label: "Both", input: { lesson: "filters", match: "both" } },
-      { label: "Either", input: { lesson: "filters", match: "either" } },
-      { label: "Neither", input: { lesson: "filters", match: "neither" } },
-    ],
-    next: "arithmetic",
-  },
-  arithmetic: {
-    title: "Calculate columns",
-    intro:
-      "Pack each product into boxes of the same size. Integer division gives the number of full boxes. The remainder gives the number of loose units.",
-    control: "Units per box",
-    options: [
-      { label: "4", input: { lesson: "arithmetic", boxSize: 4 } },
-      { label: "6", input: { lesson: "arithmetic", boxSize: 6 } },
-      { label: "12", input: { lesson: "arithmetic", boxSize: 12 } },
-    ],
-    next: "sets",
-  },
-  sets: {
-    title: "Combine result sets",
-    intro:
-      "Mei ordered in both tenants, and Ravi ordered twice in west. Find customers who ordered in either tenant, in both, or only in west. Each set operator returns distinct rows.",
-    control: "Set operator",
-    options: [
-      { label: "Union", input: { lesson: "sets", operator: "union" } },
-      { label: "Intersect", input: { lesson: "sets", operator: "intersect" } },
-      { label: "Except", input: { lesson: "sets", operator: "except" } },
-    ],
-    next: "read",
-  },
-} satisfies {
-  [Key in Lesson]: {
-    title: string;
-    intro: string;
-    control: string;
-    options: [
-      { label: string; input: Extract<LessonInput, { lesson: Key }> },
-      ...{ label: string; input: Extract<LessonInput, { lesson: Key }> }[],
-    ];
-    next: Lesson;
-  };
-};
-
-const runtime = element("runtime");
 const title = element("lesson-title");
 const options = element("options");
 const resultPane = element("results");
@@ -137,7 +23,11 @@ const metadata = element("metadata");
 const sql = element("sql");
 const inspector = element<HTMLDetailsElement>("inspector");
 const nextLink = element<HTMLAnchorElement>("next");
-const selectedOptions: Partial<Record<Lesson, number>> = { read: 2 };
+const selectedOptions: Partial<Record<Lesson, number>> = {
+  read: 2,
+  prepare: 1,
+  breakdowns: 1,
+};
 let worker: Worker | undefined;
 let requestId = 0;
 
@@ -147,117 +37,12 @@ function selectedLesson(): Lesson {
 }
 
 function isLesson(key: string): key is Lesson {
-  return Object.hasOwn(lessons, key);
+  return Object.hasOwn(examples, key);
 }
 
 function selectedInput(lesson: Lesson): LessonInput {
-  const { options } = lessons[lesson];
+  const { options } = examples[lesson];
   return (options[selectedOptions[lesson] ?? 0] ?? options[0]).input;
-}
-
-const firstUsersCode = `const ordered = Q.orderBy(inline, (user) => [
-  Q.asc(user.id),
-]);
-const firstUsers = Q.take(
-  ordered, Q.param("limit", Scalar.int4),
-);`;
-
-function codeFor(input: LessonInput): string {
-  switch (input.lesson) {
-    case "read":
-      return `${firstUsersCode}
-
-yield* compute.run(firstUsers, { limit: ${input.limit} });`;
-    case "plan":
-      return `${firstUsersCode}
-
-const plan = yield* compute.plan(firstUsers);
-const { sql, explanation } = plan;${
-        input.limit === null
-          ? ""
-          : `
-
-const rows = yield* compute.execute(plan, {
-  limit: ${input.limit},
-});`
-      }`;
-    case "source":
-      return `const directory = Q.from(Users).pipe(
-  Q.orderBy((user) => [Q.asc(user.id)]),
-);
-
-const source = ${input.source === "inline" ? 'Q.values(\n  Users.fields, directoryRows, [["id"]],\n)' : "Q.table(usersTable)"};
-const query = directory.pipe(Q.provide(Provider.bind(Users, source)));
-
-yield* compute.run(query);`;
-    case "tenant":
-      return `${
-        input.filtered
-          ? `const westOrders = Q.where(orderRecords,
-  (order) => Q.eq(order.tenant, tenantId),
-);
-
-`
-          : ""
-      }const query = Q.provide(leaderboard,
-  Provider.merge(
-    Provider.bind(Users, westUsers),
-    Provider.bind(Orders, ${input.filtered ? "westOrders" : "orderRecords"}),
-  ),
-);
-
-yield* compute.run(query, {
-  tenantId: "west", limit: 2,
-});`;
-    case "aggregate":
-      return `const minOrders = Q.param("minOrders", Scalar.int8);
-const query = orderRecords.pipe(
-  Q.groupCount((order) => ({ tenant: order.tenant }), "orders"),
-  Q.where((row) => Q.gte(row.orders, minOrders)),
-  Q.orderBy((row) => [Q.asc(row.tenant)]),
-);
-
-yield* compute.run(query, { minOrders: ${input.minOrders}n });`;
-    case "filters": {
-      const predicate = {
-        both: "Q.and(inWest, startsWithM)",
-        either: "Q.or(inWest, startsWithM)",
-        neither: "Q.not(Q.or(inWest, startsWithM))",
-      }[input.match];
-      return `const matching = Q.where(userRecords, (user) => {
-  const inWest = Q.eq(user.tenant, "west");
-  const startsWithM = Q.like(user.name, "M%");
-  return ${predicate};
-});
-const query = matching.pipe(Q.orderBy((user) => [Q.asc(user.id)]));
-
-yield* compute.run(query);`;
-    }
-    case "arithmetic":
-      return `const boxSize = Q.param("boxSize", Scalar.int4);
-const packed = Q.select(inventory, (row) => ({
-  product: row.product,
-  units: row.units,
-  fullBoxes: Q.divide(row.units, boxSize),
-  looseUnits: Q.mod(row.units, boxSize),
-}));
-const query = packed.pipe(Q.orderBy((row) => [Q.asc(row.product)]));
-
-yield* compute.run(query, { boxSize: ${input.boxSize} });`;
-    case "sets":
-      return `const customersIn = (tenant: string) => {
-  const orders = Q.where(orderRecords, (order) => Q.eq(order.tenant, tenant));
-  return Q.select(orders, (order) => ({
-    userId: order.userId,
-  }));
-};
-const west = customersIn("west");
-const east = customersIn("east");
-const customers = Q.${input.operator}(west, east);
-const query = customers.pipe(Q.orderBy((row) => [Q.asc(row.userId)]));
-
-yield* compute.run(query);`;
-  }
 }
 
 function showCode(sourceText: string) {
@@ -280,13 +65,46 @@ function showCode(sourceText: string) {
   );
 }
 
+function drawBreakdowns(rows: readonly ResultRow[]) {
+  const charts = document.createElement("div");
+  charts.className = "breakdowns";
+  const dimensions = new Set(rows.map((row) => row.dimension));
+  for (const dimension of dimensions) {
+    const group = rows.filter((row) => row.dimension === dimension);
+    const figure = document.createElement("figure");
+    const caption = document.createElement("figcaption");
+    caption.textContent = dimension
+      ? `Orders by ${dimension}`
+      : "Orders by shop and channel";
+    figure.append(caption);
+    const total = group.reduce((sum, row) => sum + Number(row.orders), 0);
+    for (const row of group) {
+      const line = document.createElement("div");
+      const label = dimension
+        ? String(row[String(dimension)])
+        : `${row.shop} · ${row.channel}`;
+      const bar = document.createElement("span");
+      bar.style.setProperty(
+        "--share",
+        `${(100 * Number(row.orders)) / total}%`,
+      );
+      line.append(label, bar, String(row.orders));
+      figure.append(line);
+    }
+    charts.append(figure);
+  }
+  resultPane.append(charts);
+}
+
 function drawTable(rows: readonly ResultRow[] | null) {
   if (!rows?.length) {
     const message = document.createElement("p");
     message.className = "message";
     message.textContent =
       rows === null
-        ? "Choose a limit to execute the plan."
+        ? selectedLesson() === "dialects"
+          ? "Spark SQL preview only. Switch to PostgreSQL to run this query here."
+          : "Choose a limit to execute the plan."
         : "The query returned zero rows.";
     resultPane.replaceChildren(message);
     return;
@@ -311,12 +129,11 @@ function drawTable(rows: readonly ResultRow[] | null) {
     }
   }
   resultPane.replaceChildren(table);
+  if (selectedLesson() === "breakdowns") drawBreakdowns(rows);
 }
 
 function showFailure(message: string) {
   resultPane.setAttribute("aria-busy", "false");
-  runtime.textContent = "Worker error";
-  runtime.dataset.ready = "false";
   count.textContent = "Error";
   const detail = document.createElement("p");
   detail.className = "message";
@@ -341,8 +158,6 @@ function showResponse(response: PlaygroundResponse) {
     showFailure(response.error);
     return;
   }
-  runtime.textContent = "PostgreSQL ready";
-  runtime.dataset.ready = "true";
   resultPane.setAttribute("aria-busy", "false");
   count.textContent =
     response.rows === null
@@ -350,17 +165,19 @@ function showResponse(response: PlaygroundResponse) {
       : `${response.rows.length} ${response.rows.length === 1 ? "row" : "rows"}`;
   drawTable(response.rows);
   const input = selectedInput(selectedLesson());
-  observation.textContent =
-    input.lesson === "source"
-      ? input.source === "table"
-        ? "PostgreSQL read these users from public.users."
-        : "These users came from the inline values in the provider."
-      : input.lesson === "tenant"
-        ? input.filtered
-          ? "Ravi ranks first. Counting west orders gives Ravi two and Mei one."
-          : "Mei wins the tie on user ID because her east order counted toward the west ranking."
-        : "";
-  sql.textContent = response.sql;
+  observation.textContent = observationFor(input);
+  const parts = response.sql.split(
+    /(\b(?:SELECT|ORDER BY|GROUP BY|GROUPING SETS|LIMIT|FROM|WHERE|LEFT JOIN|INNER JOIN|HAVING|VALUES|DESC|ASC|UNION|EXCEPT|INTERSECT)\b)/g,
+  );
+  sql.replaceChildren(
+    ...parts.map((part, index) => {
+      if (index % 2 === 0) return part;
+      const keyword = document.createElement("strong");
+      keyword.className = "kw";
+      keyword.textContent = part;
+      return keyword;
+    }),
+  );
   metadata.replaceChildren();
   for (const [label, values] of [
     ["Parameters", response.parameters],
@@ -384,8 +201,14 @@ function run() {
     id: ++requestId,
   };
   showCode(codeFor(input));
-  count.textContent =
-    input.lesson === "plan" && input.limit === null ? "Planning…" : "Running…";
+  const planOnly =
+    (input.lesson === "plan" && input.limit === null) ||
+    (input.lesson === "dialects" && input.dialect === "spark");
+  count.textContent = !worker
+    ? "Loading…"
+    : planOnly
+      ? "Planning…"
+      : "Running…";
   resultPane.setAttribute("aria-busy", "true");
   resultPane.replaceChildren();
   observation.replaceChildren();
@@ -393,7 +216,6 @@ function run() {
   sql.textContent = "Planning query…";
   try {
     if (!worker) {
-      runtime.textContent = "Starting PostgreSQL…";
       worker = new Worker(new URL("./query.worker.ts", import.meta.url), {
         type: "module",
       });
@@ -415,14 +237,36 @@ function run() {
 }
 
 const lessonToggle = element("lesson-toggle");
-const lessonLinks = document.querySelectorAll<HTMLAnchorElement>("#lessons a");
+const navigation = element("lessons");
+const order = Object.keys(examples).filter(isLesson);
+let group = "";
+const lessonLinks = order.map((key) => {
+  const example = examples[key];
+  if (group !== example.group) {
+    group = example.group;
+    const heading = document.createElement("h2");
+    heading.className = "wb-sidebar-section-label";
+    heading.textContent = group;
+    navigation.append(heading);
+  }
+  const link = document.createElement("a");
+  link.href = `#${key}`;
+  link.className = "wb-nav-link";
+  const icon = document.createElement("span");
+  icon.className = "wb-nav-icon";
+  icon.ariaHidden = "true";
+  icon.textContent = example.icon;
+  link.append(icon, example.title);
+  navigation.append(link);
+  return link;
+});
 lessonToggle.onclick = () => {
   lessonToggle.ariaExpanded = String(lessonToggle.ariaExpanded !== "true");
 };
 
 function drawLesson() {
   const lesson = selectedLesson();
-  const info = lessons[lesson];
+  const info = examples[lesson];
   document.title = `${info.title} · Effective Query playground`;
   title.textContent = info.title;
   element("intro").textContent = info.intro;
@@ -431,6 +275,8 @@ function drawLesson() {
   for (const [index, link] of lessonLinks.entries()) {
     if (link.hash === `#${lesson}`) {
       link.setAttribute("aria-current", "page");
+      if (lessonToggle.offsetWidth === 0)
+        link.scrollIntoView({ block: "nearest" });
       element("position").textContent = `${index + 1} of ${lessonLinks.length}`;
     } else link.removeAttribute("aria-current");
   }
@@ -454,12 +300,20 @@ function drawLesson() {
       return label;
     }),
   );
-  inspector.open = lesson === "plan";
-  nextLink.href = `#${info.next}`;
-  nextLink.textContent =
-    info.next === "read"
-      ? "Return to first lesson →"
-      : `Next · ${lessons[info.next].title} →`;
+  inspector.open = [
+    "sql",
+    "plan",
+    "dialects",
+    "prepare",
+    "breakdowns",
+  ].includes(lesson);
+  const next = order[order.indexOf(lesson) + 1];
+  nextLink.href = next ? `#${next}` : "#read";
+  nextLink.textContent = next
+    ? `Next example · ${examples[next].title} →`
+    : "Back to the first example ↑";
+  element<HTMLAnchorElement>("guide").href =
+    `https://github.com/dsiem/effective-analytics/tree/main/packages/query#${info.guide}`;
   run();
 }
 
