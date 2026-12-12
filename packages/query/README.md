@@ -186,42 +186,29 @@ Run `pnpm exec node --import tsx examples/run.ts` after the build above. To read
 
 ## Run on DuckDB
 
-Install the native Node.js client with `pnpm add @duckdb/node-api@2.0.1-r.1`. Import `makeClient` from `@effective-analytics/query/duckdb` and select the DuckDB dialect on your compute target. This example opens an in-memory database and prints `[{ name: "Mei" }]`.
+Install the native Node.js client with `pnpm add @duckdb/node-api@2.0.1-r.1`. For local fixtures, `DuckDB.memory` opens a scoped, read-only compute target.
 
 ```ts
 import { Effect } from "effect";
-import {
-  Compute,
-  Q,
-  Scalar,
-  duckdbCapabilities,
-} from "@effective-analytics/query";
-import { makeClient } from "@effective-analytics/query/duckdb";
+import { Q, Scalar } from "@effective-analytics/query";
+import * as DuckDB from "@effective-analytics/query/duckdb";
 
 const rows = await Effect.runPromise(
   Effect.scoped(
     Effect.gen(function* () {
-      const sql = yield* makeClient();
-      const compute = Compute.make(sql, {
-        database: "memory",
-        target: {
-          dialect: "duckdb",
-          id: "reports",
-          access: "read-only",
-          capabilities: duckdbCapabilities,
-          domains: [],
-        },
-      });
+      const compute = yield* DuckDB.memory;
       return yield* compute.run(
         Q.values({ name: Scalar.text }, [{ name: "Mei" }]),
       );
     }),
   ),
 );
-console.log(rows);
+console.log(rows); // [{ name: "Mei" }]
 ```
 
-For a file, use `makeClient("reports.duckdb")` and set `database` to the catalog name returned by `SELECT current_database()` (normally `reports` for this filename). To query a table, map its domain to that database and use the schema and table name in `Q.source`, such as `["main", "orders"]`. For read-only file access, pass `{ access_mode: "READ_ONLY" }` as the second argument to `makeClient`. The Effect scope closes the database and releases the file.
+For physical tables or writes, pass `yield* DuckDB.makeClient()` to
+`Compute.make` with a DuckDB target as in the [adapter tests](test/duckdb.test.ts).
+For a file, use `DuckDB.makeClient("reports.duckdb")` and set `database` to the catalog name returned by `SELECT current_database()` (normally `reports` for this filename). To query a table, map its domain to that database and use the schema and table name in `Q.source`, such as `["main", "orders"]`. For read-only file access, pass `{ access_mode: "READ_ONLY" }` as the second argument to `makeClient`. The Effect scope closes the database and releases the file.
 
 To provide the SQL client to an Effect service, import `layer as duckdbLayer` from `@effective-analytics/query/duckdb` and use `Compute.layer(Reports, config).pipe(Layer.provide(duckdbLayer()))`. The layer accepts the same path and options as `makeClient` and owns the database scope.
 
@@ -235,8 +222,9 @@ Run returning inserts outside an existing DuckDB transaction. Compute owns the t
 
 ## Run a report on a Databricks SQL warehouse
 
-Install the optional peer `@effective-analytics/sql-warehouse`. Given a
-`DatabricksClient` named `sql`, map each logical domain to a catalog. The
+Install the optional peer `@effective-analytics/sql-warehouse`. Create a
+[server client named `sql`](../sql-warehouse/#connect-from-a-databricks-app)
+and map each logical domain to a catalog. The
 adapter defaults to read-only Spark SQL and uses the client's credentials,
 deadlines and cancellation behavior.
 
@@ -281,7 +269,37 @@ to `Databricks.make` to configure access and capabilities explicitly.
 Use this adapter for bounded reports. It collects inline JSON results and
 fails on truncation. For exports and paged reads use the warehouse client's
 Arrow and JSON page APIs. See [Taxi Workbench](../../docs/databricks-query.md)
-for independent plan and response caches and a statement budget.
+for a statement budget and a multi-query report.
+
+## Share a report across requests
+
+Use `Report.cached` when requests can share a plan **and** the same
+authorized results. Create it once per fixed identity and data source.
+Give it an Effect that prepares a read function. This example reuses
+the `warehouse` and `zones` above.
+
+```ts
+import { Report } from "@effective-analytics/query";
+
+const makeReader = Report.cached(Report.prepare(warehouse, zones), {
+  planTTL: "5 minutes",
+  results: { capacity: 64, ttl: "1 minute" },
+});
+const read = await Effect.runPromise(makeReader);
+const rows = await Effect.runPromise(read());
+```
+
+For a parameterless report, `read()`, `read({})` and `read(undefined)` share one result.
+For parameterized reads, pass the same input as `.all(input)`. Use immutable,
+validated records. Effect compares their fields structurally. Concurrent
+callers share the lookup until the last waiter leaves. Only successes are
+retained. Plan expiry discards the associated results. Use the plain prepared
+API when every request needs fresh results or has a different identity.
+
+The cache bounds retained results. Limit concurrent operations and set
+deadlines separately, as in [Order Insights](../../apps/order-insights/src/service.ts).
+The [Taxi overview](../../apps/taxi-workbench/server/src/taxi/overview.ts)
+uses the same helper with a function that combines two prepared reads.
 
 ## Run a query on Apache Spark SQL
 

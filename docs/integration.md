@@ -1,7 +1,7 @@
 # Adapt the workbench to your data
 
-If you only need a report, start with the [inventory quickstart](../packages/workbench-ui/README.md).
-It runs on local rows. If you want the taxi app's filters, navigation, and
+For a standalone Databricks App, start with [Order Insights](../apps/order-insights/).
+For an Effect UI component over local rows, try the [inventory quickstart](../packages/workbench-ui/README.md). If you want the taxi app's filters, navigation, and
 shared workspace, start by changing one measure.
 
 ## Trace a measure from SQL to the screen

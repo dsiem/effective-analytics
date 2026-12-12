@@ -13,7 +13,7 @@ pnpm run build:pages
 pnpm exec vite preview --outDir dist/pages
 ```
 
-Open the printed URL to choose an example. For a development server, follow the [query](apps/query-playground/), [table](apps/table-playground/) or [taxi](apps/taxi-workbench/DEPLOYMENT.md#develop-locally) instructions.
+Open the printed URL to choose a browser example. For a server-rendered Databricks App, run `pnpm starter` from the root and follow [Order Insights](apps/order-insights/). For a development server, follow the [query](apps/query-playground/), [table](apps/table-playground/) or [taxi](apps/taxi-workbench/DEPLOYMENT.md#develop-locally) instructions.
 
 ## Verify changes
 
@@ -23,7 +23,7 @@ pnpm run check
 pnpm run test:browser
 ```
 
-The checks build the workspace, lint and type-check the code, run tests, and exercise packed libraries in a separate application. The browser suite covers all three apps. The [live Spark test](packages/query/#development) and [hosted Databricks tests](apps/taxi-workbench/DEPLOYMENT.md#run-hosted-browser-tests) require separate setup.
+The checks build the workspace, lint and type-check the code, run tests, and exercise packed libraries in a separate application. The browser suite covers the three Pages examples. `pnpm run test:dist` also exercises Order Insights in Chromium, boots its staged bundle against a simulated warehouse and installs an independent starter project. The [live Spark test](packages/query/#development) and [hosted Databricks tests](apps/taxi-workbench/DEPLOYMENT.md#run-hosted-browser-tests) require separate setup.
 
 Use `Story.make` to exercise a component through its messages, props and command results. Close the Effect scope so the story checks outstanding work. Use `HtmlScene` to check rendered markup and `HtmlPlay` when an interaction needs mounted children, routing or a service. The taxi workbench plays run with `pnpm run test:play`. For service tests, provide dependencies with layers and advance `TestClock` when elapsed time is part of the behavior.
 

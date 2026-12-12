@@ -19,7 +19,7 @@ try {
         () => page.getByText("Market", { exact: true }).first(),
       ],
       [
-        "Databricks starter app",
+        "NYC Taxi Workbench",
         () => page.getByText("Average fare", { exact: true }).first(),
       ],
     ]) {

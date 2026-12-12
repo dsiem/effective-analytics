@@ -4,6 +4,32 @@ Build analytics applications in TypeScript with [Effect](https://effect.website/
 
 [Try the examples](https://dsiem.github.io/effective-analytics/) · [Browse the libraries](#libraries) · [Adapt the workbench](docs/integration.md)
 
+## Start a Databricks App
+
+Run [Order Insights](apps/order-insights/) with synthetic data on your laptop. Use Node.js 22.23.5 and pnpm 11.29.0 from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm starter
+```
+
+Open [localhost:3080](http://127.0.0.1:3080/). Of **71 orders**, **18** are open. Click **Open** in the table to see how many are urgent. The demo uses DuckDB and ignores warehouse credentials.
+
+[![Order Insights showing the five priorities and totals for open, partially fulfilled and fulfilled orders](.github/assets/order-insights.png)](apps/order-insights/)
+
+To build your own app in a new directory, stop the demo and run the following commands. The project includes the editable source, tests and two packed libraries. It runs independently of this workspace.
+
+```sh
+pnpm run create-app ../my-report
+cd ../my-report
+pnpm install
+pnpm dev
+```
+
+[Change the first query](apps/order-insights/#make-it-an-urgent-orders-report) · [Connect a warehouse](apps/order-insights/#read-from-databricks) · [Deploy the app](apps/order-insights/#deploy-as-a-databricks-app)
+
+Use the larger workbench below when you need record exploration, saved views, Genie or Jobs. The root `pnpm dev` and `app.yaml` belong to Taxi.
+
 ## NYC Taxi Workbench
 
 [![Daily fare revenue, hourly pickup counts and the busiest pickup ZIP codes in NYC Taxi Workbench](.github/assets/taxi-overview.png)](https://dsiem.github.io/effective-analytics/taxi/)
@@ -23,10 +49,6 @@ Which rooftops generated at least 90 kWh in a day? Six readings qualify. Drag ac
 Use `localTable` for rows already in the browser. Use `interactiveTable` when your app manages filters, streams rows or sends queries to a server. Both are available in [`@effective-analytics/table`](packages/table/).
 
 [Try the table](https://dsiem.github.io/effective-analytics/table/) · [See the component](apps/table-playground/main.ts) · [Explore the controls](docs/table/)
-
-## Order Insights
-
-[Run Order Insights](apps/order-insights/) to compare order counts by priority and fulfillment status. One typed report runs locally with DuckDB fixtures or on a Databricks SQL warehouse against `samples.tpch.orders`.
 
 ## Effective Query
 
@@ -54,40 +76,32 @@ With the [quickstart compute instance](packages/query/test/quickstart.ts), `comp
 
 ## Effective Lakehouse
 
-The [SQL](packages/sql-warehouse/) and [Genie](packages/genie-client/) clients work independently on a Node server. The examples below use your workspace URL (`host`) and a server-side access token (`token`).
+The [SQL](packages/sql-warehouse/) and [Genie](packages/genie-client/) clients work independently on a Node server.
 
 ### Query a SQL warehouse
 
-Supply a `warehouseId` to use Effect SQL with Databricks. The adapter binds the ZIP as a parameter. You can also stream result pages or read Apache Arrow batches.
+Use [the server environment](packages/sql-warehouse/#connect-from-a-databricks-app) for managed OAuth or a local token. The adapter binds the ZIP as a parameter. You can also stream result pages or read Apache Arrow batches.
 
 ```ts
-import { Effect, Redacted } from "effect";
-import { SqlClient } from "effect/sql/SqlClient";
+import { Effect } from "effect";
 import { DatabricksClient } from "@effective-analytics/sql-warehouse";
 
-const warehouse = DatabricksClient.layer({
-  host,
-  warehouseId,
-  accessToken: Effect.succeed(Redacted.make(token)),
+const fares = Effect.gen(function* () {
+  const sql = yield* DatabricksClient.fromEnv();
+  return (zip: string) => sql`
+    SELECT COUNT(*) AS trips, AVG(fare_amount) AS average_fare
+    FROM samples.nyctaxi.trips
+    WHERE pickup_zip = ${zip}
+  `;
 });
 
-const fares = (zip: string) =>
-  SqlClient.use(
-    (sql) => sql`
-      SELECT COUNT(*) AS trips, AVG(fare_amount) AS average_fare
-      FROM samples.nyctaxi.trips
-      WHERE pickup_zip = ${zip}
-    `,
-  );
-
-const rows = await Effect.runPromise(
-  fares("10001").pipe(Effect.provide(warehouse)),
-);
+const byZip = await Effect.runPromise(fares);
+const rows = await Effect.runPromise(byZip("10001"));
 ```
 
 ### Ask Genie about the same selection
 
-Use the `spaceId` of a Genie space configured for the trips table. Create the assistant once on the server and pass the current filters with each question.
+Use your workspace URL (`host`), server-side access token (`token`) and the `spaceId` of a Genie space configured for the trips table. Create the assistant once on the server and pass the current filters with each question.
 
 ```ts
 import { Effect } from "effect";

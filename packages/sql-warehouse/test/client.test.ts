@@ -9,7 +9,7 @@ import {
   Utf8,
   vectorFromArray,
 } from "apache-arrow";
-import { Effect, Fiber, Redacted, Stream } from "effect";
+import { ConfigProvider, Effect, Fiber, Redacted, Stream } from "effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { DatabricksClient } from "../src/index.js";
 import { listen } from "./http.js";
@@ -788,41 +788,55 @@ test("managed app storage proxy is explicitly scoped and never receives workspac
     const result = await Effect.runPromise(
       Effect.result(
         Effect.gen(function* () {
-          const sql = yield* DatabricksClient.DatabricksClient;
+          const sql = yield* DatabricksClient.fromEnv({
+            fetch: async (input, init) => {
+              const url =
+                input instanceof Request ? input.url : input.toString();
+              if (url.endsWith("/token"))
+                return Response.json({
+                  access_token: token,
+                  token_type: "Bearer",
+                  expires_in: 3600,
+                });
+              if (new URL(url).hostname !== "workspace.example") {
+                downloaded = true;
+                assert.equal(
+                  new Headers(init?.headers).get("Authorization"),
+                  null,
+                );
+                assert.equal(init?.credentials, "omit");
+                assert.equal(init?.redirect, "error");
+                return new Response(ipc);
+              }
+              return Response.json({
+                statement_id: "statement",
+                status: { state: "SUCCEEDED" },
+                manifest: { format: "ARROW_STREAM", total_chunk_count: 1 },
+                result: {
+                  external_links: [
+                    {
+                      chunk_index: 0,
+                      external_link: externalLink,
+                    },
+                  ],
+                },
+              });
+            },
+          });
           return yield* sql.arrow(sql`SELECT 1`);
         }).pipe(
-          Effect.provide(
-            DatabricksClient.layer({
-              host: "https://workspace.example",
-              warehouseId: "warehouse",
-              accessToken: Effect.succeed(Redacted.make(token)),
-              allowDatabricksStorageProxy: enabled,
-              fetch: async (input, init) => {
-                const url =
-                  input instanceof Request ? input.url : input.toString();
-                if (new URL(url).hostname !== "workspace.example") {
-                  downloaded = true;
-                  assert.equal(
-                    new Headers(init?.headers).get("Authorization"),
-                    null,
-                  );
-                  assert.equal(init?.credentials, "omit");
-                  assert.equal(init?.redirect, "error");
-                  return new Response(ipc);
-                }
-                return Response.json({
-                  statement_id: "statement",
-                  status: { state: "SUCCEEDED" },
-                  manifest: { format: "ARROW_STREAM", total_chunk_count: 1 },
-                  result: {
-                    external_links: [
-                      {
-                        chunk_index: 0,
-                        external_link: externalLink,
-                      },
-                    ],
-                  },
-                });
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromEnv({
+              env: {
+                DATABRICKS_HOST: "workspace.example",
+                DATABRICKS_WAREHOUSE_ID: "warehouse",
+                DATABRICKS_TOKEN: token,
+                ...(enabled && {
+                  DATABRICKS_APP_NAME: "app",
+                  DATABRICKS_CLIENT_ID: "id",
+                  DATABRICKS_CLIENT_SECRET: "secret",
+                }),
               },
             }),
           ),

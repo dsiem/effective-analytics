@@ -21,6 +21,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type { Connection } from "effect/sql/SqlConnection";
 import { SqlError, UnknownError } from "effect/sql/SqlError";
 import * as Statement from "effect/sql/Statement";
+import * as Compute from "./compute.js";
+import { duckdbCapabilities } from "./planner.js";
 
 function sqlError(cause: unknown, operation: string) {
   return new SqlError({
@@ -243,3 +245,17 @@ export const makeClient = (
 
 export const layer = (path = ":memory:", options?: Record<string, string>) =>
   Layer.effect(SqlClient.SqlClient, makeClient(path, options));
+
+/** Scoped read-only compute for reports backed by inline fixtures. */
+export const memory = Effect.map(makeClient(), (client) =>
+  Compute.make(client, {
+    database: "memory",
+    target: {
+      dialect: "duckdb",
+      id: "memory",
+      access: "read-only",
+      capabilities: duckdbCapabilities,
+      domains: [],
+    },
+  }),
+);

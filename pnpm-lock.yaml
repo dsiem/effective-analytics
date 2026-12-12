@@ -54,6 +54,9 @@ importers:
       '@duckdb/node-api':
         specifier: 2.0.1-r.1
         version: 2.0.1-r.1
+      '@effect/platform-node':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(redis@6.3.1)
       '@effective-analytics/query':
         specifier: workspace:*
         version: link:../../packages/query
@@ -67,6 +70,9 @@ importers:
       '@types/node':
         specifier: 22.20.7
         version: 22.20.7
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       tsx:
         specifier: 4.23.15
         version: 4.23.15
@@ -135,6 +141,15 @@ importers:
       '@deck.gl/maplibre':
         specifier: 9.4.2
         version: 9.4.2(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(maplibre-gl@6.21.0)
+      '@effect/platform-browser':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      '@effect/platform-node':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(redis@6.3.1)
+      '@effect/sql-pg':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
       '@effective-analytics/genie-client':
         specifier: workspace:*
         version: link:../../packages/genie-client
@@ -159,15 +174,6 @@ importers:
       '@effective-analytics/workbench-ui':
         specifier: workspace:*
         version: link:../../packages/workbench-ui
-      '@effect/platform-browser':
-        specifier: 4.2.1
-        version: 4.2.1(effect@4.2.1)
-      '@effect/platform-node':
-        specifier: 4.2.1
-        version: 4.2.1(effect@4.2.1)(redis@6.3.1)
-      '@effect/sql-pg':
-        specifier: 4.2.1
-        version: 4.2.1(effect@4.2.1)
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))

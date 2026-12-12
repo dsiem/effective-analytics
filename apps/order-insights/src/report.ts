@@ -1,36 +1,20 @@
-import { Effect, Redacted, Schema, Struct } from "effect";
-import * as Reactivity from "effect/reactivity/Reactivity";
-import {
-  Compute,
-  Provider,
-  Q,
-  Scalar,
-  duckdbCapabilities,
-} from "@effective-analytics/query";
-import * as Databricks from "@effective-analytics/query/databricks";
-import {
-  Credentials,
-  DatabricksClient,
-} from "@effective-analytics/sql-warehouse";
+import { Option, Schema, Struct } from "effect";
+import { Q, Scalar } from "@effective-analytics/query";
 
-const Orders = Q.relation("Orders", {
+export const Orders = Q.relation("Orders", {
   o_orderdate: Scalar.nullable(Scalar.date),
   o_orderpriority: Scalar.nullable(Scalar.text),
   o_orderstatus: Scalar.nullable(Scalar.text),
 });
 
-const status = Q.param("status", Scalar.text);
 const selected = Q.where(Q.from(Orders), (order) =>
-  Q.and(
-    Q.between(
-      order.o_orderdate,
-      Q.param("from", Scalar.date),
-      Q.param("to", Scalar.date),
-    ),
-    Q.or(Q.eq(status, "all"), Q.eq(order.o_orderstatus, status)),
+  Q.between(
+    order.o_orderdate,
+    Q.param("from", Scalar.date),
+    Q.param("to", Scalar.date),
   ),
 );
-const report = Q.groupCount(
+const counts = Q.groupCount(
   selected,
   (order) => ({
     priority: order.o_orderpriority,
@@ -39,91 +23,73 @@ const report = Q.groupCount(
   "orders",
 );
 
+export const maxGroups = 64;
+export const report = Q.take(counts, Q.literal(Scalar.int4, maxGroups + 1));
+
 export const statuses = {
   O: "Open",
   P: "Partially fulfilled",
   F: "Fulfilled",
 };
-const Filters = Schema.Struct({
-  from: Scalar.date.schema,
-  to: Scalar.date.schema,
-  status: Schema.Literals(["all", ...Struct.keys(statuses)]),
-}).check(Schema.makeFilter(({ from, to }) => from <= to));
-export function parseFilters(params: URLSearchParams) {
-  return Schema.decodeUnknownOption(Filters)({
-    from: params.get("from") ?? "1992-01-01",
-    to: params.get("to") ?? "1998-12-31",
-    status: params.get("status") ?? "all",
-  });
-}
-export type Filters = typeof Filters.Type;
+const Status = Schema.Literals(["all", ...Struct.keys(statuses)]);
+export type Range = Q.Input<typeof report>;
+export type Filters = Range & { readonly status: typeof Status.Type };
 export type Row = Q.Row<typeof report>;
 
-const priorities = [
-  "1-URGENT",
-  "2-HIGH",
-  "3-MEDIUM",
-  "4-NOT SPECIFIED",
-  "5-LOW",
-];
-const fixtures = priorities.flatMap((priority, i) =>
-  Array.from({ length: 9 + ((i * 7) % 11) }, (_, j) => ({
-    o_orderpriority: priority,
-    o_orderdate: `${1992 + (j % 7)}-0${1 + ((i + j) % 9)}-15`,
-    o_orderstatus: j % 5 === 0 ? "P" : (j + i) % 3 === 0 ? "O" : "F",
-  })),
-);
+export const bounds = { min: "1992-01-01", max: "1998-12-31", days: 366 };
+export const defaults = {
+  from: "1995-01-01",
+  to: "1995-12-31",
+  status: "all",
+} satisfies Filters;
 
-export const localReport = Effect.gen(function* () {
-  const { makeClient } = yield* Effect.promise(
-    () => import("@effective-analytics/query/duckdb"),
-  );
-  const compute = Compute.make(yield* makeClient(), {
-    database: "memory",
-    target: {
-      dialect: "duckdb",
-      id: "local",
-      access: "read-only",
-      capabilities: duckdbCapabilities,
-      domains: [],
-    },
-  });
-  const { orders } = yield* compute.prepare({
-    orders: Q.provide(
-      report,
-      Provider.bind(Orders, Q.values(Orders.fields, fixtures)),
-    ),
-  });
-  return (input: Filters) => orders.all(input);
-});
+const date = Schema.decodeUnknownOption(Scalar.date.schema);
+const status = Schema.decodeUnknownOption(Status);
+type Selection = { filters: Filters; error?: string; field?: keyof Filters };
 
-function required(name: string) {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing ${name} for Databricks mode`);
-  return value;
+export function parseFilters(params: URLSearchParams): Selection {
+  const values = {
+    from: date(params.get("from") ?? defaults.from),
+    to: date(params.get("to") ?? defaults.to),
+    status: status(params.get("status") ?? defaults.status),
+  };
+  const filters = {
+    from: Option.getOrElse(values.from, () => defaults.from),
+    to: Option.getOrElse(values.to, () => defaults.to),
+    status: Option.getOrElse(values.status, () => defaults.status),
+  };
+  for (const field of Struct.keys(values)) {
+    if (Option.isNone(values[field]) || params.getAll(field).length > 1)
+      return {
+        filters,
+        field,
+        error: `Choose one valid value for “${field}”.`,
+      };
+  }
+  for (const name of params.keys())
+    if (!Object.hasOwn(values, name))
+      return {
+        filters,
+        error: `Unknown filter “${name}”. Use from, to and status.`,
+      };
+  const { from, to } = filters;
+  if (from > to)
+    return {
+      filters,
+      field: "from",
+      error: "The start date must be on or before the end date.",
+    };
+  if (from < bounds.min || to > bounds.max)
+    return {
+      filters,
+      field: from < bounds.min ? "from" : "to",
+      error: `Choose dates between ${bounds.min} and ${bounds.max}.`,
+    };
+  if (Date.parse(to) - Date.parse(from) >= bounds.days * 86_400_000)
+    return {
+      filters,
+      field: "to",
+      error: `Choose at most ${bounds.days} days, including both dates.`,
+    };
+  return { filters };
 }
-
-export const liveReport = Effect.gen(function* () {
-  const workspace = required("DATABRICKS_HOST");
-  const host = workspace.includes("://") ? workspace : `https://${workspace}`;
-  const accessToken = process.env.DATABRICKS_TOKEN
-    ? Effect.succeed(Redacted.make(process.env.DATABRICKS_TOKEN))
-    : Credentials.clientCredentials({
-        host,
-        clientId: required("DATABRICKS_CLIENT_ID"),
-        clientSecret: Redacted.make(required("DATABRICKS_CLIENT_SECRET")),
-      });
-  const client = yield* DatabricksClient.make({
-    host,
-    warehouseId: required("DATABRICKS_WAREHOUSE_ID"),
-    accessToken,
-  });
-  const compute = Databricks.make(client, { catalogs: { sales: "samples" } });
-  const { orders } = yield* compute.prepare({
-    orders: Q.provide(
-      report,
-      Provider.table(Orders, "sales", ["tpch", "orders"]),
-    ),
-  });
-  return (input: Filters) => orders.all(input);
-}).pipe(Effect.provide(Reactivity.layer));

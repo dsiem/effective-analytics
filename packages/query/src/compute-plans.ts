@@ -66,7 +66,7 @@ export interface TargetPlan<
     };
 }
 export type ClosedStatement = Statement<Fields, never, never>;
-type ClosedRead = Query<Fields, never, never>;
+export type ClosedRead = Query<Fields, never, never>;
 type RunInput<Q extends ClosedRead> = keyof Input<Q> extends never
   ? [input?: Input<Q>]
   : [input: Input<Q>];
@@ -128,6 +128,14 @@ export function planRecord<
   );
 }
 
+// Only prepared SQL reads interpret an omitted argument as an empty record.
+export const defaultParameters = Symbol("defaultParameters");
+
+const preparedRead = <A>(run: (input: unknown) => A) =>
+  Object.assign((input: unknown = {}) => run(input), {
+    [defaultParameters]: true,
+  });
+
 export function prepareReads<Target extends string, Info extends object, E>(
   planner: () => PlanStatement<Target, Info, E, ClosedStatement>,
   execute: <Q extends ClosedRead>(
@@ -168,8 +176,8 @@ export function prepareReads<Target extends string, Info extends object, E>(
               name,
               {
                 plan,
-                all: (input: unknown = {}) => execute(plan, input),
-                exactlyOne: (input: unknown = {}) => exactlyOne(plan, input),
+                all: preparedRead((input) => execute(plan, input)),
+                exactlyOne: preparedRead((input) => exactlyOne(plan, input)),
               },
             ],
           );

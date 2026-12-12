@@ -16,6 +16,32 @@ pnpm --filter @effective-analytics/sql-warehouse pack --out "$PWD/sql-warehouse.
 Copy the archive into your application and run
 `npm install ./sql-warehouse.tgz effect@4.2.1`.
 
+## Connect from a Databricks App
+
+Create the client once on the server. `fromEnv` reads the active Effect
+`ConfigProvider`, validates the workspace and defers authentication until
+the first request. The client shares OAuth refreshes.
+
+```ts
+import { Effect } from "effect";
+import { DatabricksClient } from "@effective-analytics/sql-warehouse";
+
+const sql = await Effect.runPromise(DatabricksClient.fromEnv());
+const rows = await Effect.runPromise(sql`SELECT 1 AS ready`);
+```
+
+Set `DATABRICKS_HOST` to a hostname or HTTPS workspace origin and
+`DATABRICKS_WAREHOUSE_ID` to your SQL warehouse ID. With
+`DATABRICKS_APP_NAME` set, the client uses `DATABRICKS_CLIENT_ID` and
+`DATABRICKS_CLIENT_SECRET` even if a token is present. This also enables the managed
+Arrow storage proxy. Downloads omit workspace credentials. Locally,
+`DATABRICKS_TOKEN` takes precedence over client credentials. See the
+[starter resource binding](../../apps/order-insights/app.yaml).
+
+Pass `{ queryTimeout: "60 seconds", byteLimit: 262144 }` to `fromEnv`
+to bound short reports. Use `make` or `layer` for custom token providers
+and the full set of client options.
+
 ## Count rows in a table
 
 Set `DATABRICKS_HOST` to your HTTPS workspace URL, `DATABRICKS_WAREHOUSE_ID`

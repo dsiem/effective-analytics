@@ -6,6 +6,7 @@ import {
   Compute,
   type PlanningError,
   Q,
+  Report,
   Scalar,
   Spark,
   duckdbCapabilities,
@@ -125,6 +126,15 @@ export function sparkPlanning(
     reports.users.all();
     // @ts-expect-error A prepared report still requires a bigint parameter.
     reports.users.exactlyOne({ id: 1 });
+    const read = yield* Report.cached(
+      spark
+        .prepare({ users: bound })
+        .pipe(Effect.map(({ users }) => users.exactlyOne)),
+      { planTTL: "5 minutes", results: { capacity: 10, ttl: "1 minute" } },
+    );
+    // @ts-expect-error Caching preserves the named bigint input.
+    read({ id: 1 });
+    (yield* read({ id: 1n })).id satisfies bigint;
     const user = yield* reports.users.exactlyOne({ id: 1n });
     user.id satisfies bigint;
     // @ts-expect-error A PostgreSQL compute cannot execute a Spark plan.
