@@ -31,6 +31,7 @@ The [query playground](https://dsiem.github.io/effective-analytics/query/) runs 
 | Package                                                               | Use it to                                                     |
 | --------------------------------------------------------------------- | ------------------------------------------------------------- |
 | [`@effective-analytics/query`](packages/query/)                       | Compose typed queries and bind data sources.                  |
+| [`@effective-analytics/analytics`](packages/analytics/)               | Serve typed queries and Unity Catalog metric views over HTTP. |
 | [`@effective-analytics/databricks-sql`](packages/databricks-sql/)     | Stream Databricks results with Effect SQL.                    |
 | [`@effective-analytics/databricks-genie`](packages/databricks-genie/) | Add Genie conversations to a report.                          |
 | [`@effective-analytics/table`](packages/table/)                       | Filter, sort, and explore data in an Effect UI table.         |

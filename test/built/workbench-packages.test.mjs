@@ -156,6 +156,7 @@ test("external applications can use the packed workbench modules", async (t) => 
     recursive: true,
   });
   await installPacked(consumer, [
+    "analytics",
     "ui-controls",
     "table",
     "workbench-core",
@@ -182,6 +183,10 @@ test("external applications can use the packed workbench modules", async (t) => 
       });
 
       const { page, url } = await openConsumer(t, consumer);
+      await page.route("**/reports/result", (route) => {
+        const { id } = route.request().postDataJSON();
+        return route.fulfill({ json: [{ label: `Report for ${id}` }] });
+      });
       const hostCard = page.locator("#host-card");
       await expect(hostCard).toHaveCSS(
         "background-color",
@@ -214,7 +219,9 @@ test("external applications can use the packed workbench modules", async (t) => 
       await expect(submit).toBeFocused();
       await expect(submit).toHaveCSS("outline-color", "rgb(121, 164, 255)");
       await expect(submit).toHaveCSS("outline-style", "solid");
+      const reportRequest = page.waitForRequest("**/reports/result");
       await page.getByRole("link", { name: "stock", exact: true }).click();
+      assert.deepEqual((await reportRequest).postDataJSON(), { id: "stock" });
       await expect(page.getByText("Report for stock")).toBeVisible();
       await expect(
         page.getByRole("link", { name: "stock", exact: true }),
