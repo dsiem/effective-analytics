@@ -1,4 +1,4 @@
-import { Schema, Struct } from "effect";
+import { Schema, Struct, type Types } from "effect";
 import { query } from "./query.js";
 
 type Fields = Readonly<
@@ -11,9 +11,19 @@ type Fields = Readonly<
 >;
 type Key<T> = keyof T & string;
 
+// A union in one slot or a variable-length tail would make Pick promise
+// columns that are absent at runtime.
+type FixedProjection<T extends readonly string[]> = string extends T[number]
+  ? never
+  : number extends T["length"]
+    ? never
+    : true extends Types.IsUnion<T>
+      ? never
+      : { [I in keyof T]: true extends Types.IsUnion<T[I]> ? never : T[I] };
+
 export type Operator = "eq" | "gte" | "lte" | "gt" | "lt" | "in";
 
-export type Filters<Dimension extends string> = Readonly<
+type Filters<Dimension extends string> = Readonly<
   Record<
     string,
     {
@@ -35,11 +45,21 @@ type FilterFields<D extends Fields, F extends Filters<Key<D>>> = {
   >;
 };
 
-function filterSchema<D extends Fields, F extends Filters<Key<D>>>(
+function compileFilters<D extends Fields, F extends Filters<Key<D>>>(
   dimensions: D,
   filters: F,
 ) {
-  const entries = Object.entries(filters).map(([name, { field, op }]) => {
+  const rules: Array<{
+    readonly name: string;
+    readonly field: F[keyof F]["field"];
+    readonly op: Operator;
+  }> = [];
+  for (const name in filters) {
+    const rule = filters[name];
+    if (rule && Object.hasOwn(filters, name))
+      rules.push(Object.freeze({ name, field: rule.field, op: rule.op }));
+  }
+  const entries = rules.map(({ name, field, op }) => {
     const dimension = dimensions[field];
     if (!dimension || !Object.hasOwn(dimensions, field))
       throw new TypeError(`Unknown metric dimension: ${field}`);
@@ -56,10 +76,19 @@ function filterSchema<D extends Fields, F extends Filters<Key<D>>>(
   const schema = entries.length
     ? Schema.Struct(Object.fromEntries(entries))
     : Schema.Never;
-  // Object.entries loses the link between each filter key and its dimension.
-  return schema as keyof F extends never
-    ? typeof Schema.Never
-    : Schema.Struct<FilterFields<D, F>>;
+  // Object.fromEntries loses the link between each filter key and its dimension.
+  return {
+    schema: schema as keyof F extends never
+      ? typeof Schema.Never
+      : Schema.Struct<FilterFields<D, F>>,
+    filters: Object.freeze(rules),
+    filterDimensions: Object.freeze(
+      Struct.pick(
+        dimensions,
+        rules.map(({ field }) => field),
+      ),
+    ),
+  };
 }
 
 const limit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 }));
@@ -72,9 +101,11 @@ export function metricView<
   readonly dimensions: D;
   readonly measures: M & Partial<Record<Key<D>, never>>;
 }) {
+  const dimensionsByName = { ...fields.dimensions };
+  const measuresByName = { ...fields.measures };
   const names = [
-    ...Object.keys(fields.dimensions),
-    ...Object.keys(fields.measures),
+    ...Object.keys(dimensionsByName),
+    ...Object.keys(measuresByName),
   ];
   if (
     names.some((name) => !name.trim() || name.includes(".")) ||
@@ -91,23 +122,28 @@ export function metricView<
     >(
       name: Name,
       selection: {
-        readonly dimensions: Group;
-        readonly measures: Values;
+        readonly dimensions: Group & FixedProjection<Group>;
+        readonly measures: Values & FixedProjection<Values>;
         readonly filters: Rules;
       },
     ) {
-      const { dimensions, measures, filters } = selection;
+      const dimensions = Object.freeze([...selection.dimensions]);
+      const measures = Object.freeze([...selection.measures]);
+      const { schema, filters, filterDimensions } = compileFilters(
+        dimensionsByName,
+        selection.filters,
+      );
       const selected = [...dimensions, ...measures];
       if (
         !measures.length ||
-        dimensions.some((key) => !Object.hasOwn(fields.dimensions, key)) ||
-        measures.some((key) => !Object.hasOwn(fields.measures, key)) ||
+        dimensions.some((key) => !Object.hasOwn(dimensionsByName, key)) ||
+        measures.some((key) => !Object.hasOwn(measuresByName, key)) ||
         new Set(selected).size !== selected.length
       )
         throw new TypeError("Select distinct columns and at least one measure");
 
       const payload = Schema.Struct({
-        filters: Schema.optionalKey(filterSchema(fields.dimensions, filters)),
+        filters: Schema.optionalKey(schema),
         orderBy: Schema.optionalKey(
           Schema.Struct({
             field: Schema.Literals(selected),
@@ -117,12 +153,13 @@ export function metricView<
         limit: Schema.optionalKey(limit),
       });
       const row = Schema.Struct({
-        ...Struct.pick(fields.dimensions, dimensions),
-        ...Struct.pick(fields.measures, measures),
+        ...Struct.pick(dimensionsByName, dimensions),
+        ...Struct.pick(measuresByName, measures),
       });
-      return Object.assign(query(name, { payload, row }), {
-        selection,
-      } as const);
+      return {
+        ...query(name, { payload, row }),
+        selection: { dimensions, measures, filters, filterDimensions },
+      } as const;
     },
   };
 }

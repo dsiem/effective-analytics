@@ -1,8 +1,8 @@
-import type { Effect } from "effect";
+import { type Effect, identity } from "effect";
 import type { HttpApiClient } from "effect/http-api";
 import type { SqlClient } from "effect/sql/SqlClient";
 import { metric, statement } from "../src/server.js";
-import { api, items, leaders, sales } from "./contracts.js";
+import { api, items, leaders, sales, distances } from "./contracts.js";
 
 declare const client: HttpApiClient.ForApi<typeof api>;
 const request = client.analytics.leaders({
@@ -57,8 +57,12 @@ sales.select("oops", {
 });
 
 const from = ["main", "store", "sales"] as const;
-// @ts-expect-error unknown column mapping
-metric(leaders, { from, columns: { gross: "Sales" } });
+metric(leaders, {
+  from,
+  parameters: { region: identity, day: identity, channel: identity },
+  // @ts-expect-error unknown column mapping
+  columns: { gross: "Sales" },
+});
 // @ts-expect-error SQL input follows the endpoint schema
 statement(items, (sql, { name }) => sql`SELECT ${name}`);
 
@@ -72,3 +76,39 @@ export const needsSql: Effect.Effect<
 export const sqlRequired: [Effect.Services<typeof result>] extends [never]
   ? false
   : true = true;
+
+declare const flag: boolean;
+sales.select("dynamic", {
+  // @ts-expect-error a conditional slot cannot promise both columns
+  dimensions: [flag ? "region" : "day"],
+  measures: ["orders"],
+  filters: {},
+});
+sales.select("dynamic", {
+  // @ts-expect-error a union of projections is not a fixed set of columns
+  dimensions: flag ? ["region"] : ["day"],
+  measures: ["orders"],
+  filters: {},
+});
+sales.select("dynamic", {
+  dimensions: [],
+  // @ts-expect-error each measure must be fixed as well
+  measures: [flag ? "orders" : "revenue"],
+  filters: {},
+});
+declare const variadic: readonly ["region", ..."day"[]];
+sales.select("dynamic", {
+  // @ts-expect-error a variadic tail can be absent
+  dimensions: variadic,
+  measures: ["orders"],
+  filters: {},
+});
+// @ts-expect-error filtered dimensions require explicit SQL conversions
+metric(distances, { from });
+metric(distances, {
+  from,
+  // @ts-expect-error a length is decoded as a number
+  parameters: { cm: (value: string) => value, id: identity },
+});
+// @ts-expect-error pass the declaration, not a transformed HTTP endpoint
+statement(items.endpoint.prefix("/api"), (sql) => sql`SELECT label FROM items`);

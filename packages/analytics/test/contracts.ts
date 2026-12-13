@@ -1,5 +1,10 @@
-import { Schema } from "effect";
-import { HttpApi, HttpApiGroup } from "effect/http-api";
+import { Schema, SchemaGetter } from "effect";
+import {
+  HttpApi,
+  HttpApiGroup,
+  HttpApiMiddleware,
+  OpenApi,
+} from "effect/http-api";
 import { metricView, query } from "../src/index.js";
 
 export const items = query("items", {
@@ -36,6 +41,41 @@ export const total = sales.select("total", {
   filters: {},
 });
 
+const centimetres = Schema.FiniteFromString.pipe(
+  Schema.decodeTo(Schema.Finite, {
+    decode: SchemaGetter.transform((metres) => metres * 100),
+    encode: SchemaGetter.transform((cm) => cm / 100),
+  }),
+);
+
+export const distances = metricView({
+  dimensions: { cm: Schema.NullOr(centimetres), id: Schema.BigIntFromString },
+  measures: { count: Schema.BigIntFromString },
+}).select("distances", {
+  dimensions: ["cm"],
+  measures: ["count"],
+  filters: {
+    exact: { field: "cm", op: "eq" },
+    min: { field: "cm", op: "gte" },
+    lengths: { field: "cm", op: "in" },
+    id: { field: "id", op: "eq" },
+  },
+});
+
+export class ReportMiddleware extends HttpApiMiddleware.Service<ReportMiddleware>()(
+  "ReportMiddleware",
+) {}
+
 export const api = HttpApi.make("app").add(
-  HttpApiGroup.make("analytics").add(items, leaders, total).prefix("/api"),
+  HttpApiGroup.make("analytics")
+    .add(
+      items.endpoint,
+      leaders.endpoint,
+      total.endpoint,
+      distances.endpoint
+        .middleware(ReportMiddleware)
+        .prefix("/custom")
+        .annotate(OpenApi.Description, "Distances"),
+    )
+    .prefix("/api"),
 );

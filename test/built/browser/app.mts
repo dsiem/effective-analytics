@@ -16,7 +16,7 @@ const reports = HttpApiGroup.make("reports")
     query("result", {
       payload: Schema.Struct({ id: Schema.String }),
       row: Schema.Struct({ label: Schema.String }),
-    }),
+    }).endpoint,
   )
   .prefix("/reports");
 const client = HttpApiClient.fromGroup(reports, {

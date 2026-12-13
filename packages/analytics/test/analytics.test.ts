@@ -1,14 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, identity, Schema } from "effect";
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder, HttpApiClient } from "effect/http-api";
 import { SqlClient } from "effect/sql/SqlClient";
+import { query } from "../src/index.js";
 import { metric, statement } from "../src/server.js";
-import { api, items, leaders, sales, total } from "./contracts.js";
+import {
+  api,
+  items,
+  leaders,
+  sales,
+  total,
+  distances,
+  ReportMiddleware,
+} from "./contracts.js";
 import { warehouse } from "./warehouse.js";
 
 const from = ["main", "store", "sales"] as const;
+const parameters = { region: identity, channel: identity, day: identity };
 const routes = HttpApiBuilder.group(api, "analytics", (handlers) =>
   handlers.handleAll({
     items: statement(
@@ -17,7 +27,13 @@ const routes = HttpApiBuilder.group(api, "analytics", (handlers) =>
     ),
     leaders: metric(leaders, {
       from,
+      parameters,
       columns: { revenue: "Net Revenue", region: "Area", day: "Event Date" },
+    }),
+    distances: metric(distances, {
+      from,
+      columns: { cm: "metres" },
+      parameters: { cm: (cm) => cm / 100, id: identity },
     }),
     total: metric(total, { from, columns: { orders: "Order`Count" } }),
   }),
@@ -26,6 +42,7 @@ const routes = HttpApiBuilder.group(api, "analytics", (handlers) =>
 const app = HttpRouter.toWebHandler(
   HttpApiBuilder.layer(api).pipe(
     Layer.provide(routes),
+    Layer.provide(Layer.succeed(ReportMiddleware, (effect) => effect)),
     Layer.provideMerge(HttpServer.layerServices),
   ),
   { disableLogger: true },
@@ -188,7 +205,85 @@ test("reject ambiguous metric projections and invalid physical names at declarat
     TypeError,
   );
   assert.throws(
-    () => metric(leaders, { from: ["main", "store", "other.sales"] }),
+    () =>
+      metric(leaders, { parameters, from: ["main", "store", "other.sales"] }),
     TypeError,
   );
+});
+
+test("empty structs cannot publish undeclared driver columns", () => {
+  assert.throws(
+    () => query("all", { payload: Schema.String, row: Schema.Struct({}) }),
+    /at least one declared row column/,
+  );
+});
+
+test("projection, filter rules and physical names are fixed at declaration and binding", async () => {
+  const dimensions: ["region"] = ["region"];
+  const measures: ["revenue"] = ["revenue"];
+  const filters = { from: { field: "day", op: "gte" } } as const;
+  const report = sales.select("fixed", { dimensions, measures, filters });
+  const table: [string, string, string] = ["main", "store", "sales"];
+  const columns = { day: "Event Date" };
+  const convert = { day: (value: string) => value };
+  const read = metric(report, { from: table, columns, parameters: convert });
+  const append = (keys: string[], key: string) => keys.push(key);
+  append(dimensions, "day");
+  append(measures, "orders");
+  Object.assign(filters.from, { field: "region", op: "eq" });
+  table[2] = "changed";
+  columns.day = "other";
+  convert.day = () => "changed";
+  const { sql, calls } = warehouse([{ region: "West", revenue: "23" }]);
+  const rows = await Effect.runPromise(
+    read({ payload: { filters: { from: "2026-01-01" } } }).pipe(
+      Effect.provideService(SqlClient, sql),
+    ),
+  );
+  assert.deepEqual(rows, [{ region: "West", revenue: 23 }]);
+  assert.equal(
+    calls[0]?.statement,
+    "SELECT `region` AS `region`,MEASURE(`revenue`) AS `revenue` FROM `main`.`store`.`sales` WHERE `Event Date` >= :p1 GROUP BY `region` ORDER BY `region` ASC LIMIT CAST(:p2 AS INT)",
+  );
+  assert.equal(calls[0]?.parameters[0]?.value, "2026-01-01");
+});
+
+test("a composed endpoint binds decoded values in storage units for every operator", async () => {
+  const { calls, client } = fixture([{ cm: "1", count: "2" }]);
+  const [row] = await Effect.runPromise(client.distances({ payload: {} }));
+  assert.equal(row?.cm, 100);
+  await Effect.runPromise(
+    client.distances({
+      payload: {
+        filters: {
+          exact: row.cm,
+          min: 50,
+          lengths: [100, null, 200],
+          id: 9223372036854775807n,
+        },
+      },
+    }),
+  );
+  assert.deepEqual(calls[1]?.parameters, [
+    { name: "p1", type: "BIGINT", value: "1" },
+    { name: "p2", type: "DOUBLE", value: "0.5" },
+    { name: "p3", type: "BIGINT", value: "1" },
+    { name: "p4", type: "BIGINT", value: "2" },
+    { name: "p5", type: "BIGINT", value: "9223372036854775807" },
+    { name: "p6", type: "BIGINT", value: "100" },
+  ]);
+});
+
+test("out-of-range parameters fail with 400 before warehouse submission", async () => {
+  const { calls, post } = fixture([]);
+  for (const filters of [
+    { exact: 1e20 },
+    { lengths: [100, 1e20] },
+    { id: "9223372036854775808" },
+    { id: "-9223372036854775809" },
+  ]) {
+    const response = await post("custom/distances", { filters });
+    assert.equal(response.status, 400);
+  }
+  assert.deepEqual(calls, []);
 });

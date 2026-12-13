@@ -10,19 +10,24 @@ export const QueryFailed = Schema.TaggedStruct("QueryFailed", {}).pipe(
   HttpApiSchema.status(502),
 );
 
-/** A POST endpoint whose client returns decoded rows. Prefix the group to mount it. */
+/** Declare a row contract and its independently composable POST endpoint. */
 export function query<
   const Name extends string,
   Input extends Schema.Top,
-  Row extends Schema.Top,
->(name: Name, options: { readonly payload: Input; readonly row: Row }) {
+  Row extends Schema.Struct.Fields,
+>(
+  name: Name,
+  options: { readonly payload: Input; readonly row: Schema.Struct<Row> },
+) {
   if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name))
     throw new TypeError("Expected a single analytics endpoint name");
+  if (!options.row.ast.propertySignatures.length)
+    throw new TypeError("Expected at least one declared row column");
   const rows = Schema.Array(options.row);
   const endpoint = HttpApiEndpoint.post(name, `/${name}`, {
     payload: options.payload,
     success: rows,
-    error: [HttpApiError.Forbidden, QueryFailed],
+    error: [HttpApiError.BadRequest, HttpApiError.Forbidden, QueryFailed],
   }).annotate(HttpApi.PayloadParseOptions, { onExcessProperty: "error" });
-  return Object.assign(endpoint, { input: options.payload, rows } as const);
+  return { endpoint, input: options.payload, rows } as const;
 }
