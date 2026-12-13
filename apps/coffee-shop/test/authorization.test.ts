@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ConfigProvider, Effect } from "effect";
-import { FetchHttpClient } from "effect/http";
-import { isViewerDenial, liveReport } from "../src/report.js";
+import { ConfigProvider, Effect, Layer } from "effect";
+import {
+  FetchHttpClient,
+  HttpRouter,
+  HttpServer,
+  HttpServerRequest,
+} from "effect/http";
+import { HttpApi, HttpApiGroup, HttpApiBuilder } from "effect/http-api";
+import { report as httpReport } from "@effective-analytics/query/http";
+import { handler } from "@effective-analytics/query/http/server";
+import { isViewerDenial, liveReport, report } from "../src/report.js";
 
 const config = ConfigProvider.fromEnvRecord({
   DATABRICKS_HOST: "workspace.invalid",
@@ -36,12 +44,12 @@ test("Coffee Shop reads with each viewer's grants, even with an app token availa
   };
   await Effect.runPromise(
     Effect.gen(function* () {
-      const run = yield* liveReport("databricks-user");
+      const forRequest = yield* liveReport("databricks-user");
       const [rows, denied, missing] = yield* Effect.all(
         [
-          run(day, headers("a")),
-          Effect.flip(run(day, headers("b"))),
-          Effect.flip(run(day, {})),
+          forRequest(headers("a")).all({ day }),
+          Effect.flip(forRequest(headers("b")).all({ day })),
+          Effect.flip(forRequest({}).all({ day })),
         ],
         { concurrency: "unbounded" },
       );
@@ -56,8 +64,57 @@ test("Coffee Shop reads with each viewer's grants, even with an app token availa
       assert.equal(isViewerDenial("databricks", denied), false);
       assert.deepEqual(calls.sort(), ["Bearer viewer-a", "Bearer viewer-b"]);
       calls.length = 0;
+      const endpoint = httpReport("sales", report);
+      const api = HttpApi.make("coffee").add(
+        HttpApiGroup.make("reports").add(endpoint.endpoint),
+      );
+      const routes = HttpApiBuilder.group(api, "reports", (group) =>
+        group.handleAll({
+          sales: handler(endpoint, {
+            all: (input) =>
+              Effect.gen(function* () {
+                const request = yield* HttpServerRequest.HttpServerRequest;
+                return yield* forRequest(request.headers)
+                  .all(input)
+                  .pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+              }),
+          }),
+        }),
+      );
+      const app = HttpRouter.toWebHandler(
+        HttpApiBuilder.layer(api).pipe(
+          Layer.provide(routes),
+          Layer.provideMerge(HttpServer.layerServices),
+        ),
+        { disableLogger: true },
+      );
+      yield* Effect.addFinalizer(() => Effect.promise(app.dispose));
+      const post = (viewer: string) =>
+        Effect.promise(() =>
+          app.handler(
+            new Request("http://localhost/sales", {
+              method: "POST",
+              headers: {
+                ...headers(viewer),
+                "content-type": "application/json",
+              },
+              body: JSON.stringify({ day }),
+            }),
+          ),
+        );
+      const [alice, bob] = yield* Effect.all([post("a"), post("b")], {
+        concurrency: "unbounded",
+      });
+      assert.equal(alice.status, 200);
+      assert.deepEqual(yield* Effect.promise(() => alice.json()), rows);
+      assert.equal(bob.status, 403);
+      assert.deepEqual(yield* Effect.promise(() => bob.json()), {
+        _tag: "Forbidden",
+      });
+      assert.deepEqual(calls.sort(), ["Bearer viewer-a", "Bearer viewer-b"]);
+      calls.length = 0;
       const shared = yield* liveReport("databricks");
-      yield* shared(day, headers("b"));
+      yield* shared(headers("b")).all({ day });
       assert.deepEqual(calls, ["Bearer app"]);
     }).pipe(
       Effect.scoped,
@@ -79,8 +136,8 @@ test("a shared OAuth outage retains the retryable SQL connection failure", async
   );
   const failure = await Effect.runPromise(
     Effect.gen(function* () {
-      const run = yield* liveReport("databricks");
-      return yield* Effect.flip(run(day, {}));
+      const forRequest = yield* liveReport("databricks");
+      return yield* Effect.flip(forRequest({}).all({ day }));
     }).pipe(
       Effect.scoped,
       Effect.provideService(

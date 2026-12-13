@@ -20,7 +20,9 @@ const port = Number(process.env.DATABRICKS_APP_PORT ?? 3080);
 await Effect.runPromise(
   Effect.scoped(
     Effect.gen(function* () {
-      const run = yield* mode === "demo" ? localReport : liveReport(mode);
+      const forRequest = yield* mode === "demo"
+        ? Effect.map(localReport, (read) => () => read)
+        : liveReport(mode);
       const server = createServer((request, response) => {
         const url = URL.parse(request.url ?? "/", "http://localhost");
         if (request.method === "GET" && url?.pathname === "/style.css") {
@@ -41,9 +43,12 @@ await Effect.runPromise(
         const input = filters.value;
         const controller = new AbortController();
         response.once("close", () => controller.abort());
-        void Effect.runPromise(Effect.result(run(input.day, request.headers)), {
-          signal: controller.signal,
-        })
+        void Effect.runPromise(
+          Effect.result(forRequest(request.headers).all({ day: input.day })),
+          {
+            signal: controller.signal,
+          },
+        )
           .then((result) => {
             if (result._tag === "Failure") {
               const error = result.failure;

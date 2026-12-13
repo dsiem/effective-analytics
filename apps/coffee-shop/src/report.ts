@@ -43,22 +43,28 @@ const Sales = Q.relation("Sales", {
   cents: Scalar.int4,
 });
 
-const report = Q.where(Q.from(Sales), (sale) =>
-  Q.eq(sale.day, Q.param("day", Scalar.date)),
+const saleDay = Scalar.make("date", Schema.Literals(days), "date");
+export const report = Q.where(Q.from(Sales), (sale) =>
+  Q.eq(sale.day, Q.param("day", saleDay)),
 );
 export type Row = Q.Row<typeof report>;
 
 export const products = ["All", ...Struct.keys(menu)] as const;
 
-const Filters = Schema.Struct({
-  day: Schema.Literals(days),
-  product: Schema.Literals(products),
-});
-export type Filters = typeof Filters.Type;
+const input = Q.inputSchema(report);
+const product = Schema.Literals(products);
+export type Filters = Q.Input<typeof report> & {
+  readonly product: typeof product.Type;
+};
 export function parseFilters(params: URLSearchParams) {
-  return Schema.decodeUnknownOption(Filters)({
-    day: params.get("day") ?? days[0],
-    product: params.get("product") ?? "All",
+  return Option.gen(function* () {
+    const { day } = yield* Schema.decodeUnknownOption(input)({
+      day: params.get("day") ?? days[0],
+    });
+    const drink = yield* Schema.decodeUnknownOption(product)(
+      params.get("product") ?? "All",
+    );
+    return { day, product: drink };
   });
 }
 
@@ -104,14 +110,14 @@ export const localReport = Effect.gen(function* () {
     },
   });
   const { read } = yield* compute.prepare({ read: dailySales });
-  return (day: Filters["day"]) => read.all({ day });
+  return read;
 });
 
 const prepareSales = Effect.gen(function* () {
   const client = yield* DatabricksClient.DatabricksClient;
   const compute = Databricks.make(client, { catalogs: {} });
   const { read } = yield* compute.prepare({ read: dailySales });
-  return (day: Filters["day"]) => read.all({ day });
+  return read;
 });
 
 type LiveMode = "databricks" | "databricks-user";
@@ -134,11 +140,13 @@ export const liveReport = (mode: LiveMode) =>
     });
     if (mode === "databricks-user") {
       // Both planning and execution belong to this request.
-      return (input: Filters["day"], headers: ProxyHeaders) =>
-        prepareSales.pipe(
-          Effect.flatMap((run) => run(input)),
-          Effect.provide(lake.asUser(headers)),
-        );
+      return (headers: ProxyHeaders) => ({
+        all: (input: Q.Input<typeof report>) =>
+          prepareSales.pipe(
+            Effect.flatMap((read) => read.all(input)),
+            Effect.provide(lake.asUser(headers)),
+          ),
+      });
     }
     const token = yield* Config.option(Config.Redacted("DATABRICKS_TOKEN"));
     const credentials =
@@ -149,6 +157,9 @@ export const liveReport = (mode: LiveMode) =>
             clientSecret: yield* Config.Redacted("DATABRICKS_CLIENT_SECRET"),
           };
     const app = yield* Layer.build(lake.asApp(credentials));
-    const run = yield* prepareSales.pipe(Effect.provide(app));
-    return (day: Filters["day"]) => run(day).pipe(Effect.provide(app));
+    const read = yield* prepareSales.pipe(Effect.provide(app));
+    return () => ({
+      all: (input: Q.Input<typeof report>) =>
+        read.all(input).pipe(Effect.provide(app)),
+    });
   });

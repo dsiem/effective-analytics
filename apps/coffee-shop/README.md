@@ -20,7 +20,7 @@ Switch to **Sun** to see Sunday’s lattes. **Show all** brings back every drink
 ## How it works
 
 1. [The query](src/report.ts) defines a sale and filters sales by day. Both databases use the same sample rows. Demo and shared modes prepare the query once.
-2. [The server](src/main.ts) validates the URL and runs the query for the selected day.
+2. [The server](src/main.ts) validates the day with `Q.inputSchema` and calls `read.all({ day })`. The [viewer test](test/authorization.test.ts) serves that read through Effect HTTP for two concurrent viewers.
 3. [The page](src/page.ts) calculates daily totals from those rows. The selected drink narrows the transaction list while the chart keeps all drinks visible.
 
 Try changing the price of a latte in `menu`. Run `pnpm dev` from this directory to rebuild and start the app. Run `pnpm test` to check the report.

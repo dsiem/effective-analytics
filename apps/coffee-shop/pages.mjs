@@ -19,9 +19,9 @@ const filename = (day, drink) =>
 await Effect.runPromise(
   Effect.scoped(
     Effect.gen(function* () {
-      const run = yield* localReport;
+      const read = yield* localReport;
       for (const day of days) {
-        const rows = yield* run(day);
+        const rows = yield* read.all({ day });
         for (const product of products) {
           writeFileSync(
             join(output, filename(day, product)),
