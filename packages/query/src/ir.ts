@@ -46,6 +46,9 @@ export interface Column extends ColumnStorage {
 export type ColumnValue<C extends Column> = C["schema"]["Type"];
 export type SqlFieldName<K> = `${Extract<K, string | number>}`;
 export type Fields = Readonly<Record<string, Column>>;
+export type RowOf<F extends Fields> = {
+  readonly [K in keyof F]: ColumnValue<F[K]>;
+};
 export type NamedFields<F extends Fields> = {
   [K in keyof F as SqlFieldName<K>]: F[K];
 };
@@ -81,7 +84,7 @@ export type ScalarCall =
     }
   | {
       readonly _tag: "ScalarCall";
-      readonly operator: "not" | "dateOf" | "hour";
+      readonly operator: "not" | "isNull" | "dateOf" | "hour";
       readonly args: readonly [Expression];
     }
   | {
@@ -129,7 +132,6 @@ export type Expression =
       readonly value: unknown;
       readonly column: Column;
     }
-  | { readonly _tag: "IsNull"; readonly expression: Expression }
   | {
       readonly _tag: "Reinterpret";
       readonly expression: Expression;
@@ -147,9 +149,6 @@ export interface Binding {
 interface Output {
   readonly fields: Fields;
 }
-export type GroupOperation =
-  | { readonly _tag: "Aggregate" }
-  | { readonly _tag: "GroupCount"; readonly countName: string };
 export type JoinKind = "inner" | "left" | "right" | "full";
 export type SetOperator = "union" | "intersect" | "except";
 export type RelNode = Output &
@@ -198,7 +197,8 @@ export type RelNode = Output &
         readonly aggregateScope: symbol;
         readonly projection: Projection;
       }
-    | (GroupOperation & {
+    | {
+        readonly _tag: "Aggregate";
         readonly input: RelNode;
         readonly binder: symbol;
         readonly group: Projection;
@@ -206,7 +206,7 @@ export type RelNode = Output &
         readonly keyBinder: symbol;
         readonly aggregateScope: symbol;
         readonly projection: Projection;
-      })
+      }
     | {
         readonly _tag: "Order";
         readonly input: RelNode;

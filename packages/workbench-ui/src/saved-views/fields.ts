@@ -18,19 +18,18 @@ type Attribution = {
   readonly is_owner: boolean;
 };
 
-function creator(row: Attribution) {
-  const name = row.author?.name.trim() || row.author?.email;
-  if (!name) return row.is_owner ? "you" : null;
-  return row.is_owner ? name + " (you)" : name;
+function creator({ author, is_owner }: Attribution, includeEmail = false) {
+  const name = author?.name.trim() || author?.email;
+  if (!name) return is_owner ? "you" : null;
+  const email = author?.email;
+  const contact = includeEmail && email && email !== name ? ` (${email})` : "";
+  return name + (is_owner ? " (you)" : "") + contact;
 }
 
 export function attribution(row: Attribution) {
-  const name = creator(row);
-  const email = row.author?.email;
-  const contact = email && email !== row.author?.name ? " (" + email + ")" : "";
+  const name = creator(row, true);
   return (
-    audiences[row.visibility].label +
-    (name ? " · Created by " + name + contact : "")
+    audiences[row.visibility].label + (name ? " · Created by " + name : "")
   );
 }
 

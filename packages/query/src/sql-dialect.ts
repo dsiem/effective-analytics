@@ -11,15 +11,21 @@ export const dialectName = {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
+export function validSqlText(value: string, maxBytes = Infinity) {
+  const utf8 = encoder.encode(value);
+  return (
+    !value.includes("\0") &&
+    utf8.length <= maxBytes &&
+    decoder.decode(utf8) === value
+  );
+}
+
 export function validIdentifier(dialect: Dialect, name: string) {
-  const utf8 = encoder.encode(name);
   // Spark expands variables before parsing even a backtick-delimited name.
   return (
     name.length > 0 &&
-    !name.includes("\0") &&
     (dialect !== "spark" || !name.includes("${")) &&
-    (dialect !== "postgres" || utf8.length <= 63) &&
-    decoder.decode(utf8) === name
+    validSqlText(name, dialect === "postgres" ? 63 : Infinity)
   );
 }
 

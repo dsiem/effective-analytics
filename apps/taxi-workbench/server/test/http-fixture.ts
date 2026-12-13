@@ -33,7 +33,7 @@ export const savedView: SavedViewInput = {
 export const metadata = { from: "2016-01-01", to: "2016-12-31", trips: 10 };
 export const filters = { from: "2016-01-01", to: "2016-02-01", zip: "10001" };
 export const sort = "fare";
-const tripSummary = {
+export const tripSummary = {
   trip_id: "trip-1",
   pickup_at: "2016-01-20 10:00:00.123456",
   dropoff_at: "2016-01-20 10:10:00.987654",

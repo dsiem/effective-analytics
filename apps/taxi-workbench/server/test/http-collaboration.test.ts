@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
-import { savedView, trip, fixture } from "./http-fixture.js";
+import { savedView, trip, tripSummary, fixture } from "./http-fixture.js";
 
-test("historical comments with lost measures round-trip through the HTTP reader", async (t) => {
+test("comments posted before trip details load round-trip through the HTTP reader", async (t) => {
   const history = {
     rows: [
       {
         id: "00000000-0000-4000-8000-000000000001",
-        trip: { ...trip, distance: null },
+        trip: tripSummary,
         body: "Earlier note",
         author: null,
         created_at: "2026-11-14T10:00:00Z",

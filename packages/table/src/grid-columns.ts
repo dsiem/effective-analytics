@@ -33,49 +33,51 @@ type Cell<M, K extends "th" | "td"> = Html.Element<
 
 // Pins form a leading group. Keep the underlying order so unpinning restores
 // the column's place instead of dropping it at the end.
-export function columnOrder(columns: readonly Column[], state: State) {
+export function columnOrder<C extends Column>(
+  columns: readonly C[],
+  state: State,
+) {
   const byId = new Map(columns.map((c) => [c.id, c]));
-  const order = [...new Set([...state.order, ...byId.keys()])].filter((id) =>
-    byId.has(id),
-  );
+  const order = Array.from(new Set([...state.order, ...byId.keys()]))
+    .map((id) => byId.get(id))
+    .filter((column) => column !== undefined);
   const pinned = (id: string) => state.pinned.includes(id);
   const grouped = [
-    ...order.filter(pinned),
-    ...order.filter((id) => !pinned(id)),
+    ...order.filter(({ id }) => pinned(id)),
+    ...order.filter(({ id }) => !pinned(id)),
   ];
-  const visible = grouped.filter((id) => !state.hidden.includes(id));
+  const shown = grouped.filter(({ id }) => !state.hidden.includes(id));
+  const visible = shown.length ? shown : grouped.slice(0, 1);
+
   function move(id: string, delta: -1 | 1) {
-    const other = grouped[grouped.indexOf(id) + delta];
-    if (other === undefined || pinned(other) !== pinned(id)) return undefined;
+    const index = grouped.findIndex((column) => column.id === id);
+    const other = grouped[index + delta];
+    if (index < 0 || !other || pinned(other.id) !== pinned(id))
+      return undefined;
     return {
       ...state,
-      order: order
-        .with(order.indexOf(id), other)
-        .with(order.indexOf(other), id),
+      order: order.map((column) => {
+        if (column.id === id) return other.id;
+        return column.id === other.id ? id : column.id;
+      }),
     };
   }
-  return {
-    grouped,
-    ids: visible.length ? visible : grouped.slice(0, 1),
-    pinned,
-    move,
-    label: (id: string) => byId.get(id)!.label,
-  };
+  return { grouped, visible, pinned, move };
 }
 
 const toggle = (ids: readonly string[], id: string) =>
   ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
 
-export function gridColumns<M>(
+export function gridColumns<M, C extends Column>(
   h: H<M>,
   options: {
     state: State;
     change: (state: State) => M;
-    columns: readonly Column[];
+    columns: readonly C[];
   },
 ) {
   const { state, change, columns } = options;
-  const { grouped, ids, pinned, move, label } = columnOrder(columns, state);
+  const { grouped, visible, pinned, move } = columnOrder(columns, state);
   const custom = !!(
     state.order.length ||
     state.pinned.length ||
@@ -108,16 +110,16 @@ export function gridColumns<M>(
     h.div
       .class("wb-column-summary")
       .children(
-        h.span.children(ids.length + " of " + grouped.length + " visible"),
+        h.span.children(visible.length + " of " + grouped.length + " visible"),
         h.button
           .attr("type", "button")
           .disabled(!custom)
           .on("click", change(defaultColumns))
           .children("Reset columns"),
       ),
-    grouped.map((id) => {
-      const shown = ids.includes(id);
-      const name = label(id);
+    grouped.map((column) => {
+      const shown = visible.includes(column);
+      const { id, label: name } = column;
       return h.div
         .key(id)
         .class("wb-column-option")
@@ -127,7 +129,7 @@ export function gridColumns<M>(
               .attr("type", "checkbox")
               .attr("aria-label", "Show " + name)
               .checked(shown)
-              .disabled(shown && ids.length === 1)
+              .disabled(shown && visible.length === 1)
               .on(
                 "change",
                 change({
@@ -166,15 +168,15 @@ export function gridColumns<M>(
           "). Clear a width to fit automatically.",
       ),
       h.div.children(
-        ids.map((id) =>
+        visible.map(({ id, label }) =>
           h.label
             .key(id)
             .class("wb-column-width")
             .children(
-              h.span.children(label(id)),
+              h.span.children(label),
               h.input
                 .class("wb-input")
-                .attr("aria-label", label(id) + " width in pixels")
+                .attr("aria-label", label + " width in pixels")
                 .attr("type", "number")
                 .attr("min", String(minWidth))
                 .attr("max", String(maxWidth))
@@ -197,8 +199,11 @@ export function gridColumns<M>(
       ),
     ),
   );
-  function decorate<K extends "th" | "td">(cell: Cell<M, K>, index: number) {
-    const id = ids[index]!;
+  function decorate<K extends "th" | "td">(
+    cell: Cell<M, K>,
+    index: number,
+    id: string,
+  ) {
     const fixed = width(id);
     return cell
       .attr("data-field", id)
@@ -218,7 +223,7 @@ export function gridColumns<M>(
       });
   }
   return {
-    ids,
+    visible,
     panel,
     wrap: (children: readonly Child<M>[]) =>
       h.div
@@ -226,7 +231,7 @@ export function gridColumns<M>(
         .attr("data-custom", custom ? "" : undefined)
         .attr(
           "data-fixed",
-          ids.length && ids.every((id) => width(id) !== undefined)
+          visible.length && visible.every(({ id }) => width(id) !== undefined)
             ? ""
             : undefined,
         )
@@ -234,8 +239,10 @@ export function gridColumns<M>(
           ManageColumns().pipe(Mount.map(({ id, width }) => resize(id, width))),
         )
         .children(children),
-    header: (th: Cell<M, "th">, index: number, content: Child<M>) =>
-      decorate(th, index).children(
+    header: (th: Cell<M, "th">, index: number, content: Child<M>) => {
+      const column = visible[index];
+      if (!column) return th.children(content);
+      return decorate(th, index, column.id).children(
         content,
         h.span
           .class("wb-column-grip")
@@ -243,10 +250,14 @@ export function gridColumns<M>(
           .attr(
             "title",
             "Drag to resize " +
-              label(ids[index]!) +
+              column.label +
               " · Double-click for automatic width",
           ),
-      ),
-    cell: (td: Cell<M, "td">, index: number) => decorate(td, index),
+      );
+    },
+    cell: (td: Cell<M, "td">, index: number) => {
+      const column = visible[index];
+      return column ? decorate(td, index, column.id) : td;
+    },
   };
 }

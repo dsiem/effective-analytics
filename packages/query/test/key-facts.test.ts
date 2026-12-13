@@ -5,12 +5,12 @@ import {
   postgresCapabilities,
   type PostgresTarget,
 } from "../src/planner.js";
-import * as Q from "../src/query.js";
-import * as Scalar from "../src/scalar.js";
+import { Provider, Q, Scalar } from "../src/index.js";
 
 const target: PostgresTarget = {
   id: "keys",
   access: "read-write",
+  dialect: "postgres",
   capabilities: postgresCapabilities,
   domains: [{ domain: "app", database: "db" }],
 };
@@ -38,7 +38,7 @@ test("every alias of a projected key satisfies logical, join, and ordering requi
     Q.select(records, (row) => ({ needed: row.id, ignored: row.id })),
   ];
   for (const projected of projections) {
-    const bound = Q.provide(Q.from(Logical), Q.bind(Logical, projected));
+    const bound = Q.provide(Q.from(Logical), Provider.bind(Logical, projected));
     assert.deepEqual(explain(bound).keys, [["needed"]]);
     assert.equal(
       explain(Q.orderBy(projected, (row) => [Q.asc(row.needed)])).ordering,
@@ -58,7 +58,7 @@ test("hidden sort columns retain an established total ordering after projection 
   const sorted = Q.orderBy(records, (row) => [Q.asc(row.id)]);
   const hidden = Q.select(sorted, (row) => ({ category: row.category }));
   const Logical = Q.relation("Categories", { category: Scalar.int4 });
-  const bound = Q.provide(Q.from(Logical), Q.bind(Logical, hidden));
+  const bound = Q.provide(Q.from(Logical), Provider.bind(Logical, hidden));
   assert.deepEqual(explain(bound).keys, []);
   assert.equal(explain(bound).ordering, "total");
   assert.equal(
@@ -104,9 +104,10 @@ test("many-to-many joins prove requested composite keys independently of their e
     { leftAlt: Scalar.int4, rightAlt: Scalar.int4 },
     [["leftAlt", "rightAlt"]],
   );
-  assert.deepEqual(explain(Q.provide(Q.from(key), Q.bind(key, joined))).keys, [
-    ["leftAlt", "rightAlt"],
-  ]);
+  assert.deepEqual(
+    explain(Q.provide(Q.from(key), Provider.bind(key, joined))).keys,
+    [["leftAlt", "rightAlt"]],
+  );
   assert.equal(
     explain(Q.orderBy(joined, (r) => [Q.asc(r.leftAlt), Q.asc(r.rightAlt)]))
       .ordering,
@@ -174,7 +175,7 @@ test("reinterpreting a key retains its SQL identity through a provider and sort"
     stored: Q.reinterpret(row.id, Scalar.int4),
   }));
   const Logical = Q.relation("RawId", { stored: Scalar.int4 }, [["stored"]]);
-  const bound = Q.provide(Q.from(Logical), Q.bind(Logical, retyped));
+  const bound = Q.provide(Q.from(Logical), Provider.bind(Logical, retyped));
   assert.deepEqual(explain(bound).keys, [["stored"]]);
   assert.equal(
     explain(

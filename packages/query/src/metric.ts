@@ -3,9 +3,15 @@ import { SqlClient } from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
 import * as Databricks from "./databricks-codec.js";
 import type * as Scalar from "./scalar.js";
-import { type ExecutionError, invalid, parameterError } from "./sql-codec.js";
+import {
+  type ExecutionError,
+  invalid,
+  parameterError,
+  rowDecoder,
+} from "./sql-codec.js";
 import { bindRead } from "./read-binding.js";
 import type { Contract } from "./read.js";
+import type { RowOf } from "./ir.js";
 import type { Operator } from "./metric-view.js";
 import { validMetricPart } from "./sql-dialect.js";
 
@@ -25,7 +31,7 @@ type MetricResult<
   S extends Selection,
   F extends S["columns"] = S["columns"],
 > = Effect.Effect<
-  ReadonlyArray<{ readonly [K in keyof F]: F[K]["schema"]["Type"] }>,
+  ReadonlyArray<RowOf<F>>,
   ExecutionError | SqlError,
   | SqlClient
   | F[keyof F]["schema"]["DecodingServices"]
@@ -116,6 +122,10 @@ export function metric<
   const validate = Schema.decodeUnknownEffect(Schema.toType(query.input), {
     onExcessProperty: "error",
   });
+  const decode = rowDecoder<Q["selection"]["columns"]>(
+    fields,
+    Databricks.inlineCell,
+  );
   const all = (input: Q["input"]["Type"]): MetricResult<Q["selection"]> =>
     Effect.gen(function* () {
       const payload = yield* validate(input).pipe(
@@ -139,20 +149,20 @@ export function metric<
           (key) => sql`MEASURE(${sql(column(key))}) AS ${sql(key)}`,
         ),
       ];
-      const supplied = new Map(Object.entries(values ?? {}));
       const predicates = [];
-      for (const rule of filters) {
-        if (supplied.has(rule.name)) {
+      if (values) {
+        for (const { name, field, op, scalar } of filters) {
+          if (!Object.hasOwn(values, name)) continue;
           predicates.push(
             yield* predicate<Q["selection"]["filters"][number]["scalar"]>(
               sql,
-              column(rule.field),
-              rule.op,
-              rule.scalar,
-              supplied.get(rule.name),
+              column(field),
+              op,
+              scalar,
+              Reflect.get(values, name),
             ).pipe(
               Effect.mapError((error) =>
-                parameterError(error, `filters.${rule.name}`),
+                parameterError(error, `filters.${name}`),
               ),
             ),
           );
@@ -174,9 +184,7 @@ export function metric<
         );
       const rows =
         yield* sql`SELECT ${sql.csv(select)} FROM ${sql(from)}${where}${sql.csv(" GROUP BY", group)}${sql.csv(" ORDER BY", order)} LIMIT CAST(${limit} AS INT)`;
-      return yield* Effect.forEach(rows, (row) =>
-        Databricks.decodeInlineRow<Q["selection"]["columns"]>(fields, row),
-      );
+      return yield* Effect.forEach(rows, decode);
     });
   return bindRead(query, { all });
 }

@@ -13,29 +13,21 @@ import type { RecordCommentTable } from "./record-comment-table.js";
 
 const page = pageWindow(25);
 
-export const make = <
-  Snapshot,
-  Encoded extends Schema.Json,
-  Historical = Snapshot,
->(
+export const make = <Snapshot, Encoded extends Schema.Json>(
   sql: SqlClient,
   {
     table,
     snapshot,
-    historicalSnapshot,
     recordId,
     readDeniedMessage = "You need permission to read these comments.",
   }: {
     readonly table: RecordCommentTable;
     readonly snapshot: Schema.Codec<Snapshot, Encoded>;
-    readonly historicalSnapshot?: Schema.Decoder<Historical>;
     readonly recordId: (snapshot: Snapshot) => string;
     readonly readDeniedMessage?: string;
   },
 ) => {
   const { Input, Comment } = commentSchemas({ record: snapshot });
-  const stored: Schema.Decoder<Snapshot | Historical> =
-    historicalSnapshot ?? snapshot;
   const target = sql`${sql(table.schema)}.${sql(table.name)}`;
   const key = sql(table.keyColumn);
   const snapshotColumn = sql(table.snapshotColumn);
@@ -67,7 +59,6 @@ export const make = <
       Request: Schema.Void,
       Result: Schema.Struct({
         ...Comment.fields,
-        record: stored,
         cursor_created_at: CommentCursor.fields.createdAt,
       }),
       execute: () => sql`SELECT ${columns},

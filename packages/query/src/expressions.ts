@@ -173,6 +173,7 @@ function scalarNode(...[operator, args]: CallArguments): IR.ScalarCall {
         operator,
         args: [nodeOf(args[0]), ...args.slice(1).map(nodeOf)],
       };
+    case "isNull":
     case "not":
     case "dateOf":
     case "hour":
@@ -403,10 +404,7 @@ export function reinterpret<
 export function isNull<A extends Expr>(
   value: A,
 ): Expr<typeof Scalar.bool, ExprInput<A>, ExprServices<A>> {
-  return expr(Scalar.bool, {
-    _tag: "IsNull",
-    expression: checked(value, expressions).node,
-  });
+  return scalarCall("isNull", [value]);
 }
 export type Predicate = Canonical<"boolean">;
 

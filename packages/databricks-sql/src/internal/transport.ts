@@ -3,8 +3,8 @@ import { HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 import { ConnectionError, SqlError } from "effect/sql/SqlError";
 import type { DatabricksClientConfig } from "../DatabricksClient.js";
 import { withTransport } from "./http.js";
-import type { ExternalLink } from "./protocol.js";
 import {
+  type ExternalLink,
   afterSubmission,
   failure,
   httpFailure,

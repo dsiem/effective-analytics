@@ -1,14 +1,14 @@
-import type {
-  Column,
-  ColumnStorage,
-  ColumnValue,
-  Fields,
-  JoinKind,
-  SetOperator,
-  NamedFields,
-  StorageMismatch,
+import {
+  type Column,
+  type ColumnStorage,
+  type ColumnValue,
+  type Fields,
+  type JoinKind,
+  type SetOperator,
+  type NamedFields,
+  type StorageMismatch,
+  sameStorage,
 } from "./ir.js";
-import { sameStorage } from "./ir.js";
 import * as Scalar from "./scalar.js";
 
 type CompatibleColumn<C extends Column> = Column & {

@@ -15,6 +15,7 @@ const setup = Effect.gen(function* () {
       id: "numeric",
       access: "read-write",
       domains: [{ domain: "local", database: "postgres" }],
+      dialect: "postgres",
       capabilities: postgresCapabilities,
     },
   });

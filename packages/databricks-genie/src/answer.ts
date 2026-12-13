@@ -1,7 +1,11 @@
 import { Schema } from "effect";
 
+export const QueryRows = Schema.Array(
+  Schema.Array(Schema.NullOr(Schema.String)),
+);
+
 export const queryRowsMatchMetadata = (
-  rows: ReadonlyArray<ReadonlyArray<string | null>>,
+  rows: typeof QueryRows.Type,
   columnCount: number,
   totalRowCount: number | null | undefined,
 ) =>
@@ -34,7 +38,7 @@ export type GenieAttachment =
         readonly typeName?: string;
         readonly typeText?: string;
       }>;
-      readonly rows: ReadonlyArray<ReadonlyArray<string | null>>;
+      readonly rows: typeof QueryRows.Type;
       readonly totalRowCount?: number;
       readonly truncated: boolean;
       readonly nextChunkIndex?: number;

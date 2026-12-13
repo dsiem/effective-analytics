@@ -26,7 +26,6 @@ export function logicalParameters(root: RelNode) {
           throw new TypeError(`Parameter ${node.name} is separately declared`);
         inputs.set(node.name, node);
         break;
-      case "IsNull":
       case "Reinterpret":
         pending.push(node.expression);
         break;
@@ -63,7 +62,6 @@ export function logicalParameters(root: RelNode) {
       case "Select":
         pending.push(node.input, ...Object.values(node.projection));
         break;
-      case "GroupCount":
       case "Breakdowns":
       case "Aggregate":
         pending.push(

@@ -186,6 +186,22 @@ databricks bundle run setup-lakebase -t dev
 
 See the [table definitions and grants](server/src/lakebase-schema.ts).
 
+Before upgrading an existing deployment, run this read-only check in Lakebase
+to find trip comments with missing or nonnumeric measures.
+
+```sql
+SELECT id, trip_key
+FROM app.trip_comments
+WHERE jsonb_typeof(trip -> 'distance') IS DISTINCT FROM 'number'
+   OR jsonb_typeof(trip -> 'fare') IS DISTINCT FROM 'number'
+   OR jsonb_typeof(trip -> 'duration') IS DISTINCT FROM 'number';
+```
+
+Restore the missing measures from the original trip data before deploying.
+Reads and writes both require finite numbers for all three measures. One
+invalid snapshot prevents its page of comments from loading. The `details`
+field remains optional.
+
 For a standalone database, supply its connection settings in your shell or in
 `.env` and run `pnpm run db:setup`.
 

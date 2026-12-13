@@ -189,6 +189,12 @@ const policies = {
     max: 1,
     render: ([value]) => `(NOT ${value})`,
   },
+  isNull: {
+    resolve: () => result("boolean", false),
+    min: 1,
+    max: 1,
+    render: ([value]) => `(${value} IS NULL)`,
+  },
   eq: binary(comparison, "="),
   ne: binary(comparison, "<>"),
   lt: binary(comparison, "<"),

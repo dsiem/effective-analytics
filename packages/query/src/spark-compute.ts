@@ -22,7 +22,7 @@ export function makeSpark<const Target extends string, E>(
 ): Compute<Target, E> {
   const describe = describeTable(executeSql);
   const { prepare, checked, planDynamic, planWith } = makePlans(
-    { ...target, dialect: "spark" },
+    target,
     {},
     (sources) => validateSparkCatalog(describe, sources),
     readCell,

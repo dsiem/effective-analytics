@@ -11,6 +11,7 @@ const setup = Effect.gen(function* () {
     target: {
       id: "pglite",
       access: "read-only",
+      dialect: "postgres",
       capabilities: postgresCapabilities,
       domains: [{ domain: "local", database: "postgres" }],
     },

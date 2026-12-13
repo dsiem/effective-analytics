@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import { Query } from "effect/ui";
 import { Snapshot } from "./data";
 
-const decode = Schema.decodeUnknownSync(Snapshot);
+const decode = Schema.decodeSync(Schema.fromJsonString(Snapshot));
 export const atlasLoadError = "Unable to load the atlas.";
 
 export class AtlasSnapshot extends Query.Service<AtlasSnapshot>()(
@@ -18,7 +18,7 @@ export class AtlasSnapshot extends Query.Service<AtlasSnapshot>()(
     Effect.tryPromise({
       try: async () => {
         const { default: raw } = await import("./atlas.json?raw");
-        return decode(JSON.parse(raw));
+        return decode(raw);
       },
       catch: () => atlasLoadError,
     }),

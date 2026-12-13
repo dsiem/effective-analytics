@@ -3,9 +3,12 @@ import { TableDraft, TableTools } from "@effective-analytics/table";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { TripCommentCounts } from "@effective-analytics/taxi-contracts/trip-comments";
-import { TripSummary } from "@effective-analytics/taxi-contracts/trips";
+import {
+  TripSort,
+  TripSummary,
+} from "@effective-analytics/taxi-contracts/trips";
 import { records, tripComments } from "./records";
-import { Sort, VisibleTrips } from "./model";
+import { VisibleTrips } from "./model";
 
 const pageActions = {
   RouteChanged: {},
@@ -17,7 +20,7 @@ const pageActions = {
   RetryComments: {},
   RetryDetail: {},
   ChangeTable: {
-    sort: Sort,
+    sort: TripSort,
     scope: Schema.Literals(["refine", "preview"]),
     rules: Schema.String,
   },

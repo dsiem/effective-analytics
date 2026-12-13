@@ -13,13 +13,15 @@ import {
   maxTripRefinementLength,
   refineTrips,
   decodeRefinement,
-  TripRefinementText,
+  TripField,
+  TripRefinement,
+  TripSort,
   type TripSummary,
 } from "@effective-analytics/taxi-contracts/trips";
 import { money, formatInteger } from "../../lib/format";
 import { icon, selectField } from "@effective-analytics/ui-controls";
 import { alert, badge, button, type Child, card } from "../../ui/primitives";
-import { type Model, previewRows, visibleRows, Sort } from "./model";
+import { type Model, previewRows, visibleRows } from "./model";
 import { Message as M } from "./messages";
 
 type H = Html.H<typeof M.Type>;
@@ -28,8 +30,8 @@ const sortLabels = {
   newest: "Latest pickup",
   fare: "Highest fare",
   distance: "Longest distance",
-} satisfies Record<typeof Sort.Type, string>;
-const decodeSort = Schema.decodeUnknownSync(Sort);
+} satisfies Record<typeof TripSort.Type, string>;
+const decodeSort = Schema.decodeUnknownSync(TripSort);
 const limit = formatInteger(defaultTripLimit);
 
 function tripActions(h: H, trip: TripSummary, counts: Model["commentCounts"]) {
@@ -79,36 +81,71 @@ function tripActions(h: H, trip: TripSummary, counts: Model["commentCounts"]) {
   );
 }
 
-const columns = [
-  { id: "pickup_at", label: "Pickup time", kind: "date" },
-  { id: "pickup_zip", label: "Pickup ZIP", kind: "text" },
-  { id: "dropoff_zip", label: "Drop-off ZIP", kind: "text" },
-  { id: "dropoff_at", label: "Drop-off time", kind: "date" },
-  { id: "distance", label: "Distance", kind: "number", unit: "mi" },
-  { id: "duration", label: "Duration", kind: "number", unit: "min" },
-  { id: "fare", label: "Fare", kind: "number", unit: "$" },
-] as const;
-type FieldId = (typeof columns)[number]["id"];
-const cellText: Record<
-  Exclude<FieldId, "dropoff_zip">,
-  (trip: TripSummary) => string
-> = {
-  pickup_at: (trip) => trip.pickup_at,
-  pickup_zip: (trip) => trip.pickup_zip + " → " + trip.dropoff_zip,
-  dropoff_at: (trip) => trip.dropoff_at,
-  distance: (trip) => trip.distance.toFixed(2) + " mi",
-  duration: (trip) => trip.duration.toFixed(1) + " min",
-  fare: (trip) => money(trip.fare, 2),
-};
+type FieldId = typeof TripField.Type;
+const fieldId = Schema.decodeUnknownSync(TripField);
 function readField(row: TripSummary, id: string) {
-  const column = columns.find((c) => c.id === id)!;
-  return String(row[column.id]);
+  return String(row[fieldId(id)]);
 }
-const valid = Schema.is(TripRefinementText);
+
+function tripColumns(rows: readonly TripSummary[], editing?: string) {
+  function field(
+    id: FieldId,
+    label: string,
+    kind: TableField["kind"],
+    unit?: string,
+  ): TableField {
+    return {
+      id,
+      label,
+      kind,
+      ...(unit ? { unit } : {}),
+      values: editing === id ? rows.map((row) => String(row[id])) : [],
+    };
+  }
+  function column(
+    primary: TableField,
+    text: InteractiveTableColumn<TripSummary>["text"],
+    label = primary.label,
+    ...extra: TableField[]
+  ): InteractiveTableColumn<TripSummary> {
+    return {
+      id: primary.id,
+      label,
+      fields: [primary, ...extra],
+      value: readField,
+      text,
+    };
+  }
+  return [
+    column(field("pickup_at", "Pickup time", "date"), (trip) => trip.pickup_at),
+    column(
+      field("pickup_zip", "Pickup ZIP", "text"),
+      (trip) => trip.pickup_zip + " → " + trip.dropoff_zip,
+      "Route · ZIP codes",
+      field("dropoff_zip", "Drop-off ZIP", "text"),
+    ),
+    column(
+      field("dropoff_at", "Drop-off time", "date"),
+      (trip) => trip.dropoff_at,
+    ),
+    column(
+      field("distance", "Distance", "number", "mi"),
+      (trip) => trip.distance.toFixed(2) + " mi",
+    ),
+    column(
+      field("duration", "Duration", "number", "min"),
+      (trip) => trip.duration.toFixed(1) + " min",
+    ),
+    column(field("fare", "Fare", "number", "$"), (trip) => money(trip.fare, 2)),
+  ];
+}
+
+const valid = Schema.is(TripRefinement);
+const refinement = Schema.decodeUnknownSync(TripRefinement);
 function trips(
   h: H,
   model: Model,
-  sort: typeof Sort.Type,
+  sort: typeof TripSort.Type,
   refine?: string,
 ): Child<typeof M.Type>[] {
   const { preview } = model.list;
@@ -116,17 +153,11 @@ function trips(
   const rows = visibleRows(model);
   const rules = refine || model.localQuery;
   const query = rules ? decodeRefinement(rules) : emptyQuery;
-  const fields = columns.map(
-    (column) =>
-      ({
-        ...column,
-        values:
-          model.draft?._tag === "Filter" && model.draft.rule.field === column.id
-            ? loaded.map((row) => String(row[column.id]))
-            : [],
-      }) satisfies TableField,
-  );
   const draft = model.draft;
+  const columns = tripColumns(
+    loaded,
+    draft?._tag === "Filter" ? draft.rule.field : undefined,
+  );
   const preset =
     draft?._tag === "Sort" && draft.preset ? decodeSort(draft.preset) : sort;
   const change = (scope: "preview" | "refine", rules: string, order = sort) =>
@@ -136,25 +167,9 @@ function trips(
     change: (tools) => M.ChangeTools({ tools }),
     remote: !!refine,
     hideEmptyGrid: true,
-    columns: fields.flatMap((field, i): InteractiveTableColumn<TripSummary>[] =>
-      field.id === "dropoff_zip"
-        ? []
-        : [
-            {
-              id: field.id,
-              label:
-                field.id === "pickup_zip" ? "Route · ZIP codes" : field.label,
-              fields:
-                field.id === "pickup_zip" ? [field, fields[i + 1]!] : [field],
-              value: readField,
-              text: cellText[field.id],
-            },
-          ],
-    ),
+    columns,
     facetValues: (id, other) =>
-      refineTrips(loaded, decodeRefinement(JSON.stringify(other))).map((row) =>
-        readField(row, id),
-      ),
+      refineTrips(loaded, refinement(other)).map((row) => readField(row, id)),
     actions: {
       label: "Comments",
       cell: (row) => tripActions(h, row, model.commentCounts),
@@ -179,7 +194,6 @@ function trips(
           .attr("role", "region")
           .attr("aria-label", "Scrollable trip records"),
     },
-    fields,
     query,
     draft: model.draft,
     maxFilters: 12,
@@ -189,7 +203,7 @@ function trips(
           previewCount: (next: typeof emptyQuery) => {
             const matching = refineTrips(
               loaded,
-              decodeRefinement(JSON.stringify({ ...next, sorts: [] })),
+              refinement({ ...next, sorts: [] }),
             ).length;
             return (
               formatInteger(matching) +
@@ -224,7 +238,7 @@ function trips(
       const text = JSON.stringify(next);
       if (text.length > maxTripRefinementLength)
         return `Filters and sorting exceed the ${formatInteger(maxTripRefinementLength)}-character limit. Shorten or remove a filter and try again.`;
-      return valid(text)
+      return valid(next)
         ? undefined
         : "Check the values or shorten the filter. Select up to 50 ZIP codes per rule.";
     },

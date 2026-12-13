@@ -1,5 +1,9 @@
 import { Data, Effect, Schema } from "effect";
-import { type GenieAttachment, queryRowsMatchMetadata } from "./answer.js";
+import {
+  type GenieAttachment,
+  QueryRows,
+  queryRowsMatchMetadata,
+} from "./answer.js";
 import {
   decode,
   GeniePermissionDenied,
@@ -61,9 +65,7 @@ const Result = Schema.Struct({
     ),
     result: Schema.optionalKey(
       Schema.Struct({
-        data_array: Schema.optionalKey(
-          Schema.Array(Schema.Array(Schema.NullOr(Schema.String))),
-        ),
+        data_array: Schema.optionalKey(QueryRows),
         next_chunk_index: Schema.optionalKey(Schema.Natural),
       }),
     ),

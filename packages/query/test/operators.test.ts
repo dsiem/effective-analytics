@@ -16,6 +16,7 @@ const target: PostgresTarget = {
   id: "operators",
   access: "read-only",
   domains: [],
+  dialect: "postgres",
   capabilities: postgresCapabilities,
 };
 const setup = Effect.gen(function* () {

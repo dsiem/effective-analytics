@@ -1,9 +1,9 @@
 import { Data, Effect, Schema } from "effect";
-import type { Column, Fields, SqlType, Wire } from "./ir.js";
-import { encodeFixedDecimal, numericPattern } from "./numeric.js";
+import type { Column, Fields, RowOf, SqlType, Wire } from "./ir.js";
+import { encodeFixedDecimal } from "./numeric.js";
 import type { Dialect } from "./planner-contracts.js";
 import * as Scalar from "./scalar.js";
-import { dialectName, sqlTypeName } from "./sql-dialect.js";
+import { dialectName, sqlTypeName, validSqlText } from "./sql-dialect.js";
 
 export class ExecutionError extends Data.TaggedError("ExecutionError")<{
   readonly reason:
@@ -35,46 +35,26 @@ export function parameterError(error: ExecutionError, parameter: string) {
   });
 }
 
-const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+const isInt8 = Schema.is(Scalar.int8.schema);
+const wireChecks = {
+  date: Schema.is(Scalar.date.schema),
+  timestamp: Schema.is(Scalar.timestamp.schema),
+  double: Schema.is(Scalar.double.schema),
+  text: (value: unknown) => typeof value === "string" && validSqlText(value),
+  boolean: Schema.is(Scalar.bool.schema),
+  int4: Schema.is(Scalar.int4.schema),
+  int8: (value: unknown) =>
+    typeof value === "string" && /^-?\d+$/.test(value) && isInt8(BigInt(value)),
+  numeric: Schema.is(Scalar.numeric.schema),
+} satisfies Record<SqlType, (value: unknown) => boolean>;
 
-const validSqlValue = (
+function validSqlValue(
   type: SqlType,
   nullable: boolean,
   value: unknown,
-): value is SqlValue => {
-  if (value === null) return nullable;
-  switch (type) {
-    case "date":
-      return Schema.is(Scalar.date.schema)(value);
-    case "timestamp":
-      return Schema.is(Scalar.timestamp.schema)(value);
-    case "double":
-      return typeof value === "number" && Number.isFinite(value);
-    case "text":
-      return (
-        typeof value === "string" &&
-        !value.includes("\0") &&
-        decoder.decode(encoder.encode(value)) === value
-      );
-    case "boolean":
-      return typeof value === "boolean";
-    case "int4":
-      return (
-        typeof value === "number" &&
-        Number.isInteger(value) &&
-        value >= -2147483648 &&
-        value <= 2147483647
-      );
-    case "int8": {
-      if (typeof value !== "string" || !/^-?\d+$/.test(value)) return false;
-      const n = BigInt(value);
-      return n >= -(2n ** 63n) && n <= 2n ** 63n - 1n;
-    }
-    case "numeric":
-      return typeof value === "string" && numericPattern.test(value);
-  }
-};
+): value is SqlValue {
+  return value === null ? nullable : wireChecks[type](value);
+}
 
 export function encodeValue<C extends Column>(
   column: C,
@@ -108,31 +88,47 @@ export function encodeValue<C extends Column>(
 
 export type ReadCell = (type: SqlType, value: unknown) => unknown;
 
-export const decodeRow = (fields: Fields, row: unknown, readCell: ReadCell) =>
-  Effect.gen(function* () {
-    if (typeof row !== "object" || row === null)
-      return yield* invalid(
-        "Driver returned a non-object row",
-        undefined,
-        "Decode",
-      );
-    const entries: Array<readonly [string, unknown]> = [];
-    for (const [name, column] of Object.entries(fields)) {
-      const value: unknown = Reflect.get(row, name);
-      if (!Object.hasOwn(row, name))
+export function rowDecoder<F extends Fields>(
+  fields: F,
+  readCell: ReadCell,
+): (
+  row: unknown,
+) => Effect.Effect<
+  RowOf<F>,
+  ExecutionError,
+  F[keyof F]["schema"]["DecodingServices"]
+>;
+export function rowDecoder(fields: Fields, readCell: ReadCell) {
+  const columns = Object.entries(fields).map(([name, column]) => ({
+    name,
+    type: column.sqlType,
+    decode: Schema.decodeUnknownEffect(column.schema),
+  }));
+  return (row: unknown) =>
+    Effect.gen(function* () {
+      if (typeof row !== "object" || row === null)
         return yield* invalid(
-          `Missing result field ${name}`,
+          "Driver returned a non-object row",
           undefined,
           "Decode",
         );
-      const decoded = yield* Schema.decodeUnknownEffect(column.schema)(
-        readCell(column.sqlType, value),
-      ).pipe(
-        Effect.mapError((cause) =>
-          invalid(`Invalid result field ${name}`, cause, "Decode"),
-        ),
-      );
-      entries.push([name, decoded]);
-    }
-    return Object.fromEntries(entries);
-  });
+      const entries: Array<readonly [string, unknown]> = [];
+      for (const { name, type, decode } of columns) {
+        if (!Object.hasOwn(row, name))
+          return yield* invalid(
+            `Missing result field ${name}`,
+            undefined,
+            "Decode",
+          );
+        const decoded = yield* decode(
+          readCell(type, Reflect.get(row, name)),
+        ).pipe(
+          Effect.mapError((cause) =>
+            invalid(`Invalid result field ${name}`, cause, "Decode"),
+          ),
+        );
+        entries.push([name, decoded]);
+      }
+      return Object.fromEntries(entries);
+    });
+}

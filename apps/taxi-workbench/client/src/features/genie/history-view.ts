@@ -8,8 +8,7 @@ import { alert, button, type Child } from "../../ui/primitives";
 import { markdown } from "./markdown-view";
 import { type Model, resultId, stoppableOperation, type Turn } from "./model";
 import type { Html } from "effect/ui/html";
-import type { Action } from "./messages";
-import { Message as M } from "./messages";
+import { type Action, Message as M } from "./messages";
 
 type H = Html.H<Action>;
 

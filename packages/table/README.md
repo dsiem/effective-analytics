@@ -37,7 +37,9 @@ browser mount.
 ## Connect your own queries
 
 Use `interactiveTable` for typed rows, streamed previews, or server queries.
-Supply field metadata, raw and displayed values, and the committed `TableQuery`.
+Declare each column’s `fields`, raw `value` and displayed `text`. The table derives
+filter and sort controls from those fields, including fields in hidden columns.
+Pass the committed `TableQuery` as `query`.
 Keep the nullable `TableDraft` in the host and initialize `TableTools` with
 `defaultTableTools`.
 

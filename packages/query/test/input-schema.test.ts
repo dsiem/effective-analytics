@@ -32,3 +32,17 @@ test("parameterless reads have a strict empty input and ignore values resembling
   for (const payload of [{ fake: "x" }, true, 1, [], null])
     assert.equal(accepts(payload), false);
 });
+
+test("a count grouped by a null check retains its nullable parameter", () => {
+  const key = Q.param("key", Scalar.nullable(Scalar.text));
+  const read = Q.groupCount(
+    Q.values({}, [{}]),
+    () => ({ missing: Q.isNull(key) }),
+    "n",
+  );
+  const accepts = Schema.is(Q.inputSchema(read));
+  assert.equal(accepts({ key: null }), true);
+  assert.equal(accepts({ key: "value" }), true);
+  assert.equal(accepts({}), false);
+  assert.equal(accepts({ key: 0 }), false);
+});

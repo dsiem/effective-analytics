@@ -24,7 +24,9 @@ export type AppCredentials =
   | { readonly profile: string };
 
 const run = promisify(execFile);
-const CliToken = Schema.Struct({ access_token: Schema.NonEmptyString });
+const decodeCliToken = Schema.decodeEffect(
+  Schema.fromJsonString(Schema.Struct({ access_token: Schema.NonEmptyString })),
+);
 
 export const appToken = (
   host: string,
@@ -50,24 +52,14 @@ export const appToken = (
         scope: auth.scope ?? "sql",
       }),
     );
-  return Effect.tryPromise({
-    try: async (signal) =>
-      JSON.parse(
-        (
-          await run(
-            "databricks",
-            [
-              "auth",
-              "token",
-              ...(auth.profile ? ["--profile", auth.profile] : []),
-            ],
-            { signal, timeout: 15000, maxBuffer: 1024 * 1024 },
-          )
-        ).stdout,
-      ) as unknown,
-    catch: authError,
-  }).pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(CliToken)),
+  return Effect.tryPromise((signal) =>
+    run(
+      "databricks",
+      ["auth", "token", ...(auth.profile ? ["--profile", auth.profile] : [])],
+      { signal, timeout: 15000, maxBuffer: 1024 * 1024 },
+    ),
+  ).pipe(
+    Effect.flatMap(({ stdout }) => decodeCliToken(stdout)),
     Effect.map((value) => Redacted.make(value.access_token)),
     Effect.mapError(authError),
     Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? "30 seconds" : 0)),

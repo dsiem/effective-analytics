@@ -20,8 +20,7 @@ import {
 } from "./picker";
 import type { Html } from "effect/ui/html";
 type H = Html.H<import("../filters/toolbar-message").ToolbarMessage>;
-import { Message as M } from "./messages";
-import { savedViewWrite } from "./messages";
+import { Message as M, savedViewWrite } from "./messages";
 import { SavedViewRowMenu } from "./row-menu";
 import { type SavedViewResults, writes } from "./workflow";
 

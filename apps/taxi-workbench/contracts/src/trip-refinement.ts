@@ -6,6 +6,7 @@ const dates = ["pickup_at", "dropoff_at"] as const;
 const measures = ["distance", "duration", "fare"] as const;
 const zips = ["pickup_zip", "dropoff_zip"] as const;
 const fields = [...dates, ...measures, ...zips] as const;
+export const TripField = Schema.Literals(fields);
 const disabled = Schema.optionalKey(Schema.Literal(true));
 
 const Decimal = boundedText(64).check(
@@ -60,12 +61,12 @@ const Filter = Schema.Union([
   }),
 ]);
 
-const Refinement = Schema.Struct({
+export const TripRefinement = Schema.Struct({
   match: Schema.Literals(["all", "any"]),
   filters: Schema.Array(Filter).check(Schema.isMaxLength(12)),
   sorts: Schema.Array(
     Schema.Struct({
-      field: Schema.Literals(fields),
+      field: TripField,
       direction: Schema.Literals(["asc", "desc"]),
     }),
   ).check(
@@ -76,8 +77,8 @@ const Refinement = Schema.Struct({
   ),
 });
 
-export type TripRefinement = typeof Refinement.Type;
-const Json = Schema.fromJsonString(Refinement);
+export type TripRefinement = typeof TripRefinement.Type;
+const Json = Schema.fromJsonString(TripRefinement);
 export const decodeRefinement = Schema.decodeSync(Json);
 const parse = Schema.decodeOption(Json);
 export const maxTripRefinementLength = 8000;

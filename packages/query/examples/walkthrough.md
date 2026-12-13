@@ -33,6 +33,7 @@ const program = Effect.gen(function* () {
     target: {
       id: "walkthrough",
       access: "read-only",
+      dialect: "postgres",
       capabilities: postgresCapabilities,
       domains: [{ domain: "commerce", database: "postgres" }],
     },
@@ -270,6 +271,7 @@ const ReportsLive = Compute.layer(ReportingCompute, {
   target: {
     id: "reports",
     access: "read-only",
+    dialect: "postgres",
     capabilities: postgresCapabilities,
     domains: [{ domain: "commerce", database: "reports" }],
   },

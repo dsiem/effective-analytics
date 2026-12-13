@@ -8,15 +8,11 @@ import { RecentIds } from "./browser-model";
 import { rememberRecent } from "./picker";
 
 export const recentStorageKey = "taxi.recent-user-views";
+const decodeRecentIds = Schema.decodeSync(Schema.fromJsonString(RecentIds));
 function readRecentIds(fallback: readonly string[]) {
   try {
-    return [
-      ...new Set(
-        Schema.decodeUnknownSync(Schema.fromJsonString(RecentIds))(
-          localStorage.getItem(recentStorageKey) ?? JSON.stringify(fallback),
-        ),
-      ),
-    ];
+    const stored = localStorage.getItem(recentStorageKey);
+    return [...new Set(stored === null ? fallback : decodeRecentIds(stored))];
   } catch {
     return fallback;
   }
@@ -25,7 +21,7 @@ function writeRecentIds(ids: readonly string[]) {
   try {
     localStorage.setItem(recentStorageKey, JSON.stringify(ids));
   } catch {
-    return;
+    // The in-memory shortcuts still work when storage is unavailable.
   }
 }
 export const PersistRecentSavedViews = Command.make(
@@ -85,20 +81,15 @@ export class LoadSavedViewShortcuts extends Command.Service<LoadSavedViewShortcu
             });
             const loaded = yield* result(
               Effect.all({
-                page: request((client) =>
+                rows: request((client) =>
                   client.savedViews.list({ query: {} }),
-                ),
+                ).pipe(Effect.map((page) => page.rows)),
                 recents: ids.length
                   ? request((client) =>
                       client.savedViews.list({ query: { ids } }),
                     ).pipe(Effect.map((page) => page.rows))
                   : Effect.succeed([]),
-              }).pipe(
-                Effect.map(({ page, recents }) => ({
-                  rows: page.rows,
-                  recents,
-                })),
-              ),
+              }),
             );
             return M.LoadedSavedViewShortcuts({
               version,
