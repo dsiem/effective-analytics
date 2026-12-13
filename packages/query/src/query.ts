@@ -10,12 +10,59 @@ import {
   type SetFields,
   type SetMismatch,
   joinProjectionFields,
-  nullableField,
   paddedFields,
   type Padded,
   setOutputFields,
 } from "./relational-fields.js";
-import * as Operators from "./scalar-operators.js";
+import {
+  checked,
+  register,
+  type RequiredInput,
+  type InputValue,
+  type NoInputs,
+  type SingleLiteral,
+} from "./query-construction.js";
+import {
+  columns,
+  aggregateRows,
+  nodeOf,
+  type Expr,
+  type ExprInput,
+  type ExprServices,
+  type Columns,
+  type Selection,
+  type Selected,
+  type Canonical,
+  type Predicate,
+} from "./expressions.js";
+export {
+  type Expr,
+  param,
+  literal,
+  eq,
+  ne,
+  lt,
+  lte,
+  gt,
+  gte,
+  and,
+  or,
+  not,
+  between,
+  inList,
+  like,
+  add,
+  subtract,
+  multiply,
+  divide,
+  mod,
+  dateOf,
+  hour,
+  timestampDiffSeconds,
+  coalesce,
+  reinterpret,
+  isNull,
+} from "./expressions.js";
 
 const queryType: unique symbol = Symbol("Query");
 const statements = new WeakSet<object>();
@@ -23,21 +70,6 @@ const statements = new WeakSet<object>();
 export function isStatement(value: unknown): value is Statement {
   return typeof value === "object" && value !== null && statements.has(value);
 }
-function checked<T extends object>(value: T, registry: WeakSet<object>): T {
-  if (!registry.has(value))
-    throw new TypeError(
-      "Expected a value constructed by @effective-analytics/query",
-    );
-  return value;
-}
-function register<T extends object>(
-  value: T,
-  registry: WeakSet<object>,
-): Readonly<T> {
-  registry.add(value);
-  return Object.freeze(value);
-}
-
 interface StatementContract<F extends IR.Fields, I, N, R> {
   readonly fields: F;
   readonly [queryType]:
@@ -91,18 +123,10 @@ function readNode(input: Query): IR.RelNode {
 }
 type Meta<Q extends Statement> = NonNullable<Q[typeof queryType]>;
 type Expand<T> = { readonly [K in keyof T]: T[K] };
-type RequiredInput<Inputs> = [Inputs] extends [never]
-  ? NoInputs
-  : [Inputs] extends [(input: infer I) => void]
-    ? I
-    : never;
 export type Input<Q extends Statement> = Expand<
   RequiredInput<Meta<Q>["input"]>
 >;
 export type Needs<Q extends Statement> = Meta<Q>["needs"];
-type InputValue<C extends IR.Column> = RequiredInput<
-  C extends IR.Column ? (value: IR.ColumnValue<C>) => void : never
->;
 type RowOf<F extends IR.Fields> = {
   readonly [K in keyof F]: IR.ColumnValue<F[K]>;
 };
@@ -118,7 +142,6 @@ type FixtureInput<F extends IR.Fields> = object &
   RequiredInput<F extends IR.Fields ? (row: FixtureRow<F>) => void : never>;
 export type Services<Q extends Statement> = Encoding<Q> | Decoding<Q["fields"]>;
 
-type NoInputs = Record<never, never>;
 type FieldKey<F> = IR.SqlFieldName<keyof F>;
 type KeyList<F> = readonly (readonly FieldKey<F>[])[];
 const declarationType: unique symbol = Symbol("Declaration");
@@ -151,13 +174,6 @@ function freezeFields<F extends IR.Fields>(fields: F): IR.NamedFields<F> {
   return Object.freeze(Object.fromEntries(entries)) as IR.NamedFields<F>;
 }
 // A literal key identifies one value. A union or an index signature can identify many.
-type SingleLiteral<K extends PropertyKey, Whole = K> = K extends unknown
-  ? [Whole] extends [K]
-    ? {} extends Record<K, true>
-      ? never
-      : K
-    : never
-  : never;
 export function relation<const Name extends string, const F extends IR.Fields>(
   name: Name & SingleLiteral<Name>,
   fields: F,
@@ -260,381 +276,6 @@ export function values<const F extends IR.Fields>(
   });
 }
 
-const expressionType: unique symbol = Symbol("Expression");
-const expressions = new WeakSet<object>();
-export interface Expr<C extends IR.Column = IR.Column, I = never, R = unknown> {
-  readonly column: C;
-  readonly node: IR.Expression;
-  readonly [expressionType]:
-    | { readonly input: (input: I) => void; readonly services: R }
-    | undefined;
-}
-type ExprMeta<E extends Expr> = NonNullable<E[typeof expressionType]>;
-type ExprInput<E extends Expr> = RequiredInput<ExprMeta<E>["input"]>;
-type ExprServices<E extends Expr> = ExprMeta<E>["services"];
-type Columns<F extends IR.Fields> = {
-  readonly [K in keyof F]: Expr<F[K], NoInputs, never>;
-};
-type Selection = Readonly<Record<string, Expr>>;
-type Selected<F extends Selection> = {
-  readonly [K in keyof F as IR.SqlFieldName<K>]: F[K]["column"];
-};
-function expr<C extends IR.Column, I, R>(
-  column: C,
-  node: IR.Expression,
-): Expr<C, I, R> {
-  return register(
-    { column, node: Object.freeze(node), [expressionType]: undefined },
-    expressions,
-  );
-}
-
-function columns<F extends IR.Fields>(fields: F, binder: symbol): Columns<F> {
-  return Object.freeze(
-    Object.fromEntries(
-      Object.entries(fields).map(([name, column]) => [
-        name,
-        expr(column, { _tag: "Column", binder, name }),
-      ]),
-    ),
-  ) as Columns<F>;
-}
-
-export function param<const Name extends string, C extends IR.Column>(
-  name: Name,
-  column: C,
-): Expr<
-  C,
-  Readonly<Record<Name, InputValue<C>>>,
-  C["schema"]["EncodingServices"]
-> {
-  if (!Scalar.isScalar(column))
-    throw new TypeError("Expected a scalar descriptor");
-  return expr(column, { _tag: "Param", name, id: Symbol(name), column });
-}
-export function literal<C extends IR.Column>(
-  column: C,
-  value: NoInfer<InputValue<C>>,
-): Expr<C, NoInputs, C["schema"]["EncodingServices"]> {
-  if (!Scalar.isScalar(column))
-    throw new TypeError("Expected a scalar descriptor");
-  return expr(column, { _tag: "Literal", column, value });
-}
-type DomainMismatch<
-  A extends IR.Column,
-  B extends IR.Column,
-> = A extends IR.Column
-  ? B extends IR.Column
-    ? [NonNullable<IR.ColumnValue<A>>] extends [NonNullable<IR.ColumnValue<B>>]
-      ? never
-      : [NonNullable<IR.ColumnValue<B>>] extends [
-            NonNullable<IR.ColumnValue<A>>,
-          ]
-        ? never
-        : true
-    : never
-  : never;
-type Comparable<A extends Expr, B extends Expr> = [
-  | IR.StorageMismatch<A["column"], B["column"]>
-  | DomainMismatch<A["column"], B["column"]>,
-] extends [never]
-  ? unknown
-  : never;
-
-type LiteralOperand = string | number | bigint | boolean | null;
-type ComparisonOperand = Expr | LiteralOperand;
-type LiteralCheck<A extends Expr, B extends ComparisonOperand> = [
-  Exclude<B, Expr>,
-] extends [InputValue<A["column"]>]
-  ? unknown
-  : never;
-type ComparisonCheck<
-  A extends Expr,
-  B extends ComparisonOperand,
-> = LiteralCheck<A, B> & Comparable<A, Extract<B, Expr>>;
-type ComparisonColumn<
-  A extends Expr,
-  B extends ComparisonOperand,
-> = Operators.BooleanResult<A["column"] | Extract<B, Expr>["column"]>;
-type ComparisonResult<
-  A extends Expr,
-  B extends ComparisonOperand,
-  C extends IR.Column = ComparisonColumn<A, B>,
-> = Expr<
-  C,
-  ExprInput<A> & ExprInput<Extract<B, Expr>>,
-  | ExprServices<A>
-  | ExprServices<Extract<B, Expr>>
-  | ([Exclude<B, Expr>] extends [never]
-      ? never
-      : A["column"]["schema"]["EncodingServices"])
->;
-
-function comparisonOperand(anchor: Expr, value: ComparisonOperand): Expr {
-  if (
-    value === null ||
-    typeof value === "string" ||
-    typeof value === "number" ||
-    typeof value === "bigint" ||
-    typeof value === "boolean"
-  ) {
-    return literal(checked(anchor, expressions).column, value);
-  }
-  return value;
-}
-
-export function eq<A extends Expr, B extends ComparisonOperand>(
-  left: A,
-  right: B & NoInfer<ComparisonCheck<A, B>>,
-): ComparisonResult<A, B> {
-  const lhs = checked(left, expressions);
-  const rhs = checked(comparisonOperand(lhs, right), expressions);
-  const output = Operators.resolveOperator("eq", [
-    lhs.column,
-    rhs.column,
-  ]).column;
-  return expr(output as ComparisonColumn<A, B>, {
-    _tag: "Eq",
-    left: lhs.node,
-    right: rhs.node,
-  });
-}
-type Canonical<T extends IR.SqlType, N extends boolean = boolean> = Expr<
-  {
-    [K in T]: IR.Column & {
-      readonly sqlType: K;
-      readonly representation: K;
-      readonly nullable: N;
-    };
-  }[T]
->;
-type Numeric = Canonical<Operators.NumericType>;
-
-function scalarCall<C extends IR.Column, I, R>(
-  operator: IR.ScalarOperator,
-  operands: readonly Expr[],
-): Expr<C, I, R> {
-  const args = Object.freeze(
-    operands.map((value) => checked(value, expressions).node),
-  );
-  const node = { _tag: "ScalarCall", operator, args } as IR.ScalarCall;
-  return expr(
-    Operators.resolveOperator(
-      operator,
-      operands.map((value) => value.column),
-    ).column as C,
-    node,
-  );
-}
-
-function comparison(operator: "ne" | "lt" | "lte" | "gt" | "gte") {
-  return function <A extends Expr, B extends ComparisonOperand>(
-    left: A,
-    right: B & NoInfer<ComparisonCheck<A, B>>,
-  ): ComparisonResult<A, B> {
-    return scalarCall(operator, [left, comparisonOperand(left, right)]);
-  };
-}
-export const ne = comparison("ne");
-export const lt = comparison("lt");
-export const lte = comparison("lte");
-export const gt = comparison("gt");
-export const gte = comparison("gte");
-
-function logical(operator: "and" | "or") {
-  return function <const E extends readonly Predicate[]>(
-    ...operands: E
-  ): Expr<
-    Operators.BooleanResult<E[number]["column"]>,
-    ExprInput<E[number]>,
-    ExprServices<E[number]>
-  > {
-    return scalarCall(operator, operands);
-  };
-}
-export const and = logical("and");
-export const or = logical("or");
-export function not<E extends Predicate>(
-  value: E,
-): Expr<Operators.BooleanResult<E["column"]>, ExprInput<E>, ExprServices<E>> {
-  return scalarCall("not", [value]);
-}
-
-export function between<
-  A extends Expr,
-  B extends ComparisonOperand,
-  C extends ComparisonOperand,
->(
-  value: A,
-  lower: B & NoInfer<ComparisonCheck<A, B>>,
-  upper: C & NoInfer<ComparisonCheck<A, C>>,
-): ComparisonResult<A, B | C> {
-  return scalarCall("between", [
-    value,
-    comparisonOperand(value, lower),
-    comparisonOperand(value, upper),
-  ]);
-}
-export function inList<
-  A extends Expr,
-  const L extends readonly ComparisonOperand[],
->(
-  value: A,
-  options: L &
-    NoInfer<{
-      readonly [K in keyof L]: ComparisonCheck<A, L[K]>;
-    }>,
-): ComparisonResult<
-  A,
-  L[number],
-  L["length"] extends 0 ? typeof Scalar.bool : ComparisonColumn<A, L[number]>
-> {
-  return scalarCall("inList", [
-    value,
-    ...options.map((option) => comparisonOperand(value, option)),
-  ]);
-}
-export function like<
-  A extends Canonical<"text">,
-  B extends Canonical<"text"> | LiteralOperand,
->(value: A, pattern: B & NoInfer<LiteralCheck<A, B>>): ComparisonResult<A, B> {
-  return scalarCall("like", [value, comparisonOperand(value, pattern)]);
-}
-
-function arithmetic(
-  operator: "add" | "subtract" | "multiply" | "divide" | "mod",
-) {
-  return function <A extends Numeric, B extends Numeric>(
-    left: A,
-    right: B,
-  ): Expr<
-    Operators.NumericResult<A["column"], B["column"]>,
-    ExprInput<A> & ExprInput<B>,
-    ExprServices<A> | ExprServices<B>
-  > {
-    return scalarCall(operator, [left, right]);
-  };
-}
-export const add = arithmetic("add");
-export const subtract = arithmetic("subtract");
-export const multiply = arithmetic("multiply");
-export function divide<A extends Numeric, B extends Numeric>(
-  left: A,
-  right: B,
-): Expr<
-  Operators.NumericResult<A["column"], B["column"]>,
-  ExprInput<A> & ExprInput<B>,
-  ExprServices<A> | ExprServices<B>
->;
-export function divide<
-  A extends Canonical<"double">,
-  B extends Canonical<"double">,
->(
-  left: A,
-  right: B,
-): Expr<
-  Operators.DoubleResult<A["column"] | B["column"]>,
-  ExprInput<A> & ExprInput<B>,
-  ExprServices<A> | ExprServices<B>
->;
-export function divide<A extends Canonical<"double">>(
-  left: A,
-  right: number,
-): Expr<Operators.DoubleResult<A["column"]>, ExprInput<A>, ExprServices<A>>;
-export function divide(left: Expr, right: Expr | number): Expr {
-  return scalarCall("divide", [
-    left,
-    typeof right === "number" ? literal(Scalar.double, right) : right,
-  ]);
-}
-export const mod = arithmetic("mod");
-
-export function dateOf<E extends Canonical<"timestamp">>(
-  value: E,
-): Expr<Operators.DateResult<E["column"]>, ExprInput<E>, ExprServices<E>> {
-  return scalarCall("dateOf", [value]);
-}
-
-export function hour<E extends Canonical<"timestamp">>(
-  value: E,
-): Expr<Operators.IntResult<E["column"]>, ExprInput<E>, ExprServices<E>> {
-  return scalarCall("hour", [value]);
-}
-
-export function timestampDiffSeconds<
-  A extends Canonical<"timestamp">,
-  B extends Canonical<"timestamp">,
->(
-  start: A,
-  end: B,
-): Expr<
-  Operators.DoubleResult<A["column"] | B["column"]>,
-  ExprInput<A> & ExprInput<B>,
-  ExprServices<A> | ExprServices<B>
-> {
-  return scalarCall("timestampDiffSeconds", [start, end]);
-}
-
-type BuiltinOf<A extends Expr> =
-  (typeof Scalar.builtins)[A["column"]["sqlType"]];
-export function coalesce<
-  A extends Canonical<IR.SqlType>,
-  B extends Canonical<IR.SqlType>,
->(
-  value: A,
-  fallback: B &
-    NoInfer<
-      [IR.StorageMismatch<A["column"], B["column"]>] extends [never]
-        ? unknown
-        : never
-    >,
-): Expr<
-  Operators.CoalesceResult<A["column"], B["column"]>,
-  ExprInput<A> & ExprInput<B>,
-  ExprServices<A> | ExprServices<B>
->;
-export function coalesce<A extends Canonical<IR.SqlType>>(
-  value: A,
-  fallback: NoInfer<InputValue<BuiltinOf<A>>>,
-): Expr<BuiltinOf<A>, ExprInput<A>, ExprServices<A>>;
-export function coalesce(
-  value: Expr,
-  fallback: Expr | Exclude<LiteralOperand, null>,
-): Expr {
-  const column: IR.Column =
-    Scalar.builtins[checked(value, expressions).column.sqlType];
-  return scalarCall("coalesce", [
-    value,
-    typeof fallback === "object" ? fallback : literal(column, fallback),
-  ]);
-}
-
-export function reinterpret<
-  E extends Expr,
-  C extends IR.Column & {
-    readonly sqlType: NoInfer<SingleLiteral<E["column"]["sqlType"]>>;
-    readonly nullable: true extends NoInfer<E["column"]["nullable"]>
-      ? true
-      : boolean;
-  },
->(expression: E, destination: C): Expr<C, ExprInput<E>, ExprServices<E>> {
-  if (!Scalar.isScalar(destination))
-    throw new TypeError("Expected a scalar descriptor");
-  return expr(destination, {
-    _tag: "Reinterpret",
-    expression: checked(expression, expressions).node,
-    column: destination,
-  });
-}
-export function isNull<A extends Expr>(
-  value: A,
-): Expr<typeof Scalar.bool, ExprInput<A>, ExprServices<A>> {
-  return expr(Scalar.bool, {
-    _tag: "IsNull",
-    expression: checked(value, expressions).node,
-  });
-}
-type Predicate = Canonical<"boolean">;
 type Filtered<Q extends Query, P extends Predicate> = Query<
   Q["fields"],
   Input<Q> & ExprInput<P>,
@@ -651,8 +292,7 @@ function filterQuery<Q extends Query, P extends Predicate>(
     fields: input.fields,
     input: readNode(input),
     binder,
-    predicate: checked(predicate(columns(input.fields, binder)), expressions)
-      .node,
+    predicate: nodeOf(predicate(columns(input.fields, binder))),
   });
 }
 // In a pipe the preceding query types the callback. A standalone transform
@@ -672,9 +312,7 @@ function project<S extends Selection>(selection: S) {
     Object.fromEntries(entries.map(([name, value]) => [name, value.column])),
   ) as Selected<S>;
   const projection = Object.freeze(
-    Object.fromEntries(
-      entries.map(([name, value]) => [name, checked(value, expressions).node]),
-    ),
+    Object.fromEntries(entries.map(([name, value]) => [name, nodeOf(value)])),
   );
   return { fields, projection };
 }
@@ -731,13 +369,12 @@ function join<K extends IR.JoinKind>(kind: K): Join<K> {
   return (left, right, predicate, pick) => {
     const leftBinder = Symbol("join.left");
     const rightBinder = Symbol("join.right");
-    const on = checked(
+    const on = nodeOf(
       predicate(
         columns(left.fields, leftBinder),
         columns(right.fields, rightBinder),
       ),
-      expressions,
-    ).node;
+    );
     const [lhs, rhs] = joinProjectionFields(kind, left.fields, right.fields);
     const { fields, projection } = project(
       pick(columns(lhs, leftBinder), columns(rhs, rightBinder)),
@@ -819,81 +456,6 @@ function setOperation<Op extends IR.SetOperator>(
 export const union = setOperation("union");
 export const intersect = setOperation("intersect");
 export const except = setOperation("except");
-
-type OrderedScalar = Scalar.Scalar<
-  Exclude<IR.SqlType, "boolean">,
-  Schema.Top,
-  boolean
->;
-type AggregateSelector<F extends IR.Fields, E extends Expr> = (
-  row: Columns<F>,
-) => E;
-
-function aggregateRows<F extends IR.Fields>(fields: F, scope: symbol) {
-  function argument<E extends Expr>(
-    select: AggregateSelector<F, E>,
-  ): { readonly column: E["column"]; readonly argument: IR.AggregateArgument } {
-    const binder = Symbol("aggregate.row");
-    const value = checked(select(columns(fields, binder)), expressions);
-    return {
-      column: value.column,
-      argument: Object.freeze({ binder, expression: value.node }),
-    };
-  }
-  function count(): Expr<typeof Scalar.int8, NoInputs, never>;
-  function count<E extends Expr>(
-    select: AggregateSelector<F, E>,
-  ): Expr<typeof Scalar.int8, ExprInput<E>, ExprServices<E>>;
-  function count<E extends Expr>(select?: AggregateSelector<F, E>): Expr {
-    return expr(Scalar.int8, {
-      _tag: "AggregateCall",
-      scope,
-      name: "count",
-      ...(select !== undefined && { argument: argument(select).argument }),
-    });
-  }
-  function measure<const M extends Record<Operators.Measure, IR.Column>>(
-    name: "sum" | "avg",
-    outputs: M,
-  ) {
-    return <E extends Canonical<Operators.Measure>>(
-      select: AggregateSelector<F, E>,
-    ) => {
-      const value = argument(select);
-      const type: E["column"]["sqlType"] = value.column.sqlType;
-      return expr<M[E["column"]["sqlType"]], ExprInput<E>, ExprServices<E>>(
-        outputs[type],
-        {
-          _tag: "AggregateCall",
-          scope,
-          name,
-          argument: value.argument,
-        },
-      );
-    };
-  }
-  const sum = measure("sum", Operators.sumColumns);
-  const avg = measure("avg", Operators.averageColumns);
-  function extremum(name: "min" | "max") {
-    return <E extends Expr<OrderedScalar>>(select: AggregateSelector<F, E>) => {
-      const value = argument(select);
-      const output = nullableField(value.column);
-      return expr<typeof output, ExprInput<E>, ExprServices<E>>(output, {
-        _tag: "AggregateCall",
-        scope,
-        name,
-        argument: value.argument,
-      });
-    };
-  }
-  return Object.freeze({
-    count,
-    sum,
-    avg,
-    min: extremum("min"),
-    max: extremum("max"),
-  });
-}
 
 /** A measure recipe receives fresh aggregate expressions for each group. */
 export type AggregateRows<Q extends { readonly fields: IR.Fields }> =
@@ -1133,7 +695,7 @@ function orderQuery<Q extends Query, const O extends readonly Ordering[]>(
   const order = by(columns(input.fields, binder)).map(
     ({ expression, direction }) =>
       Object.freeze({
-        expression: checked(expression, expressions).node,
+        expression: nodeOf(expression),
         direction,
       }),
   );
@@ -1171,7 +733,7 @@ export function take<Q extends Query, E extends Limit>(
     _tag: "Take",
     fields: input.fields,
     input: readNode(input),
-    limit: checked(limit, expressions).node,
+    limit: nodeOf(limit),
   });
 }
 

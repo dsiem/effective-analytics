@@ -119,7 +119,7 @@ export function sparkParameterName(index: number): string {
 }
 
 const { scale } = fixedDecimals.duckdb;
-export const duckdbDecimalZero = `CAST(0 AS DECIMAL(${scale},${scale}))`;
+const duckdbDecimalZero = `CAST(0 AS DECIMAL(${scale},${scale}))`;
 
 export function aggregateSql(
   dialect: Dialect,
@@ -159,4 +159,23 @@ export function exactDuckDBDecimal(value: string, typeWitness: string): string {
 // sum is used, so even two maximum-width values can share a representation.
 export function alignDuckDBDecimal(value: string, other: string): string {
   return `system.main.cast_to_type(${value}, ${value} + ${other})`;
+}
+
+// A singleton list gives the lambda one binding per row, even in predicates.
+// Keep operands in separate struct fields so DuckDB preserves both scales.
+export function duckdbDecimalBinary(
+  operator: "/" | "%",
+  left: string,
+  right: string,
+) {
+  const pair = `{'lhs': ${left}, 'rhs': ${right}}`;
+  const lhs = "pair.lhs";
+  const rhs = "pair.rhs";
+  // Remainder needs aligned types to avoid DOUBLE. Division needs room
+  // for both the denominator scale and the requested result scale.
+  const body =
+    operator === "%"
+      ? `${alignDuckDBDecimal(lhs, rhs)} % ${alignDuckDBDecimal(rhs, lhs)}`
+      : `system.main.decimal_division(${lhs} + (${rhs} * ${duckdbDecimalZero}), ${rhs}, ${scale})`;
+  return `system.main.list_transform([${pair}], lambda pair: ${body})[1]`;
 }

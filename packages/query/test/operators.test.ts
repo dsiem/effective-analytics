@@ -451,6 +451,7 @@ test("operator scope and output descriptors are checked recursively", () => {
   const escaped = captured;
   for (const expression of [
     Q.and(truth, Q.lt(escaped, one)),
+    Q.eq(escaped, one),
     Q.inList(escaped, []),
     Q.between(one, one, escaped),
     Q.add(one, escaped),
@@ -478,6 +479,13 @@ test("operator scope and output descriptors are checked recursively", () => {
       projection: {
         // @ts-expect-error Dynamic IR may violate the closed operator arity.
         value: { _tag: "ScalarCall", operator: "not", args: [] },
+      },
+    });
+    invalid({
+      ...raw.node,
+      projection: {
+        // @ts-expect-error Equality requires both operands.
+        value: { _tag: "ScalarCall", operator: "eq", args: [one.node] },
       },
     });
   }
