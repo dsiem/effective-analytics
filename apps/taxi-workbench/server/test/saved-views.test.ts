@@ -26,12 +26,10 @@ import type {
 import {
   type ServiceError,
   type WorkspaceRequestError,
-  unavailable,
   UpstreamError,
 } from "../src/errors.js";
-import { Lakebase } from "../src/lakebase.js";
+import { lakebaseLayer, Lakebase } from "../src/lakebase.js";
 import { initializeAppSchema } from "../src/lakebase-schema.js";
-import { pgPassword, restoreCredentialFailure } from "../src/pg-credentials.js";
 import { SavedViews } from "../src/saved-views.js";
 import { Settings } from "../src/settings.js";
 import { Workspace } from "../src/workspace.js";
@@ -74,9 +72,11 @@ const runSavedViews = <A, E>(
     Effect.flatMap(SavedViews, use).pipe(
       Effect.provide(
         SavedViews.layer.pipe(
-          Layer.provide(Lakebase.layer),
+          Layer.provide(lakebaseLayer),
           Layer.provide(
             Layer.succeed(Workspace, {
+              host: "https://workspace.invalid",
+              principal: "app",
               requestEvents: () =>
                 Effect.die("Unexpected workspace event request"),
               accessToken: Effect.succeed(Redacted.make("unused")),
@@ -249,36 +249,6 @@ test("removing a missing saved view keeps its distinct not-found error", async (
   const error = Cause.findErrorOption(exit.cause);
   assert.ok(error._tag === "Some" && error.value._tag === "SavedViewNotFound");
   assert.equal(error.value.id, input.id);
-});
-
-test("the credential adapter preserves every reason in a mixed cause", async () => {
-  const credentialError = unavailable("lakebase", "Credential failure");
-  const bridged = await Effect.runPromiseExit(
-    pgPassword(Effect.fail(credentialError)),
-  );
-  assert.ok(Exit.isFailure(bridged));
-  const defect = new Error("unexpected defect");
-  const compound = Cause.combine(
-    bridged.cause,
-    Cause.combine(Cause.die(defect), Cause.interrupt(42)),
-  );
-  const exit = await Effect.runPromiseExit(
-    restoreCredentialFailure(Effect.failCause(compound)),
-  );
-  assert.ok(Exit.isFailure(exit));
-  assert.equal(exit.cause.reasons.length, 3);
-  assert.ok(
-    exit.cause.reasons.some(
-      (reason) =>
-        Cause.isFailReason(reason) && reason.error === credentialError,
-    ),
-  );
-  assert.ok(
-    exit.cause.reasons.some(
-      (reason) => Cause.isDieReason(reason) && reason.defect === defect,
-    ),
-  );
-  assert.deepEqual(Cause.interruptors(exit.cause), new Set([42]));
 });
 
 test("versioned saved-view writes replay matching operations and reject competing writes and deleted-view resurrection", async () => {

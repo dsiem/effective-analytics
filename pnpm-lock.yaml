@@ -54,12 +54,15 @@ importers:
       '@duckdb/node-api':
         specifier: 2.0.1-r.1
         version: 2.0.1-r.1
-      '@effective-analytics/query':
-        specifier: workspace:*
-        version: link:../../packages/query
       '@effective-analytics/databricks-sql':
         specifier: workspace:*
         version: link:../../packages/databricks-sql
+      '@effective-analytics/lakehouse':
+        specifier: workspace:*
+        version: link:../../packages/lakehouse
+      '@effective-analytics/query':
+        specifier: workspace:*
+        version: link:../../packages/query
       effect:
         specifier: 4.2.1
         version: 4.2.1
@@ -135,15 +138,27 @@ importers:
       '@deck.gl/maplibre':
         specifier: 9.4.2
         version: 9.4.2(@deck.gl/core@9.4.2(@luma.gl/webgpu@9.4.2(@luma.gl/core@9.4.2)(@luma.gl/shadertools@9.4.2(@luma.gl/core@9.4.2))))(@luma.gl/core@9.4.2)(maplibre-gl@6.21.0)
+      '@effect/platform-browser':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      '@effect/platform-node':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(redis@6.3.1)
+      '@effect/sql-pg':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
       '@effective-analytics/databricks-genie':
         specifier: workspace:*
         version: link:../../packages/databricks-genie
-      '@effective-analytics/query':
-        specifier: workspace:*
-        version: link:../../packages/query
       '@effective-analytics/databricks-sql':
         specifier: workspace:*
         version: link:../../packages/databricks-sql
+      '@effective-analytics/lakehouse':
+        specifier: workspace:*
+        version: link:../../packages/lakehouse
+      '@effective-analytics/query':
+        specifier: workspace:*
+        version: link:../../packages/query
       '@effective-analytics/table':
         specifier: workspace:*
         version: link:../../packages/table
@@ -159,15 +174,6 @@ importers:
       '@effective-analytics/workbench-ui':
         specifier: workspace:*
         version: link:../../packages/workbench-ui
-      '@effect/platform-browser':
-        specifier: 4.2.1
-        version: 4.2.1(effect@4.2.1)
-      '@effect/platform-node':
-        specifier: 4.2.1
-        version: 4.2.1(effect@4.2.1)(redis@6.3.1)
-      '@effect/sql-pg':
-        specifier: 4.2.1
-        version: 4.2.1(effect@4.2.1)
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
@@ -246,6 +252,37 @@ importers:
         specifier: ~4.2.0
         version: 4.2.1
 
+  packages/databricks-sql:
+    dependencies:
+      apache-arrow:
+        specifier: 21.2.0
+        version: 21.2.0
+      effect:
+        specifier: ~4.2.0
+        version: 4.2.1
+
+  packages/lakehouse:
+    dependencies:
+      '@effective-analytics/databricks-genie':
+        specifier: workspace:*
+        version: link:../databricks-genie
+      '@effective-analytics/databricks-sql':
+        specifier: workspace:*
+        version: link:../databricks-sql
+      '@effective-analytics/workbench-core':
+        specifier: workspace:*
+        version: link:../workbench-core
+      effect:
+        specifier: ~4.2.0
+        version: 4.2.1
+    devDependencies:
+      '@effect/sql-pg':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)
+      '@electric-sql/pglite':
+        specifier: 0.6.3
+        version: 0.6.3
+
   packages/query:
     devDependencies:
       '@duckdb/node-api':
@@ -275,15 +312,6 @@ importers:
       typescript:
         specifier: 7.0.2
         version: 7.0.2
-
-  packages/databricks-sql:
-    dependencies:
-      apache-arrow:
-        specifier: 21.2.0
-        version: 21.2.0
-      effect:
-        specifier: ~4.2.0
-        version: 4.2.1
 
   packages/table:
     dependencies:

@@ -9,13 +9,13 @@ import { AnalysisRuns } from "./analysis-runs.js";
 import { Analytics } from "./taxi/analytics.js";
 import { ServerConfig } from "./config.js";
 import { Genie } from "./genie/service.js";
-import { Lakebase } from "./lakebase.js";
+import { lakebaseLayer } from "./lakebase.js";
 import { Routes } from "./routes.js";
 import { SavedViews } from "./saved-views.js";
 import { Settings } from "./settings.js";
 import { TripComments } from "./trip-comments.js";
 import { Warehouse } from "./warehouse.js";
-import { Workspace } from "./workspace.js";
+import { workspaceLayer } from "./workspace.js";
 
 const isDev = process.argv[2] === "--dev";
 const sendToDev = isDev ? process.send?.bind(process) : undefined;
@@ -46,9 +46,9 @@ const Services = Layer.mergeAll(
   SavedViews.layer,
   TripComments.layer,
 ).pipe(
-  Layer.provideMerge(Lakebase.layer),
+  Layer.provideMerge(lakebaseLayer),
   Layer.provideMerge(Warehouse.layer),
-  Layer.provideMerge(Workspace.layer),
+  Layer.provideMerge(workspaceLayer),
   Layer.provideMerge(Settings.layer),
 );
 const AppLive = HttpRouter.serve(Routes.pipe(Layer.provide(Services))).pipe(

@@ -1,21 +1,22 @@
 import { NodeRuntime } from "@effect/platform-node";
 import { Effect, Layer } from "effect";
-import * as Reactivity from "effect/reactivity/Reactivity";
-import { makeLakebaseClient } from "../server/src/lakebase.js";
+import { Lakebase, lakebaseLayer } from "../server/src/lakebase.js";
 import { initializeAppSchema } from "../server/src/lakebase-schema.js";
-import { restoreCredentialFailure } from "../server/src/pg-credentials.js";
 import { Settings } from "../server/src/settings.js";
-import { Workspace } from "../server/src/workspace.js";
+import { workspaceLayer } from "../server/src/workspace.js";
 
 NodeRuntime.runMain(
-  Effect.gen(function* () {
-    const sql = yield* makeLakebaseClient;
-    yield* initializeAppSchema(sql, process.env.APP_SERVICE_PRINCIPAL_ID);
-    yield* Effect.log("Lakebase application schema is ready");
-  }).pipe(
-    restoreCredentialFailure,
-    Effect.provide(Reactivity.layer),
-    Effect.scoped,
-    Effect.provide(Workspace.layer.pipe(Layer.provideMerge(Settings.layer))),
+  Lakebase.use((database) =>
+    database.use((sql) =>
+      initializeAppSchema(sql, process.env.APP_SERVICE_PRINCIPAL_ID),
+    ),
+  ).pipe(
+    Effect.andThen(Effect.log("Lakebase application schema is ready")),
+    Effect.provide(
+      lakebaseLayer.pipe(
+        Layer.provide(workspaceLayer),
+        Layer.provide(Settings.layer),
+      ),
+    ),
   ),
 );

@@ -1,5 +1,8 @@
 import { Cause, Data, Effect, type Redacted } from "effect";
-import type { PermissionDenied, ServiceUnavailable } from "./errors.js";
+import type {
+  PermissionDenied,
+  ServiceUnavailable,
+} from "@effective-analytics/workbench-core/errors";
 
 type CredentialError = ServiceUnavailable<"lakebase"> | PermissionDenied;
 

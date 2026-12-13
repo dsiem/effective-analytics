@@ -105,6 +105,8 @@ function runTrips<A, E>(
           Layer.provide(Warehouse.layer),
           Layer.provide(
             Layer.succeed(Workspace, {
+              host: "https://workspace.invalid",
+              principal: "app",
               requestEvents: () =>
                 Effect.die("Unexpected workspace event request"),
               accessToken: Effect.succeed(Redacted.make("test")),

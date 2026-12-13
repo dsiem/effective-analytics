@@ -109,6 +109,8 @@ export const fixture = (
       Layer.provide(
         Layer.mergeAll(
           Layer.succeed(Workspace, {
+            principal: "app",
+            host: "https://workspace.invalid",
             requestEvents: () =>
               Effect.die("Unexpected workspace event request"),
             accessToken: Effect.succeed(Redacted.make("unused")),
