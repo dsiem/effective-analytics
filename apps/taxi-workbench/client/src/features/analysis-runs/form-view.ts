@@ -54,7 +54,8 @@ export function analysisForm(
     children: (title) => [
       dialogHeader(h, {
         title: title.children("New analysis run"),
-        description: "Compare route travel times across two seven-day windows.",
+        description:
+          "Compare route travel times using the trips available in two seven-day windows. Windows at the edge of the dataset may be incomplete.",
         onClose: M.CloseAnalysisForm(),
         disabled: busy,
       }),

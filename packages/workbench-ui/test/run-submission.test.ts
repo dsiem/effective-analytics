@@ -3,6 +3,45 @@ import { test } from "node:test";
 import { Deferred, Effect, Fiber, Result } from "effect";
 import * as RunSubmission from "../src/run-submission.js";
 
+test("a rejected retry preserves the ID of an earlier uncertain submission", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const requestIds: string[] = [];
+        const submit = yield* RunSubmission.make({
+          submit: (_input: string, requestId) =>
+            Effect.suspend(() => {
+              requestIds.push(requestId);
+              switch (requestIds.length) {
+                case 1:
+                  return Effect.fail("uncertain");
+                case 2:
+                  return Effect.fail("rejected");
+                default:
+                  return Effect.succeed(requestId);
+              }
+            }),
+          idempotency: {
+            key: (input) => input,
+            retainIdOnFailure: (error) => error === "uncertain",
+          },
+        });
+
+        assert.deepEqual(
+          yield* Effect.result(submit("nightly")),
+          Result.fail("uncertain"),
+        );
+        assert.deepEqual(
+          yield* Effect.result(submit("nightly")),
+          Result.fail("rejected"),
+        );
+        const recovered = yield* submit("nightly");
+        assert.deepEqual(requestIds, [recovered, recovered, recovered]);
+        assert.notEqual(yield* submit("nightly"), recovered);
+      }),
+    ),
+  ));
+
 test(
   "a submission settles after its caller leaves while other runs complete independently",
   {
