@@ -9,7 +9,7 @@ import {
 } from "effect/http";
 import { HttpApi, HttpApiGroup, HttpApiBuilder } from "effect/http-api";
 import { report as httpReport } from "@effective-analytics/query/http";
-import { handler } from "@effective-analytics/query/http/server";
+import { customHandler } from "@effective-analytics/query/http/server";
 import { isViewerDenial, liveReport, report } from "../src/report.js";
 
 const config = ConfigProvider.fromEnvRecord({
@@ -70,17 +70,15 @@ test("Coffee Shop reads with each viewer's grants, even with an app token availa
       );
       const routes = HttpApiBuilder.group(api, "reports", (group) =>
         group.handleAll({
-          sales: handler(
+          sales: customHandler(
             endpoint,
-            {
-              all: (input) =>
-                Effect.gen(function* () {
-                  const request = yield* HttpServerRequest.HttpServerRequest;
-                  return yield* forRequest(request.headers)
-                    .all(input)
-                    .pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
-                }),
-            },
+            (input) =>
+              Effect.gen(function* () {
+                const request = yield* HttpServerRequest.HttpServerRequest;
+                return yield* forRequest(request.headers)
+                  .all(input)
+                  .pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+              }),
             {
               classifyError: (error) =>
                 isViewerDenial("databricks-user", error) ? 403 : undefined,

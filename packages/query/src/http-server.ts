@@ -1,8 +1,21 @@
-import { Effect, Schema, SchemaAST } from "effect";
+import { Effect, type Types } from "effect";
+import { HttpServerResponse } from "effect/http";
 import { HttpApiError } from "effect/http-api";
-import { isInputErrorFor, preparedParameters } from "./compute-plans.js";
+import { ExecutionError } from "./compute-plans.js";
+import { type Binding, checkBinding } from "./read-binding.js";
 import type { Read } from "./read.js";
-import { QueryFailed } from "./http.js";
+import { QueryFailed, type Report } from "./http.js";
+
+type Execute<C extends Report, E, R> = Read<
+  C["payload"]["Type"],
+  C["row"]["Type"],
+  E,
+  R
+>["all"];
+
+type Policy<E> = {
+  readonly classifyError: (error: NoInfer<E>) => 400 | 403 | 502 | undefined;
+};
 
 function failure(status: 400 | 403 | 502) {
   switch (status) {
@@ -15,84 +28,73 @@ function failure(status: 400 | 403 | 502) {
   }
 }
 
-type Contract = { readonly payload: Schema.Top; readonly row: Schema.Top };
-type Execute<C extends Contract, Services, E> = Read<
-  C["payload"]["Type"],
-  C["row"]["Type"],
-  E,
-  Services
->["all"];
-
-// Function assignability alone allows a read to drop optional filters or even
-// the whole argument. Only a strictly empty payload can omit all input keys.
-type ReadInput<Args extends readonly unknown[]> = Args extends readonly []
-  ? Record<never, never>
-  : Exclude<Args[0], undefined>;
-
-type AcceptsPayload<Input, Payload> = [Input] extends [Payload]
-  ? Payload extends Readonly<Record<string, never>>
+// TypeScript's structural assignability permits dropping nested optional filters.
+type SameInput<Args extends readonly unknown[], Payload> =
+  Payload extends Readonly<Record<string, never>>
     ? unknown
-    : keyof Payload extends keyof Input
-      ? unknown
-      : never
-  : never;
+    : Types.EqualsWith<Exclude<Args[0], undefined>, Payload, unknown, never>;
 
-function checkPreparedInputs(all: object, payload: Schema.Top) {
-  const parameters = preparedParameters(all);
-  if (parameters) {
-    const input = Schema.toType(payload).ast;
-    if (
-      !SchemaAST.isObjects(input) ||
-      input.indexSignatures.some((index) => !SchemaAST.isNever(index.type))
-    )
-      throw new TypeError(
-        "Use a read adapter for a payload without fixed parameter names",
-      );
-    const keys = input.propertySignatures.map((p) => String(p.name));
-    const names = new Set(parameters.map((p) => p.name));
-    const ignored = keys.filter((key) => !names.has(key));
-    if (ignored.length)
-      throw new TypeError(
-        `Prepared read ignores report inputs: ${ignored.join(", ")}`,
-      );
-    if (keys.length !== names.size)
-      throw new TypeError(
-        "Supply private parameters through an explicit read adapter",
-      );
-  }
+/** Direct binding preserves the public parameters of the declared or prepared read. */
+export function handler<C extends Report, E, R, All extends Execute<C, E, R>>(
+  report: C,
+  read: Binding & { readonly all: All & Execute<NoInfer<C>, E, R> } & SameInput<
+      Parameters<All>,
+      C["payload"]["Type"]
+    >,
+  options?: Policy<E>,
+) {
+  checkBinding(report, read);
+  return serve<C, E, R>(
+    report,
+    (input) => read.all(input),
+    (error) => {
+      const status = options?.classifyError(error);
+      if (status !== undefined) return status;
+      if (
+        error instanceof ExecutionError &&
+        error.reason === "Input" &&
+        error.parameter !== undefined
+      )
+        return 400;
+      return 502;
+    },
+  );
 }
 
-export function handler<
-  C extends Contract,
-  Services,
+/** An adapter owns its input mapping. Server-supplied values are private by default. */
+export function customHandler<
+  C extends Report,
   E,
-  All extends Execute<C, Services, E>,
+  R,
+  All extends Execute<C, E, R>,
 >(
-  contract: C,
-  read: {
-    readonly all: All & Execute<NoInfer<C>, Services, E>;
-  } & AcceptsPayload<ReadInput<Parameters<All>>, C["payload"]["Type"]>,
-  options?: {
-    /** Return undefined to keep the default classification for this failure. */
-    readonly classifyError: (error: NoInfer<E>) => 400 | 403 | 502 | undefined;
-  },
+  report: C,
+  all: All &
+    Execute<NoInfer<C>, E, R> &
+    SameInput<Parameters<All>, C["payload"]["Type"]>,
+  options?: Policy<E>,
 ) {
-  checkPreparedInputs(read.all, contract.payload);
-  // Prepared reads and SQL adapters already decoded storage values. Only check
-  // the public domain here, including refinements TypeScript cannot express.
-  const validate = Schema.decodeUnknownEffect(
-    Schema.Array(Schema.toType<C["row"]>(contract.row)),
+  return serve<C, E, R>(
+    report,
+    all,
+    (error) => options?.classifyError(error) ?? 502,
   );
+}
+
+function serve<C extends Report, E, R>(
+  report: C,
+  execute: Execute<C, E, R>,
+  classify: (error: E) => 400 | 403 | 502,
+) {
+  const respond = HttpServerResponse.schemaJson<
+    readonly unknown[],
+    C["success"]["EncodingServices"]
+  >(report.success);
   return ({ payload }: { readonly payload: C["payload"]["Type"] }) =>
-    read.all(payload).pipe(
-      Effect.mapError((error) =>
-        failure(
-          options?.classifyError(error) ??
-            (isInputErrorFor(error, payload) ? 400 : 502),
-        ),
-      ),
+    execute(payload).pipe(
+      Effect.mapError((error) => failure(classify(error))),
       Effect.flatMap((rows) =>
-        validate(rows).pipe(Effect.mapError(() => QueryFailed.make({}))),
+        respond(rows).pipe(Effect.mapError(() => QueryFailed.make({}))),
       ),
     );
 }

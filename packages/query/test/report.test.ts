@@ -22,6 +22,9 @@ import {
   distance,
   encodedDistance,
   lengths,
+  leaderReport,
+  totalReport,
+  distanceReport,
   ReportMiddleware,
 } from "./report-contracts.js";
 import { warehouse } from "./metric-warehouse.js";
@@ -47,21 +50,21 @@ const routes = HttpApiBuilder.group(api, "analytics", (handlers) =>
       },
     ),
     leaders: handler(
-      leaders,
+      leaderReport,
       metric(leaders, {
         from,
         columns: { revenue: "Net Revenue", region: "Area", day: "Event Date" },
       }),
     ),
     distances: handler(
-      distances,
+      distanceReport,
       metric(distances, {
         from,
         columns: { cm: "metres" },
       }),
     ),
     total: handler(
-      total,
+      totalReport,
       metric(total, { from, columns: { orders: "Order`Count" } }),
     ),
   }),
@@ -379,4 +382,27 @@ test("a warehouse denial needs an explicit policy to be a public 403", async () 
   const response = await post("total", {});
   assert.equal(response.status, 502);
   assert.deepEqual(await response.json(), { _tag: "QueryFailed" });
+});
+
+test("a report cannot bind a metric that omits an optional nested filter", () => {
+  const older = sales.select({
+    dimensions: ["region"],
+    measures: ["revenue"],
+    filters: { channel: { field: "channel", op: "eq" } },
+  });
+  const oldRead = metric(older, { from });
+  // @ts-expect-error the public report also accepts from, after and regions
+  assert.throws(() => handler(leaderReport, oldRead), /same read declaration/);
+});
+
+test("identically typed filters with different semantics require explicit adaptation", () => {
+  const range = (op: "gte" | "lte") =>
+    sales.select({
+      dimensions: ["region"],
+      measures: ["revenue"],
+      filters: { day: { field: "day", op } },
+    });
+  const since = report("since", range("gte"));
+  const until = metric(range("lte"), { from });
+  assert.throws(() => handler(since, until), /same read declaration/);
 });

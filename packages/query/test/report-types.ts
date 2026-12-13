@@ -3,9 +3,10 @@ import { metric } from "@effective-analytics/query/databricks";
 import { metricView } from "@effective-analytics/query/metric-view";
 import { report } from "@effective-analytics/query/http";
 import { Effect, type Schema } from "effect";
+import type { HttpServerResponse } from "effect/http";
 import type { HttpApiClient } from "effect/http-api";
 import type { SqlClient } from "effect/sql/SqlClient";
-import { handler } from "@effective-analytics/query/http/server";
+import { customHandler, handler } from "@effective-analytics/query/http/server";
 import { api, items, leaders, sales, distances } from "./report-contracts.js";
 
 declare const client: HttpApiClient.ForApi<typeof api>;
@@ -116,21 +117,22 @@ const readById = source.pipe(
 );
 const events = report("events", readById);
 const eventRows = Effect.succeed([{ id: 1n }]);
-const preparedEvents = handler(events, {
-  all: ({ id }) => Effect.succeed([{ id }]),
-});
-export const decoded: Effect.Effect<readonly { id: bigint }[], unknown, never> =
-  preparedEvents({ payload: { id: 1n } });
+const preparedEvents = customHandler(events, ({ id }) =>
+  Effect.succeed([{ id }]),
+);
+export const decoded: Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  unknown,
+  never
+> = preparedEvents({ payload: { id: 1n } });
 // @ts-expect-error a report with required filters cannot bind a parameterless read
-handler(events, { all: (_input?: {}) => eventRows });
+customHandler(events, (_input?: {}) => eventRows);
 // @ts-expect-error a zero-argument adapter cannot ignore required input
-handler(events, { all: () => eventRows });
-handler(events, {
-  // @ts-expect-error the provider requires an extra private input
-  all: (_input: { id: bigint; tenant: string }) => eventRows,
-});
+customHandler(events, () => eventRows);
+// @ts-expect-error the provider requires an extra private input
+customHandler(events, (_input: { id: bigint; tenant: string }) => eventRows);
 // @ts-expect-error prepared reads return decoded rows, not driver strings
-handler(events, { all: (_input) => Effect.succeed([{ id: "1" }]) });
+customHandler(events, (_input) => Effect.succeed([{ id: "1" }]));
 // @ts-expect-error the id is a bigint
 void preparedEvents({ payload: { id: 1 } });
 
@@ -139,7 +141,10 @@ declare const sessionRead: {
     readonly id: bigint;
   }) => Effect.Effect<readonly { id: bigint }[], never, "Session">;
 };
-const scopedRead = handler(events, sessionRead)({ payload: { id: 1n } });
+const scopedRead = customHandler(
+  events,
+  sessionRead.all,
+)({ payload: { id: 1n } });
 export const sessionRequired: Effect.Services<typeof scopedRead> = "Session";
 // @ts-expect-error a prepared handler needs only its read's services
 export const unrelated: Effect.Services<typeof scopedRead> = "Other";
@@ -179,22 +184,18 @@ export function parameterlessBindings(
     // @ts-expect-error a parameterless prepared read would drop filters, order and limit
     handler(ranking, local);
     // @ts-expect-error optional inputs still require an adapter that receives them
-    handler(ranking, { all: () => local.all() });
+    customHandler(ranking, () => local.all());
     // @ts-expect-error accepting only limit would silently drop filters and order
-    handler(ranking, { all: (_input: { limit?: number }) => local.all() });
+    customHandler(ranking, (_input: { limit?: number }) => local.all());
     handler(report("all", data), local);
   });
 }
 
-handler(
-  events,
-  { all: (_input) => Effect.fail({ _tag: "Denied" } as const) },
-  {
-    classifyError: (error) => {
-      const tag: "Denied" = error._tag;
-      // @ts-expect-error only the read's typed errors reach the classifier
-      if (error.reason) return 502;
-      return tag === "Denied" ? 403 : undefined;
-    },
+customHandler(events, (_input) => Effect.fail({ _tag: "Denied" } as const), {
+  classifyError: (error) => {
+    const tag: "Denied" = error._tag;
+    // @ts-expect-error only the read's typed errors reach the classifier
+    if (error.reason) return 502;
+    return tag === "Denied" ? 403 : undefined;
   },
-);
+});

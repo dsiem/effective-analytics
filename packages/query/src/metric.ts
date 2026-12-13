@@ -8,6 +8,7 @@ import {
   invalid,
   parameterError,
 } from "./compute-plans.js";
+import type { ReadContract } from "./read.js";
 import type { Operator } from "./metric-view.js";
 import { validMetricPart } from "./sql-dialect.js";
 
@@ -85,8 +86,7 @@ function predicate<C extends Scalar.Any>(
 
 /** Bind a report to a Unity Catalog metric view. No request supplies an identifier. */
 export function metric<
-  Q extends {
-    readonly payload: Schema.Top & { readonly Type: MetricInput };
+  Q extends ReadContract<Schema.Top & { readonly Type: MetricInput }> & {
     readonly selection: Selection;
   },
 >(
@@ -146,9 +146,7 @@ export function metric<
               rule.scalar,
               supplied.get(rule.name),
             ).pipe(
-              Effect.mapError((error) =>
-                parameterError(error, "filters", input),
-              ),
+              Effect.mapError((error) => parameterError(error, "filters")),
             ),
           );
         }
@@ -173,5 +171,5 @@ export function metric<
         Databricks.decodeInlineRow<Q["selection"]["columns"]>(fields, row),
       );
     });
-  return { all };
+  return { contract: query, all };
 }

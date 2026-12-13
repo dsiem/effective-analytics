@@ -18,7 +18,7 @@ import {
   HttpApiGroup,
 } from "effect/http-api";
 import { report } from "@effective-analytics/query/http";
-import { handler } from "@effective-analytics/query/http/server";
+import { customHandler, handler } from "@effective-analytics/query/http/server";
 import { centimetres, distances } from "./report-contracts.js";
 
 const lengths = Q.relation("Lengths", { id: Scalar.int8, cm: centimetres });
@@ -85,14 +85,23 @@ test("DuckDB prepared reads serve domain rows over the generated client without 
           typeof ranked.row.Type,
           unknown
         > = reads.totals;
-        assert.throws(() => handler(ranked, widened), /limit/);
+        assert.throws(
+          () => handler(ranked, { ...widened, plan: reads.totals.plan }),
+          /limit/,
+        );
+        const rebound = { all: widened.all.bind(widened) };
+        assert.throws(
+          // @ts-expect-error a bare Read has lost the declaration required for direct binding
+          () => handler(ranked, rebound),
+          /declared or prepared read/,
+        );
         const handlers = HttpApiBuilder.group(api, "reports", (group) =>
           group.handleAll({
             search: handler(search, reads.search),
             list: handler(list, reads.list),
-            mine: handler(mine, {
-              all: (input) => reads.mine.all({ ...input, tenant: "north" }),
-            }),
+            mine: customHandler(mine, (input) =>
+              reads.mine.all({ ...input, tenant: "north" }),
+            ),
           }),
         );
         const app = HttpRouter.toWebHandler(
@@ -159,12 +168,11 @@ test("input discovery stops at providers and rejects separately declared paramet
 
 test("prepared failures separate invalid inputs from private execution details", async () => {
   for (const reason of ["Input", "Decode", "WrongTarget"] as const) {
-    const read = handler(search, {
-      all: (_input) =>
-        Effect.fail(
-          new Compute.ExecutionError({ reason, message: "private details" }),
-        ),
-    });
+    const read = customHandler(search, (_input) =>
+      Effect.fail(
+        new Compute.ExecutionError({ reason, message: "private details" }),
+      ),
+    );
     const error = await Effect.runPromise(
       Effect.flip(read({ payload: { min: 1 } })),
     );
@@ -181,12 +189,26 @@ test("only client-supplied arguments produce 400, and incompatible domain rows f
   );
   const limited = Q.take(Q.from(lengths), Q.param("limit", Scalar.int4));
   const page = report("page", limited);
+  const digits = Schema.String.check(Schema.isPattern(/^\d+$/)).pipe(
+    Schema.decodeTo(Schema.FiniteFromString),
+  );
+  const encoded = report(
+    "encoded",
+    {
+      payload: Schema.Struct({ value: Schema.Finite }),
+      row: Schema.Struct({ value: digits }),
+    },
+    { rowEncoding: "schema" },
+  );
+  const copied = report("copied", limited);
   const internal = report("internal", limited);
   const api = HttpApi.make("boundary").add(
     HttpApiGroup.make("reports").add(
       tenant.endpoint,
       integer.endpoint,
       page.endpoint,
+      encoded.endpoint,
+      copied.endpoint,
       internal.endpoint,
     ),
   );
@@ -210,14 +232,25 @@ test("only client-supplied arguments produce 400, and incompatible domain rows f
         });
         const routes = HttpApiBuilder.group(api, "reports", (group) =>
           group.handleAll({
-            tenant: handler(tenant, {
-              all: () => reads.private.all({ tenant: "private\0tenant" }),
-            }),
+            tenant: customHandler(tenant, () =>
+              reads.private.all({ tenant: "private\0tenant" }),
+            ),
             integer: handler(integer, reads.fractional),
             page: handler(page, reads.page),
-            internal: handler(internal, {
-              all: ({ limit }) => reads.page.all({ limit: limit - 10 }),
+            encoded: customHandler(
+              encoded,
+              (input) => Effect.succeed([input]),
+              {
+                classifyError: () => 403,
+              },
+            ),
+            copied: handler(copied, {
+              ...reads.page,
+              all: (input) => reads.page.all({ ...input }),
             }),
+            internal: customHandler(internal, ({ limit }) =>
+              reads.page.all({ limit: limit - 10 }),
+            ),
           }),
         );
         const app = HttpRouter.toWebHandler(
@@ -232,6 +265,10 @@ test("only client-supplied arguments produce 400, and incompatible domain rows f
           ["tenant", {}, 502],
           ["integer", {}, 502],
           ["page", { limit: -1 }, 400],
+          ["encoded", { value: 12 }, 200],
+          // Valid domain number, rejected only when encoding the wire string.
+          ["encoded", { value: 12.5 }, 502],
+          ["copied", { limit: -1 }, 400],
           ["internal", { limit: 1 }, 502],
         ] as const) {
           const response = yield* Effect.promise(() =>
@@ -244,6 +281,10 @@ test("only client-supplied arguments produce 400, and incompatible domain rows f
             ),
           );
           assert.equal(response.status, status, path);
+          if (status === 200)
+            assert.deepEqual(yield* Effect.promise(() => response.json()), [
+              { value: "12" },
+            ]);
           if (status === 502)
             assert.deepEqual(yield* Effect.promise(() => response.json()), {
               _tag: "QueryFailed",

@@ -15,6 +15,7 @@ import {
   Q,
   Scalar,
   duckdbCapabilities,
+  scopedRead,
 } from "@effective-analytics/query";
 import * as Databricks from "@effective-analytics/query/databricks";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
@@ -140,12 +141,10 @@ export const liveReport = (mode: LiveMode) =>
     });
     if (mode === "databricks-user") {
       // Both planning and execution belong to this request.
+      const sales = scopedRead(prepareSales);
       return (headers: ProxyHeaders) => ({
         all: (input: Q.Input<typeof report>) =>
-          prepareSales.pipe(
-            Effect.flatMap((read) => read.all(input)),
-            Effect.provide(lake.asUser(headers)),
-          ),
+          sales.all(input).pipe(Effect.provide(lake.asUser(headers))),
       });
     }
     const token = yield* Config.option(Config.Redacted("DATABRICKS_TOKEN"));

@@ -86,16 +86,20 @@ export class ReportMiddleware extends HttpApiMiddleware.Service<ReportMiddleware
   "ReportMiddleware",
 ) {}
 
+export const leaderReport = report("leaders", leaders);
+export const totalReport = report("total", total);
+export const distanceReport = report("distances", distances);
+
 export const api = HttpApi.make("app").add(
   HttpApiGroup.make("analytics")
     .add(
       items.endpoint,
       distance.endpoint,
       encodedDistance.endpoint,
-      report("leaders", leaders).endpoint,
-      report("total", total).endpoint,
-      report("distances", distances)
-        .endpoint.middleware(ReportMiddleware)
+      leaderReport.endpoint,
+      totalReport.endpoint,
+      distanceReport.endpoint
+        .middleware(ReportMiddleware)
         .prefix("/custom")
         .annotate(OpenApi.Description, "Distances"),
     )

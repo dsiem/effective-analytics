@@ -1,3 +1,4 @@
+import type { ReadContract } from "./read.js";
 import * as Q from "./query.js";
 import type { DomainFields } from "./domain-row.js";
 import { Schema, SchemaAST } from "effect";
@@ -12,10 +13,16 @@ export const QueryFailed = Schema.TaggedStruct("QueryFailed", {}).pipe(
   HttpApiSchema.status(502),
 );
 
-type Contract<Input extends Schema.Top, Row extends Schema.Struct.Fields> = {
-  readonly payload: Input;
-  readonly row: Schema.Struct<Row>;
-};
+/** The server uses the same success schema as the generated client. */
+export interface Report extends ReadContract {
+  readonly endpoint: HttpApiEndpoint.Constraint;
+  readonly success: Schema.$Array<Schema.Top>;
+}
+
+type Contract<
+  Input extends Schema.Top,
+  Row extends Schema.Struct.Fields,
+> = ReadContract<Input, Schema.Struct<Row>>;
 
 /** Declare the public contract from a logical read, before providing sources. */
 export function report<const Name extends string, Read extends Q.Query>(
@@ -83,10 +90,16 @@ function declareReport<
     throw new TypeError(
       "Use Schema.Record(Schema.String, Schema.Never) for an empty payload",
     );
+  const success = Schema.Array(responseRow);
   const endpoint = HttpApiEndpoint.post(name, `/${name}`, {
     payload: options.payload,
-    success: Schema.Array(responseRow),
+    success,
     error: [HttpApiError.BadRequest, HttpApiError.Forbidden, QueryFailed],
   }).annotate(HttpApi.PayloadParseOptions, { onExcessProperty: "error" });
-  return { endpoint, payload: options.payload, row: options.row } as const;
+  return {
+    endpoint,
+    success,
+    payload: options.payload,
+    row: options.row,
+  } as const satisfies Report;
 }

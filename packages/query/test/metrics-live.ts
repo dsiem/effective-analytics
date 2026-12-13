@@ -41,9 +41,10 @@ const lookup = Q.values(dimensions, [
   { region: "East", cm: 150 },
 ]).pipe(Q.where((row) => Q.eq(row.cm, Q.param("cm", centimetres))));
 const byLength = report("byLength", lookup);
+const ranking = report("ranked", ranked);
 const api = HttpApi.make("live").add(
   HttpApiGroup.make("reports")
-    .add(report("ranked", ranked).endpoint, byLength.endpoint)
+    .add(ranking.endpoint, byLength.endpoint)
     .prefix("/api"),
 );
 
@@ -142,7 +143,7 @@ $$`,
   const handlers = HttpApiBuilder.group(api, "reports", (group) =>
     group.handleAll({
       ranked: handler(
-        ranked,
+        ranking,
         Databricks.metric(ranked, {
           from,
           columns: {

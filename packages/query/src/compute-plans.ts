@@ -130,11 +130,6 @@ export function planRecord<
   );
 }
 
-// Keep the plan's parameter list available even when a caller widens a
-// prepared read to Read or passes its all function through another object.
-const preparedInputs = new WeakMap<object, Explanation["parameters"]>();
-export const preparedParameters = (all: object) => preparedInputs.get(all);
-
 export function prepareReads<Target extends string, Info extends object, E>(
   planner: () => PlanStatement<Target, Info, E, ClosedStatement>,
   execute: <Q extends ClosedRead>(
@@ -171,18 +166,14 @@ export function prepareReads<Target extends string, Info extends object, E>(
             planRead(report, options),
             (
               plan,
-            ): readonly [string, Prepared<ClosedRead, Target, Info, E>] => {
-              const all = (input: unknown = {}) => execute(plan, input);
-              preparedInputs.set(all, plan.explanation.parameters);
-              return [
-                name,
-                {
-                  plan,
-                  all,
-                  exactlyOne: (input: unknown = {}) => exactlyOne(plan, input),
-                },
-              ];
-            },
+            ): readonly [string, Prepared<ClosedRead, Target, Info, E>] => [
+              name,
+              {
+                plan,
+                all: (input: unknown = {}) => execute(plan, input),
+                exactlyOne: (input: unknown = {}) => exactlyOne(plan, input),
+              },
+            ],
           );
         },
       );
@@ -245,33 +236,13 @@ export const invalid = (
   reason: ExecutionError["reason"] = "Input",
 ) => new ExecutionError({ reason, message, cause });
 
-// Match the exact input passed to the read without retaining it in the error.
-// An adapter can supply a private argument with the same name as a public one.
-const failedInputs = new WeakMap<ExecutionError, WeakRef<object>>();
-
-export function isInputErrorFor(error: unknown, input: unknown) {
-  return (
-    error instanceof ExecutionError &&
-    error.reason === "Input" &&
-    typeof input === "object" &&
-    input !== null &&
-    failedInputs.get(error)?.deref() === input
-  );
-}
-
-export function parameterError(
-  error: ExecutionError,
-  parameter: string,
-  input: object,
-) {
-  const failure = new ExecutionError({
+export function parameterError(error: ExecutionError, parameter: string) {
+  return new ExecutionError({
     reason: error.reason,
     message: error.message,
     cause: error.cause,
     parameter,
   });
-  failedInputs.set(failure, new WeakRef(input));
-  return failure;
 }
 
 const encoder = new TextEncoder();
@@ -377,7 +348,7 @@ const encode = (compiled: CompiledQuery, input: unknown) =>
           return Effect.succeed(encoded);
         }),
         Effect.mapError((error) =>
-          arg._tag === "Param" ? parameterError(error, arg.name, input) : error,
+          arg._tag === "Param" ? parameterError(error, arg.name) : error,
         ),
       );
     });

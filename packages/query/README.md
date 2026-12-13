@@ -528,10 +528,13 @@ const namesById = Q.from(Users).pipe(
 
 ## Run a read with or without HTTP
 
-A prepared query, a Databricks metric view and a custom SQL statement all
-implement `Read<Input, Row, Error, Services>`. Calling `read.all(input)`
-returns an Effect of decoded rows. A scheduled job can use the same read as
-a request handler without starting an HTTP server.
+The same read can run in a scheduled job and serve an HTTP endpoint.
+
+- A `ReadContract` pairs the payload and row schemas that describe the application values.
+- A `Read<Input, Row, Error, Services>` exposes `all(input)`, an Effect that returns
+  decoded rows and retains the execution errors and service requirements.
+- A `report` declares an HTTP endpoint and its response encoding. Use `handler`
+  to bind a matching read or `customHandler` to translate inputs explicitly.
 
 | Import from                              | Use it for                                                       |
 | ---------------------------------------- | ---------------------------------------------------------------- |
@@ -653,21 +656,43 @@ application types. Reuse the same parameter declaration wherever its name
 appears. Supply `{ payload: {} }` for a parameterless read. Input discovery
 rejects provided reads because providers can add private policy parameters.
 
-Bind sources and prepare the query on the server. Pass the prepared read to
-`handler`, or supply an `all` adapter that adds a tenant from the authenticated
-viewer. The read must accept every public field, including optional filters,
-ordering and limits. Directly bound prepared reads must have matching parameter
-names. Use an explicit adapter when translating between contracts.
-A prepared read retains its compute. Scope both preparation and
-execution to the authorized identity. See the [DuckDB round trip](test/prepared-http.test.ts)
-and the [Coffee Shop viewer test](../../apps/coffee-shop/test/authorization.test.ts).
+Bind sources and prepare the query on the server. For a direct binding,
+`handler` checks the parameter names in the prepared plan at registration.
+For metric views and SQL statements, pass the same declaration to both
+`report` and the read constructor. This keeps optional filters and their
+meaning aligned, even when two declarations have identical TypeScript types.
+Preserve the read's `plan` or `contract` when decorating its `all` method.
+
+Use `customHandler` from `@effective-analytics/query/http/server` for a bare
+function or a read that needs additional private parameters. For example,
+`customHandler(leaders, (input) => read.all({ ...input, tenant: viewer.tenant }))`
+adds a tenant from the authenticated viewer. The adapter owns the mapping
+of every public input. See the [DuckDB round trip](test/prepared-http.test.ts).
+
+### Choose the execution identity
+
+Metric and SQL reads resolve `SqlClient` on each execution. A prepared query
+retains the compute and client used to prepare it. Providing another client
+after preparation leaves that identity unchanged.
+
+For viewer credentials, pass the Effect that prepares the read to
+`scopedRead` from `@effective-analytics/query`. Each execution of
+`scopedRead(prepareSales).all(input).pipe(Effect.provide(lake.asUser(headers)))`
+prepares and runs under the same viewer and releases resources on scope exit.
+For a shared app identity, prepare once in the app scope.
+See the [Coffee Shop implementation](../../apps/coffee-shop/src/report.ts)
+and [concurrent viewer test](../../apps/coffee-shop/test/authorization.test.ts).
+
+### Declare custom SQL
 
 For custom SQL, use explicit payload and driver row schemas. The same
-contract works with `report("items", items)` and `handler(items, lookup)`.
+contract works with `report("items", items)` and `statement(items, ...)`.
 
 ```ts
 import { Schema } from "effect";
 import { statement } from "@effective-analytics/query";
+import { report } from "@effective-analytics/query/http";
+import { handler } from "@effective-analytics/query/http/server";
 
 const items = {
   payload: Schema.Struct({ id: Schema.Int }),
@@ -678,6 +703,8 @@ const lookup = statement(
   (sql, { id }) => sql`SELECT label FROM items WHERE id = ${id}`,
 );
 export const item = lookup.all({ id: 8 });
+export const itemReport = report("items", items);
+export const itemHandler = handler(itemReport, lookup);
 ```
 
 `statement` decodes driver values with the row schema. By default, `report`
@@ -686,20 +713,20 @@ to centimetres returns `{ "cm": 100 }` for one stored metre. Use
 `report("items", items, { rowEncoding: "schema" })` only when the schema's
 encoded representation is also the intended HTTP format.
 
-Metric and SQL reads resolve `SqlClient` on each execution. Standalone reads
-retain their typed failures. The HTTP handler checks decoded rows against
-the public schema before serialization and omits private error details.
+### Map HTTP failures
 
-By default, malformed requests and failures encoding a parameter directly
-from the request return 400. Other failures return 502. An adapter that
-constructs a new input object owns its validation, even if a private field
-shares a name with a public one.
+Malformed payloads return 400 before execution. A direct `handler` also maps
+named parameter encoding failures to 400, even when a decorator copies the input.
+`customHandler` treats execution failures as private by default and returns 502.
+This covers server-supplied values that share a name with a public input.
 
 Use `classifyError` to map typed read failures to 400, 403 or 502. Returning
 `undefined` keeps the default. The example maps warehouse denials to 403
 while leaving OAuth and download failures at 502. Coffee Shop uses its
-viewer policy to cover missing credentials as well. Response validation
-always returns 502 on failure.
+viewer policy to cover missing credentials as well. Both handlers use
+`HttpServerResponse.schemaJson` to validate and encode the declared response
+once. Response validation and encoding failures return 502 `QueryFailed`
+without exposing private details or invoking the read error classifier.
 
 ### Check a live metric view
 
