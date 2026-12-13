@@ -1,4 +1,8 @@
-export { localTable, type LocalTableOptions } from "./local-table.js";
+export {
+  localTable,
+  type LocalTableOptions,
+  type LocalRowOptions,
+} from "./local-table.js";
 export {
   interactiveTable,
   defaultTableTools,
