@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Context, Effect, Layer, identity, Schema } from "effect";
+import { Context, Effect, Layer, Schema } from "effect";
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder, HttpApiClient } from "effect/http-api";
 import { SqlClient } from "effect/sql/SqlClient";
-import { query } from "../src/index.js";
+import { report } from "../src/index.js";
 import { metric, statement } from "../src/server.js";
 import {
   api,
@@ -18,7 +18,6 @@ import {
 import { warehouse } from "./warehouse.js";
 
 const from = ["main", "store", "sales"] as const;
-const parameters = { region: identity, channel: identity, day: identity };
 const routes = HttpApiBuilder.group(api, "analytics", (handlers) =>
   handlers.handleAll({
     items: statement(
@@ -27,13 +26,11 @@ const routes = HttpApiBuilder.group(api, "analytics", (handlers) =>
     ),
     leaders: metric(leaders, {
       from,
-      parameters,
       columns: { revenue: "Net Revenue", region: "Area", day: "Event Date" },
     }),
     distances: metric(distances, {
       from,
       columns: { cm: "metres" },
-      parameters: { cm: (cm) => cm / 100, id: identity },
     }),
     total: metric(total, { from, columns: { orders: "Order`Count" } }),
   }),
@@ -108,7 +105,7 @@ test("metric filters bind values while ranking uses selected aliases and stable 
   assert.deepEqual(calls, [
     {
       statement:
-        "SELECT `Area` AS `region`,MEASURE(`Net Revenue`) AS `revenue` FROM `main`.`store`.`sales` WHERE (`Event Date` >= :p1 AND `channel` = :p2 AND (`Area` IN (:p3) OR `Area` IS NULL)) GROUP BY `Area` ORDER BY `revenue` DESC,`region` ASC LIMIT CAST(:p4 AS INT)",
+        "SELECT `Area` AS `region`,MEASURE(`Net Revenue`) AS `revenue` FROM `main`.`store`.`sales` WHERE (`Event Date` >= CAST(:p1 AS DATE) AND `channel` = CAST(:p2 AS INT) AND (`Area` IN (CAST(:p3 AS STRING)) OR `Area` IS NULL)) GROUP BY `Area` ORDER BY `revenue` DESC,`region` ASC LIMIT CAST(:p4 AS INT)",
       parameters: [
         { name: "p1", type: "STRING", value: "2026-01-01" },
         { name: "p2", type: "BIGINT", value: "2" },
@@ -162,6 +159,8 @@ test("invalid inputs do not reach the warehouse", async () => {
     { filters: { bogus: 3 } },
     { filters: { channel: "2" } },
     { filters: { channel: 1.5 } },
+    { filters: { channel: 1e20 } },
+    { filters: { from: "2026-02-31" } },
     { filters: { regions: [] } },
     { filters: { regions: Array(101).fill("a") } },
     { orderBy: { field: "day", direction: "desc" } },
@@ -205,15 +204,14 @@ test("reject ambiguous metric projections and invalid physical names at declarat
     TypeError,
   );
   assert.throws(
-    () =>
-      metric(leaders, { parameters, from: ["main", "store", "other.sales"] }),
+    () => metric(leaders, { from: ["main", "store", "other.sales"] }),
     TypeError,
   );
 });
 
 test("empty structs cannot publish undeclared driver columns", () => {
   assert.throws(
-    () => query("all", { payload: Schema.String, row: Schema.Struct({}) }),
+    () => report("all", { payload: Schema.String, row: Schema.Struct({}) }),
     /at least one declared row column/,
   );
 });
@@ -225,15 +223,13 @@ test("projection, filter rules and physical names are fixed at declaration and b
   const report = sales.select("fixed", { dimensions, measures, filters });
   const table: [string, string, string] = ["main", "store", "sales"];
   const columns = { day: "Event Date" };
-  const convert = { day: (value: string) => value };
-  const read = metric(report, { from: table, columns, parameters: convert });
+  const read = metric(report, { from: table, columns });
   const append = (keys: string[], key: string) => keys.push(key);
   append(dimensions, "day");
   append(measures, "orders");
   Object.assign(filters.from, { field: "region", op: "eq" });
   table[2] = "changed";
   columns.day = "other";
-  convert.day = () => "changed";
   const { sql, calls } = warehouse([{ region: "West", revenue: "23" }]);
   const rows = await Effect.runPromise(
     read({ payload: { filters: { from: "2026-01-01" } } }).pipe(
@@ -243,7 +239,7 @@ test("projection, filter rules and physical names are fixed at declaration and b
   assert.deepEqual(rows, [{ region: "West", revenue: 23 }]);
   assert.equal(
     calls[0]?.statement,
-    "SELECT `region` AS `region`,MEASURE(`revenue`) AS `revenue` FROM `main`.`store`.`sales` WHERE `Event Date` >= :p1 GROUP BY `region` ORDER BY `region` ASC LIMIT CAST(:p2 AS INT)",
+    "SELECT `region` AS `region`,MEASURE(`revenue`) AS `revenue` FROM `main`.`store`.`sales` WHERE `Event Date` >= CAST(:p1 AS DATE) GROUP BY `region` ORDER BY `region` ASC LIMIT CAST(:p2 AS INT)",
   );
   assert.equal(calls[0]?.parameters[0]?.value, "2026-01-01");
 });
@@ -264,12 +260,13 @@ test("a composed endpoint binds decoded values in storage units for every operat
       },
     }),
   );
+  assert.match(calls[1]!.statement, /CAST\(:p5 AS BIGINT\)/);
   assert.deepEqual(calls[1]?.parameters, [
     { name: "p1", type: "BIGINT", value: "1" },
     { name: "p2", type: "DOUBLE", value: "0.5" },
     { name: "p3", type: "BIGINT", value: "1" },
     { name: "p4", type: "BIGINT", value: "2" },
-    { name: "p5", type: "BIGINT", value: "9223372036854775807" },
+    { name: "p5", type: "STRING", value: "9223372036854775807" },
     { name: "p6", type: "BIGINT", value: "100" },
   ]);
 });
@@ -277,8 +274,8 @@ test("a composed endpoint binds decoded values in storage units for every operat
 test("out-of-range parameters fail with 400 before warehouse submission", async () => {
   const { calls, post } = fixture([]);
   for (const filters of [
-    { exact: 1e20 },
-    { lengths: [100, 1e20] },
+    { price: "1.0000000000000000001" },
+    { price: "1e21" },
     { id: "9223372036854775808" },
     { id: "-9223372036854775809" },
   ]) {
@@ -286,4 +283,26 @@ test("out-of-range parameters fail with 400 before warehouse submission", async 
     assert.equal(response.status, 400);
   }
   assert.deepEqual(calls, []);
+});
+
+test("large doubles reach Spark as typed casts without unsafe integer binding", async () => {
+  const { calls, client } = fixture([]);
+  await Effect.runPromise(
+    client.distances({ payload: { filters: { lengths: [1e20] } } }),
+  );
+  assert.match(calls[0]!.statement, /IN \(CAST\(:p1 AS DOUBLE\)\)/);
+  assert.deepEqual(calls[0]?.parameters[0], {
+    name: "p1",
+    type: "STRING",
+    value: "1000000000000000000",
+  });
+});
+
+test("Spark identifiers reject substitution and malformed names before binding", () => {
+  for (const name of ["${user}", "one\0two", "\ud800"]) {
+    assert.throws(
+      () => metric(leaders, { from, columns: { day: name } }),
+      TypeError,
+    );
+  }
 });

@@ -1,7 +1,9 @@
-import { type Effect, identity } from "effect";
+import { Q, Scalar } from "@effective-analytics/query";
+import { metricView, report } from "../src/index.js";
+import { Effect, type Schema } from "effect";
 import type { HttpApiClient } from "effect/http-api";
 import type { SqlClient } from "effect/sql/SqlClient";
-import { metric, statement } from "../src/server.js";
+import { metric, prepared, statement } from "../src/server.js";
 import { api, items, leaders, sales, distances } from "./contracts.js";
 
 declare const client: HttpApiClient.ForApi<typeof api>;
@@ -59,7 +61,6 @@ sales.select("oops", {
 const from = ["main", "store", "sales"] as const;
 metric(leaders, {
   from,
-  parameters: { region: identity, day: identity, channel: identity },
   // @ts-expect-error unknown column mapping
   columns: { gross: "Sales" },
 });
@@ -103,12 +104,58 @@ sales.select("dynamic", {
   measures: ["orders"],
   filters: {},
 });
-// @ts-expect-error filtered dimensions require explicit SQL conversions
 metric(distances, { from });
-metric(distances, {
-  from,
-  // @ts-expect-error a length is decoded as a number
-  parameters: { cm: (value: string) => value, id: identity },
-});
 // @ts-expect-error pass the declaration, not a transformed HTTP endpoint
 statement(items.endpoint.prefix("/api"), (sql) => sql`SELECT label FROM items`);
+
+const source = Q.from(Q.relation("Events", { id: Scalar.int8 }));
+const readById = source.pipe(
+  Q.where((row) => Q.eq(row.id, Q.param("id", Scalar.int8))),
+);
+const events = report("events", readById);
+const eventRows = Effect.succeed([{ id: 1n }]);
+const preparedEvents = prepared(events, {
+  all: ({ id }) => Effect.succeed([{ id }]),
+});
+export const decoded: Effect.Effect<readonly { id: bigint }[], unknown, never> =
+  preparedEvents({ payload: { id: 1n } });
+// @ts-expect-error a report with required filters cannot bind a parameterless read
+prepared(events, { all: (_input?: {}) => eventRows });
+// @ts-expect-error a zero-argument adapter cannot ignore required input
+prepared(events, { all: () => eventRows });
+prepared(events, {
+  // @ts-expect-error the provider requires an extra private input
+  all: (_input: { id: bigint; tenant: string }) => eventRows,
+});
+// @ts-expect-error prepared reads return decoded rows, not driver strings
+prepared(events, { all: (_input) => Effect.succeed([{ id: "1" }]) });
+// @ts-expect-error the id is a bigint
+void preparedEvents({ payload: { id: 1 } });
+
+declare const sessionRead: {
+  readonly all: (input: {
+    readonly id: bigint;
+  }) => Effect.Effect<readonly { id: bigint }[], never, "Session">;
+};
+const scopedRead = prepared(events, sessionRead)({ payload: { id: 1n } });
+export const sessionRequired: Effect.Services<typeof scopedRead> = "Session";
+// @ts-expect-error a prepared handler needs only its read's services
+export const unrelated: Effect.Services<typeof scopedRead> = "Other";
+
+declare const label: Schema.Codec<number, string, "ReadLabel", "WriteLabel">;
+const labels = metricView({
+  dimensions: { label: Scalar.make("text", label) },
+  measures: { count: Scalar.int8 },
+}).select("labels", {
+  dimensions: ["label"],
+  measures: ["count"],
+  filters: { is: { field: "label", op: "eq" } },
+});
+const readLabels = metric(labels, { from })({
+  payload: { filters: { is: 3 } },
+});
+type LabelServices = Effect.Services<typeof readLabels>;
+export const encoding: LabelServices = "WriteLabel";
+export const decoding: LabelServices = "ReadLabel";
+// @ts-expect-error metric services are limited to SQL and the selected codecs
+export const unexpected: LabelServices = "Other";

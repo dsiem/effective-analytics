@@ -31,7 +31,7 @@ The [query playground](https://dsiem.github.io/effective-analytics/query/) runs 
 | Package                                                               | Use it to                                                     |
 | --------------------------------------------------------------------- | ------------------------------------------------------------- |
 | [`@effective-analytics/query`](packages/query/)                       | Compose typed queries and bind data sources.                  |
-| [`@effective-analytics/analytics`](packages/analytics/)               | Serve typed queries and Unity Catalog metric views over HTTP. |
+| [`@effective-analytics/analytics`](packages/analytics/)               | Serve Query reads, SQL and metric views through Effect HTTP.  |
 | [`@effective-analytics/databricks-sql`](packages/databricks-sql/)     | Stream Databricks results with Effect SQL.                    |
 | [`@effective-analytics/databricks-genie`](packages/databricks-genie/) | Add Genie conversations to a report.                          |
 | [`@effective-analytics/table`](packages/table/)                       | Filter, sort, and explore data in an Effect UI table.         |
@@ -81,7 +81,7 @@ type Row = Q.Row<typeof report>; // { readonly zip: string; readonly trips: bigi
 
 With the [quickstart compute instance](packages/query/test/quickstart.ts), `compute.run(report)` returns an Effect that yields `[{ zip: "10001", trips: 2n }]`. Replace the sample with a table or a filtered query and reuse the same aggregation. Effective Query supports PostgreSQL, DuckDB and Spark SQL, including [Databricks SQL warehouses](packages/query/README.md#run-a-report-on-a-databricks-sql-warehouse).
 
-[Follow the walkthrough](packages/query/examples/walkthrough.md) · [Query guide](packages/query/)
+[Follow the walkthrough](packages/query/examples/walkthrough.md) · [Query guide](packages/query/) · [Serve a prepared read over HTTP](packages/analytics/)
 
 ## Add Databricks SQL and Genie
 

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@effective-analytics/query": "file:./query.tgz",
     "@effective-analytics/analytics": "file:./analytics.tgz",
     "@effective-analytics/table": "file:./table.tgz",
     "@effective-analytics/ui-controls": "file:./ui-controls.tgz",

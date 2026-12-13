@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  Compute,
+  Provider,
+  Q,
+  Scalar,
+  duckdbCapabilities,
+} from "@effective-analytics/query";
+import { makeClient } from "@effective-analytics/query/duckdb";
+import { Effect, Layer, Schema } from "effect";
+import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
+import {
+  HttpApi,
+  HttpApiBuilder,
+  HttpApiClient,
+  HttpApiGroup,
+} from "effect/http-api";
+import { report } from "../src/index.js";
+import { prepared } from "../src/server.js";
+import { centimetres } from "./contracts.js";
+
+const lengths = Q.relation("Lengths", { id: Scalar.int8, cm: centimetres });
+const byLength = Q.from(lengths).pipe(
+  Q.where((row) => Q.gte(row.cm, Q.param("min", centimetres))),
+);
+const search = report("search", byLength);
+const list = report("list", Q.from(lengths));
+const mine = report("mine", byLength);
+const api = HttpApi.make("measurements").add(
+  HttpApiGroup.make("reports").add(
+    search.endpoint,
+    list.endpoint,
+    mine.endpoint,
+  ),
+);
+
+const data = Q.values({ ...lengths.fields, tenant: Scalar.text }, [
+  { id: 9007199254740993n, cm: 100, tenant: "north" },
+  { id: 1n, cm: 50, tenant: "south" },
+]);
+const visible = Provider.bind(
+  lengths,
+  data.pipe(Q.select(({ id, cm }) => ({ id, cm }))),
+);
+const privateSource = Provider.bind(
+  lengths,
+  data.pipe(
+    Q.where((row) => Q.eq(row.tenant, Q.param("tenant", Scalar.text))),
+    Q.select(({ id, cm }) => ({ id, cm })),
+  ),
+);
+
+test("DuckDB prepared reads serve domain rows over the generated client without exposing provider inputs", async () => {
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const compute = Compute.make(yield* makeClient(), {
+          database: "memory",
+          target: {
+            dialect: "duckdb",
+            id: "reports",
+            access: "read-only",
+            capabilities: duckdbCapabilities,
+            domains: [],
+          },
+        });
+        const reads = yield* compute.prepare({
+          search: Q.provide(byLength, visible),
+          list: Q.provide(Q.from(lengths), visible),
+          mine: Q.provide(byLength, privateSource),
+        });
+        const handlers = HttpApiBuilder.group(api, "reports", (group) =>
+          group.handleAll({
+            search: prepared(search, reads.search),
+            list: prepared(list, reads.list),
+            mine: prepared(mine, {
+              all: (input) => reads.mine.all({ ...input, tenant: "north" }),
+            }),
+          }),
+        );
+        const app = HttpRouter.toWebHandler(
+          HttpApiBuilder.layer(api).pipe(
+            Layer.provide(handlers),
+            Layer.provideMerge(HttpServer.layerServices),
+          ),
+          { disableLogger: true },
+        );
+        yield* Effect.addFinalizer(() => Effect.promise(app.dispose));
+        const fetch: typeof globalThis.fetch = (input, init) =>
+          app.handler(new Request(input, init));
+        const { reports } = yield* HttpApiClient.make(api, {
+          baseUrl: "http://localhost",
+        }).pipe(
+          Effect.provide(FetchHttpClient.layer),
+          Effect.provideService(FetchHttpClient.Fetch, fetch),
+        );
+        const large = { id: 9007199254740993n, cm: 100 };
+        assert.deepEqual(yield* reports.search({ payload: { min: 75 } }), [
+          large,
+        ]);
+        assert.deepEqual(yield* reports.mine({ payload: { min: 10 } }), [
+          large,
+        ]);
+        assert.equal((yield* reports.list({ payload: {} })).length, 2);
+        for (const name of ["search", "list", "mine"]) {
+          const response = yield* Effect.promise(() =>
+            fetch("http://localhost/" + name, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(
+                name === "list"
+                  ? { tenant: "south" }
+                  : { min: 10, tenant: "south" },
+              ),
+            }),
+          );
+          assert.equal(response.status, 400);
+        }
+      }),
+    ),
+  );
+});
+
+test("input discovery stops at providers and rejects separately declared parameters", () => {
+  assert.throws(
+    () => report("private", Q.provide(byLength, privateSource)),
+    /before applying/,
+  );
+  const twice = byLength.pipe(
+    Q.where((row) => Q.lt(row.cm, Q.param("min", centimetres))),
+  );
+  assert.throws(() => report("ambiguous", twice), /separately declared/);
+  assert.throws(
+    () =>
+      report("empty", {
+        payload: Schema.Struct({}),
+        row: Schema.Struct({ id: Schema.String }),
+      }),
+    /empty payload/,
+  );
+});
+
+test("prepared failures separate invalid inputs from private execution details", async () => {
+  for (const reason of ["Input", "Decode", "WrongTarget"] as const) {
+    const read = prepared(search, {
+      all: (_input) =>
+        Effect.fail(
+          new Compute.ExecutionError({ reason, message: "private details" }),
+        ),
+    });
+    const error = await Effect.runPromise(
+      Effect.flip(read({ payload: { min: 1 } })),
+    );
+    assert.equal(error._tag, reason === "Input" ? "BadRequest" : "QueryFailed");
+    assert.doesNotMatch(JSON.stringify(error), /private details/);
+  }
+});

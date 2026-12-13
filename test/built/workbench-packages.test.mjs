@@ -157,6 +157,7 @@ test("external applications can use the packed workbench modules", async (t) => 
   });
   await installPacked(consumer, [
     "analytics",
+    "query",
     "ui-controls",
     "table",
     "workbench-core",

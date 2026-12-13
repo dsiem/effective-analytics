@@ -1,3 +1,4 @@
+import { Scalar } from "@effective-analytics/query";
 import { Schema, SchemaGetter } from "effect";
 import {
   HttpApi,
@@ -5,22 +6,22 @@ import {
   HttpApiMiddleware,
   OpenApi,
 } from "effect/http-api";
-import { metricView, query } from "../src/index.js";
+import { metricView, report } from "../src/index.js";
 
-export const items = query("items", {
+export const items = report("items", {
   payload: Schema.Struct({ id: Schema.Int }),
   row: Schema.Struct({ label: Schema.String }),
 });
 
 export const sales = metricView({
   dimensions: {
-    region: Schema.NullOr(Schema.String),
-    day: Schema.String,
-    channel: Schema.FiniteFromString.check(Schema.isInt()),
+    region: Scalar.nullable(Scalar.text),
+    day: Scalar.date,
+    channel: Scalar.int4,
   },
   measures: {
-    revenue: Schema.NullOr(Schema.FiniteFromString),
-    orders: Schema.BigIntFromString,
+    revenue: Scalar.nullable(Scalar.double),
+    orders: Scalar.int8,
   },
 });
 
@@ -38,19 +39,25 @@ export const leaders = sales.select("leaders", {
 export const total = sales.select("total", {
   dimensions: [],
   measures: ["orders"],
-  filters: {},
 });
 
-const centimetres = Schema.FiniteFromString.pipe(
-  Schema.decodeTo(Schema.Finite, {
-    decode: SchemaGetter.transform((metres) => metres * 100),
-    encode: SchemaGetter.transform((cm) => cm / 100),
-  }),
+export const centimetres = Scalar.make(
+  "double",
+  Schema.Finite.pipe(
+    Schema.decodeTo(Schema.Finite, {
+      decode: SchemaGetter.transform((metres) => metres * 100),
+      encode: SchemaGetter.transform((cm) => cm / 100),
+    }),
+  ),
 );
 
 export const distances = metricView({
-  dimensions: { cm: Schema.NullOr(centimetres), id: Schema.BigIntFromString },
-  measures: { count: Schema.BigIntFromString },
+  dimensions: {
+    cm: Scalar.nullable(centimetres),
+    id: Scalar.int8,
+    price: Scalar.numeric,
+  },
+  measures: { count: Scalar.int8 },
 }).select("distances", {
   dimensions: ["cm"],
   measures: ["count"],
@@ -58,6 +65,7 @@ export const distances = metricView({
     exact: { field: "cm", op: "eq" },
     min: { field: "cm", op: "gte" },
     lengths: { field: "cm", op: "in" },
+    price: { field: "price", op: "eq" },
     id: { field: "id", op: "eq" },
   },
 });

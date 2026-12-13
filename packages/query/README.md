@@ -526,6 +526,19 @@ const namesById = Q.from(Users).pipe(
 - When a scalar descriptor is chosen at runtime, its literal, fixture, or parameter input must satisfy every possible codec. Narrow the descriptor first to use a value accepted by only one codec.
 - Declare keys as lists of field names, such as `[["tenant", "id"]]`. Planning checks required key evidence through each substitution. The runtime checks fixture keys after encoding their rows. A key projected under two names can be witnessed by either name. Plan explanations list representative minimal keys. The planner can prove other requested combinations without enumerating every possible composite key.
 
+## Serve a read over HTTP
+
+[Analytics](../analytics/) derives a typed HTTP endpoint and client from
+a logical read with `report("leaders", leaderboard)`. Its payload uses
+`Q.inputSchema(leaderboard)`, which collects the read's named parameters
+in their decoded application types. Use the same parameter declaration
+wherever a name is repeated. A read without parameters expects `{}`.
+
+Derive the contract before calling `Q.provide`. Providers may introduce
+private parameters, so input discovery rejects reads with providers.
+Bind the sources on the server and pass the result of `compute.prepare`
+to Analytics' `prepared` handler.
+
 ## Plans and resources
 
 `compute.plan(query)` requires `Q.Needs<typeof query>` to be `never`. If TypeScript cannot establish which relations a dynamically assembled query supplies, use `compute.planDynamic(query)`. Both methods run the same planner and return the same typed plan.

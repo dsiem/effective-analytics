@@ -1,25 +1,23 @@
 import { Schema, Struct, type Types } from "effect";
-import { query } from "./query.js";
+import { Scalar, Spark } from "@effective-analytics/query";
+import { domainRow, report } from "./report.js";
 
-type Fields = Readonly<
-  Record<
-    string,
-    Schema.Top & {
-      readonly Type: string | number | boolean | bigint | Date | null;
-    }
-  >
->;
+type Fields = Readonly<Record<string, Scalar.Any>>;
 type Key<T> = keyof T & string;
 
 // A union in one slot or a variable-length tail would make Pick promise
 // columns that are absent at runtime.
-type FixedProjection<T extends readonly string[]> = string extends T[number]
+type FixedProjection<T extends readonly string[]> = number extends T["length"]
   ? never
-  : number extends T["length"]
+  : true extends Types.IsUnion<T>
     ? never
-    : true extends Types.IsUnion<T>
-      ? never
-      : { [I in keyof T]: true extends Types.IsUnion<T[I]> ? never : T[I] };
+    : {
+        [I in keyof T]: true extends Types.IsUnion<T[I]>
+          ? never
+          : {} extends Record<T[I], true>
+            ? never
+            : T[I];
+      };
 
 export type Operator = "eq" | "gte" | "lte" | "gt" | "lt" | "in";
 
@@ -41,29 +39,31 @@ type FilterValue<S extends Schema.Top, Op> = Op extends "in"
 
 type FilterFields<D extends Fields, F extends Filters<Key<D>>> = {
   readonly [K in keyof F]: Schema.optionalKey<
-    FilterValue<D[F[K]["field"]], F[K]["op"]>
+    FilterValue<D[F[K]["field"]]["schema"], F[K]["op"]>
   >;
 };
 
 function compileFilters<D extends Fields, F extends Filters<Key<D>>>(
   dimensions: D,
-  filters: F,
+  filters: F | undefined,
 ) {
   const rules: Array<{
     readonly name: string;
     readonly field: F[keyof F]["field"];
     readonly op: Operator;
+    readonly scalar: D[F[keyof F]["field"]];
   }> = [];
   for (const name in filters) {
     const rule = filters[name];
-    if (rule && Object.hasOwn(filters, name))
-      rules.push(Object.freeze({ name, field: rule.field, op: rule.op }));
-  }
-  const entries = rules.map(({ name, field, op }) => {
-    const dimension = dimensions[field];
-    if (!dimension || !Object.hasOwn(dimensions, field))
+    if (!rule || !Object.hasOwn(filters, name)) continue;
+    const field: F[keyof F]["field"] = rule.field;
+    const scalar = dimensions[field];
+    if (!scalar || !Object.hasOwn(dimensions, field))
       throw new TypeError(`Unknown metric dimension: ${field}`);
-    const value = Schema.toType(dimension);
+    rules.push(Object.freeze({ name, field, op: rule.op, scalar }));
+  }
+  const entries = rules.map(({ name, scalar, op }) => {
+    const value = Schema.toType(scalar.schema);
     const schema =
       op === "in"
         ? Schema.NonEmptyArray(value).check(Schema.isMaxLength(100))
@@ -82,14 +82,11 @@ function compileFilters<D extends Fields, F extends Filters<Key<D>>>(
       ? typeof Schema.Never
       : Schema.Struct<FilterFields<D, F>>,
     filters: Object.freeze(rules),
-    filterDimensions: Object.freeze(
-      Struct.pick(
-        dimensions,
-        rules.map(({ field }) => field),
-      ),
-    ),
   };
 }
+
+export const validPart = (name: string) =>
+  Spark.isIdentifier(name) && !!name.trim() && !name.includes(".");
 
 const limit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 }));
 
@@ -108,7 +105,13 @@ export function metricView<
     ...Object.keys(measuresByName),
   ];
   if (
-    names.some((name) => !name.trim() || name.includes(".")) ||
+    [...Object.values(dimensionsByName), ...Object.values(measuresByName)].some(
+      (c) => !Scalar.isScalar(c),
+    )
+  )
+    throw new TypeError("Metric columns must be Query scalars");
+  if (
+    names.some((name) => !validPart(name)) ||
     new Set(names.map((name) => name.toLowerCase())).size !== names.length
   )
     throw new TypeError("Metric columns need distinct, single-part names");
@@ -118,18 +121,22 @@ export function metricView<
       const Name extends string,
       const Group extends readonly [] | readonly [Key<D>, ...Key<D>[]],
       const Values extends readonly [Key<M>, ...Key<M>[]],
-      const Rules extends Filters<Key<D>>,
+      const Rules extends Filters<Key<D>> = Record<never, never>,
     >(
       name: Name,
       selection: {
         readonly dimensions: Group & FixedProjection<Group>;
         readonly measures: Values & FixedProjection<Values>;
-        readonly filters: Rules;
+        readonly filters?: Rules;
       },
     ) {
-      const dimensions = Object.freeze([...selection.dimensions]);
-      const measures = Object.freeze([...selection.measures]);
-      const { schema, filters, filterDimensions } = compileFilters(
+      const dimensions: readonly Group[number][] = Object.freeze([
+        ...selection.dimensions,
+      ]);
+      const measures: readonly Values[number][] = Object.freeze([
+        ...selection.measures,
+      ]);
+      const { schema, filters } = compileFilters(
         dimensionsByName,
         selection.filters,
       );
@@ -152,13 +159,15 @@ export function metricView<
         ),
         limit: Schema.optionalKey(limit),
       });
-      const row = Schema.Struct({
+      const columns: Readonly<
+        Pick<D, Group[number]> & Pick<M, Values[number]>
+      > = Object.freeze({
         ...Struct.pick(dimensionsByName, dimensions),
         ...Struct.pick(measuresByName, measures),
       });
       return {
-        ...query(name, { payload, row }),
-        selection: { dimensions, measures, filters, filterDimensions },
+        ...report(name, { payload, row: domainRow(columns) }),
+        selection: { dimensions, measures, filters, columns },
       } as const;
     },
   };

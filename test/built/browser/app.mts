@@ -1,4 +1,5 @@
-import { query } from "@effective-analytics/analytics";
+import { Q, Scalar } from "@effective-analytics/query";
+import { report } from "@effective-analytics/analytics";
 import * as RunPage from "@effective-analytics/workbench-ui/run-page";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient, HttpApiGroup } from "effect/http-api";
@@ -11,13 +12,13 @@ const Routes = Route.union({
   Run: Route.make("/runs/:id", { params: { id: Schema.String } }),
 });
 const attempted = new Set<string>();
+const results = Q.relation("Results", { id: Scalar.text, label: Scalar.text });
+const read = Q.from(results).pipe(
+  Q.where((row) => Q.eq(row.id, Q.param("id", Scalar.text))),
+  Q.select((row) => ({ label: row.label })),
+);
 const reports = HttpApiGroup.make("reports")
-  .add(
-    query("result", {
-      payload: Schema.Struct({ id: Schema.String }),
-      row: Schema.Struct({ label: Schema.String }),
-    }).endpoint,
-  )
+  .add(report("result", read).endpoint)
   .prefix("/reports");
 const client = HttpApiClient.fromGroup(reports, {
   baseUrl: location.origin,
