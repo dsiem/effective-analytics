@@ -26,16 +26,42 @@ const Endpoint = Schema.Struct({
     hosts: Schema.Struct({ host: Schema.NonEmptyString }),
   }),
 });
-export interface LakebaseOptions {
+export type LakebaseOptions = {
   readonly username: string;
-  readonly endpoint?: string;
-  readonly host?: string;
   readonly port?: number;
   readonly database?: string;
-  readonly password?: Redacted.Redacted<string>;
   readonly applicationName?: string;
   readonly deniedMessage?: string;
-}
+} & (
+  | {
+      readonly endpoint: string;
+      readonly host?: string;
+      readonly password?: Redacted.Redacted<string>;
+    }
+  | {
+      readonly endpoint?: never;
+      readonly host: string;
+      readonly password: Redacted.Redacted<string>;
+    }
+);
+
+const normalizeConnection = (
+  options: LakebaseOptions,
+): LakebaseOptions | undefined => {
+  const { host: rawHost, endpoint: rawEndpoint, password, ...pool } = options;
+  const host = rawHost?.trim();
+  const endpoint = rawEndpoint?.trim();
+  const hasPassword =
+    password !== undefined && Redacted.value(password).length > 0;
+  if (host && hasPassword) return { ...pool, host, password };
+  if (!endpoint) return undefined;
+  return {
+    ...pool,
+    endpoint,
+    ...(host && { host }),
+    ...(hasPassword && { password }),
+  };
+};
 
 const makeClient = (options: LakebaseOptions) =>
   Effect.gen(function* () {
@@ -48,26 +74,25 @@ const makeClient = (options: LakebaseOptions) =>
         Effect.flatMap(Schema.decodeUnknownEffect(Endpoint)),
         Effect.map((endpoint) => endpoint.status.hosts.host),
       ));
-    const password =
-      options.password && Redacted.value(options.password)
-        ? Effect.succeed(options.password)
-        : pgPassword(
-            workspace
-              .request("/api/2.0/postgres/credentials", "POST", {
-                endpoint: options.endpoint,
-              })
-              .pipe(
-                Effect.flatMap(Schema.decodeUnknownEffect(Credential)),
-                Effect.map((credential) => Redacted.make(credential.token)),
-                Effect.mapError(
-                  postgresFailure(
-                    options.deniedMessage ??
-                      "You need permission to access Lakebase.",
-                    "Lakebase credentials could not be refreshed. Check workspace authentication and endpoint permissions.",
-                  ),
+    const password = options.password
+      ? Effect.succeed(options.password)
+      : pgPassword(
+          workspace
+            .request("/api/2.0/postgres/credentials", "POST", {
+              endpoint: options.endpoint,
+            })
+            .pipe(
+              Effect.flatMap(Schema.decodeUnknownEffect(Credential)),
+              Effect.map((credential) => Redacted.make(credential.token)),
+              Effect.mapError(
+                postgresFailure(
+                  options.deniedMessage ??
+                    "You need permission to access Lakebase.",
+                  "Lakebase credentials could not be refreshed. Check workspace authentication and endpoint permissions.",
                 ),
               ),
-          );
+            ),
+        );
     return yield* PgClient.make({
       host,
       port: options.port ?? 5432,
@@ -103,14 +128,8 @@ export class Lakebase extends Context.Service<
     Layer.effect(
       Lakebase,
       Effect.gen(function* () {
-        if (
-          !options.endpoint?.trim() &&
-          !(
-            options.host?.trim() &&
-            options.password &&
-            Redacted.value(options.password)
-          )
-        ) {
+        const config = normalizeConnection(options);
+        if (!config) {
           const failure = unavailable(
             "lakebase",
             "Configure a Lakebase endpoint or a PostgreSQL host and password.",
@@ -122,7 +141,7 @@ export class Lakebase extends Context.Service<
         >();
         // One pool per service lifetime. Failed or interrupted discovery can retry;
         // initialization stays lazy so an outage cannot block application startup.
-        const client = yield* makeClient(options).pipe(
+        const client = yield* makeClient(config).pipe(
           Effect.mapError(
             postgresFailure(
               options.deniedMessage ??

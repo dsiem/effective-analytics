@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Cause, Effect, Exit, Layer, Redacted } from "effect";
 import { unavailable } from "@effective-analytics/workbench-core/errors";
 import { pgPassword, restoreCredentialFailure } from "../src/pg-credentials.js";
-import { Lakebase } from "../src/lakebase.js";
+import { Lakebase, type LakebaseOptions } from "../src/lakebase.js";
 import { Workspace } from "../src/workspace.js";
 
 test("Lakebase restores credential failures and preserves mixed causes", async () => {
@@ -93,17 +93,20 @@ test("the credential adapter preserves every reason in a mixed cause", async () 
 });
 
 test("Lakebase requires an endpoint or a host with a password before discovery", async () => {
-  for (const options of [
-    { host: "db.invalid" },
-    { host: "db.invalid", password: Redacted.make("") },
-    { host: "db.invalid", endpoint: " " },
-    { password: Redacted.make("unused") },
-  ]) {
+  const invalid: LakebaseOptions[] = [
+    // @ts-expect-error A static host also requires a password.
+    { username: "test", host: "db.invalid" },
+    { username: "test", host: "db.invalid", password: Redacted.make("") },
+    { username: "test", host: "db.invalid", endpoint: " " },
+    // @ts-expect-error A password alone cannot identify a server.
+    { username: "test", password: Redacted.make("unused") },
+  ];
+  for (const options of invalid) {
     const error = await Effect.runPromise(
       Lakebase.use((db) => db.use(() => Effect.void)).pipe(
         Effect.flip,
         Effect.provide(
-          Lakebase.layer({ username: "test", ...options }).pipe(
+          Lakebase.layer(options).pipe(
             Layer.provide(
               Layer.mock(Workspace, {
                 principal: "app",
@@ -119,4 +122,36 @@ test("Lakebase requires an endpoint or a host with a password before discovery",
     assert.equal(error.service, "lakebase");
     assert.match(error.message, /host and password/);
   }
+});
+
+test("a blank host uses the configured endpoint for discovery", async () => {
+  const requests: string[] = [];
+  await Effect.runPromise(
+    Lakebase.use((db) => db.use(() => Effect.void)).pipe(
+      Effect.provide(
+        Lakebase.layer({
+          username: "test",
+          host: "  ",
+          endpoint: " projects/test/branches/main/endpoints/primary ",
+          password: Redacted.make("unused"),
+        }).pipe(
+          Layer.provide(
+            Layer.mock(Workspace, {
+              principal: "app",
+              host: "https://workspace.invalid",
+              request: (path) => {
+                requests.push(path);
+                return Effect.succeed({
+                  status: { hosts: { host: "db.invalid" } },
+                });
+              },
+            }),
+          ),
+        ),
+      ),
+    ),
+  );
+  assert.deepEqual(requests, [
+    "/api/2.0/postgres/projects/test/branches/main/endpoints/primary",
+  ]);
 });
