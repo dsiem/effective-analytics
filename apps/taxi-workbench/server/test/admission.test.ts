@@ -12,7 +12,7 @@ import {
 } from "effect";
 import { FetchHttpClient } from "effect/http";
 import * as TestClock from "effect/testing/TestClock";
-import { makeAdmission } from "../src/admission.js";
+import { makeAdmission } from "@effective-analytics/lakehouse";
 import { Analytics } from "../src/taxi/analytics.js";
 import { OperationTimeout, unavailable } from "../src/errors.js";
 import { Genie } from "../src/genie/service.js";
@@ -41,6 +41,8 @@ const workspace = (
     Effect.die("Unexpected workspace request"),
 ) =>
   Layer.succeed(Workspace, {
+    host: "https://workspace.invalid",
+    principal: "app",
     requestEvents: () => Effect.die("Unexpected workspace event request"),
     accessToken: Effect.succeed(Redacted.make("unused")),
     request,

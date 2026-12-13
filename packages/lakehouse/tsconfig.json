@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.base.json",
+  "include": ["src/**/*.ts", "test/**/*.ts"],
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "allowedUnstableApis": [
+          "effect/http",
+          "effect/sql",
+          "effect/reactivity",
+          "@effect/sql-pg/PgClient#make"
+        ]
+      }
+    ]
+  }
+}

@@ -1,5 +1,14 @@
-import { Effect, Redacted, Schema, Struct } from "effect";
-import * as Reactivity from "effect/reactivity/Reactivity";
+import {
+  Config,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+  Schema,
+  Struct,
+} from "effect";
+import { isSqlError } from "effect/sql/SqlError";
+import { lakehouse, type ProxyHeaders } from "@effective-analytics/lakehouse";
 import {
   Compute,
   Provider,
@@ -8,10 +17,7 @@ import {
   duckdbCapabilities,
 } from "@effective-analytics/query";
 import * as Databricks from "@effective-analytics/query/databricks";
-import {
-  Credentials,
-  DatabricksClient,
-} from "@effective-analytics/databricks-sql";
+import { DatabricksClient } from "@effective-analytics/databricks-sql";
 
 const menu = {
   Latte: 450,
@@ -101,28 +107,48 @@ export const localReport = Effect.gen(function* () {
   return (day: Filters["day"]) => read.all({ day });
 });
 
-function required(name: string) {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing ${name} for Databricks mode`);
-  return value;
-}
-
-export const liveReport = Effect.gen(function* () {
-  const workspace = required("DATABRICKS_HOST");
-  const host = workspace.includes("://") ? workspace : `https://${workspace}`;
-  const accessToken = process.env.DATABRICKS_TOKEN
-    ? Effect.succeed(Redacted.make(process.env.DATABRICKS_TOKEN))
-    : Credentials.clientCredentials({
-        host,
-        clientId: required("DATABRICKS_CLIENT_ID"),
-        clientSecret: Redacted.make(required("DATABRICKS_CLIENT_SECRET")),
-      });
-  const client = yield* DatabricksClient.make({
-    host,
-    warehouseId: required("DATABRICKS_WAREHOUSE_ID"),
-    accessToken,
-  });
+const prepareSales = Effect.gen(function* () {
+  const client = yield* DatabricksClient.DatabricksClient;
   const compute = Databricks.make(client, { catalogs: {} });
   const { read } = yield* compute.prepare({ read: dailySales });
   return (day: Filters["day"]) => read.all({ day });
-}).pipe(Effect.provide(Reactivity.layer));
+});
+
+type LiveMode = "databricks" | "databricks-user";
+
+export const isViewerDenial = (
+  mode: LiveMode | "demo",
+  error: { readonly _tag: string },
+) =>
+  mode === "databricks-user" &&
+  (error._tag === "PermissionDenied" ||
+    (isSqlError(error) &&
+      (error.reason._tag === "AuthorizationError" ||
+        error.reason._tag === "AuthenticationError")));
+
+export const liveReport = (mode: LiveMode) =>
+  Effect.gen(function* () {
+    const lake = lakehouse({
+      host: yield* Config.NonEmptyString("DATABRICKS_HOST"),
+      warehouseId: yield* Config.NonEmptyString("DATABRICKS_WAREHOUSE_ID"),
+    });
+    if (mode === "databricks-user") {
+      // Both planning and execution belong to this request.
+      return (input: Filters["day"], headers: ProxyHeaders) =>
+        prepareSales.pipe(
+          Effect.flatMap((run) => run(input)),
+          Effect.provide(lake.asUser(headers)),
+        );
+    }
+    const token = yield* Config.option(Config.Redacted("DATABRICKS_TOKEN"));
+    const credentials =
+      Option.isSome(token) && Redacted.value(token.value)
+        ? { token: token.value }
+        : {
+            clientId: yield* Config.NonEmptyString("DATABRICKS_CLIENT_ID"),
+            clientSecret: yield* Config.Redacted("DATABRICKS_CLIENT_SECRET"),
+          };
+    const app = yield* Layer.build(lake.asApp(credentials));
+    const run = yield* prepareSales.pipe(Effect.provide(app));
+    return (day: Filters["day"]) => run(day).pipe(Effect.provide(app));
+  });

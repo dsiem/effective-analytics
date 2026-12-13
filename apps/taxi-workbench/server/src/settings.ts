@@ -1,3 +1,4 @@
+import { workspaceOrigin } from "@effective-analytics/lakehouse";
 import { Config, Context, Layer, Redacted, Schema } from "effect";
 
 const text = (name: string, fallback = "") =>
@@ -24,29 +25,16 @@ const config = Config.all({
   appName: text("DATABRICKS_APP_NAME"),
   host: Config.schema(
     Schema.String.check(
-      Schema.makeFilter((host) => {
-        try {
-          const url = new URL(host.includes("://") ? host : `https://${host}`);
-          return (
-            (url.protocol === "https:" &&
-              !url.username &&
-              !url.password &&
-              url.pathname === "/" &&
-              !url.search &&
-              !url.hash) ||
-            "Expected an HTTPS workspace origin or hostname"
-          );
-        } catch {
-          return "Expected an HTTPS workspace origin or hostname";
-        }
-      }),
+      Schema.makeFilter(
+        (host) =>
+          workspaceOrigin(host) !== undefined ||
+          "Expected an HTTPS workspace origin or hostname",
+      ),
     ),
     "DATABRICKS_HOST",
   ).pipe(
     Config.withDefault(""),
-    Config.map((host) =>
-      host && !host.includes("://") ? `https://${host}` : host,
-    ),
+    Config.map((host) => workspaceOrigin(host) ?? ""),
   ),
   warehouseId: text("DATABRICKS_WAREHOUSE_ID"),
   tripSnapshotTable: tableName("TRIP_SNAPSHOT_TABLE"),

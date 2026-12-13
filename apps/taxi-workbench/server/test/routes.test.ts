@@ -77,6 +77,8 @@ const appFor = (
         ).pipe(
           Layer.provideMerge(
             Layer.mock(Workspace, {
+              host: "https://workspace.invalid",
+              principal: "app",
               accessToken: Effect.succeed(Redacted.make("unused")),
               ...overrides.workspace,
             }),

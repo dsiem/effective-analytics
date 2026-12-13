@@ -31,6 +31,7 @@ The [query playground](https://dsiem.github.io/effective-analytics/query/) runs 
 | Package                                                               | Use it to                                                     |
 | --------------------------------------------------------------------- | ------------------------------------------------------------- |
 | [`@effective-analytics/query`](packages/query/)                       | Compose typed queries and bind data sources.                  |
+| [`@effective-analytics/lakehouse`](packages/lakehouse/)               | Run Databricks requests as the viewer or the app.             |
 | [`@effective-analytics/databricks-sql`](packages/databricks-sql/)     | Stream Databricks results with Effect SQL.                    |
 | [`@effective-analytics/databricks-genie`](packages/databricks-genie/) | Add Genie conversations to a report.                          |
 | [`@effective-analytics/table`](packages/table/)                       | Filter, sort, and explore data in an Effect UI table.         |
@@ -83,6 +84,8 @@ With the [quickstart compute instance](packages/query/test/quickstart.ts), `comp
 [Follow the walkthrough](packages/query/examples/walkthrough.md) · [Query guide](packages/query/)
 
 ## Add Databricks SQL and Genie
+
+[Effective Lakehouse](packages/lakehouse/) supplies the same Effect program with either the viewer’s identity or the app’s credentials. See how [Coffee Shop](apps/coffee-shop/#run-as-the-viewer) keeps query planning and SQL execution under the same viewer.
 
 The [SQL](packages/databricks-sql/) and [Genie](packages/databricks-genie/) clients work independently on a Node server. The examples below use your workspace URL (`host`) and a server-side access token (`token`).
 

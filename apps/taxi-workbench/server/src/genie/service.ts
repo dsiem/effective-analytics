@@ -1,5 +1,4 @@
 import { Context, Effect, Layer, Schema } from "effect";
-import { HttpClient } from "effect/http";
 import {
   GeniePermissionDenied,
   GenieMessageUnavailable,
@@ -20,31 +19,19 @@ import {
   type GenieReply,
   genieResultTimeoutMs,
 } from "@effective-analytics/taxi-contracts/genie";
-import { makeAdmission } from "../admission.js";
+import { genie, makeAdmission } from "@effective-analytics/lakehouse";
 import {
   GenieAgentModeUnavailable,
   GenieFailed,
-  mapWorkspacePermission,
   OperationTimeout,
   permissionDenied,
-  ServiceUnavailable,
   type WorkspaceRequestError,
   UpstreamError,
   unavailable,
 } from "../errors.js";
 import { Settings } from "../settings.js";
 import { taxiQuestion } from "../taxi/genie.js";
-import { Workspace } from "../workspace.js";
 import { withGenieAccess } from "./access.js";
-
-const permissionCopy = {
-  submit: "Even Genie needs permission to send this question.",
-  message:
-    "This conversation is under lock. You need permission to read Genie’s answer.",
-  "query-result":
-    "This Genie result is under lock. You need permission to read it.",
-  cancel: "You need permission to stop this Genie response.",
-};
 
 const isGenieId = Schema.is(GenieId);
 
@@ -101,7 +88,7 @@ const mapProtocolError = (error: GenieProtocolError) => {
     return permissionDenied(
       error.source === "warehouse"
         ? "Even Genie needs permission to answer this question."
-        : permissionCopy["query-result"],
+        : "This Genie result is under lock. You need permission to read it.",
     );
   }
   return error;
@@ -117,32 +104,17 @@ const makeGenieOperations = Effect.gen(function* () {
         "Genie is required. Set DATABRICKS_HOST and GENIE_SPACE_ID.",
       ),
     );
-  const workspace = yield* Workspace;
+  const {
+    chat: client,
+    agent,
+    downloads,
+  } = yield* genie(spaceId, {
+    allowDatabricksStorageProxy: !!settings.appName,
+  });
   const admitSubmission = makeAdmission({
     service: "genie",
     concurrency: settings.genieConcurrency,
     timeout: "30 seconds",
-  });
-  const client = GenieChat.make({
-    spaceId,
-    request: ({ kind, path, method, body }) =>
-      workspace
-        .request(path, method, body)
-        .pipe(Effect.mapError(mapWorkspacePermission(permissionCopy[kind]))),
-  });
-
-  const downloads = GenieDownload.make({
-    spaceId,
-    allowDatabricksStorageProxy: !!settings.appName,
-    request: ({ path, method }) =>
-      workspace.request(path, method).pipe(
-        Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
-        Effect.mapError((error) =>
-          error instanceof ServiceUnavailable
-            ? unavailable(error.service, error.message)
-            : mapWorkspacePermission(permissionCopy["query-result"])(error),
-        ),
-      ),
   });
   const admitDownload = makeAdmission({
     service: "genie_csv",
@@ -162,31 +134,6 @@ const makeGenieOperations = Effect.gen(function* () {
       admitDownload.scoped,
     );
 
-  const agent = GenieAgent.make({
-    agentId: spaceId,
-    requestJson: ({ kind, path, method }) =>
-      workspace
-        .request(path, method)
-        .pipe(
-          Effect.mapError(
-            mapWorkspacePermission(
-              kind === "agent-cancel"
-                ? permissionCopy.cancel
-                : permissionCopy.message,
-            ),
-          ),
-        ),
-    requestEvents: ({ path, body }, read) =>
-      workspace
-        .requestEvents(path, body, read)
-        .pipe(
-          Effect.mapError((error) =>
-            error instanceof GenieResponseError
-              ? error
-              : mapWorkspacePermission(permissionCopy.submit)(error),
-          ),
-        ),
-  });
   const agentReference = ({ conversationId, messageId }: GenieOperation) => ({
     conversationId,
     responseId: messageId,

@@ -14,24 +14,19 @@ mkdirSync(target, { recursive: true });
 cpSync("dist/src", target + "/src", { recursive: true });
 copyFileSync("app.yaml", target + "/app.yaml");
 const runtime = { effect: dependencies.effect };
-for (const pkg of ["databricks-sql", "query"]) {
-  const file = execFileSync(
-    "npm",
-    [
-      "pack",
-      "--ignore-scripts",
-      "--cache",
-      resolve("dist/npm-cache"),
-      "--loglevel",
-      "error",
-      "--pack-destination",
-      target,
-    ],
-    {
-      cwd: resolve("../../packages", pkg),
-      encoding: "utf8",
-    },
-  ).trim();
+for (const pkg of [
+  "databricks-sql",
+  "databricks-genie",
+  "workbench-core",
+  "lakehouse",
+  "query",
+]) {
+  const file = pkg + ".tgz";
+  execFileSync(
+    "pnpm",
+    ["pack", "--ignore-scripts", "--out", resolve(target, file)],
+    { cwd: resolve("../../packages", pkg), stdio: "inherit" },
+  );
   runtime["@effective-analytics/" + pkg] = "file:" + file;
 }
 writeFileSync(

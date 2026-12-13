@@ -3,8 +3,7 @@ import {
   RouteReliabilityInput,
   RouteReliabilityReport,
 } from "@effective-analytics/taxi-contracts/route-reliability";
-import { bindJob } from "@effective-analytics/workbench-core/jobs";
-import { Workspace } from "./workspace.js";
+import { job } from "@effective-analytics/lakehouse";
 import { warehouseJsonReport } from "./jobs/sql-json-report.js";
 import { Settings } from "./settings.js";
 import { Warehouse } from "./warehouse.js";
@@ -25,22 +24,15 @@ const parameters = Schema.Struct({
 const makeAnalysisRuns = Effect.gen(function* () {
   const { analysisJobId, analysisResultsTable } = yield* Settings;
   const warehouse = yield* Warehouse;
-  return bindJob(
-    {
-      request: (yield* Workspace).request,
-      statusOf: (error) =>
-        error._tag === "UpstreamError" ? error.upstreamStatus : undefined,
-    },
-    {
-      jobId: analysisJobId || null,
-      parameters,
-      readReport: warehouseJsonReport({
-        warehouse,
-        tableName: analysisResultsTable,
-        report: RouteReliabilityReport,
-      }),
-    },
-  );
+  return yield* job({
+    jobId: analysisJobId || null,
+    parameters,
+    readReport: warehouseJsonReport({
+      warehouse,
+      tableName: analysisResultsTable,
+      report: RouteReliabilityReport,
+    }),
+  });
 });
 
 export class AnalysisRuns extends Context.Service<

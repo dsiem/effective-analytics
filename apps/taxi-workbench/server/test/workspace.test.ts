@@ -18,9 +18,9 @@ import * as TestClock from "effect/testing/TestClock";
 import { withApiErrors } from "../src/api-boundary.js";
 import { OperationTimeout } from "../src/errors.js";
 import { Settings } from "../src/settings.js";
-import { Workspace } from "../src/workspace.js";
+import { workspaceLayer, Workspace } from "../src/workspace.js";
 
-const workspace = Workspace.layer.pipe(
+const workspace = workspaceLayer.pipe(
   Layer.provide(
     Settings.layer.pipe(
       Layer.provide(

@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Cause, ConfigProvider, Effect, Exit, Layer, Redacted } from "effect";
 import { unavailable, UpstreamError } from "../src/errors.js";
-import { Lakebase } from "../src/lakebase.js";
-import { pgPassword } from "../src/pg-credentials.js";
+import { lakebaseLayer, Lakebase } from "../src/lakebase.js";
 import { SavedViews } from "../src/saved-views.js";
 import { Settings } from "../src/settings.js";
 import { TripComments } from "../src/trip-comments.js";
@@ -19,9 +18,11 @@ const databaseLayer = (
   request: typeof Workspace.Service.request,
   config: Record<string, string> = configured,
 ) =>
-  Lakebase.layer.pipe(
+  lakebaseLayer.pipe(
     Layer.provide(
       Layer.succeed(Workspace, {
+        host: "https://workspace.invalid",
+        principal: "app",
         requestEvents: () => Effect.die("Unexpected workspace event request"),
         accessToken: Effect.succeed(Redacted.make("unused")),
         request,
@@ -187,48 +188,6 @@ for (const [name, operation] of [
     assert.equal(error.value.service, "lakebase");
   });
 }
-
-test("Lakebase restores credential failures and preserves mixed causes", async () => {
-  const credentialError = unavailable("lakebase", "Credential refresh failed");
-  const sqlError = unavailable("lakebase", "SQL operation failed");
-  const defect = new Error("Unexpected operation defect");
-  const bridged = await Effect.runPromiseExit(
-    pgPassword(Effect.fail(credentialError)),
-  );
-  assert.ok(Exit.isFailure(bridged));
-  const compound = Cause.combine(
-    bridged.cause,
-    Cause.combine(
-      Cause.fail(sqlError),
-      Cause.combine(Cause.die(defect), Cause.interrupt(42)),
-    ),
-  );
-  await Effect.runPromise(
-    Effect.gen(function* () {
-      const database = yield* Lakebase;
-      const failed = yield* Effect.exit(
-        database.use(() => Effect.failCause(compound)),
-      );
-      assert.ok(Exit.isFailure(failed));
-      assert.equal(failed.cause.reasons.length, 4);
-      assert.deepEqual(
-        failed.cause.reasons
-          .filter(Cause.isFailReason)
-          .map((reason) => reason.error),
-        [credentialError, sqlError],
-      );
-      assert.ok(
-        failed.cause.reasons.some(
-          (reason) => Cause.isDieReason(reason) && reason.defect === defect,
-        ),
-      );
-      assert.deepEqual(Cause.interruptors(failed.cause), new Set([42]));
-    }).pipe(
-      Effect.provide(databaseLayer(() => Effect.succeed(endpoint))),
-      Effect.scoped,
-    ),
-  );
-});
 
 for (const [name, operation] of [
   ["ordinary defects", Effect.die(new Error("Unexpected operation defect"))],

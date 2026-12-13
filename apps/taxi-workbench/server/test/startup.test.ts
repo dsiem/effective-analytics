@@ -14,12 +14,12 @@ import { FetchHttpClient } from "effect/http";
 import { Analytics } from "../src/taxi/analytics.js";
 import { unavailable } from "../src/errors.js";
 import { Genie } from "../src/genie/service.js";
-import { Lakebase } from "../src/lakebase.js";
+import { lakebaseLayer } from "../src/lakebase.js";
 import { SavedViews } from "../src/saved-views.js";
 import { Settings } from "../src/settings.js";
 import { TripComments } from "../src/trip-comments.js";
 import { Warehouse } from "../src/warehouse.js";
-import { Workspace } from "../src/workspace.js";
+import { workspaceLayer, Workspace } from "../src/workspace.js";
 import { warehouseFetch } from "./warehouse-fixture.js";
 
 const config = Layer.succeed(
@@ -41,7 +41,7 @@ test("Warehouse can read a different table without a trip snapshot", async () =>
   });
   const services = Analytics.layer.pipe(
     Layer.provideMerge(Warehouse.layer),
-    Layer.provide(Workspace.layer),
+    Layer.provideMerge(workspaceLayer),
     Layer.provide(Settings.layer),
     Layer.provide(
       Layer.succeed(
@@ -98,9 +98,11 @@ test("Lakebase discovery failures leave other services running and can be retrie
     SavedViews.layer,
     TripComments.layer,
   ).pipe(
-    Layer.provideMerge(Lakebase.layer),
+    Layer.provideMerge(lakebaseLayer),
     Layer.provide(
       Layer.succeed(Workspace, {
+        host: "https://workspace.invalid",
+        principal: "app",
         requestEvents: () => Effect.die("Unexpected workspace event request"),
         accessToken: Effect.succeed(Redacted.make("unused")),
         request: () =>

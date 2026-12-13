@@ -17,7 +17,7 @@ import { TestClock } from "effect/testing";
 import { unavailable, UpstreamError } from "../src/errors.js";
 import { Genie } from "../src/genie/service.js";
 import { Settings } from "../src/settings.js";
-import { Workspace } from "../src/workspace.js";
+import { workspaceLayer, Workspace } from "../src/workspace.js";
 
 const localGenie = Genie.use(({ forViewer }) => forViewer(undefined));
 
@@ -41,6 +41,8 @@ test("Genie accepts ID-less text and visualization attachments and retains follo
     ],
   };
   const workspace = Layer.succeed(Workspace, {
+    host: "https://workspace.invalid",
+    principal: "app",
     requestEvents: () => Effect.die("Unexpected workspace event request"),
     accessToken: Effect.succeed(Redacted.make("unused")),
     request: (path, method = "GET") => {
@@ -144,6 +146,8 @@ const provideGenie = (
   Genie.layer.pipe(
     Layer.provide(
       Layer.succeed(Workspace, {
+        host: "https://workspace.invalid",
+        principal: "app",
         requestEvents: () => Effect.die("Unexpected workspace event request"),
         accessToken: Effect.succeed(Redacted.make("unused")),
         request,
@@ -498,6 +502,8 @@ test("Genie builds structured filter context server-side for initial and follow-
         Genie.layer.pipe(
           Layer.provide(
             Layer.succeed(Workspace, {
+              host: "https://workspace.invalid",
+              principal: "app",
               requestEvents: () =>
                 Effect.die("Unexpected workspace event request"),
               accessToken: Effect.succeed(Redacted.make("unused")),
@@ -602,7 +608,7 @@ test(
       }).pipe(
         Effect.provide(
           Genie.layer.pipe(
-            Layer.provide(Workspace.layer),
+            Layer.provideMerge(workspaceLayer),
             Layer.provide(Settings.layer),
           ),
         ),
@@ -755,7 +761,7 @@ test("Agent mode reports workspace feature gating separately from a missing agen
     GENIE_SPACE_ID: "space",
   });
   const layer = Genie.layer.pipe(
-    Layer.provide(Workspace.layer),
+    Layer.provideMerge(workspaceLayer),
     Layer.provide(Settings.layer),
   );
 
@@ -789,7 +795,7 @@ test("Agent mode reports workspace feature gating separately from a missing agen
 
 test("Agent submission without an acceptance event fails as an invalid response", async () => {
   const layer = Genie.layer.pipe(
-    Layer.provide(Workspace.layer),
+    Layer.provideMerge(workspaceLayer),
     Layer.provide(Settings.layer),
   );
   let submissions = 0;

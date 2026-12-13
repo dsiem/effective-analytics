@@ -1,49 +1,20 @@
-import { Context, Effect, Layer, Option, Schema } from "effect";
-import { FetchHttpClient } from "effect/http";
-import { AuthenticationError, isSqlError, SqlError } from "effect/sql/SqlError";
-import * as Reactivity from "effect/reactivity/Reactivity";
-import * as SqlSchema from "effect/sql/SqlSchema";
+import { Context, Effect, Layer, Option } from "effect";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
-import { makeAdmission } from "./admission.js";
-import {
-  OperationTimeout,
-  permissionDenied,
-  type ServiceUnavailable,
-  unavailable,
-} from "./errors.js";
+import { makeQueries, warehouse } from "@effective-analytics/lakehouse";
+import { unavailable } from "./errors.js";
 import { Settings } from "./settings.js";
-import { Workspace } from "./workspace.js";
 
 const makeWarehouse = Effect.gen(function* () {
-  const settings = yield* Settings;
-  const { host, warehouseId } = settings;
+  const { host, warehouseId, warehouseConcurrency, appName } = yield* Settings;
   if (!host || !warehouseId) return Option.none();
-
-  const workspace = yield* Workspace;
-  const admit = makeAdmission({
-    service: "warehouse",
-    concurrency: settings.warehouseConcurrency,
-    timeout: "90 seconds",
-  });
-  const sql = yield* DatabricksClient.make({
-    host,
-    warehouseId,
-    fetch: yield* FetchHttpClient.Fetch,
-    accessToken: workspace.accessToken.pipe(
-      Effect.mapError(
-        (cause) =>
-          new SqlError({
-            reason: new AuthenticationError({
-              cause,
-              message: "Authentication unavailable",
-              operation: "authenticate",
-            }),
-          }),
-      ),
+  const sql = yield* DatabricksClient.DatabricksClient.pipe(
+    Effect.provide(
+      warehouse({
+        warehouseId,
+        queryTimeout: "90 seconds",
+        allowDatabricksStorageProxy: !!appName,
+      }),
     ),
-    queryTimeout: "90 seconds",
-    allowDatabricksStorageProxy: !!settings.appName,
-  }).pipe(
     Effect.tapError(() =>
       Effect.logError("Invalid SQL client configuration", {
         workspaceHost: host,
@@ -54,51 +25,12 @@ const makeWarehouse = Effect.gen(function* () {
     ),
   );
 
-  const queries = <E extends ServiceUnavailable>(errors: {
-    readonly deniedMessage: string;
-    readonly unavailable: (cause: unknown) => E;
-  }) => {
-    const run = <A>(operation: Effect.Effect<A, unknown>) =>
-      operation.pipe(
-        Effect.mapError((cause) => {
-          if (isSqlError(cause)) {
-            if (DatabricksClient.isStatementTimeout(cause))
-              return new OperationTimeout({
-                service: "warehouse",
-                message: "The warehouse query timed out. Try again.",
-              });
-            if (
-              cause.reason._tag === "AuthorizationError" &&
-              cause.reason.operation !== "download"
-            )
-              return permissionDenied(errors.deniedMessage);
-          }
-          return errors.unavailable(cause);
-        }),
-        admit.effect,
-      );
-    const read = <A>(
-      schema: Schema.Decoder<A>,
-      statement: Effect.Effect<ReadonlyArray<unknown>, unknown>,
-    ) =>
-      run(
-        SqlSchema.findAll({
-          Request: Schema.Void,
-          Result: schema,
-          execute: () => statement,
-        })(undefined),
-      );
-    return { run, read };
-  };
-
-  return Option.some({ sql, queries });
+  return Option.some({ sql, queries: makeQueries(warehouseConcurrency) });
 });
 
 export class Warehouse extends Context.Service<
   Warehouse,
   Effect.Success<typeof makeWarehouse>
 >()("app/Warehouse") {
-  static readonly layer = Layer.effect(this, makeWarehouse).pipe(
-    Layer.provide(Reactivity.layer),
-  );
+  static readonly layer = Layer.effect(this, makeWarehouse);
 }
