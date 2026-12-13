@@ -71,6 +71,14 @@ export function planningRequirements(
   const rows = Q.values({ id: Scalar.int4 }, [{ id: 1 }]);
   const maybeParameterized = useTable ? rows : closed;
   compute.run(rows);
+  const provider = Provider.bind(users, rows);
+  const limited = Q.from(users).pipe(Q.take(Q.param("limit", Scalar.int4)));
+  compute.run(Q.provide(limited, provider), { limit: 1 });
+  compute.run(Q.provide(Q.from(users), provider));
+  // @ts-expect-error The piped limit is still required.
+  compute.run(Q.provide(limited, provider));
+  // @ts-expect-error Inputs still follow the parameter's codec.
+  compute.run(Q.provide(limited, provider), { limit: "1" });
   compute.run(closed, { limit: 1 });
   compute.run(maybeParameterized, { limit: 1 });
   // @ts-expect-error Users must be supplied before running this read.

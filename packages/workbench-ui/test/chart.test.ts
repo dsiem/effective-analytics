@@ -305,3 +305,64 @@ test("grouped bars split each category slot between the two measures", () => {
   );
   assert.ok(Number(actual.attrs?.y) > Number(plan.attrs?.y));
 });
+
+test("time-axis links stay with the original rows after sorting and dropping invalid dates", () => {
+  const scene = viewScene((h) =>
+    seriesChart(
+      h,
+      [
+        { id: "last", t: 10 },
+        { id: "bad", t: NaN },
+        { id: "first", t: 0 },
+        { id: "middle", t: 2 },
+      ],
+      {
+        kind: "line",
+        title: "Production",
+        label: () => "Same label",
+        time: (r) => r.t,
+        value: () => 1,
+        action: (r) => ({
+          key: r.id,
+          href: "/rows/" + r.id,
+          label: "Open " + r.id,
+        }),
+      },
+    ),
+  );
+  const hits = scene.all(Locator.className("wb-chart-action"));
+  assert.deepEqual(
+    hits.map((hit) => hit.attrs?.href),
+    ["/rows/first", "/rows/middle", "/rows/last"],
+  );
+  assert.deepEqual(
+    hits.map((hit) => hit.attrs?.["aria-label"]),
+    ["Open first", "Open middle", "Open last"],
+  );
+  const boxes = scene
+    .all(Locator.tag("foreignObject"))
+    .filter((node) => Locator.textOf(node) === "");
+  // The first gap is one-fifth of the plot width. Its midpoint ends the first target.
+  assert.equal(Number(boxes[0]!.attrs?.width), (480 - 56 - 32) / 10);
+  assert.equal(scene.all(Locator.tag("a")).length, 6);
+  scene.expect(Locator.tag("svg")).toHaveAttribute("role", "group");
+});
+
+test("simple charts can mix links and passive observations without showing a second table", () => {
+  const scene = viewScene((h) =>
+    chart(h, {
+      title: "Stock",
+      kind: "bar",
+      showDataTable: false,
+      data: [
+        { id: 1, label: "A", value: 8 },
+        { id: 2, label: "B", value: null },
+      ],
+      action: (row) =>
+        row.value === null ? undefined : { href: "/bins/" + row.id },
+    }),
+  );
+  scene.expect(Locator.tag("a")).toHaveAttribute("href", "/bins/1");
+  scene.expect(Locator.tag("a")).toHaveAttribute("aria-label", "A: 8");
+  assert.equal(scene.all(Locator.tag("details")).length, 0);
+});

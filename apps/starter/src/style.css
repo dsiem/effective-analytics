@@ -1,0 +1,137 @@
+body {
+  background: #f6f7f3;
+  color: #152e2a;
+  min-height: 100vh;
+}
+main {
+  width: min(68rem, 92%);
+  margin: auto;
+  padding-bottom: 3rem;
+}
+.mast,
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.mast {
+  padding: 1.35rem 0;
+  border-bottom: 1px solid #dce1dc;
+  font-weight: 650;
+}
+h1 {
+  margin: 2rem 0 0.35rem;
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+}
+.summary {
+  margin-top: 1.15rem;
+  justify-content: space-between;
+  color: #586b66;
+}
+main a:not(.wb-chart-action) {
+  color: #115c50;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.overview,
+.grid {
+  border-radius: 1rem;
+  margin-top: 1.4rem;
+}
+.grid {
+  background: white;
+  border: 1px solid #dce1dc;
+  box-shadow: 0 4px 15px #132f2810;
+}
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 1.5rem;
+  padding: 1.2rem 2rem;
+  background: #0f453e;
+  color: white;
+  align-items: center;
+}
+.overview h2 {
+  font-size: 1.3rem;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.overview p {
+  color: #b4d7cb;
+  margin: 0.25rem 0 1rem;
+}
+nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 1.3rem;
+}
+nav a,
+nav button,
+.summary button {
+  white-space: nowrap;
+  padding: 0.4rem 0.85rem;
+  border-radius: 0.5rem;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 600;
+  color: #115c50;
+  text-decoration: none;
+  border: 1px solid #cddbd6;
+}
+nav [aria-current],
+nav a:hover,
+nav button:hover {
+  background: #dcece4;
+}
+nav button {
+  margin-left: auto;
+}
+.selection {
+  margin-top: 0.6rem;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.overview {
+  color-scheme: dark;
+  --wb-chart-color: #b1e6cf;
+  --wb-muted: #c1e1d7;
+  --wb-border: #ffffff30;
+  --wb-foreground: white;
+  --wb-surface: #10453e;
+}
+.overview .wb-chart-frame:has(.wb-chart-action:focus) {
+  outline: none;
+}
+.overview .wb-chart-action[aria-pressed="true"] {
+  color: #dcfda6;
+}
+.overview .wb-chart-values a,
+.overview .wb-chart-values button {
+  color: #dcfda6;
+  white-space: normal;
+  background: transparent;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.overview .wb-chart-values button[aria-pressed="true"] {
+  text-decoration: underline double;
+}
+#report [role="alert"] {
+  margin-block: 1.5rem;
+}
+.grid .wb-table-scroll {
+  max-height: 28rem;
+}
+@media (max-width: 640px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1rem;
+    gap: 0.8rem;
+  }
+}

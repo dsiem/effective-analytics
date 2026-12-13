@@ -131,7 +131,7 @@ export function make<
     prepare: prepare(() => planDynamic, executeRows, exactlyOne),
     plan: planDynamic,
     planDynamic,
-    run: (query, ...[input = {}]) =>
+    run: <Q extends Query>(query: Q, input: unknown = {}) =>
       Effect.flatMap(planDynamic(query), (plan) =>
         plan.kind === "read"
           ? executeRows(plan, input)

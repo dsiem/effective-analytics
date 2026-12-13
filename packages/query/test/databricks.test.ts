@@ -39,11 +39,17 @@ test("the warehouse adapter binds catalog and report parameters and decodes inli
                   nullable: false,
                   type: { name: "string", collation: "UTF8_BINARY" },
                 },
+                {
+                  name: "net_usd",
+                  nullable: false,
+                  type: { name: "decimal", precision: 12, scale: 2 },
+                },
               ],
             }),
           }
         : {
             zip: "00123",
+            net_usd: "9999999999.90",
             count: "9007199254740993",
             flag,
             amount: "1.25E2",
@@ -91,10 +97,14 @@ test("the warehouse adapter binds catalog and report parameters and decodes inli
         domains: [{ domain: "taxi", database: "workspace" }],
       });
       const trips = Q.table(
-        Q.source("taxi", ["dev", "trips"], { zip: Scalar.text }),
+        Q.source("taxi", ["dev", "trips"], {
+          zip: Scalar.text,
+          net_usd: Scalar.sparkDecimal(12, 2),
+        }),
       );
       const query = Q.select(trips, (row) => ({
         zip: row.zip,
+        net_usd: row.net_usd,
         count: Q.param("count", Scalar.int8),
         flag: Q.param("flag", Scalar.bool),
         amount: Q.param("amount", Scalar.double),
@@ -113,6 +123,7 @@ test("the warehouse adapter binds catalog and report parameters and decodes inli
       };
       assert.deepEqual(yield* compute.exactlyOne(plan, input), {
         zip: "00123",
+        net_usd: "9999999999.90",
         ...input,
       });
       assert.deepEqual(calls[0], [
@@ -140,6 +151,24 @@ test("the warehouse adapter binds catalog and report parameters and decodes inli
       const failure = yield* Effect.flip(compute.execute(plan, input));
       assert.equal(failure._tag, "ExecutionError");
       assert.equal(calls.length, 4);
+
+      const metadata = yield* Databricks.describe(sql, [
+        "sales",
+        "dev",
+        "odd`name",
+      ]);
+      assert.deepEqual(
+        metadata.columns.map((column) => column.name),
+        ["zip", "net_usd"],
+      );
+      assert.deepEqual(calls.slice(4), [
+        [{ name: "p1", type: "STRING", value: "`sales`.`dev`.`odd``name`" }],
+      ]);
+      const invalid = yield* Effect.flip(
+        Databricks.describe(sql, ["sales", "dev", "${table}"]),
+      );
+      assert.equal(invalid._tag, "CatalogError");
+      assert.equal(calls.length, 5);
     }).pipe(Effect.provide(Reactivity.layer)),
   );
 });

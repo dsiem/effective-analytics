@@ -206,3 +206,21 @@ test("prepared reads retain their compute, input, cardinality and plan options",
   assert.deepEqual(Effect.runSync(reports[0].all({ id: 10 })), [{ id: 10 }]);
   assert.equal(submissions, 2);
 });
+
+test("Spark compiles conditional measures without filtering the entire group", () => {
+  const values = Q.values({ late: Scalar.bool, minutes: Scalar.int4 }, [
+    { late: true, minutes: 7 },
+  ]);
+  const summary = Q.aggregate(
+    values,
+    () => ({}),
+    ({ rows }) => ({
+      late: rows.countIf((r) => r.late),
+      delay: rows.sum((r) => Q.when(r.late, r.minutes)),
+    }),
+  );
+  const spark = Spark.make(() => Effect.succeed([]), target);
+  const { sql } = Effect.runSync(spark.plan(summary));
+  assert.match(sql, /count\(\(CASE WHEN /i);
+  assert.match(sql, /sum\(\(CASE WHEN /i);
+});

@@ -390,3 +390,39 @@ const literalFallback = Q.coalesce(optionalMeasure, 0);
 export type NonNullDefault = Assert<
   Equal<typeof literalFallback.column.schema.Type, number>
 >;
+
+const conditional = Q.aggregate(
+  rows,
+  () => ({}),
+  ({ rows }) => ({
+    matches: rows.countIf((r) => Q.gt(r.n, Q.param("min", Scalar.int4))),
+    total: rows.sum((r) =>
+      Q.when(Q.gt(r.n, 0), Q.param("weight", Scalar.numeric)),
+    ),
+  }),
+);
+export type ConditionalContracts = [
+  Assert<
+    Equal<
+      Q.Input<typeof conditional>,
+      { readonly min: number; readonly weight: string }
+    >
+  >,
+  Assert<
+    Equal<
+      Q.Row<typeof conditional>,
+      { readonly matches: bigint; readonly total: string | null }
+    >
+  >,
+];
+
+export function invalidConditional() {
+  // @ts-expect-error Only predicates can select values.
+  Q.when(one, text);
+  Q.aggregate(
+    rows,
+    () => ({}),
+    // @ts-expect-error A count predicate must be boolean.
+    ({ rows }) => ({ n: rows.countIf((r) => r.n) }),
+  );
+}

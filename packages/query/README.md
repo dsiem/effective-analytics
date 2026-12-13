@@ -84,7 +84,11 @@ The policy filters `Users` with the same parameter. The report can now group ord
 
 ## Run the leaderboard
 
-From the package directory, run the example on embedded PostgreSQL. It prints both rankings so you can see which order changed the winner. [Leaderboard test](test/leaderboard.test.ts)
+In a source checkout, run the embedded PostgreSQL test from `packages/query`.
+It prints both rankings so you can see which order changed the winner.
+Installed packages include [the queries](examples/leaderboard.ts). The test
+suite lives in the checkout. For an executable example inside a generated app,
+run `pnpm test` and open `test/drilldown.test.ts` in the app.
 
 ```sh
 pnpm run build
@@ -273,6 +277,15 @@ or `.exactlyOne(input)` when the query must return one row. Omit the argument
 when there are no parameters. Inspect `.plan.sql` and `.plan.explanation` on
 each report. Preparation binds execution to the compute that planned it.
 
+For a physical Spark column such as `DECIMAL(12,2)`, declare
+`Scalar.sparkDecimal(12, 2)`. The planner checks both precision and scale.
+Values decode to decimal strings at the declared scale, including when
+using DuckDB fixtures. Excess nonzero digits are rejected. Arithmetic and
+sums return the engine's result scale. Use `Scalar.nullable` for nullable columns.
+Non-default Spark decimal declarations are read-only. Parameters and
+fixture values still use the engine's standard numeric binding, which is
+`DECIMAL(38,18)` on Spark and `DECIMAL(28,9)` on DuckDB.
+
 Spark and Databricks share one catalog lookup per qualified table within
 each preparation. Every report checks its own source declarations. Prepare
 again to pick up schema changes. The lower-level `planTogether` also accepts
@@ -373,11 +386,36 @@ The final callback chooses the output fields. Use `key` to project grouping expr
 | Aggregate                                  | Result                                                                                    |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | `rows.count()` or `rows.count(selector)`   | A `bigint` counting all rows or all non-null selected values, respectively                |
+| `rows.countIf(predicate)`                  | A `bigint` counting only rows where the predicate is true                                 |
 | `rows.sum(selector)`                       | A `bigint` for `int4`, a decimal string for `int8` or `numeric`, a number for `double`    |
 | `rows.avg(selector)`                       | A number for `double`, a decimal string for integer and decimal inputs                    |
 | `rows.min(selector)`, `rows.max(selector)` | A value decoded with the input column's codec for text, date, timestamp and numeric types |
 
 Aggregates with a selector skip null inputs. When the selector yields no non-null values, `count(selector)` returns `0n` and the other value aggregates return `null`.
+
+### Count and sum a subset
+
+`rows.countIf` counts true predicates. `rows.count` on a
+boolean column counts every non-null value, including false.
+`Q.when(predicate, value)` keeps a canonical SQL expression's value when
+the predicate is true and returns SQL null when it is false or unknown.
+Use it inside an aggregate to filter one measure while keeping the full group.
+
+```ts
+const byRegion = Q.aggregate(
+  sales,
+  (s) => ({ region: s.region }),
+  ({ key, rows }) => ({
+    ...key,
+    orders: rows.count(),
+    bulkOrders: rows.countIf((s) => Q.gt(s.units, 1)),
+    bulkUnits: Q.coalesce(
+      rows.sum((s) => Q.when(Q.gt(s.units, 1), s.units)),
+      0n,
+    ),
+  }),
+);
+```
 
 ### Compare several breakdowns
 
@@ -675,6 +713,11 @@ parameters. For example,
 `handler(leaders, (input) => read.all({ ...input, tenant: viewer.tenant }))`
 adds the tenant from the authenticated viewer. The function owns the
 mapping of every public input. See the [DuckDB round trip](test/prepared-http.test.ts).
+
+When a handler already has the authenticated request and decoded payload,
+`respond(report, readEffect, policy)` from `@effective-analytics/query/http/server`
+encodes the resulting rows and maps errors. The caller supplies the input
+and execution scope. See the [starter handlers](../../apps/starter/src/routes.ts).
 
 ### Choose the execution identity
 

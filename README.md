@@ -6,7 +6,34 @@ Effective Analytics is a collection of [Effect](https://effect.website/) package
 
 [Try the examples in your browser](https://dsiem.github.io/effective-analytics/) · [Choose a package](#libraries) · [Adapt the workbench](docs/integration.md)
 
-## Start with Coffee Shop
+## Create your own dashboard
+
+From this checkout with Node 22.23.5 and pnpm 11.29.0, create a standalone app.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm ea create ../studio-orders
+cd ../studio-orders
+pnpm install
+pnpm dev
+```
+
+Open the URL Vite prints (usually http://127.0.0.1:3080) and select **Cove** to explore
+36 dispatches. Open **Table** and reload `/rows?group=Cove`. The selection
+travels with the link. [Connect a chart to a filter or destination](apps/starter/README.md#connect-charts-filters-and-links)
+with an Effect UI message or a typed route.
+
+The app runs on synthetic data in DuckDB. To start from a
+Unity Catalog table, use `pnpm ea create ../orders --table main.sales.orders`
+from this checkout.
+
+For [forms and writebacks](apps/starter/README.md#forms-and-writebacks),
+run `pnpm ea create ../approvals --workflow`. Submit requests, review them
+and follow links back to the rows. Writes stay in local SQLite.
+
+[Inspect a table and deploy your app](docs/start.md) · [Agent skill](.agents/skills/effective-analytics/SKILL.md) · [Starter source](apps/starter/)
+
+## Explore Coffee Shop
 
 Where did Monday’s **€36 in latte sales** come from? Select **Latte** to see all eight €4.50 transactions. Switch days to compare sales across the week.
 

@@ -157,6 +157,25 @@ const policies = {
       return `CAST(timestampdiff(SECOND, ${start}, ${end}) AS DOUBLE)`;
     },
   },
+  when: {
+    resolve: ([condition, value]) => {
+      if (!condition || !value)
+        throw new TypeError("when requires two operands");
+      return result(
+        value.sqlType,
+        true,
+        condition.sqlType === "boolean" &&
+          condition.representation === "boolean" &&
+          value.sqlType === value.representation
+          ? undefined
+          : "requires a boolean predicate and a canonical value",
+      );
+    },
+    min: 2,
+    max: 2,
+    render: ([condition, value]) =>
+      `(CASE WHEN ${condition} THEN ${value} END)`,
+  },
   coalesce: {
     resolve: (operands) => {
       const first = operands[0];
@@ -287,6 +306,8 @@ export type IntResult<C extends Column> = true extends C["nullable"]
 export type DoubleResult<C extends Column> = true extends C["nullable"]
   ? typeof nullableColumns.double
   : typeof Scalar.double;
+export type WhenResult<C extends ColumnStorage> =
+  (typeof nullableColumns)[C["sqlType"]];
 export type CoalesceResult<
   A extends ColumnStorage,
   B extends ColumnStorage,

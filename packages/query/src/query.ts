@@ -62,6 +62,7 @@ export {
   hour,
   timestampDiffSeconds,
   coalesce,
+  when,
   reinterpret,
   isNull,
 } from "./expressions.js";
@@ -722,15 +723,16 @@ export const orderBy = dual<
   typeof orderQuery
 >(2, orderQuery);
 type Limit = Canonical<"int4" | "int8", false>;
-export function take<Q extends Query, E extends Limit>(
-  input: Q,
-  limit: E,
-): Query<
+type Limited<Q extends Query, E extends Limit> = Query<
   Q["fields"],
   Input<Q> & ExprInput<E>,
   Needs<Q>,
   Encoding<Q> | ExprServices<E>
-> {
+>;
+function takeQuery<Q extends Query, E extends Limit>(
+  input: Q,
+  limit: E,
+): Limited<Q, E> {
   return query({
     _tag: "Take",
     fields: input.fields,
@@ -738,6 +740,11 @@ export function take<Q extends Query, E extends Limit>(
     limit: nodeOf(limit),
   });
 }
+
+export const take = dual<
+  <E extends Limit>(limit: E) => <Q extends Query>(input: Q) => Limited<Q, E>,
+  typeof takeQuery
+>(2, takeQuery);
 
 interface Bound<Name = unknown, I = never, N = unknown, R = unknown> {
   readonly name: Name;
