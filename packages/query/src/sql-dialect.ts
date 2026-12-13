@@ -11,16 +11,20 @@ export const dialectName = {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
-export function identifier(dialect: Dialect, name: string, path: Path): string {
+export function validIdentifier(dialect: Dialect, name: string) {
   const utf8 = encoder.encode(name);
-  if (
-    name.length === 0 ||
-    name.includes("\0") ||
-    // Spark expands variables before parsing even a backtick-delimited name.
-    (dialect === "spark" && name.includes("${")) ||
-    (dialect === "postgres" && utf8.length > 63) ||
-    decoder.decode(utf8) !== name
-  ) {
+  // Spark expands variables before parsing even a backtick-delimited name.
+  return (
+    name.length > 0 &&
+    !name.includes("\0") &&
+    (dialect !== "spark" || !name.includes("${")) &&
+    (dialect !== "postgres" || utf8.length <= 63) &&
+    decoder.decode(utf8) === name
+  );
+}
+
+export function identifier(dialect: Dialect, name: string, path: Path): string {
+  if (!validIdentifier(dialect, name)) {
     fail(
       "InvalidIdentifier",
       path,

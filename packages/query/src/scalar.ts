@@ -18,9 +18,9 @@ export interface Scalar<
   readonly nullable: N;
 }
 
-export function isScalar(
-  value: unknown,
-): value is Scalar<SqlType, Schema.Top, boolean> {
+export type Any = Scalar<SqlType, Schema.Top, boolean>;
+
+export function isScalar(value: unknown): value is Any {
   return typeof value === "object" && value !== null && descriptors.has(value);
 }
 function descriptor<
