@@ -1,0 +1,52 @@
+{
+  "name": "@effective-analytics/lakehouse",
+  "version": "0.1.0",
+  "description": "Databricks app and viewer layers for Effect",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "analytics-source": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./lakebase": {
+      "types": "./dist/lakebase.d.ts",
+      "analytics-source": "./src/lakebase.ts",
+      "import": "./dist/lakebase.js"
+    }
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "smoke:live": "pnpm run build && node scripts/live.mjs",
+    "prepack": "pnpm run build"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0",
+    "@effect/sql-pg": "~4.2.0"
+  },
+  "peerDependenciesMeta": {
+    "@effect/sql-pg": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@effective-analytics/databricks-sql": "workspace:*",
+    "@effective-analytics/databricks-genie": "workspace:*",
+    "@effective-analytics/workbench-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect/sql-pg": "4.2.1",
+    "@electric-sql/pglite": "0.6.3"
+  }
+}

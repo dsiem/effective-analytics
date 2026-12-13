@@ -8,7 +8,7 @@ import { FetchHttpClient } from "effect/http";
 import { CurrentViewer } from "../src/current-user.js";
 import { unavailable } from "../src/errors.js";
 import { Settings } from "../src/settings.js";
-import { Workspace } from "../src/workspace.js";
+import { workspaceLayer, Workspace } from "../src/workspace.js";
 
 const resolver = (
   config: Record<string, string> = {},
@@ -23,6 +23,8 @@ const resolver = (
     const viewer = yield* CurrentViewer.pipe(
       Effect.provide(CurrentViewer.layer),
       Effect.provideService(Workspace, {
+        host: "https://workspace.invalid",
+        principal: "app",
         accessToken: Effect.succeed(Redacted.make("unused")),
         requestEvents: () => Effect.die("Unexpected workspace event request"),
         request: (path) =>
@@ -214,7 +216,7 @@ echo '{"access_token":"recovered"}'
       assert.equal(Redacted.value(token), "recovered");
     }).pipe(
       Effect.provide(CurrentViewer.layer),
-      Effect.provide(Workspace.layer),
+      Effect.provide(workspaceLayer),
       Effect.provide(Settings.layer),
       Effect.provideService(
         ConfigProvider.ConfigProvider,

@@ -5,7 +5,7 @@ import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import type { Overview } from "@effective-analytics/taxi-contracts/overview";
 import { Settings } from "../server/src/settings.js";
 import { Warehouse } from "../server/src/warehouse.js";
-import { Workspace } from "../server/src/workspace.js";
+import { workspaceLayer, Workspace } from "../server/src/workspace.js";
 import { makeTaxiSnapshot } from "../server/src/taxi/snapshot.js";
 import { makeOverview } from "../server/src/taxi/overview.js";
 import { makeOverview as makeReference } from "./reference-overview.js";
@@ -102,7 +102,7 @@ const timedFetch: typeof fetch = async (input, init) => {
 };
 
 const services = Warehouse.layer.pipe(
-  Layer.provideMerge(Workspace.layer),
+  Layer.provideMerge(workspaceLayer),
   Layer.provideMerge(Settings.layer),
   Layer.provide(Layer.succeed(FetchHttpClient.Fetch, timedFetch)),
 );

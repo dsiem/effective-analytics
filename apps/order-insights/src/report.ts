@@ -1,5 +1,5 @@
-import { Effect, Redacted, Schema, Struct } from "effect";
-import * as Reactivity from "effect/reactivity/Reactivity";
+import { Config, Effect, Option, Redacted, Schema, Struct } from "effect";
+import { lakehouse, type ProxyHeaders } from "@effective-analytics/lakehouse";
 import {
   Compute,
   Provider,
@@ -8,10 +8,7 @@ import {
   duckdbCapabilities,
 } from "@effective-analytics/query";
 import * as Databricks from "@effective-analytics/query/databricks";
-import {
-  Credentials,
-  DatabricksClient,
-} from "@effective-analytics/databricks-sql";
+import { DatabricksClient } from "@effective-analytics/databricks-sql";
 
 const Orders = Q.relation("Orders", {
   o_orderdate: Scalar.nullable(Scalar.date),
@@ -97,27 +94,8 @@ export const localReport = Effect.gen(function* () {
   return (input: Filters) => orders.all(input);
 });
 
-function required(name: string) {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing ${name} for Databricks mode`);
-  return value;
-}
-
-export const liveReport = Effect.gen(function* () {
-  const workspace = required("DATABRICKS_HOST");
-  const host = workspace.includes("://") ? workspace : `https://${workspace}`;
-  const accessToken = process.env.DATABRICKS_TOKEN
-    ? Effect.succeed(Redacted.make(process.env.DATABRICKS_TOKEN))
-    : Credentials.clientCredentials({
-        host,
-        clientId: required("DATABRICKS_CLIENT_ID"),
-        clientSecret: Redacted.make(required("DATABRICKS_CLIENT_SECRET")),
-      });
-  const client = yield* DatabricksClient.make({
-    host,
-    warehouseId: required("DATABRICKS_WAREHOUSE_ID"),
-    accessToken,
-  });
+const prepareOrders = Effect.gen(function* () {
+  const client = yield* DatabricksClient.DatabricksClient;
   const compute = Databricks.make(client, { catalogs: { sales: "samples" } });
   const { orders } = yield* compute.prepare({
     orders: Q.provide(
@@ -126,4 +104,29 @@ export const liveReport = Effect.gen(function* () {
     ),
   });
   return (input: Filters) => orders.all(input);
-}).pipe(Effect.provide(Reactivity.layer));
+});
+
+export const liveReport = (mode: "databricks" | "databricks-user") =>
+  Effect.gen(function* () {
+    const lake = lakehouse({
+      host: yield* Config.NonEmptyString("DATABRICKS_HOST"),
+      warehouseId: yield* Config.NonEmptyString("DATABRICKS_WAREHOUSE_ID"),
+    });
+    if (mode === "databricks-user") {
+      // Both catalog planning and execution belong to this request.
+      return (input: Filters, headers: ProxyHeaders) =>
+        prepareOrders.pipe(
+          Effect.flatMap((run) => run(input)),
+          Effect.provide(lake.asUser(headers)),
+        );
+    }
+    const token = yield* Config.option(Config.Redacted("DATABRICKS_TOKEN"));
+    const credentials =
+      Option.isSome(token) && Redacted.value(token.value)
+        ? { token: token.value }
+        : {
+            clientId: yield* Config.NonEmptyString("DATABRICKS_CLIENT_ID"),
+            clientSecret: yield* Config.Redacted("DATABRICKS_CLIENT_SECRET"),
+          };
+    return yield* prepareOrders.pipe(Effect.provide(lake.asApp(credentials)));
+  });

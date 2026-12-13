@@ -1,19 +1,20 @@
 import { createServer } from "node:http";
 import { Effect, Option } from "effect";
+import { isSqlError } from "effect/sql/SqlError";
 import { localReport, liveReport, parseFilters } from "./report.js";
 import { page } from "./page.js";
 
 const mode = process.env.ORDER_SOURCE ?? "demo";
-if (mode !== "demo" && mode !== "databricks")
-  throw new Error("ORDER_SOURCE must be demo or databricks");
-const live = mode === "databricks";
+if (mode !== "demo" && mode !== "databricks" && mode !== "databricks-user")
+  throw new Error("ORDER_SOURCE must be demo, databricks or databricks-user");
+const live = mode !== "demo";
 const host = process.env.APP_BIND_HOST ?? "127.0.0.1";
 const port = Number(process.env.DATABRICKS_APP_PORT ?? 3080);
 
 await Effect.runPromise(
   Effect.scoped(
     Effect.gen(function* () {
-      const run = yield* live ? liveReport : localReport;
+      const run = yield* mode === "demo" ? localReport : liveReport(mode);
       const server = createServer((request, response) => {
         const url = URL.parse(request.url ?? "/", "http://localhost");
         if (request.method !== "GET" || url?.pathname !== "/") {
@@ -32,14 +33,31 @@ await Effect.runPromise(
         const input = filters.value;
         const controller = new AbortController();
         response.once("close", () => controller.abort());
-        void Effect.runPromise(run(input), { signal: controller.signal })
-          .then((rows) => {
+        void Effect.runPromise(Effect.result(run(input, request.headers)), {
+          signal: controller.signal,
+        })
+          .then((result) => {
+            if (result._tag === "Failure") {
+              const error = result.failure;
+              if (
+                error._tag === "PermissionDenied" ||
+                (isSqlError(error) &&
+                  (error.reason._tag === "AuthorizationError" ||
+                    error.reason._tag === "AuthenticationError"))
+              ) {
+                response
+                  .writeHead(403, { "Cache-Control": "no-store" })
+                  .end("You need permission to read this report.");
+                return;
+              }
+              throw error;
+            }
             response
               .writeHead(200, {
                 "Content-Type": "text/html; charset=utf-8",
                 "Cache-Control": "no-store",
               })
-              .end(page(input, rows, live));
+              .end(page(input, result.success, live));
           })
           .catch(() => {
             if (!controller.signal.aborted)

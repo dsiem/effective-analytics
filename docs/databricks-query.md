@@ -70,8 +70,10 @@ two. Statement counts alone cannot predict latency or spend.
 
 [Order Insights](../apps/order-insights/src/report.ts) uses the same
 `prepare` and `.all` calls for one order report. It binds synthetic DuckDB
-rows locally or `samples.tpch.orders` on a warehouse. It prepares once at
-startup, so restart it after a schema change.
+rows locally or `samples.tpch.orders` on a warehouse. Demo and shared app modes prepare once
+at startup, so restart them after a schema change. In
+[viewer mode](../apps/order-insights/#run-as-the-viewer), each request prepares
+and executes the report with the same forwarded token.
 
 ## Measuring the overview
 

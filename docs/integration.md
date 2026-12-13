@@ -84,7 +84,10 @@ to the execution principal's application ID. By default, the job runs as its cre
 
 If viewers need different Unity Catalog permissions, configure
 [Databricks user authorization](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth).
-Require the viewer's token on each affected route and use it for the query.
+Taxi uses shared app permissions. For a working example of per-viewer SQL, see
+[Order Insights](../apps/order-insights/#run-as-the-viewer). Provide
+[`lake.asUser(request.headers)`](../packages/lakehouse/) around both catalog
+planning and execution on each affected route.
 Disable shared caching there or include the authorization context in the
 cache key. Check record details, saved snapshots, reports, and exports too.
 Test the same filters with two viewers who have different grants.
@@ -195,7 +198,7 @@ report, the [Genie client](../packages/databricks-genie/README.md) has a smaller
 One overview request can run several SQL queries. The [warehouse service](../apps/taxi-workbench/server/src/warehouse.ts)
 shares a concurrency limit across queries in each app process. Genie has a
 separate limit for submissions. Include time spent waiting for a slot in the
-[request deadline](../apps/taxi-workbench/server/src/admission.ts), so an expired request cannot
+[request deadline](../packages/lakehouse/src/admission.ts), so an expired request cannot
 start fresh work. Keep the [Lakebase pool](../apps/taxi-workbench/server/src/lakebase.ts) open
 for the server's lifetime so requests can reuse connections.
 

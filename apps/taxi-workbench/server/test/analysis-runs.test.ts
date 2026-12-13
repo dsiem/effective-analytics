@@ -7,13 +7,13 @@ import { collaborationErrors } from "@effective-analytics/workbench-core/collabo
 import { AnalysisRuns } from "../src/analysis-runs.js";
 import { Analytics } from "../src/taxi/analytics.js";
 import { Genie } from "../src/genie/service.js";
-import { Lakebase } from "../src/lakebase.js";
+import { lakebaseLayer } from "../src/lakebase.js";
 import { Routes } from "../src/routes.js";
 import { SavedViews } from "../src/saved-views.js";
 import { Settings } from "../src/settings.js";
 import { TripComments } from "../src/trip-comments.js";
 import { Warehouse } from "../src/warehouse.js";
-import { Workspace } from "../src/workspace.js";
+import { workspaceLayer } from "../src/workspace.js";
 import { warehouseFetch } from "./warehouse-fixture.js";
 
 test("analysis runs record the requester across retries, scope history and results, and read an empty report", async (t) => {
@@ -110,9 +110,9 @@ test("analysis runs record the requester across retries, scope history and resul
       SavedViews.layer,
       TripComments.layer,
     ).pipe(
-      Layer.provideMerge(Lakebase.layer),
+      Layer.provideMerge(lakebaseLayer),
       Layer.provideMerge(Warehouse.layer),
-      Layer.provideMerge(Workspace.layer),
+      Layer.provideMerge(workspaceLayer),
       Layer.provideMerge(Settings.layer),
       Layer.provide(
         Layer.succeed(
