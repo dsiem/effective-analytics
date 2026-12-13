@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { dual } from "effect/Function";
 import { type Pipeable, Prototype } from "effect/Pipeable";
+import { logicalInputs } from "./input-schema.js";
 import type * as IR from "./ir.js";
 import * as Scalar from "./scalar.js";
 import {
@@ -126,6 +127,16 @@ type Expand<T> = { readonly [K in keyof T]: T[K] };
 export type Input<Q extends Statement> = Expand<
   RequiredInput<Meta<Q>["input"]>
 >;
+/** Domain values for the public parameters of a read, before providing sources. */
+export function inputSchema<Q extends Query>(
+  read: Q,
+): Schema.Codec<
+  keyof Input<Q> extends never ? Readonly<Record<string, never>> : Input<Q>
+>;
+export function inputSchema(read: Query): Schema.Top {
+  return logicalInputs(readNode(read));
+}
+
 export type Needs<Q extends Statement> = Meta<Q>["needs"];
 type RowOf<F extends IR.Fields> = {
   readonly [K in keyof F]: IR.ColumnValue<F[K]>;

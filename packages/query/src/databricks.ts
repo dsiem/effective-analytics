@@ -1,6 +1,16 @@
 import type { DatabricksClient } from "@effective-analytics/databricks-sql";
 import type { SqlError } from "effect/sql/SqlError";
-import type { ReadCell } from "./compute-plans.js";
+import { Effect } from "effect";
+import {
+  encodeValue,
+  decodeRow,
+  type ReadCell,
+  type ExecutionError,
+  type SqlValue,
+} from "./compute-plans.js";
+import type { Fields } from "./ir.js";
+import { sqlTypeName } from "./sql-dialect.js";
+import type * as Scalar from "./scalar.js";
 import { sparkCapabilities, type SparkTarget } from "./planner.js";
 import type { Compute } from "./spark.js";
 import { type ExecuteOrdered, makeSpark } from "./spark-compute.js";
@@ -29,6 +39,40 @@ const inlineCell: ReadCell = (type, value) => {
   }
 };
 
+// Integral JS numbers bind as BIGINT. A large DOUBLE must reach the CAST
+// as text so the warehouse binder doesn't reject it as an unsafe integer.
+function bindValue(value: SqlValue) {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    !Number.isSafeInteger(value)
+    ? String(value)
+    : value;
+}
+
+/** Encode a scalar for a named marker in CAST(:marker AS <type>). */
+export function parameter<C extends Scalar.Any>(column: C, value: unknown) {
+  return Effect.map(
+    encodeValue(column, value, "spark", "parameter"),
+    (encoded) => ({
+      type: sqlTypeName("spark", column.sqlType),
+      value: bindValue(encoded),
+    }),
+  );
+}
+
+/** Decode the warehouse's inline strings and SQL nulls through the selected scalars. */
+export function decodeInlineRow<F extends Fields>(
+  fields: F,
+  row: unknown,
+): Effect.Effect<
+  { readonly [K in keyof F]: F[K]["schema"]["Type"] },
+  ExecutionError,
+  F[keyof F]["schema"]["DecodingServices"]
+>;
+export function decodeInlineRow(fields: Fields, row: unknown) {
+  return decodeRow(fields, row, inlineCell);
+}
+
 interface Catalogs {
   readonly catalogs: Readonly<Record<string, string>>;
 }
@@ -49,18 +93,7 @@ export function make<const Target extends string>(
   config: Catalogs | (SparkTarget & { readonly id: Target }),
 ) {
   const execute: ExecuteOrdered<SqlError> = (sql, values) =>
-    client.unsafe(
-      sql,
-      values.map((value) =>
-        // The warehouse binder infers BIGINT for integral JS numbers. A finite
-        // double outside its safe range must reach the generated CAST as text.
-        typeof value === "number" &&
-        Number.isInteger(value) &&
-        !Number.isSafeInteger(value)
-          ? String(value)
-          : value,
-      ),
-    );
+    client.unsafe(sql, values.map(bindValue));
   if (!("catalogs" in config)) return makeSpark(execute, config, inlineCell);
   return makeSpark(
     execute,
