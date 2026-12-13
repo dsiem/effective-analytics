@@ -22,6 +22,14 @@
     "./databricks": {
       "types": "./dist/databricks.d.ts",
       "import": "./dist/databricks.js"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "import": "./dist/http.js"
+    },
+    "./http/server": {
+      "types": "./dist/http-server.d.ts",
+      "import": "./dist/http-server.js"
     }
   },
   "engines": {
@@ -32,7 +40,8 @@
     "quickstart": "pnpm run build && node --import tsx test/quickstart.ts",
     "typecheck": "effect-tsgo tsc --noEmit",
     "test": "pnpm run build && tsc -p test/tsconfig.package.json && node --import tsx --test test/*.test.ts",
-    "prepack": "pnpm run build"
+    "prepack": "pnpm run build",
+    "smoke:metrics": "pnpm run build && node --import tsx test/metrics-live.ts"
   },
   "peerDependencies": {
     "@duckdb/node-api": "^2.0.1-r.1",
@@ -56,6 +65,7 @@
     "effect": "4.2.1",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
-    "@effective-analytics/databricks-sql": "workspace:*"
+    "@effective-analytics/databricks-sql": "workspace:*",
+    "@effect/platform-node": "4.2.1"
   }
 }

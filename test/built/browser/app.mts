@@ -1,4 +1,8 @@
+import { Q, Scalar } from "@effective-analytics/query";
+import { report } from "@effective-analytics/query/http";
 import * as RunPage from "@effective-analytics/workbench-ui/run-page";
+import { FetchHttpClient } from "effect/http";
+import { HttpApiClient, HttpApiGroup } from "effect/http-api";
 import { Command, Route, Router, UiSchema } from "effect/ui";
 import { BrowserRouter, BrowserHost, Html } from "effect/ui/html";
 import { Effect, Layer, Schema } from "effect";
@@ -8,6 +12,17 @@ const Routes = Route.union({
   Run: Route.make("/runs/:id", { params: { id: Schema.String } }),
 });
 const attempted = new Set<string>();
+const results = Q.relation("Results", { id: Scalar.text, label: Scalar.text });
+const read = Q.from(results).pipe(
+  Q.where((row) => Q.eq(row.id, Q.param("id", Scalar.text))),
+  Q.select((row) => ({ label: row.label })),
+);
+const reports = HttpApiGroup.make("reports")
+  .add(report("result", read).endpoint)
+  .prefix("/reports");
+const client = HttpApiClient.fromGroup(reports, {
+  baseUrl: location.origin,
+}).pipe(Effect.provide(FetchHttpClient.layer));
 const runs = RunPage.make({
   name: "Analysis",
   draft: Schema.String,
@@ -19,7 +34,12 @@ const runs = RunPage.make({
   list: Effect.succeed(["stock"]),
   loadStatus: (id) => Effect.succeed(id),
   phase: () => ({ _tag: "Ready" }),
-  loadReport: (id) => Effect.succeed("Report for " + id),
+  loadReport: (id) =>
+    Effect.gen(function* () {
+      const api = yield* client;
+      const rows = yield* api.result({ payload: { id } });
+      return rows.map((row) => row.label).join(", ");
+    }).pipe(Effect.mapError(() => "Report unavailable")),
   submit: (draft, id) => {
     if (!attempted.has(draft)) {
       attempted.add(draft);
