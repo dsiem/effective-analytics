@@ -1,4 +1,5 @@
-import { Data, Effect, Schema } from "effect";
+import { Data, Effect } from "effect";
+import { bindPrepared, type Bound } from "./read-binding.js";
 import {
   compile,
   PlanningError,
@@ -9,10 +10,17 @@ import {
   type SourceAssumption,
 } from "./planner.js";
 import type { CatalogError } from "./catalog.js";
-import type { Column, Fields, SqlType, Wire } from "./ir.js";
-import * as Scalar from "./scalar.js";
-import { dialectName, sqlTypeName } from "./sql-dialect.js";
-import { encodeFixedDecimal, numericKey, numericPattern } from "./numeric.js";
+import type { Fields } from "./ir.js";
+import { numericKey } from "./numeric.js";
+import {
+  ExecutionError,
+  invalid,
+  parameterError,
+  encodeValue,
+  decodeRow,
+  type SqlValue,
+  type ReadCell,
+} from "./sql-codec.js";
 import {
   isStatement,
   type Command,
@@ -24,18 +32,6 @@ import {
   type Statement,
 } from "./query.js";
 
-export class ExecutionError extends Data.TaggedError("ExecutionError")<{
-  readonly reason:
-    | "Input"
-    | "Decode"
-    | "WrongTarget"
-    | "Operation"
-    | "SessionConflict";
-  readonly message: string;
-  /** Only present for failures encoding a named argument. */
-  readonly parameter?: string;
-  readonly cause?: unknown;
-}> {}
 export class CardinalityError extends Data.TaggedError("CardinalityError")<{
   readonly actual: number;
 }> {}
@@ -48,8 +44,6 @@ export function decodeExactlyOne<A, E, R>(
     ? decodeRow(rows[0])
     : Effect.fail(new CardinalityError({ actual: rows.length }));
 }
-
-export type SqlValue = Wire[SqlType] | null;
 
 declare const planBrand: unique symbol;
 declare const targetBrand: unique symbol;
@@ -91,7 +85,7 @@ export interface Prepared<
   Target extends string,
   Info extends object,
   E,
-> {
+> extends Bound {
   readonly plan: TargetPlan<Q, Target, Info>;
   readonly all: (
     ...args: RunInput<Q>
@@ -128,59 +122,6 @@ export function planRecord<
         [K in Named<S>]: TargetPlan<S[K], Target, Info>;
       },
   );
-}
-
-export function prepareReads<Target extends string, Info extends object, E>(
-  planner: () => PlanStatement<Target, Info, E, ClosedStatement>,
-  execute: <Q extends ClosedRead>(
-    plan: TargetPlan<Q, Target, Info>,
-    input: unknown,
-  ) => Effect.Effect<ReadonlyArray<Row<Q>>, ExecutionError | E, Services<Q>>,
-  exactlyOne: <Q extends ClosedRead>(
-    plan: TargetPlan<Q, Target, Info>,
-    input: unknown,
-  ) => Effect.Effect<
-    Row<Q>,
-    CardinalityError | ExecutionError | E,
-    Services<Q>
-  >,
-) {
-  return <S extends Record<string, ClosedRead>>(
-    reports: S,
-    options?: PlanOptions,
-  ) =>
-    Effect.gen(function* () {
-      const planRead = planner();
-      const prepared = yield* Effect.forEach(
-        Object.entries(reports),
-        ([name, report]) => {
-          if (!isStatement(report) || report.kind !== "read")
-            return Effect.fail(
-              new PlanningError({
-                reason: "InvalidExpression",
-                path: [],
-                message: `Expected a read query for ${name}`,
-              }),
-            );
-          return Effect.map(
-            planRead(report, options),
-            (
-              plan,
-            ): readonly [string, Prepared<ClosedRead, Target, Info, E>] => [
-              name,
-              {
-                plan,
-                all: (input: unknown = {}) => execute(plan, input),
-                exactlyOne: (input: unknown = {}) => exactlyOne(plan, input),
-              },
-            ],
-          );
-        },
-      );
-      return Object.fromEntries(prepared) as {
-        [K in Named<S>]: Prepared<S[K], Target, Info, E>;
-      };
-    });
 }
 
 export interface Operations<
@@ -228,92 +169,6 @@ export interface Operations<
     plan: TargetPlan<Q, Target, Info>,
     input: NoInfer<Input<Q>>,
   ) => Effect.Effect<void, ExecutionError | E, Services<Q>>;
-}
-
-export const invalid = (
-  message: string,
-  cause?: unknown,
-  reason: ExecutionError["reason"] = "Input",
-) => new ExecutionError({ reason, message, cause });
-
-export function parameterError(error: ExecutionError, parameter: string) {
-  return new ExecutionError({
-    reason: error.reason,
-    message: error.message,
-    cause: error.cause,
-    parameter,
-  });
-}
-
-const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
-
-const validSqlValue = (
-  type: SqlType,
-  nullable: boolean,
-  value: unknown,
-): value is SqlValue => {
-  if (value === null) return nullable;
-  switch (type) {
-    case "date":
-      return Schema.is(Scalar.date.schema)(value);
-    case "timestamp":
-      return Schema.is(Scalar.timestamp.schema)(value);
-    case "double":
-      return typeof value === "number" && Number.isFinite(value);
-    case "text":
-      return (
-        typeof value === "string" &&
-        !value.includes("\0") &&
-        decoder.decode(encoder.encode(value)) === value
-      );
-    case "boolean":
-      return typeof value === "boolean";
-    case "int4":
-      return (
-        typeof value === "number" &&
-        Number.isInteger(value) &&
-        value >= -2147483648 &&
-        value <= 2147483647
-      );
-    case "int8": {
-      if (typeof value !== "string" || !/^-?\d+$/.test(value)) return false;
-      const n = BigInt(value);
-      return n >= -(2n ** 63n) && n <= 2n ** 63n - 1n;
-    }
-    case "numeric":
-      return typeof value === "string" && numericPattern.test(value);
-  }
-};
-
-export function encodeValue<C extends Column>(
-  column: C,
-  value: unknown,
-  dialect: Explanation["dialect"],
-  label: string,
-): Effect.Effect<SqlValue, ExecutionError, C["schema"]["EncodingServices"]> {
-  return Effect.gen(function* () {
-    const encoded = yield* Schema.encodeUnknownEffect<C["schema"]>(
-      column.schema,
-    )(value).pipe(
-      Effect.mapError((cause) => invalid(`Invalid ${label}`, cause)),
-    );
-    if (!validSqlValue(column.sqlType, column.nullable, encoded))
-      return yield* invalid("Encoded value is incompatible with its SQL type");
-    if (
-      dialect !== "postgres" &&
-      column.sqlType === "numeric" &&
-      typeof encoded === "string"
-    ) {
-      const decimal = encodeFixedDecimal(encoded, dialect);
-      if (decimal === undefined)
-        return yield* invalid(
-          `Value must fit ${dialectName[dialect]} ${sqlTypeName(dialect, "numeric")} exactly`,
-        );
-      return decimal;
-    }
-    return encoded;
-  });
 }
 
 const encode = (compiled: CompiledQuery, input: unknown) =>
@@ -377,37 +232,6 @@ const encode = (compiled: CompiledQuery, input: unknown) =>
       }
     }
     return values;
-  });
-
-export type ReadCell = (type: SqlType, value: unknown) => unknown;
-
-export const decodeRow = (fields: Fields, row: unknown, readCell: ReadCell) =>
-  Effect.gen(function* () {
-    if (typeof row !== "object" || row === null)
-      return yield* invalid(
-        "Driver returned a non-object row",
-        undefined,
-        "Decode",
-      );
-    const entries: Array<readonly [string, unknown]> = [];
-    for (const [name, column] of Object.entries(fields)) {
-      const value: unknown = Reflect.get(row, name);
-      if (!Object.hasOwn(row, name))
-        return yield* invalid(
-          `Missing result field ${name}`,
-          undefined,
-          "Decode",
-        );
-      const decoded = yield* Schema.decodeUnknownEffect(column.schema)(
-        readCell(column.sqlType, value),
-      ).pipe(
-        Effect.mapError((cause) =>
-          invalid(`Invalid result field ${name}`, cause, "Decode"),
-        ),
-      );
-      entries.push([name, decoded]);
-    }
-    return Object.fromEntries(entries);
   });
 
 function freezeExplanation<T>(value: T): T {
@@ -507,5 +331,70 @@ export function makePlans<
         plans.set(plan, compiled);
         return plan;
       });
-  return { checked, planDynamic: planWith(validate), planWith };
+  const prepare = <DriverError>(
+    planner: () => PlanStatement<Id, Info, DriverError, ClosedStatement>,
+    execute: <Q extends ClosedRead>(
+      plan: TargetPlan<Q, Id, Info>,
+      input: unknown,
+    ) => Effect.Effect<
+      ReadonlyArray<Row<Q>>,
+      ExecutionError | DriverError,
+      Services<Q>
+    >,
+    exactlyOne: <Q extends ClosedRead>(
+      plan: TargetPlan<Q, Id, Info>,
+      input: unknown,
+    ) => Effect.Effect<
+      Row<Q>,
+      CardinalityError | ExecutionError | DriverError,
+      Services<Q>
+    >,
+  ) => {
+    return <S extends Record<string, ClosedRead>>(
+      reports: S,
+      options?: PlanOptions,
+    ) =>
+      Effect.gen(function* () {
+        const planRead = planner();
+        const prepared = yield* Effect.forEach(
+          Object.entries(reports),
+          ([name, report]) => {
+            if (!isStatement(report) || report.kind !== "read")
+              return Effect.fail(
+                new PlanningError({
+                  reason: "InvalidExpression",
+                  path: [],
+                  message: `Expected a read query for ${name}`,
+                }),
+              );
+            return Effect.map(
+              planRead(report, options),
+              (
+                plan,
+              ): readonly [
+                string,
+                Prepared<ClosedRead, Id, Info, DriverError>,
+              ] => [
+                name,
+                bindPrepared(report.node, plans.get(plan)!.arguments, {
+                  plan,
+                  all: (input: unknown = {}) => execute(plan, input),
+                  exactlyOne: (input: unknown = {}) => exactlyOne(plan, input),
+                }),
+              ],
+            );
+          },
+        );
+        return Object.fromEntries(prepared) as {
+          [K in Named<S>]: Prepared<S[K], Id, Info, DriverError>;
+        };
+      });
+  };
+
+  return {
+    prepare,
+    checked,
+    planDynamic: planWith(validate),
+    planWith,
+  };
 }

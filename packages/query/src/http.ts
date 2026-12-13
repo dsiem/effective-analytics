@@ -1,7 +1,10 @@
-import type { ReadContract } from "./read.js";
 import * as Q from "./query.js";
-import type { DomainFields } from "./domain-row.js";
-import { Schema, SchemaAST } from "effect";
+import {
+  checkContract,
+  type Contract as ReadContract,
+  type DomainFields,
+} from "./read-contract.js";
+import { Schema } from "effect";
 import {
   HttpApi,
   HttpApiEndpoint,
@@ -14,7 +17,9 @@ export const QueryFailed = Schema.TaggedStruct("QueryFailed", {}).pipe(
 );
 
 /** The server uses the same success schema as the generated client. */
-export interface Report extends ReadContract {
+export interface Report {
+  readonly contract: ReadContract;
+  readonly source: object;
   readonly endpoint: HttpApiEndpoint.Constraint;
   readonly success: Schema.$Array<Schema.Top>;
 }
@@ -61,14 +66,19 @@ export function report(
 ) {
   const contract =
     "kind" in source
-      ? { payload: Q.inputSchema(source), row: Q.rowSchema(source) }
+      ? { input: Q.inputSchema(source), row: Q.rowSchema(source) }
       : source;
   // A driver codec may encode domain values back to storage units.
   const responseRow =
     options?.rowEncoding === "schema"
       ? contract.row
       : Schema.toType(contract.row);
-  return declareReport(name, contract, responseRow);
+  return declareReport(
+    name,
+    contract,
+    responseRow,
+    "kind" in source ? source.node : source,
+  );
 }
 
 function declareReport<
@@ -76,30 +86,25 @@ function declareReport<
   Input extends Schema.Top,
   Row extends Schema.Struct.Fields,
   ResponseRow extends Schema.Top = Schema.toType<Schema.Struct<Row>>,
->(name: Name, options: Contract<Input, Row>, responseRow: ResponseRow) {
+>(
+  name: Name,
+  options: Contract<Input, Row>,
+  responseRow: ResponseRow,
+  source: object,
+) {
   if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name))
     throw new TypeError("Expected a single analytics endpoint name");
-  if (!options.row.ast.propertySignatures.length)
-    throw new TypeError("Expected at least one declared row column");
-  const input = options.payload.ast;
-  if (
-    SchemaAST.isObjects(input) &&
-    !input.propertySignatures.length &&
-    !input.indexSignatures.length
-  )
-    throw new TypeError(
-      "Use Schema.Record(Schema.String, Schema.Never) for an empty payload",
-    );
+  checkContract(options);
   const success = Schema.Array(responseRow);
   const endpoint = HttpApiEndpoint.post(name, `/${name}`, {
-    payload: options.payload,
+    payload: options.input,
     success,
     error: [HttpApiError.BadRequest, HttpApiError.Forbidden, QueryFailed],
   }).annotate(HttpApi.PayloadParseOptions, { onExcessProperty: "error" });
   return {
+    source,
     endpoint,
     success,
-    payload: options.payload,
-    row: options.row,
+    contract: options,
   } as const satisfies Report;
 }

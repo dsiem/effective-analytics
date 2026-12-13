@@ -3,16 +3,14 @@ import { SqlClient } from "effect/sql/SqlClient";
 import type { SqlError } from "effect/sql/SqlError";
 import * as Databricks from "./databricks-codec.js";
 import type * as Scalar from "./scalar.js";
-import {
-  type ExecutionError,
-  invalid,
-  parameterError,
-} from "./compute-plans.js";
-import type { ReadContract } from "./read.js";
+import { type ExecutionError, invalid, parameterError } from "./sql-codec.js";
+import { bindRead } from "./read-binding.js";
+import type { Contract } from "./read.js";
 import type { Operator } from "./metric-view.js";
 import { validMetricPart } from "./sql-dialect.js";
 
 type Selection = {
+  readonly defaultLimit: number;
   readonly dimensions: readonly string[];
   readonly measures: readonly string[];
   readonly filters: readonly {
@@ -63,22 +61,25 @@ function predicate<C extends Scalar.Any>(
   scalar: C,
   value: unknown,
 ) {
-  const bind = (item: unknown) =>
-    Effect.map(Databricks.parameter(scalar, item), ({ type, value }) =>
-      value === null ? null : sql`CAST(${value} AS ${sql.literal(type)})`,
-    );
+  const encode = (item: unknown) => Databricks.parameter(scalar, item);
+  const bind = ({ type, value }: Effect.Success<ReturnType<typeof encode>>) =>
+    value === null ? null : sql`CAST(${value} AS ${sql.literal(type)})`;
   return Effect.gen(function* () {
     if (op === "in") {
-      if (!Array.isArray(value)) throw new TypeError("Expected a list filter");
-      const list = yield* Effect.forEach(value, bind);
-      const present = list.filter((item) => item !== null);
+      if (!Array.isArray(value))
+        return yield* invalid("Expected a list filter");
+      const encoded = yield* Effect.forEach(value, encode);
+      const unique = new Map(encoded.map((param) => [param.value, param]));
+      const present = Array.from(unique.values(), bind).filter(
+        (item) => item !== null,
+      );
       if (!present.length) return sql`${sql(column)} IS NULL`;
       const matches = sql`${sql(column)} IN (${sql.csv(present)})`;
-      return present.length === list.length
-        ? matches
-        : sql`(${matches} OR ${sql(column)} IS NULL)`;
+      return unique.has(null)
+        ? sql`(${matches} OR ${sql(column)} IS NULL)`
+        : matches;
     }
-    const bound = yield* bind(value);
+    const bound = bind(yield* encode(value));
     if (bound === null) return sql`${sql(column)} IS NULL`;
     return sql`${sql(column)} ${sql.literal(comparisons[op])} ${bound}`;
   });
@@ -86,7 +87,7 @@ function predicate<C extends Scalar.Any>(
 
 /** Bind a report to a Unity Catalog metric view. No request supplies an identifier. */
 export function metric<
-  Q extends ReadContract<Schema.Top & { readonly Type: MetricInput }> & {
+  Q extends Contract<Schema.Top & { readonly Type: MetricInput }> & {
     readonly selection: Selection;
   },
 >(
@@ -112,10 +113,10 @@ export function metric<
 
   const from = options.from.join(".");
   const column = (key: string) => columns.get(key) ?? key;
-  const validate = Schema.decodeUnknownEffect(Schema.toType(query.payload), {
+  const validate = Schema.decodeUnknownEffect(Schema.toType(query.input), {
     onExcessProperty: "error",
   });
-  const all = (input: Q["payload"]["Type"]): MetricResult<Q["selection"]> =>
+  const all = (input: Q["input"]["Type"]): MetricResult<Q["selection"]> =>
     Effect.gen(function* () {
       const payload = yield* validate(input).pipe(
         Effect.mapError((cause) => invalid("Invalid metric input", cause)),
@@ -127,7 +128,11 @@ export function metric<
           undefined,
           "WrongTarget",
         );
-      const { filters: values, orderBy, limit = 100 }: MetricInput = payload;
+      const {
+        filters: values,
+        orderBy,
+        limit = query.selection.defaultLimit,
+      }: MetricInput = payload;
       const select = [
         ...dimensions.map((key) => sql`${sql(column(key))} AS ${sql(key)}`),
         ...measures.map(
@@ -146,7 +151,9 @@ export function metric<
               rule.scalar,
               supplied.get(rule.name),
             ).pipe(
-              Effect.mapError((error) => parameterError(error, "filters")),
+              Effect.mapError((error) =>
+                parameterError(error, `filters.${rule.name}`),
+              ),
             ),
           );
         }
@@ -171,5 +178,5 @@ export function metric<
         Databricks.decodeInlineRow<Q["selection"]["columns"]>(fields, row),
       );
     });
-  return { contract: query, all };
+  return bindRead(query, { all });
 }

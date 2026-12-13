@@ -1,5 +1,4 @@
-import { Q, Scalar } from "@effective-analytics/query";
-import { metricView } from "@effective-analytics/query/metric-view";
+import { Q, Scalar, metricView } from "@effective-analytics/query";
 import { report } from "@effective-analytics/query/http";
 import * as RunPage from "@effective-analytics/workbench-ui/run-page";
 import { FetchHttpClient } from "effect/http";

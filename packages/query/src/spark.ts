@@ -1,9 +1,9 @@
+import type { SqlValue } from "./sql-codec.js";
 import type { Effect } from "effect";
 import {
   type ClosedStatement,
   type Named,
   type Operations,
-  type SqlValue,
   type TargetPlan,
 } from "./compute-plans.js";
 import type { CatalogError } from "./catalog.js";

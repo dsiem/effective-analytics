@@ -18,7 +18,7 @@ import {
   HttpApiGroup,
 } from "effect/http-api";
 import { report } from "@effective-analytics/query/http";
-import { customHandler, handler } from "@effective-analytics/query/http/server";
+import { handler } from "@effective-analytics/query/http/server";
 import { centimetres, distances } from "./report-contracts.js";
 
 const lengths = Q.relation("Lengths", { id: Scalar.int8, cm: centimetres });
@@ -26,7 +26,8 @@ const byLength = Q.from(lengths).pipe(
   Q.where((row) => Q.gte(row.cm, Q.param("min", centimetres))),
 );
 const search = report("search", byLength);
-const list = report("list", Q.from(lengths));
+const allLengths = Q.from(lengths);
+const list = report("list", allLengths);
 const mine = report("mine", byLength);
 const api = HttpApi.make("measurements").add(
   HttpApiGroup.make("reports").add(
@@ -68,7 +69,7 @@ test("DuckDB prepared reads serve domain rows over the generated client without 
         });
         const reads = yield* compute.prepare({
           search: Q.provide(byLength, visible),
-          list: Q.provide(Q.from(lengths), visible),
+          list: Q.provide(allLengths, visible),
           mine: Q.provide(byLength, privateSource),
           totals: Q.values(
             { cm: Scalar.nullable(centimetres), count: Scalar.int8 },
@@ -78,28 +79,45 @@ test("DuckDB prepared reads serve domain rows over the generated client without 
             ],
           ),
         });
+        const opposite = Q.from(lengths).pipe(
+          Q.where((row) => Q.lt(row.cm, Q.param("min", centimetres))),
+        );
+        const { below } = yield* compute.prepare({
+          below: Q.provide(opposite, visible),
+        });
+        assert.throws(() => handler(search, below), /same declaration/);
+        assert.throws(
+          // @ts-expect-error a private provider marker cannot be supplied by the endpoint
+          () => handler(mine, reads.mine),
+          /private parameters/,
+        );
+        assert.throws(
+          () => handler(search, { ...reads.search, all: below.all }),
+          /same declaration/,
+        );
         // Widening a read to a structural interface can erase the actual parameters.
         const ranked = report("ranked", distances);
-        const widened: Read<
-          typeof ranked.payload.Type,
-          typeof ranked.row.Type,
+        const widened: Read.Read<
+          typeof ranked.contract.input.Type,
+          typeof ranked.contract.row.Type,
           unknown
         > = reads.totals;
         assert.throws(
+          // @ts-expect-error a plan cannot confer the identity of a prepared read
           () => handler(ranked, { ...widened, plan: reads.totals.plan }),
-          /limit/,
+          /same declaration/,
         );
         const rebound = { all: widened.all.bind(widened) };
         assert.throws(
           // @ts-expect-error a bare Read has lost the declaration required for direct binding
           () => handler(ranked, rebound),
-          /declared or prepared read/,
+          /same declaration/,
         );
         const handlers = HttpApiBuilder.group(api, "reports", (group) =>
           group.handleAll({
             search: handler(search, reads.search),
             list: handler(list, reads.list),
-            mine: customHandler(mine, (input) =>
+            mine: handler(mine, (input) =>
               reads.mine.all({ ...input, tenant: "north" }),
             ),
           }),
@@ -159,7 +177,7 @@ test("input discovery stops at providers and rejects separately declared paramet
   assert.throws(
     () =>
       report("empty", {
-        payload: Schema.Struct({}),
+        input: Schema.Struct({}),
         row: Schema.Struct({ id: Schema.String }),
       }),
     /empty payload/,
@@ -168,7 +186,7 @@ test("input discovery stops at providers and rejects separately declared paramet
 
 test("prepared failures separate invalid inputs from private execution details", async () => {
   for (const reason of ["Input", "Decode", "WrongTarget"] as const) {
-    const read = customHandler(search, (_input) =>
+    const read = handler(search, (_input) =>
       Effect.fail(
         new Compute.ExecutionError({ reason, message: "private details" }),
       ),
@@ -195,7 +213,7 @@ test("only client-supplied arguments produce 400, and incompatible domain rows f
   const encoded = report(
     "encoded",
     {
-      payload: Schema.Struct({ value: Schema.Finite }),
+      input: Schema.Struct({ value: Schema.Finite }),
       row: Schema.Struct({ value: digits }),
     },
     { rowEncoding: "schema" },
@@ -232,23 +250,16 @@ test("only client-supplied arguments produce 400, and incompatible domain rows f
         });
         const routes = HttpApiBuilder.group(api, "reports", (group) =>
           group.handleAll({
-            tenant: customHandler(tenant, () =>
+            tenant: handler(tenant, () =>
               reads.private.all({ tenant: "private\0tenant" }),
             ),
-            integer: handler(integer, reads.fractional),
+            integer: handler(integer, () => reads.fractional.all()),
             page: handler(page, reads.page),
-            encoded: customHandler(
-              encoded,
-              (input) => Effect.succeed([input]),
-              {
-                classifyError: () => 403,
-              },
-            ),
-            copied: handler(copied, {
-              ...reads.page,
-              all: (input) => reads.page.all({ ...input }),
+            encoded: handler(encoded, (input) => Effect.succeed([input]), {
+              classifyError: () => 403,
             }),
-            internal: customHandler(internal, ({ limit }) =>
+            copied: handler(copied, (input) => reads.page.all({ ...input })),
+            internal: handler(internal, ({ limit }) =>
               reads.page.all({ limit: limit - 10 }),
             ),
           }),
@@ -268,7 +279,7 @@ test("only client-supplied arguments produce 400, and incompatible domain rows f
           ["encoded", { value: 12 }, 200],
           // Valid domain number, rejected only when encoding the wire string.
           ["encoded", { value: 12.5 }, 502],
-          ["copied", { limit: -1 }, 400],
+          ["copied", { limit: -1 }, 502],
           ["internal", { limit: 1 }, 502],
         ] as const) {
           const response = yield* Effect.promise(() =>

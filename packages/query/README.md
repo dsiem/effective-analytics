@@ -528,21 +528,20 @@ const namesById = Q.from(Users).pipe(
 
 ## Run a read with or without HTTP
 
-The same read can run in a scheduled job and serve an HTTP endpoint.
+Call `read.all(input)` to get an Effect that returns decoded rows. A job
+can stop there. For HTTP, name the shared declaration with `report` and
+connect it to the executable with `handler`.
 
-- A `ReadContract` pairs the payload and row schemas that describe the application values.
-- A `Read<Input, Row, Error, Services>` exposes `all(input)`, an Effect that returns
-  decoded rows and retains the execution errors and service requirements.
-- A `report` declares an HTTP endpoint and its response encoding. Use `handler`
-  to bind a matching read or `customHandler` to translate inputs explicitly.
+| Source                 | Shared declaration                     | Server or job                                                  |
+| ---------------------- | -------------------------------------- | -------------------------------------------------------------- |
+| Query                  | A logical query before `Q.provide`     | `yield* compute.prepare({ daily: Q.provide(query, sources) })` |
+| Databricks metric view | `metricView(fields).select(selection)` | `Databricks.metric(selection, { from })`                       |
+| Custom SQL             | `{ input, row }` schemas               | `Read.sql(contract, (sql, input) => …)`                        |
 
-| Import from                              | Use it for                                                       |
-| ---------------------------------------- | ---------------------------------------------------------------- |
-| `@effective-analytics/query`             | Logical reads, schemas, providers, compute and custom statements |
-| `@effective-analytics/query/metric-view` | Browser-safe metric declarations and projections                 |
-| `@effective-analytics/query/databricks`  | Databricks compute and physical metric bindings                  |
-| `@effective-analytics/query/http`        | Shared Effect HTTP endpoints                                     |
-| `@effective-analytics/query/http/server` | Adapting an executable read to an endpoint                       |
+Import `Q`, `Read`, `Scalar` and `metricView` from `@effective-analytics/query`.
+Keep physical bindings in server code. The optional HTTP imports are
+`@effective-analytics/query/http` for the shared endpoint and
+`@effective-analytics/query/http/server` for the handler.
 
 ### Select a metric view
 
@@ -551,8 +550,7 @@ this declaration with a browser without installing the Databricks SQL client
 or including physical names or credentials.
 
 ```ts
-import { Scalar } from "@effective-analytics/query";
-import { metricView } from "@effective-analytics/query/metric-view";
+import { Scalar, metricView } from "@effective-analytics/query";
 
 const sales = metricView({
   dimensions: { region: Scalar.text, day: Scalar.date },
@@ -562,7 +560,8 @@ const sales = metricView({
 export const ranking = sales.select({
   dimensions: ["region"],
   measures: ["orders"],
-  filters: { from: { field: "day", op: "gte" } },
+  filters: { day: { field: "day", op: "eq", required: true } },
+  maxRows: 25,
 });
 ```
 
@@ -580,7 +579,7 @@ export const ranked = metric(ranking, {
 });
 
 export const top = ranked.all({
-  filters: { from: "2026-01-01" },
+  filters: { day: "2026-01-01" },
   orderBy: { field: "orders", direction: "desc" },
   limit: 10,
 });
@@ -588,10 +587,15 @@ export const top = ranked.all({
 
 The warehouse groups by the selected dimensions and evaluates each selected
 measure with `MEASURE`. Use `dimensions: []` for a grand total. Ranking uses
-selected columns, with dimensions breaking ties. The limit defaults to 100
-and accepts integers from 1 to 1,000.
+selected columns, with dimensions breaking ties. One call computes all
+selected measures in one grouped statement. `maxRows` caps the requested
+limit from 1 to 1,000 and defaults to 1,000. Omitting `limit` returns at most
+100 rows or the lower cap. A row limit alone cannot bound the data scanned.
 
-Filters are optional and combine with AND. Use `eq`, `gt`, `gte`, `lt`, `lte`
+Mark a filter `required: true` to make both `filters` and the named value
+mandatory for direct calls and generated clients. In this example a missing
+day or a limit above 25 fails before SQL. Other filters are optional and
+combine with AND. Use `eq`, `gt`, `gte`, `lt`, `lte`
 or `in` on dimensions. Lists accept 1 to 100 values. Nullable dimensions
 accept null for equality and list membership. Enforce access policy separately.
 The read validates its inputs even when called directly. Scalar codecs
@@ -646,7 +650,9 @@ import { api } from "./api.js";
 
 export const load = Effect.gen(function* () {
   const { reports } = yield* HttpApiClient.make(api);
-  return yield* reports.orders({ payload: { limit: 10 } });
+  return yield* reports.orders({
+    payload: { filters: { day: "2026-01-01" }, limit: 10 },
+  });
 }).pipe(Effect.provide(FetchHttpClient.layer));
 ```
 
@@ -656,18 +662,16 @@ application types. Reuse the same parameter declaration wherever its name
 appears. Supply `{ payload: {} }` for a parameterless read. Input discovery
 rejects provided reads because providers can add private policy parameters.
 
-Bind sources and prepare the query on the server. For a direct binding,
-`handler` checks the parameter names in the prepared plan at registration.
-For metric views and SQL statements, pass the same declaration to both
-`report` and the read constructor. This keeps optional filters and their
-meaning aligned, even when two declarations have identical TypeScript types.
-Preserve the read's `plan` or `contract` when decorating its `all` method.
+Pass the same declaration to the report and its implementation. For a
+prepared read, provide sources to the original logical query. Registration
+checks the query and its parameter identities. A query with the opposite
+predicate can have exactly the same TypeScript type and parameter names.
 
-Use `customHandler` from `@effective-analytics/query/http/server` for a bare
-function or a read that needs additional private parameters. For example,
-`customHandler(leaders, (input) => read.all({ ...input, tenant: viewer.tenant }))`
-adds a tenant from the authenticated viewer. The adapter owns the mapping
-of every public input. See the [DuckDB round trip](test/prepared-http.test.ts).
+Use a function when mapping inputs, decorating a read or supplying private
+parameters. For example,
+`handler(leaders, (input) => read.all({ ...input, tenant: viewer.tenant }))`
+adds the tenant from the authenticated viewer. The function owns the
+mapping of every public input. See the [DuckDB round trip](test/prepared-http.test.ts).
 
 ### Choose the execution identity
 
@@ -676,29 +680,29 @@ retains the compute and client used to prepare it. Providing another client
 after preparation leaves that identity unchanged.
 
 For viewer credentials, pass the Effect that prepares the read to
-`scopedRead` from `@effective-analytics/query`. Each execution of
-`scopedRead(prepareSales).all(input).pipe(Effect.provide(lake.asUser(headers)))`
+`Read.scoped` from `@effective-analytics/query`. Each execution of
+`Read.scoped(prepareSales).all(input).pipe(Effect.provide(lake.asUser(headers)))`
 prepares and runs under the same viewer and releases resources on scope exit.
-For a shared app identity, prepare once in the app scope.
+For a shared app identity, reusable reads can be prepared in the app scope.
 See the [Coffee Shop implementation](../../apps/coffee-shop/src/report.ts)
 and [concurrent viewer test](../../apps/coffee-shop/test/authorization.test.ts).
 
 ### Declare custom SQL
 
-For custom SQL, use explicit payload and driver row schemas. The same
-contract works with `report("items", items)` and `statement(items, ...)`.
+For custom SQL, use explicit input and driver row schemas. The same
+contract works with `report("items", items)` and `Read.sql(items, ...)`.
 
 ```ts
 import { Schema } from "effect";
-import { statement } from "@effective-analytics/query";
+import { Read } from "@effective-analytics/query";
 import { report } from "@effective-analytics/query/http";
 import { handler } from "@effective-analytics/query/http/server";
 
 const items = {
-  payload: Schema.Struct({ id: Schema.Int }),
+  input: Schema.Struct({ id: Schema.Int }),
   row: Schema.Struct({ label: Schema.String }),
 };
-const lookup = statement(
+const lookup = Read.sql(
   items,
   (sql, { id }) => sql`SELECT label FROM items WHERE id = ${id}`,
 );
@@ -707,7 +711,7 @@ export const itemReport = report("items", items);
 export const itemHandler = handler(itemReport, lookup);
 ```
 
-`statement` decodes driver values with the row schema. By default, `report`
+`Read.sql` decodes driver values with the row schema. By default, `report`
 publishes the decoded values in JSON. For example, a codec converting metres
 to centimetres returns `{ "cm": 100 }` for one stored metre. Use
 `report("items", items, { rowEncoding: "schema" })` only when the schema's
@@ -716,14 +720,14 @@ encoded representation is also the intended HTTP format.
 ### Map HTTP failures
 
 Malformed payloads return 400 before execution. A direct `handler` also maps
-named parameter encoding failures to 400, even when a decorator copies the input.
-`customHandler` treats execution failures as private by default and returns 502.
+named parameter encoding failures to 400. When you pass a function to
+`handler`, its execution failures are private by default and return 502.
 This covers server-supplied values that share a name with a public input.
 
 Use `classifyError` to map typed read failures to 400, 403 or 502. Returning
 `undefined` keeps the default. The example maps warehouse denials to 403
 while leaving OAuth and download failures at 502. Coffee Shop uses its
-viewer policy to cover missing credentials as well. Both handlers use
+viewer policy to cover missing credentials as well. Both forms use
 `HttpServerResponse.schemaJson` to validate and encode the declared response
 once. Response validation and encoding failures return 502 `QueryFailed`
 without exposing private details or invoking the read error classifier.

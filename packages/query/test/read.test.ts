@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Context, Effect } from "effect";
-import { scopedRead } from "@effective-analytics/query";
+import { Context, Deferred, Effect, Fiber } from "effect";
+import { Read } from "@effective-analytics/query";
 
 test("scoped reads prepare, execute and release under each caller's identity", async () => {
   class Viewer extends Context.Service<Viewer, string>()("test/Viewer") {}
   const released: string[] = [];
-  const read = scopedRead(
+  const read = Read.scoped(
     Effect.acquireRelease(
       Effect.gen(function* () {
         const owner = yield* Viewer;
@@ -43,4 +43,32 @@ test("scoped reads prepare, execute and release under each caller's identity", a
   );
   assert.deepEqual(results, [["alice"], "denied"]);
   assert.deepEqual(released.sort(), ["alice", "bob"]);
+});
+
+test("interrupting a scoped read releases its acquisition before the caller resumes", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const started = yield* Deferred.make<void>();
+      let released = 0;
+      const read = Read.scoped(
+        Effect.acquireRelease(
+          Effect.succeed({
+            all: () =>
+              Effect.andThen(
+                Deferred.succeed(started, undefined),
+                Effect.never,
+              ),
+          }),
+          () =>
+            Effect.sync(() => {
+              released++;
+            }),
+        ),
+      );
+      const running = yield* Effect.forkChild(read.all({}));
+      yield* Deferred.await(started);
+      yield* Fiber.interrupt(running);
+      assert.equal(released, 1);
+    }).pipe(Effect.timeout("5 seconds")),
+  );
 });

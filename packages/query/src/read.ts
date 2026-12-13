@@ -1,15 +1,9 @@
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import type { Statement } from "effect/sql/Statement";
-
-/** Shared domain schemas, independent of how a read runs or is served. */
-export interface ReadContract<
-  Payload extends Schema.Top = Schema.Top,
-  Row extends Schema.Top = Schema.Top,
-> {
-  readonly payload: Payload;
-  readonly row: Row;
-}
+import { bindRead } from "./read-binding.js";
+import { checkContract, type Contract } from "./read-contract.js";
+export type { Contract } from "./read-contract.js";
 
 /** An executable read returns decoded application rows in the caller's context. */
 export interface Read<Input, Row, Error, Services = never> {
@@ -19,7 +13,7 @@ export interface Read<Input, Row, Error, Services = never> {
 }
 
 /** Acquire and execute in one fresh scope per call, under the caller's services. */
-export function scopedRead<Input, Row, E, R, PrepareError, PrepareServices>(
+export function scoped<Input, Row, E, R, PrepareError, PrepareServices>(
   prepare: Effect.Effect<Read<Input, Row, E, R>, PrepareError, PrepareServices>,
 ) {
   return {
@@ -29,27 +23,25 @@ export function scopedRead<Input, Row, E, R, PrepareError, PrepareServices>(
 }
 
 /** Resolve the SQL client on each execution. The row codec handles driver values. */
-export function statement<
+export function sql<
   Input extends Schema.Top,
   Fields extends Schema.Struct.Fields,
 >(
-  contract: ReadContract<Input, Schema.Struct<Fields>>,
+  contract: Contract<Input, Schema.Struct<Fields>>,
   execute: (sql: SqlClient, input: Input["Type"]) => Statement<unknown>,
 ) {
-  if (!contract.row.ast.propertySignatures.length)
-    throw new TypeError("Expected at least one declared row column");
+  checkContract(contract);
   const validate = Schema.decodeUnknownEffect(
-    Schema.toType<Input>(contract.payload),
+    Schema.toType<Input>(contract.input),
     { onExcessProperty: "error" },
   );
   const decode = Schema.decodeUnknownEffect(Schema.Array(contract.row));
-  return {
-    contract,
+  return bindRead(contract, {
     all: (input: Input["Type"]) =>
       Effect.gen(function* () {
         const payload = yield* validate(input);
         const sql = yield* SqlClient;
         return yield* decode(yield* execute(sql, payload));
       }),
-  };
+  });
 }

@@ -1,4 +1,4 @@
-import { Scalar } from "@effective-analytics/query";
+import { Scalar, metricView } from "@effective-analytics/query";
 import { Schema, SchemaGetter } from "effect";
 import {
   HttpApi,
@@ -6,13 +6,13 @@ import {
   HttpApiMiddleware,
   OpenApi,
 } from "effect/http-api";
-import { metricView } from "@effective-analytics/query/metric-view";
 import { report } from "@effective-analytics/query/http";
 
-export const items = report("items", {
-  payload: Schema.Struct({ id: Schema.Int }),
+export const item = {
+  input: Schema.Struct({ id: Schema.Int }),
   row: Schema.Struct({ label: Schema.String }),
-});
+};
+export const items = report("items", item);
 
 export const sales = metricView({
   dimensions: {
@@ -37,6 +37,16 @@ export const leaders = sales.select({
   },
 });
 
+export const daily = sales.select({
+  dimensions: ["region"],
+  measures: ["orders", "revenue"],
+  filters: {
+    day: { field: "day", op: "eq", required: true },
+    regions: { field: "region", op: "in" },
+  },
+  maxRows: 20,
+});
+
 export const total = sales.select({
   dimensions: [],
   measures: ["orders"],
@@ -53,7 +63,7 @@ export const centimetres = Scalar.make(
 );
 
 export const lengths = {
-  payload: Schema.Struct({ id: Schema.Int }),
+  input: Schema.Struct({ id: Schema.Int }),
   row: Schema.Struct({
     cm: Schema.FiniteFromString.pipe(Schema.decodeTo(centimetres.schema)),
   }),
@@ -87,6 +97,7 @@ export class ReportMiddleware extends HttpApiMiddleware.Service<ReportMiddleware
 ) {}
 
 export const leaderReport = report("leaders", leaders);
+export const dailyReport = report("daily", daily);
 export const totalReport = report("total", total);
 export const distanceReport = report("distances", distances);
 
@@ -98,6 +109,7 @@ export const api = HttpApi.make("app").add(
       encodedDistance.endpoint,
       leaderReport.endpoint,
       totalReport.endpoint,
+      dailyReport.endpoint,
       distanceReport.endpoint
         .middleware(ReportMiddleware)
         .prefix("/custom")

@@ -5,7 +5,7 @@ import {
   type ReadCell,
   type ExecutionError,
   type SqlValue,
-} from "./compute-plans.js";
+} from "./sql-codec.js";
 import type { Fields } from "./ir.js";
 import { sqlTypeName } from "./sql-dialect.js";
 import type * as Scalar from "./scalar.js";

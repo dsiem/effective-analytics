@@ -1,12 +1,6 @@
+import type { SqlValue, ReadCell } from "./sql-codec.js";
 import { Effect } from "effect";
-import {
-  decodeExactlyOne,
-  makePlans,
-  planRecord,
-  prepareReads,
-  type SqlValue,
-  type ReadCell,
-} from "./compute-plans.js";
+import { decodeExactlyOne, makePlans, planRecord } from "./compute-plans.js";
 import type { SparkTarget } from "./planner.js";
 import type { Command, Query } from "./query.js";
 import {
@@ -27,7 +21,7 @@ export function makeSpark<const Target extends string, E>(
   readCell?: ReadCell,
 ): Compute<Target, E> {
   const describe = describeTable(executeSql);
-  const { checked, planDynamic, planWith } = makePlans(
+  const { prepare, checked, planDynamic, planWith } = makePlans(
     { ...target, dialect: "spark" },
     {},
     (sources) => validateSparkCatalog(describe, sources),
@@ -62,7 +56,7 @@ export function makeSpark<const Target extends string, E>(
     );
   return {
     plan: planDynamic,
-    prepare: prepareReads(batchPlanner, execute, exactlyOne),
+    prepare: prepare(batchPlanner, execute, exactlyOne),
     planTogether: (statements, options) =>
       Effect.suspend(() => planRecord(statements, batchPlanner(), options)),
     planDynamic,

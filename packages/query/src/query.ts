@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { dual } from "effect/Function";
 import { type Pipeable, Prototype } from "effect/Pipeable";
-import { domainRow } from "./domain-row.js";
+import { domainRow } from "./read-contract.js";
 import { logicalInputs } from "./input-schema.js";
 import type * as IR from "./ir.js";
 import * as Scalar from "./scalar.js";

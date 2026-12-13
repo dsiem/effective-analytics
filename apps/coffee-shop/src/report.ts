@@ -1,8 +1,11 @@
 import {
+  Cache,
   Config,
   Effect,
+  Exit,
   Layer,
   Option,
+  Record,
   Redacted,
   Schema,
   Struct,
@@ -15,7 +18,6 @@ import {
   Q,
   Scalar,
   duckdbCapabilities,
-  scopedRead,
 } from "@effective-analytics/query";
 import * as Databricks from "@effective-analytics/query/databricks";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
@@ -91,10 +93,14 @@ const sales = days.flatMap((day, d) =>
     return { day, time, product, cents: menu[product] };
   }),
 );
-const dailySales = Q.provide(
-  report,
-  Provider.bind(Sales, Q.values(Sales.fields, sales)),
-);
+const withSales = (rows: readonly Row[]) =>
+  Q.provide(report, Provider.bind(Sales, Q.values(Sales.fields, rows)));
+
+// VALUES is sent with the statement. Bind only the requested day's fixture.
+const dailySales = Record.fromIterableWith(days, (day) => [
+  day,
+  withSales(sales.filter((sale) => sale.day === day)),
+]);
 
 export const localReport = Effect.gen(function* () {
   const { makeClient } = yield* Effect.promise(
@@ -110,15 +116,22 @@ export const localReport = Effect.gen(function* () {
       domains: [],
     },
   });
-  const { read } = yield* compute.prepare({ read: dailySales });
+  const { read } = yield* compute.prepare({ read: withSales(sales) });
   return read;
 });
 
-const prepareSales = Effect.gen(function* () {
+type Day = Filters["day"];
+const loadDay = Effect.fn("CoffeeShop.loadDay")(function* (day: Day) {
+  const query = dailySales[day];
+  if (!query)
+    return yield* new Compute.ExecutionError({
+      reason: "Input",
+      parameter: "day",
+      message: "Unknown day",
+    });
   const client = yield* DatabricksClient.DatabricksClient;
   const compute = Databricks.make(client, { catalogs: {} });
-  const { read } = yield* compute.prepare({ read: dailySales });
-  return read;
+  return yield* compute.run(query, { day });
 });
 
 type LiveMode = "databricks" | "databricks-user";
@@ -130,8 +143,10 @@ export const isViewerDenial = (
   mode === "databricks-user" &&
   (error._tag === "PermissionDenied" ||
     (isSqlError(error) &&
-      (error.reason._tag === "AuthorizationError" ||
-        error.reason._tag === "AuthenticationError")));
+      (DatabricksClient.isStatementDenied(error) ||
+        (error.reason._tag === "AuthenticationError" &&
+          error.reason.operation !== "authenticate" &&
+          error.reason.operation !== "download"))));
 
 export const liveReport = (mode: LiveMode) =>
   Effect.gen(function* () {
@@ -141,10 +156,9 @@ export const liveReport = (mode: LiveMode) =>
     });
     if (mode === "databricks-user") {
       // Both planning and execution belong to this request.
-      const sales = scopedRead(prepareSales);
       return (headers: ProxyHeaders) => ({
-        all: (input: Q.Input<typeof report>) =>
-          sales.all(input).pipe(Effect.provide(lake.asUser(headers))),
+        all: ({ day }: Q.Input<typeof report>) =>
+          loadDay(day).pipe(Effect.provide(lake.asUser(headers))),
       });
     }
     const token = yield* Config.option(Config.Redacted("DATABRICKS_TOKEN"));
@@ -156,9 +170,14 @@ export const liveReport = (mode: LiveMode) =>
             clientSecret: yield* Config.Redacted("DATABRICKS_CLIENT_SECRET"),
           };
     const app = yield* Layer.build(lake.asApp(credentials));
-    const read = yield* prepareSales.pipe(Effect.provide(app));
+    const cache = yield* Cache.makeWith(
+      (day: Day) => loadDay(day).pipe(Effect.provide(app)),
+      {
+        capacity: days.length,
+        timeToLive: (exit) => (Exit.isSuccess(exit) ? "60 seconds" : 0),
+      },
+    );
     return () => ({
-      all: (input: Q.Input<typeof report>) =>
-        read.all(input).pipe(Effect.provide(app)),
+      all: ({ day }: Q.Input<typeof report>) => Cache.get(cache, day),
     });
   });

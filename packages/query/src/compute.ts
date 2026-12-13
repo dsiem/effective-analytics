@@ -15,16 +15,15 @@ import type {
 
 import {
   decodeExactlyOne,
-  ExecutionError,
-  invalid,
   makePlans,
-  prepareReads,
   type Operations,
   type TargetPlan,
   type TargetDialect,
 } from "./compute-plans.js";
 
-export { CardinalityError, ExecutionError } from "./compute-plans.js";
+import { ExecutionError, invalid } from "./sql-codec.js";
+export { ExecutionError } from "./sql-codec.js";
+export { CardinalityError } from "./compute-plans.js";
 export type { Dialect } from "./planner-contracts.js";
 
 type ClientDialect = "postgres" | "duckdb";
@@ -83,8 +82,10 @@ export function make<
   const { database, target } = config;
   const dialect = target.dialect ?? "postgres";
   const sql = sqlClient.withoutTransforms();
-  const { checked, planDynamic } = makePlans(target, { database }, (sources) =>
-    validateCatalog(sql, database, sources, dialect),
+  const { prepare, checked, planDynamic } = makePlans(
+    target,
+    { database },
+    (sources) => validateCatalog(sql, database, sources, dialect),
   );
   const consume = <Q extends Query | Returning, A, E>(
     plan: Plan<Q, Target, D>,
@@ -127,7 +128,7 @@ export function make<
     input: unknown,
   ) => consume(plan, input, decodeExactlyOne);
   return {
-    prepare: prepareReads(() => planDynamic, executeRows, exactlyOne),
+    prepare: prepare(() => planDynamic, executeRows, exactlyOne),
     plan: planDynamic,
     planDynamic,
     run: (query, ...[input = {}]) =>

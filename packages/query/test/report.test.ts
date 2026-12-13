@@ -10,11 +10,12 @@ import { HttpApiBuilder, HttpApiClient } from "effect/http-api";
 import { SqlClient } from "effect/sql/SqlClient";
 import { report } from "@effective-analytics/query/http";
 import { metric } from "@effective-analytics/query/databricks";
-import { statement } from "@effective-analytics/query";
+import { Read } from "@effective-analytics/query";
 import { handler } from "@effective-analytics/query/http/server";
 import {
   api,
   items,
+  item,
   leaders,
   sales,
   total,
@@ -22,6 +23,8 @@ import {
   distance,
   encodedDistance,
   lengths,
+  daily,
+  dailyReport,
   leaderReport,
   totalReport,
   distanceReport,
@@ -30,7 +33,7 @@ import {
 import { warehouse } from "./metric-warehouse.js";
 
 const from = ["main", "store", "sales"] as const;
-const readDistance = statement(
+const readDistance = Read.sql(
   lengths,
   (sql, { id }) => sql`SELECT metres AS cm FROM lengths WHERE id = ${id}`,
 );
@@ -40,8 +43,8 @@ const routes = HttpApiBuilder.group(api, "analytics", (handlers) =>
     encodedDistance: handler(encodedDistance, readDistance),
     items: handler(
       items,
-      statement(
-        items,
+      Read.sql(
+        item,
         (sql, { id }) => sql`SELECT label FROM items WHERE id = ${id}`,
       ),
       {
@@ -63,6 +66,7 @@ const routes = HttpApiBuilder.group(api, "analytics", (handlers) =>
         columns: { cm: "metres" },
       }),
     ),
+    daily: handler(dailyReport, metric(daily, { from })),
     total: handler(
       totalReport,
       metric(total, { from, columns: { orders: "Order`Count" } }),
@@ -245,7 +249,7 @@ test("reject ambiguous metric projections and invalid physical names at declarat
 
 test("empty structs cannot publish undeclared driver columns", () => {
   assert.throws(
-    () => report("all", { payload: Schema.String, row: Schema.Struct({}) }),
+    () => report("all", { input: Schema.String, row: Schema.Struct({}) }),
     /at least one declared row column/,
   );
 });
@@ -392,7 +396,7 @@ test("a report cannot bind a metric that omits an optional nested filter", () =>
   });
   const oldRead = metric(older, { from });
   // @ts-expect-error the public report also accepts from, after and regions
-  assert.throws(() => handler(leaderReport, oldRead), /same read declaration/);
+  assert.throws(() => handler(leaderReport, oldRead), /same declaration/);
 });
 
 test("identically typed filters with different semantics require explicit adaptation", () => {
@@ -404,5 +408,36 @@ test("identically typed filters with different semantics require explicit adapta
     });
   const since = report("since", range("gte"));
   const until = metric(range("lte"), { from });
-  assert.throws(() => handler(since, until), /same read declaration/);
+  assert.throws(() => handler(since, until), /same declaration/);
+});
+
+test("required day and row budget apply before SQL and combine two measures in one scan request", async () => {
+  const { calls, post, client } = fixture([
+    { region: "West", orders: "3", revenue: "12.5" },
+  ]);
+  const day = "2026-01-01";
+  for (const payload of [
+    {},
+    { filters: {} },
+    { filters: { regions: ["West"] } },
+    { filters: { day }, limit: 21 },
+  ]) {
+    assert.equal((await post("daily", payload)).status, 400);
+  }
+  assert.equal(calls.length, 0);
+  const rows = await Effect.runPromise(
+    client.daily({
+      payload: { filters: { day, regions: ["West", "West", null, null] } },
+    }),
+  );
+  assert.deepEqual(rows, [{ region: "West", orders: 3n, revenue: 12.5 }]);
+  assert.equal(calls.length, 1);
+  assert.match(
+    calls[0]!.statement,
+    /MEASURE.*MEASURE.*WHERE .*day.*IN .*IS NULL.*GROUP BY.*LIMIT/,
+  );
+  assert.deepEqual(
+    calls[0]!.parameters.map((p) => p.value),
+    [day, "West", "20"],
+  );
 });

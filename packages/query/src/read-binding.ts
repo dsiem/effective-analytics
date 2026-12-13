@@ -1,41 +1,60 @@
-import { Schema, SchemaAST } from "effect";
-import type { Explanation } from "./planner-contracts.js";
-import type { ReadContract } from "./read.js";
+import type { RelNode } from "./ir.js";
+import type { SqlArgument } from "./planner-contracts.js";
+import { logicalParameters } from "./input-schema.js";
 
-export type Binding =
-  | { readonly contract: ReadContract }
-  | { readonly plan: { readonly explanation: Explanation } };
+declare const bound: unique symbol;
+export interface Bound {
+  readonly [bound]: true;
+}
 
-// Compare declarations at registration. A prepared query has physical providers,
-// so compare its public parameter names with the completed plan instead.
-export function checkBinding(contract: ReadContract, read: Binding) {
-  if ("contract" in read) {
-    if (
-      read.contract.payload !== contract.payload ||
-      read.contract.row !== contract.row
-    )
-      throw new TypeError(
-        "Bind the same read declaration or adapt the input explicitly",
-      );
-    return;
-  }
-  if (!("plan" in read))
-    throw new TypeError("Expected a declared or prepared read");
-  const input = Schema.toType(contract.payload).ast;
-  if (
-    !SchemaAST.isObjects(input) ||
-    input.indexSignatures.some((index) => !SchemaAST.isNever(index.type))
-  )
-    throw new TypeError("Prepared reads require fixed parameter names");
-  const names = new Set(read.plan.explanation.parameters.map((p) => p.name));
-  const keys = input.propertySignatures.map((p) => String(p.name));
-  const ignored = keys.filter((key) => !names.has(key));
-  if (ignored.length)
+type Origin =
+  | { readonly source: object }
+  | { readonly source: RelNode; readonly args: readonly SqlArgument[] };
+
+// Copying a read and replacing its execution function must not transfer its
+// authority to classify input errors. Keep the proof on the original instance.
+const origins = new WeakMap<object, Origin>();
+
+function register<T extends object>(
+  read: T,
+  origin: Origin,
+): Readonly<T> & Bound {
+  origins.set(read, origin);
+  return Object.freeze(read) as Readonly<T> & Bound;
+}
+
+export function bindRead<T extends object>(source: object, read: T) {
+  return register(read, { source });
+}
+
+export function bindPrepared<T extends object>(
+  source: RelNode,
+  args: readonly SqlArgument[],
+  read: T,
+) {
+  while (source._tag === "Provide") source = source.input;
+  return register(read, { source, args });
+}
+
+export function checkBinding(source: object, read: Bound) {
+  const origin = origins.get(read);
+  if (!origin || origin.source !== source)
     throw new TypeError(
-      `Prepared read ignores contract inputs: ${ignored.join(", ")}`,
+      "Bind the same declaration or pass an explicit input function",
     );
-  if (keys.length !== names.size)
+  if (!("args" in origin)) return;
+
+  const pending = logicalParameters(origin.source);
+  for (const arg of origin.args) {
+    if (arg._tag !== "Param") continue;
+    if (pending.get(arg.name)?.id !== arg.id)
+      throw new TypeError(
+        "Supply private parameters through an explicit input function",
+      );
+    pending.delete(arg.name);
+  }
+  if (pending.size)
     throw new TypeError(
-      "Supply private parameters through an explicit adapter",
+      `Prepared read ignores inputs: ${Array.from(pending.keys()).join(", ")}`,
     );
 }

@@ -1,13 +1,25 @@
-import { type Compute, Q, Scalar, statement } from "@effective-analytics/query";
+import {
+  type Compute,
+  Q,
+  Scalar,
+  Read,
+  metricView,
+} from "@effective-analytics/query";
 import { metric } from "@effective-analytics/query/databricks";
-import { metricView } from "@effective-analytics/query/metric-view";
 import { report } from "@effective-analytics/query/http";
 import { Effect, type Schema } from "effect";
 import type { HttpServerResponse } from "effect/http";
 import type { HttpApiClient } from "effect/http-api";
 import type { SqlClient } from "effect/sql/SqlClient";
-import { customHandler, handler } from "@effective-analytics/query/http/server";
-import { api, items, leaders, sales, distances } from "./report-contracts.js";
+import { handler } from "@effective-analytics/query/http/server";
+import {
+  api,
+  item,
+  items,
+  leaders,
+  sales,
+  distances,
+} from "./report-contracts.js";
 
 declare const client: HttpApiClient.ForApi<typeof api>;
 const request = client.analytics.leaders({
@@ -23,6 +35,11 @@ export const nonNull: number = row.revenue;
 export const orders = row.orders;
 // @ts-expect-error filter dimensions are not projected
 export const day = row.day;
+void client.analytics.daily({ payload: { filters: { day: "2026-01-01" } } });
+// @ts-expect-error a required filter makes the filters object mandatory
+void client.analytics.daily({ payload: {} });
+// @ts-expect-error supplying an optional filter still requires day
+void client.analytics.daily({ payload: { filters: { regions: ["West"] } } });
 // @ts-expect-error a report with no filters accepts none
 void client.analytics.total({ payload: { filters: { channel: 2 } } });
 // @ts-expect-error range bounds cannot be null even for nullable dimensions
@@ -68,9 +85,9 @@ metric(leaders, {
   columns: { gross: "Sales" },
 });
 // @ts-expect-error SQL input follows the endpoint schema
-statement(items, (sql, { name }) => sql`SELECT ${name}`);
+Read.sql(item, (sql, { name }) => sql`SELECT ${name}`);
 
-const read = statement(items, (sql, { id }) => sql`SELECT ${id}`);
+const read = Read.sql(item, (sql, { id }) => sql`SELECT ${id}`);
 const result = read.all({ id: 8 });
 export const needsSql: Effect.Effect<
   readonly { label: string }[],
@@ -109,7 +126,7 @@ sales.select({
 });
 metric(distances, { from });
 // @ts-expect-error pass the declaration, not a transformed HTTP endpoint
-statement(items.endpoint.prefix("/api"), (sql) => sql`SELECT label FROM items`);
+Read.sql(items.endpoint.prefix("/api"), (sql) => sql`SELECT label FROM items`);
 
 const source = Q.from(Q.relation("Events", { id: Scalar.int8 }));
 const readById = source.pipe(
@@ -117,22 +134,20 @@ const readById = source.pipe(
 );
 const events = report("events", readById);
 const eventRows = Effect.succeed([{ id: 1n }]);
-const preparedEvents = customHandler(events, ({ id }) =>
-  Effect.succeed([{ id }]),
-);
+const preparedEvents = handler(events, ({ id }) => Effect.succeed([{ id }]));
 export const decoded: Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   unknown,
   never
 > = preparedEvents({ payload: { id: 1n } });
 // @ts-expect-error a report with required filters cannot bind a parameterless read
-customHandler(events, (_input?: {}) => eventRows);
+handler(events, (_input?: {}) => eventRows);
 // @ts-expect-error a zero-argument adapter cannot ignore required input
-customHandler(events, () => eventRows);
+handler(events, () => eventRows);
 // @ts-expect-error the provider requires an extra private input
-customHandler(events, (_input: { id: bigint; tenant: string }) => eventRows);
+handler(events, (_input: { id: bigint; tenant: string }) => eventRows);
 // @ts-expect-error prepared reads return decoded rows, not driver strings
-customHandler(events, (_input) => Effect.succeed([{ id: "1" }]));
+handler(events, (_input) => Effect.succeed([{ id: "1" }]));
 // @ts-expect-error the id is a bigint
 void preparedEvents({ payload: { id: 1 } });
 
@@ -141,10 +156,7 @@ declare const sessionRead: {
     readonly id: bigint;
   }) => Effect.Effect<readonly { id: bigint }[], never, "Session">;
 };
-const scopedRead = customHandler(
-  events,
-  sessionRead.all,
-)({ payload: { id: 1n } });
+const scopedRead = handler(events, sessionRead.all)({ payload: { id: 1n } });
 export const sessionRequired: Effect.Services<typeof scopedRead> = "Session";
 // @ts-expect-error a prepared handler needs only its read's services
 export const unrelated: Effect.Services<typeof scopedRead> = "Other";
@@ -184,14 +196,14 @@ export function parameterlessBindings(
     // @ts-expect-error a parameterless prepared read would drop filters, order and limit
     handler(ranking, local);
     // @ts-expect-error optional inputs still require an adapter that receives them
-    customHandler(ranking, () => local.all());
+    handler(ranking, () => local.all());
     // @ts-expect-error accepting only limit would silently drop filters and order
-    customHandler(ranking, (_input: { limit?: number }) => local.all());
+    handler(ranking, (_input: { limit?: number }) => local.all());
     handler(report("all", data), local);
   });
 }
 
-customHandler(events, (_input) => Effect.fail({ _tag: "Denied" } as const), {
+handler(events, (_input) => Effect.fail({ _tag: "Denied" } as const), {
   classifyError: (error) => {
     const tag: "Denied" = error._tag;
     // @ts-expect-error only the read's typed errors reach the classifier

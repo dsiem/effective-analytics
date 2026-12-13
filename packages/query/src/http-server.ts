@@ -1,14 +1,16 @@
 import { Effect, type Types } from "effect";
 import { HttpServerResponse } from "effect/http";
 import { HttpApiError } from "effect/http-api";
-import { ExecutionError } from "./compute-plans.js";
-import { type Binding, checkBinding } from "./read-binding.js";
+import { ExecutionError } from "./sql-codec.js";
+import { type Bound, checkBinding } from "./read-binding.js";
 import type { Read } from "./read.js";
 import { QueryFailed, type Report } from "./http.js";
 
+type Input<C extends Report> = C["contract"]["input"]["Type"];
+
 type Execute<C extends Report, E, R> = Read<
-  C["payload"]["Type"],
-  C["row"]["Type"],
+  Input<C>,
+  C["contract"]["row"]["Type"],
   E,
   R
 >["all"];
@@ -34,63 +36,52 @@ type SameInput<Args extends readonly unknown[], Payload> =
     ? unknown
     : Types.EqualsWith<Exclude<Args[0], undefined>, Payload, unknown, never>;
 
-/** Direct binding preserves the public parameters of the declared or prepared read. */
+type Handler<C extends Report, R> = (request: {
+  readonly payload: Input<C>;
+}) => Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  ReturnType<typeof failure>,
+  R | C["success"]["EncodingServices"]
+>;
+
+/** Bind the original read, preserving public argument errors. */
 export function handler<C extends Report, E, R, All extends Execute<C, E, R>>(
   report: C,
-  read: Binding & { readonly all: All & Execute<NoInfer<C>, E, R> } & SameInput<
+  read: Bound & { readonly all: All & Execute<NoInfer<C>, E, R> } & SameInput<
       Parameters<All>,
-      C["payload"]["Type"]
+      Input<C>
     >,
   options?: Policy<E>,
-) {
-  checkBinding(report, read);
-  return serve<C, E, R>(
-    report,
-    (input) => read.all(input),
-    (error) => {
-      const status = options?.classifyError(error);
-      if (status !== undefined) return status;
-      if (
-        error instanceof ExecutionError &&
-        error.reason === "Input" &&
-        error.parameter !== undefined
-      )
-        return 400;
-      return 502;
-    },
-  );
-}
-
-/** An adapter owns its input mapping. Server-supplied values are private by default. */
-export function customHandler<
-  C extends Report,
-  E,
-  R,
-  All extends Execute<C, E, R>,
->(
+): Handler<C, R>;
+/** A function owns the input mapping. Its failures are private by default. */
+export function handler<C extends Report, E, R, All extends Execute<C, E, R>>(
   report: C,
-  all: All &
-    Execute<NoInfer<C>, E, R> &
-    SameInput<Parameters<All>, C["payload"]["Type"]>,
+  run: All & Execute<NoInfer<C>, E, R> & SameInput<Parameters<All>, Input<C>>,
+  options?: Policy<E>,
+): Handler<C, R>;
+export function handler<C extends Report, E, R>(
+  report: C,
+  read: (Bound & { readonly all: Execute<C, E, R> }) | Execute<C, E, R>,
   options?: Policy<E>,
 ) {
-  return serve<C, E, R>(
-    report,
-    all,
-    (error) => options?.classifyError(error) ?? 502,
-  );
-}
-
-function serve<C extends Report, E, R>(
-  report: C,
-  execute: Execute<C, E, R>,
-  classify: (error: E) => 400 | 403 | 502,
-) {
+  const direct = typeof read !== "function";
+  if (direct) checkBinding(report.source, read);
+  const execute: Execute<C, E, R> = direct ? read.all : read;
+  const classify = (error: E): 400 | 403 | 502 => {
+    const status = options?.classifyError(error);
+    if (status !== undefined) return status;
+    return direct &&
+      error instanceof ExecutionError &&
+      error.reason === "Input" &&
+      error.parameter !== undefined
+      ? 400
+      : 502;
+  };
   const respond = HttpServerResponse.schemaJson<
     readonly unknown[],
     C["success"]["EncodingServices"]
   >(report.success);
-  return ({ payload }: { readonly payload: C["payload"]["Type"] }) =>
+  return ({ payload }: { readonly payload: Input<C> }) =>
     execute(payload).pipe(
       Effect.mapError((error) => failure(classify(error))),
       Effect.flatMap((rows) =>

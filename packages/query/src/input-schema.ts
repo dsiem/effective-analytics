@@ -3,11 +3,11 @@ import type { Expression, RelNode } from "./ir.js";
 
 // Only inspect relational and expression edges. Literal data and fixture rows
 // are opaque, and providers can introduce server-private parameters.
-export function logicalInputs(root: RelNode) {
+export function logicalParameters(root: RelNode) {
   type Node = RelNode | Expression;
   const pending: Node[] = [root];
   const seen = new Set<Node>();
-  const inputs = new Map<string, Schema.Top>();
+  const inputs = new Map<string, Extract<Expression, { _tag: "Param" }>>();
   let node: Node | undefined;
   while ((node = pending.pop())) {
     if (seen.has(node)) continue;
@@ -24,7 +24,7 @@ export function logicalInputs(root: RelNode) {
       case "Param":
         if (inputs.has(node.name))
           throw new TypeError(`Parameter ${node.name} is separately declared`);
-        inputs.set(node.name, Schema.toType(node.column.schema));
+        inputs.set(node.name, node);
         break;
       case "IsNull":
       case "Reinterpret":
@@ -78,7 +78,19 @@ export function logicalInputs(root: RelNode) {
       }
     }
   }
+  return inputs;
+}
+
+export function logicalInputs(root: RelNode) {
+  const inputs = logicalParameters(root);
   return inputs.size
-    ? Schema.Struct(Object.fromEntries(inputs))
+    ? Schema.Struct(
+        Object.fromEntries(
+          Array.from(inputs, ([name, p]) => [
+            name,
+            Schema.toType(p.column.schema),
+          ]),
+        ),
+      )
     : Schema.Record(Schema.String, Schema.Never);
 }

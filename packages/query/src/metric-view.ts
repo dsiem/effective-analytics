@@ -1,7 +1,7 @@
 import { Schema, Struct, type Types } from "effect";
 import * as Scalar from "./scalar.js";
 import { validMetricPart } from "./sql-dialect.js";
-import { domainRow } from "./domain-row.js";
+import { domainRow } from "./read-contract.js";
 
 type Fields = Readonly<Record<string, Scalar.Any>>;
 type Key<T> = keyof T & string;
@@ -20,7 +20,8 @@ type FixedProjection<T extends readonly string[]> = number extends T["length"]
             : T[I];
       };
 
-export type Operator = "eq" | "gte" | "lte" | "gt" | "lt" | "in";
+const operators = ["eq", "gte", "lte", "gt", "lt", "in"] as const;
+export type Operator = (typeof operators)[number];
 
 type Filters<Dimension extends string> = Readonly<
   Record<
@@ -28,6 +29,7 @@ type Filters<Dimension extends string> = Readonly<
     {
       readonly field: Dimension;
       readonly op: Operator;
+      readonly required?: true;
     }
   >
 >;
@@ -38,11 +40,25 @@ type FilterValue<S extends Schema.Top, Op> = Op extends "in"
     ? Schema.toType<S>
     : Schema.refine<NonNullable<S["Type"]>, Schema.toType<S>>;
 
+type FilterField<
+  S extends Schema.Top,
+  Rule extends { op: Operator },
+> = Rule extends { required: true }
+  ? FilterValue<S, Rule["op"]>
+  : Schema.optionalKey<FilterValue<S, Rule["op"]>>;
+
 type FilterFields<D extends Fields, F extends Filters<Key<D>>> = {
-  readonly [K in keyof F]: Schema.optionalKey<
-    FilterValue<D[F[K]["field"]]["schema"], F[K]["op"]>
-  >;
+  readonly [K in keyof F]: FilterField<D[F[K]["field"]]["schema"], F[K]>;
 };
+
+type FilterInput<
+  D extends Fields,
+  F extends Filters<Key<D>>,
+> = keyof F extends never
+  ? Schema.optionalKey<typeof Schema.Never>
+  : Extract<F[keyof F], { required: true }> extends never
+    ? Schema.optionalKey<Schema.Struct<FilterFields<D, F>>>
+    : Schema.Struct<FilterFields<D, F>>;
 
 function compileFilters<D extends Fields, F extends Filters<Key<D>>>(
   dimensions: D,
@@ -52,6 +68,7 @@ function compileFilters<D extends Fields, F extends Filters<Key<D>>>(
     readonly name: string;
     readonly field: F[keyof F]["field"];
     readonly op: Operator;
+    readonly required: boolean;
     readonly scalar: D[F[keyof F]["field"]];
   }> = [];
   for (const name in filters) {
@@ -61,9 +78,19 @@ function compileFilters<D extends Fields, F extends Filters<Key<D>>>(
     const scalar = dimensions[field];
     if (!scalar || !Object.hasOwn(dimensions, field))
       throw new TypeError(`Unknown metric dimension: ${field}`);
-    rules.push(Object.freeze({ name, field, op: rule.op, scalar }));
+    if (!operators.includes(rule.op))
+      throw new TypeError(`Unknown metric operator for ${name}`);
+    rules.push(
+      Object.freeze({
+        name,
+        field,
+        op: rule.op,
+        scalar,
+        required: rule.required === true,
+      }),
+    );
   }
-  const entries = rules.map(({ name, scalar, op }) => {
+  const entries = rules.map(({ name, scalar, op, required }) => {
     const value = Schema.toType(scalar.schema);
     const schema =
       op === "in"
@@ -71,7 +98,7 @@ function compileFilters<D extends Fields, F extends Filters<Key<D>>>(
         : op === "eq"
           ? value
           : value.pipe(Schema.refine((v) => v !== null));
-    return [name, Schema.optionalKey(schema)] as const;
+    return [name, required ? schema : Schema.optionalKey(schema)] as const;
   });
   // Struct({}) accepts arbitrary values. Omit filters entirely for an unfiltered report.
   const schema = entries.length
@@ -79,14 +106,16 @@ function compileFilters<D extends Fields, F extends Filters<Key<D>>>(
     : Schema.Never;
   // Object.fromEntries loses the link between each filter key and its dimension.
   return {
-    schema: schema as keyof F extends never
-      ? typeof Schema.Never
-      : Schema.Struct<FilterFields<D, F>>,
+    schema: (rules.some((rule) => rule.required)
+      ? schema
+      : Schema.optionalKey(schema)) as FilterInput<D, F>,
     filters: Object.freeze(rules),
   };
 }
 
-const limit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 }));
+const maxRows = Schema.is(
+  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 })),
+);
 
 /** Logical columns only. The server binds each report to a physical view. */
 export function metricView<
@@ -123,6 +152,7 @@ export function metricView<
       readonly dimensions: Group & FixedProjection<Group>;
       readonly measures: Values & FixedProjection<Values>;
       readonly filters?: Rules;
+      readonly maxRows?: number;
     }) {
       const dimensions: readonly Group[number][] = Object.freeze([
         ...selection.dimensions,
@@ -143,15 +173,20 @@ export function metricView<
       )
         throw new TypeError("Select distinct columns and at least one measure");
 
-      const payload = Schema.Struct({
-        filters: Schema.optionalKey(schema),
+      const maximum = selection.maxRows ?? 1000;
+      if (!maxRows(maximum))
+        throw new TypeError("maxRows must be an integer from 1 to 1000");
+      const input = Schema.Struct({
+        filters: schema,
         orderBy: Schema.optionalKey(
           Schema.Struct({
             field: Schema.Literals(selected),
             direction: Schema.Literals(["asc", "desc"]),
           }),
         ),
-        limit: Schema.optionalKey(limit),
+        limit: Schema.optionalKey(
+          Schema.Int.check(Schema.isBetween({ minimum: 1, maximum })),
+        ),
       });
       const columns: Readonly<
         Pick<D, Group[number]> & Pick<M, Values[number]>
@@ -159,11 +194,17 @@ export function metricView<
         ...Struct.pick(dimensionsByName, dimensions),
         ...Struct.pick(measuresByName, measures),
       });
-      return {
-        payload,
+      return Object.freeze({
+        input,
         row: domainRow(columns),
-        selection: Object.freeze({ dimensions, measures, filters, columns }),
-      } as const;
+        selection: Object.freeze({
+          dimensions,
+          measures,
+          filters,
+          columns,
+          defaultLimit: Math.min(100, maximum),
+        }),
+      });
     },
   };
 }

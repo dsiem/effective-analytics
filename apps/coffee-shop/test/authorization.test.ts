@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ConfigProvider, Effect, Layer } from "effect";
+import * as TestClock from "effect/testing/TestClock";
+import { ConfigProvider, Effect, Layer, Schema } from "effect";
 import {
   FetchHttpClient,
   HttpRouter,
@@ -9,7 +10,7 @@ import {
 } from "effect/http";
 import { HttpApi, HttpApiGroup, HttpApiBuilder } from "effect/http-api";
 import { report as httpReport } from "@effective-analytics/query/http";
-import { customHandler } from "@effective-analytics/query/http/server";
+import { handler } from "@effective-analytics/query/http/server";
 import { isViewerDenial, liveReport, report } from "../src/report.js";
 
 const config = ConfigProvider.fromEnvRecord({
@@ -70,7 +71,7 @@ test("Coffee Shop reads with each viewer's grants, even with an app token availa
       );
       const routes = HttpApiBuilder.group(api, "reports", (group) =>
         group.handleAll({
-          sales: customHandler(
+          sales: handler(
             endpoint,
             (input) =>
               Effect.gen(function* () {
@@ -167,4 +168,56 @@ test("a shared OAuth outage retains the retryable SQL connection failure", async
   assert.equal(failure.reason.operation, "authenticate");
   assert.equal(failure.isRetryable, true);
   assert.equal(isViewerDenial("databricks", failure), false);
+});
+
+test("app reads coalesce by day, expire, and retry failures without shipping the whole week", async () => {
+  const submissions: string[][] = [];
+  const parameters = Schema.decodeUnknownSync(
+    Schema.Struct({
+      parameters: Schema.Array(Schema.Struct({ value: Schema.String })),
+    }),
+  );
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    const body = await request.text();
+    assert.ok(Buffer.byteLength(body) < 11000);
+    const values = parameters(JSON.parse(body)).parameters.map((p) => p.value);
+    submissions.push(values);
+    if (submissions.length === 1) return new Response(null, { status: 503 });
+    return Response.json({
+      statement_id: "sales",
+      status: { state: "SUCCEEDED" },
+      manifest: {
+        format: "JSON_ARRAY",
+        total_chunk_count: 1,
+        schema: { columns: [] },
+      },
+      result: { data_array: [] },
+    });
+  };
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const shared = yield* liveReport("databricks");
+      const monday = shared({}).all({ day });
+      const failure = yield* Effect.flip(monday);
+      assert.equal(failure._tag, "SqlError");
+      yield* Effect.all([monday, monday, monday], { concurrency: "unbounded" });
+      yield* monday;
+      assert.equal(submissions.length, 2);
+      assert.equal(submissions[1]?.length, 23 * 4 + 1);
+      const tuesday = "2026-12-08";
+      yield* shared({}).all({ day: tuesday });
+      assert.equal(submissions.length, 3);
+      assert.equal(submissions[2]?.length, 28 * 4 + 1);
+      assert.ok(!submissions[2]?.includes(day));
+      yield* TestClock.adjust("61 seconds");
+      yield* monday;
+      assert.equal(submissions.length, 4);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(TestClock.layer()),
+      Effect.provideService(ConfigProvider.ConfigProvider, config),
+      Effect.provideService(FetchHttpClient.Fetch, fetch),
+    ),
+  );
 });
