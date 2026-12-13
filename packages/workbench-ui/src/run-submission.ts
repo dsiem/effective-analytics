@@ -17,7 +17,7 @@ type Attempt<A, E> =
  * while the owner continues the request and its settlement effect.
  *
  * An idempotency policy shares pending requests by input key and retains their
- * IDs for uncertain outcomes.
+ * IDs for uncertain outcomes until a retry succeeds or the owner scope closes.
  */
 export function make<Input, A, E, R, SettlementR = never>({
   submit,
@@ -50,10 +50,11 @@ export function make<Input, A, E, R, SettlementR = never>({
                     Effect.sync(() => {
                       const retain =
                         Exit.isFailure(exit) &&
-                        Option.match(Cause.findErrorOption(exit.cause), {
-                          onNone: () => true,
-                          onSome: idempotency.retainIdOnFailure,
-                        });
+                        (previous?._tag === "Retry" ||
+                          Option.match(Cause.findErrorOption(exit.cause), {
+                            onNone: () => true,
+                            onSome: idempotency.retainIdOnFailure,
+                          }));
                       if (retain) {
                         attempts.set(key, { _tag: "Retry", requestId });
                       } else {

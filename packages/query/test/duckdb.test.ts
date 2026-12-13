@@ -413,6 +413,38 @@ test("numeric inserts honor the destination column's precision and scale", async
   );
 });
 
+test("nested decimal remainders and divisors bind each operand once", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { compute } = yield* setup;
+        const source = Q.values({ n: Scalar.numeric }, [
+          { n: "7" },
+          { n: "8" },
+        ]);
+        const report = Q.select(source, ({ n }) => {
+          const two = Q.literal(Scalar.numeric, "2");
+          let remainder = n;
+          let quotient = two;
+          for (let depth = 0; depth < 17; depth++) {
+            remainder = Q.mod(remainder, two);
+            quotient = Q.divide(n, quotient);
+          }
+          return { remainder, quotient };
+        });
+        const plan = yield* compute.plan(report);
+        assert.ok(
+          plan.sql.length < 15_000,
+          `Unexpected SQL size ${plan.sql.length}`,
+        );
+        assert.deepEqual(yield* compute.execute(plan, {}), [
+          { remainder: "1.000000000", quotient: "3.500000000" },
+          { remainder: "0.000000000", quotient: "4.000000000" },
+        ]);
+      }),
+    ),
+  ));
+
 test("DuckDB preserves precision across mixed-scale set operands and remainders", async () => {
   const fields = { n: Scalar.numeric };
   const raw = Q.table(Q.source("sales", ["main", "precise"], fields));

@@ -158,9 +158,9 @@ function joinedFields(expression: Expression, binder: symbol): string[] {
         (predicate.operator === "or" && predicate.args.length === 1))
     ) {
       for (const arg of predicate.args) pending.push(arg);
-    } else if (predicate._tag === "Eq") {
-      const left = storageExpression(predicate.left);
-      const right = storageExpression(predicate.right);
+    } else if (predicate._tag === "ScalarCall" && predicate.operator === "eq") {
+      const left = storageExpression(predicate.args[0]);
+      const right = storageExpression(predicate.args[1]);
       if (
         left._tag === "Column" &&
         right._tag === "Column" &&

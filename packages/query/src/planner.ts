@@ -1,19 +1,7 @@
+import { ScalarPlanner, type Scope, type ValueSql } from "./scalar-planner.js";
 import { Result } from "effect";
 import * as Scalar from "./scalar.js";
-import {
-  isMeasure,
-  sumColumns,
-  averageColumns,
-  resolveOperator,
-  operatorSql,
-} from "./scalar-operators.js";
-import {
-  aggregateSql,
-  cast,
-  exactDuckDBDecimal,
-  identifier,
-  marker,
-} from "./sql-dialect.js";
+import { cast, exactDuckDBDecimal, identifier, marker } from "./sql-dialect.js";
 import { SharedDefinitions } from "./shared-definitions.js";
 import { completed, evaluate, type Steps } from "./planner-traversal.js";
 import {
@@ -35,11 +23,9 @@ import {
   mapSelect,
   type BuildSelect,
   type Columns,
-  type Value,
 } from "./sql-select.js";
 import type {
   Binding,
-  ColumnStorage,
   Expression,
   Fields,
   Operation,
@@ -132,13 +118,6 @@ interface RelationSql extends RelationFacts {
   readonly build: BuildSelect;
 }
 
-type Scope = readonly (readonly [
-  binder: symbol,
-  fields: Fields,
-  mode?: "aggregate",
-])[];
-type ValueSql<A = Value> = (...rows: (Columns | undefined)[]) => A;
-
 interface ScopedBinding {
   readonly binding: Binding;
   readonly parent: ProviderScope;
@@ -154,24 +133,6 @@ class ProviderScope {
   constructor(
     readonly bindings: ReadonlyMap<symbol, ScopedBinding> = new Map(),
   ) {}
-}
-
-interface ScalarSql<A = Value> extends ColumnStorage {
-  readonly value: ValueSql<A>;
-}
-type ScalarPlan = ScalarSql<Steps<Value>>;
-
-// DuckDB's exact decimal conversion needs a type witness for the whole
-// fallback list. Collect the leaves before generating any conversions.
-function fallbackValues(expression: Expression) {
-  const pending = [expression];
-  const values: Expression[] = [];
-  for (let node = pending.pop(); node; node = pending.pop()) {
-    if (node._tag === "ScalarCall" && node.operator === "coalesce") {
-      pending.push(node.args[1], node.args[0]);
-    } else values.push(node);
-  }
-  return values;
 }
 
 interface ParameterUse extends ParameterOrigin {
@@ -215,12 +176,14 @@ class Compiler {
   private readonly rootScope = new ProviderScope();
 
   private readonly dialect: Dialect;
+  private readonly scalars: ScalarPlanner;
 
   constructor(
     private readonly target: SqlTarget,
     private readonly operation: Operation,
   ) {
     this.dialect = target.dialect ?? "postgres";
+    this.scalars = new ScalarPlanner(this.dialect, this.argument.bind(this));
   }
 
   compile(requestedSingleDomain: boolean): CompiledQuery {
@@ -391,202 +354,12 @@ class Compiler {
     return marker(this.dialect, index, expression.column.sqlType, path);
   }
 
-  private scalar(
-    expression: Expression,
-    scope: Scope,
-    path: Path,
-    nonnegative = false,
-  ): ScalarSql {
-    const plan = evaluate(
-      this.planScalar(expression, scope, path, nonnegative),
-    );
-    return { ...plan, value: (...rows) => evaluate(plan.value(...rows)) };
-  }
-
-  private *planScalar(
-    expression: Expression,
-    scope: Scope,
-    path: Path,
-    nonnegative = false,
-  ): Steps<ScalarPlan> {
-    switch (expression._tag) {
-      case "Column": {
-        const index = scope.findIndex(
-          ([binder, , mode]) =>
-            mode !== "aggregate" && binder === expression.binder,
-        );
-        const row = scope[index];
-        const column = row && fieldAt(row[1], expression.name);
-        if (!column) {
-          return fail(
-            "ScopeEscape",
-            path,
-            `Column ${expression.name} is outside its legal binder scope`,
-          );
-        }
-        return {
-          value: (...rows) =>
-            completed(columnValue(rows[index], expression.name, path)),
-          sqlType: column.sqlType,
-          nullable: column.nullable,
-          representation: column.representation,
-        };
-      }
-      case "AggregateCall":
-        return yield* this.aggregateCall(expression, scope, path);
-      case "Param":
-      case "Literal": {
-        const sql = this.argument(expression, path, nonnegative);
-        return { ...expression.column, value: () => completed({ sql }) };
-      }
-      case "Reinterpret": {
-        const input = yield this.planScalar(
-          expression.expression,
-          scope,
-          [...path, "Reinterpret"],
-          nonnegative,
-        );
-        const { sqlType, nullable, representation } = expression.column;
-        if (input.sqlType !== sqlType || (input.nullable && !nullable)) {
-          return fail(
-            "InvalidExpression",
-            path,
-            "Reinterpreting a field requires the same SQL type and cannot narrow nullability",
-          );
-        }
-        return { value: input.value, sqlType, nullable, representation };
-      }
-      case "Eq":
-      case "ScalarCall": {
-        const operator = expression._tag === "Eq" ? "eq" : expression.operator;
-        const operands: ScalarPlan[] = [];
-        if (expression._tag === "Eq") {
-          operands.push(
-            yield this.planScalar(expression.left, scope, [...path, "Eq.left"]),
-          );
-          operands.push(
-            yield this.planScalar(expression.right, scope, [
-              ...path,
-              "Eq.right",
-            ]),
-          );
-        } else {
-          const args =
-            this.dialect === "duckdb" && operator === "coalesce"
-              ? fallbackValues(expression)
-              : expression.args;
-          for (const [index, arg] of args.entries()) {
-            operands.push(
-              yield this.planScalar(arg, scope, [
-                ...path,
-                operator,
-                String(index),
-              ]),
-            );
-          }
-        }
-        const { issue, column: output } = resolveOperator(operator, operands);
-        if (issue) return fail("InvalidExpression", path, issue);
-        const { dialect } = this;
-        return {
-          ...output,
-          value: function* (...rows) {
-            const values: string[] = [];
-            for (const operand of operands)
-              values.push((yield operand.value(...rows)).sql);
-            return {
-              sql: operatorSql(operator, values, dialect, output.sqlType),
-            };
-          },
-        };
-      }
-      case "IsNull": {
-        const input = yield this.planScalar(expression.expression, scope, [
-          ...path,
-          "IsNull",
-        ]);
-        return {
-          value: function* (...rows) {
-            const value = yield input.value(...rows);
-            return { sql: `(${value.sql} IS NULL)` };
-          },
-          sqlType: "boolean",
-          representation: "boolean",
-          nullable: false,
-        };
-      }
-    }
-  }
-
-  private *aggregateCall(
-    call: Extract<Expression, { _tag: "AggregateCall" }>,
-    scope: Scope,
-    path: Path,
-  ): Steps<ScalarPlan> {
-    const index = scope.findIndex(
-      ([binder, , mode]) => mode === "aggregate" && binder === call.scope,
-    );
-    const entry = scope[index];
-    if (!entry)
-      return fail(
-        "ScopeEscape",
-        path,
-        "Aggregate function is outside its group projection",
-      );
-    const argument =
-      call.argument &&
-      (yield this.planScalar(
-        call.argument.expression,
-        [[call.argument.binder, entry[1]]],
-        [...path, call.name],
-      ));
-    const { dialect } = this;
-    const value: ScalarPlan["value"] = function* (...rows) {
-      const sql = argument ? (yield argument.value(rows[index])).sql : "*";
-      return { sql: aggregateSql(dialect, call.name, sql, argument?.sqlType) };
-    };
-    switch (call.name) {
-      case "count":
-        return {
-          value,
-          sqlType: "int8",
-          representation: "int8",
-          nullable: false,
-        };
-      case "sum":
-      case "avg": {
-        if (!argument || !isMeasure(argument))
-          return fail(
-            "InvalidExpression",
-            path,
-            `${call.name} requires a canonical numeric argument`,
-          );
-        const output =
-          call.name === "sum"
-            ? sumColumns[argument.sqlType]
-            : averageColumns[argument.sqlType];
-        return { ...output, value };
-      }
-      case "min":
-      case "max":
-        if (!argument || argument.sqlType === "boolean")
-          return fail(
-            "InvalidExpression",
-            path,
-            `${call.name} requires an ordered argument`,
-          );
-        return { ...argument, value, nullable: true };
-      default:
-        return fail("InvalidExpression", path, "Unknown aggregate function");
-    }
-  }
-
   private predicate(
     expression: Expression,
     scope: Scope,
     path: Path,
   ): ValueSql {
-    const predicate = this.scalar(expression, scope, path);
+    const predicate = this.scalars.scalar(expression, scope, path);
     if (
       predicate.sqlType !== "boolean" ||
       predicate.representation !== "boolean"
@@ -608,7 +381,7 @@ class Compiler {
   ): (...rows: Columns[]) => Columns {
     const values = Object.entries(projection).map(([field, expression]) => {
       const origin = [...path, field];
-      const result = this.scalar(expression, scope, origin);
+      const result = this.scalars.scalar(expression, scope, origin);
       const expected = fieldAt(fields, field);
       if (!expected || !descriptorAccepts(expected, result)) {
         fail(
@@ -774,7 +547,10 @@ class Compiler {
         if (!node.order.length) return input;
         const scope: Scope = [[node.binder, input.fields]];
         const sorts = node.order.map(({ expression, direction }, index) => ({
-          value: this.scalar(expression, scope, [...path, String(index)]).value,
+          value: this.scalars.scalar(expression, scope, [
+            ...path,
+            String(index),
+          ]).value,
           direction,
         }));
         const total = hasKey(
@@ -844,7 +620,7 @@ class Compiler {
   }
 
   private limit(expression: Expression, path: Path): string {
-    const limit = this.scalar(expression, [], path, true);
+    const limit = this.scalars.scalar(expression, [], path, true);
     if (
       limit.nullable ||
       limit.representation !== limit.sqlType ||
