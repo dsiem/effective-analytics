@@ -91,3 +91,32 @@ test("the credential adapter preserves every reason in a mixed cause", async () 
   );
   assert.deepEqual(Cause.interruptors(exit.cause), new Set([42]));
 });
+
+test("Lakebase requires an endpoint or a host with a password before discovery", async () => {
+  for (const options of [
+    { host: "db.invalid" },
+    { host: "db.invalid", password: Redacted.make("") },
+    { host: "db.invalid", endpoint: " " },
+    { password: Redacted.make("unused") },
+  ]) {
+    const error = await Effect.runPromise(
+      Lakebase.use((db) => db.use(() => Effect.void)).pipe(
+        Effect.flip,
+        Effect.provide(
+          Lakebase.layer({ username: "test", ...options }).pipe(
+            Layer.provide(
+              Layer.mock(Workspace, {
+                principal: "app",
+                host: "https://workspace.invalid",
+                request: () => Effect.die("Unexpected workspace request"),
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+    assert.equal(error._tag, "ServiceUnavailable");
+    assert.equal(error.service, "lakebase");
+    assert.match(error.message, /host and password/);
+  }
+});

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ConfigProvider, Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { liveReport } from "../src/report.js";
+import { isViewerDenial, liveReport } from "../src/report.js";
 
 const config = ConfigProvider.fromEnvRecord({
   DATABRICKS_HOST: "workspace.invalid",
@@ -51,14 +51,51 @@ test("Coffee Shop reads with each viewer's grants, even with an app token availa
       assert.equal(denied._tag, "SqlError");
       assert.equal(denied.reason._tag, "AuthorizationError");
       assert.equal(missing._tag, "PermissionDenied");
+      assert.ok(isViewerDenial("databricks-user", denied));
+      assert.ok(isViewerDenial("databricks-user", missing));
+      assert.equal(isViewerDenial("databricks", denied), false);
       assert.deepEqual(calls.sort(), ["Bearer viewer-a", "Bearer viewer-b"]);
       calls.length = 0;
       const shared = yield* liveReport("databricks");
       yield* shared(day, headers("b"));
       assert.deepEqual(calls, ["Bearer app"]);
     }).pipe(
+      Effect.scoped,
       Effect.provideService(ConfigProvider.ConfigProvider, config),
       Effect.provideService(FetchHttpClient.Fetch, fetch),
     ),
   );
+});
+
+test("a shared OAuth outage is a service failure, even when SQL reports AuthenticationError", async (t) => {
+  const calls: string[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (...args: Parameters<typeof fetch>) => {
+      calls.push(new Request(...args).url);
+      return new Response(null, { status: 503 });
+    },
+  );
+  const failure = await Effect.runPromise(
+    Effect.gen(function* () {
+      const run = yield* liveReport("databricks");
+      return yield* Effect.flip(run(day, {}));
+    }).pipe(
+      Effect.scoped,
+      Effect.provideService(
+        ConfigProvider.ConfigProvider,
+        ConfigProvider.fromEnvRecord({
+          DATABRICKS_HOST: "workspace.invalid",
+          DATABRICKS_WAREHOUSE_ID: "sales",
+          DATABRICKS_CLIENT_ID: "client",
+          DATABRICKS_CLIENT_SECRET: "test",
+        }),
+      ),
+    ),
+  );
+  assert.deepEqual(calls, ["https://workspace.invalid/oidc/v1/token"]);
+  assert.equal(failure._tag, "SqlError");
+  assert.equal(failure.reason._tag, "AuthenticationError");
+  assert.equal(isViewerDenial("databricks", failure), false);
 });

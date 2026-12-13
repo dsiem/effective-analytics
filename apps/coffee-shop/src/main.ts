@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { Effect, Option } from "effect";
-import { isSqlError } from "effect/sql/SqlError";
-import { localReport, liveReport, parseFilters } from "./report.js";
+import {
+  isViewerDenial,
+  localReport,
+  liveReport,
+  parseFilters,
+} from "./report.js";
 import { page } from "./page.js";
 
 const css = readFileSync(new URL("./style.css", import.meta.url));
@@ -43,12 +47,7 @@ await Effect.runPromise(
           .then((result) => {
             if (result._tag === "Failure") {
               const error = result.failure;
-              if (
-                error._tag === "PermissionDenied" ||
-                (isSqlError(error) &&
-                  (error.reason._tag === "AuthorizationError" ||
-                    error.reason._tag === "AuthenticationError"))
-              ) {
+              if (isViewerDenial(mode, error)) {
                 response
                   .writeHead(403, { "Cache-Control": "no-store" })
                   .end("You need permission to read this report.");

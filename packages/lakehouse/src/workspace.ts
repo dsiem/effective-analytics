@@ -13,41 +13,31 @@ export type ProxyHeaders = Readonly<
 >;
 export type Principal = "app" | `user:${string}`;
 
+interface Session {
+  readonly instance: symbol;
+  readonly principal: Principal;
+  readonly token: AccessToken;
+}
+const sessionKey = Symbol("Workspace.session");
+
 export class Workspace extends Context.Service<
   Workspace,
   ReturnType<typeof transport> & {
+    readonly [sessionKey]?: Session;
     readonly host: string;
     readonly principal: Principal;
     readonly accessToken: AccessToken;
   }
 >()("@effective-analytics/lakehouse/Workspace") {}
 
-interface Session {
-  readonly instance: symbol;
-  readonly principal: Principal;
-  readonly token: AccessToken;
-}
-const Current = Context.Service<Session>(
-  "@effective-analytics/lakehouse/Current",
-);
-
 // A client or SQL page can outlive a request. Capture only the owner and
 // resolve the current request's credential on every authenticated operation.
-const tokenFor = (
-  instance: symbol,
-  principal: Principal,
-  app?: AccessToken,
-): AccessToken =>
-  Effect.flatMap(Effect.serviceOption(Current), (session) => {
-    // Background app services can run without an HTTP request.
-    if (Option.isNone(session) && app) return app;
-    if (
-      Option.isSome(session) &&
-      session.value.instance === instance &&
-      session.value.principal === principal
-    )
-      return session.value.token;
-    return Effect.fail(permissionDenied("Workspace identity changed."));
+const tokenFor = (instance: symbol, principal: Principal): AccessToken =>
+  Effect.flatMap(Effect.serviceOption(Workspace), (current) => {
+    const session = Option.getOrUndefined(current)?.[sessionKey];
+    return session?.instance === instance && session.principal === principal
+      ? session.token
+      : Effect.fail(permissionDenied("Workspace identity changed."));
   });
 
 const fromProxy = (instance: symbol, headers: ProxyHeaders) => {
@@ -89,23 +79,21 @@ export const workspace = (host: string) => {
   const origin = workspaceOrigin(host);
   const connect = (session: Session) => {
     const { principal } = session;
-    const accessToken = tokenFor(
-      session.instance,
-      principal,
-      principal === "app" ? session.token : undefined,
-    );
+    const accessToken = tokenFor(session.instance, principal);
     return Effect.map(HttpClient.HttpClient, (client) =>
-      Context.make(Workspace, {
+      Workspace.of({
+        [sessionKey]: session,
         host: origin ?? "",
         principal,
         accessToken,
         ...transport(origin ?? "", accessToken, client),
-      }).pipe(Context.add(Current, session)),
+      }),
     );
   };
   const layer = <E>(
-    build: Effect.Effect<Context.Context<Workspace>, E, HttpClient.HttpClient>,
-  ) => Layer.effectContext(build).pipe(Layer.provide(FetchHttpClient.layer));
+    build: Effect.Effect<typeof Workspace.Service, E, HttpClient.HttpClient>,
+  ) =>
+    Layer.effect(Workspace, build).pipe(Layer.provide(FetchHttpClient.layer));
   const invalid = unavailable(
     "workspace",
     "Expected an HTTPS workspace origin.",

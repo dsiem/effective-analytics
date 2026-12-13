@@ -608,7 +608,7 @@ test(
       }).pipe(
         Effect.provide(
           Genie.layer.pipe(
-            Layer.provide(workspaceLayer),
+            Layer.provideMerge(workspaceLayer),
             Layer.provide(Settings.layer),
           ),
         ),
@@ -761,7 +761,7 @@ test("Agent mode reports workspace feature gating separately from a missing agen
     GENIE_SPACE_ID: "space",
   });
   const layer = Genie.layer.pipe(
-    Layer.provide(workspaceLayer),
+    Layer.provideMerge(workspaceLayer),
     Layer.provide(Settings.layer),
   );
 
@@ -795,7 +795,7 @@ test("Agent mode reports workspace feature gating separately from a missing agen
 
 test("Agent submission without an acceptance event fails as an invalid response", async () => {
   const layer = Genie.layer.pipe(
-    Layer.provide(workspaceLayer),
+    Layer.provideMerge(workspaceLayer),
     Layer.provide(Settings.layer),
   );
   let submissions = 0;

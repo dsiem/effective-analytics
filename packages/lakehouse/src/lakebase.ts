@@ -103,10 +103,17 @@ export class Lakebase extends Context.Service<
     Layer.effect(
       Lakebase,
       Effect.gen(function* () {
-        if (!options.host && !options.endpoint) {
+        if (
+          !options.endpoint?.trim() &&
+          !(
+            options.host?.trim() &&
+            options.password &&
+            Redacted.value(options.password)
+          )
+        ) {
           const failure = unavailable(
             "lakebase",
-            "Configure the Lakebase endpoint or PostgreSQL host.",
+            "Configure a Lakebase endpoint or a PostgreSQL host and password.",
           );
           return { use: () => Effect.fail(failure) };
         }

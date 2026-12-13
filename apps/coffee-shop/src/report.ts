@@ -1,4 +1,13 @@
-import { Config, Effect, Option, Redacted, Schema, Struct } from "effect";
+import {
+  Config,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+  Schema,
+  Struct,
+} from "effect";
+import { isSqlError } from "effect/sql/SqlError";
 import { lakehouse, type ProxyHeaders } from "@effective-analytics/lakehouse";
 import {
   Compute,
@@ -105,7 +114,19 @@ const prepareSales = Effect.gen(function* () {
   return (day: Filters["day"]) => read.all({ day });
 });
 
-export const liveReport = (mode: "databricks" | "databricks-user") =>
+type LiveMode = "databricks" | "databricks-user";
+
+export const isViewerDenial = (
+  mode: LiveMode | "demo",
+  error: { readonly _tag: string },
+) =>
+  mode === "databricks-user" &&
+  (error._tag === "PermissionDenied" ||
+    (isSqlError(error) &&
+      (error.reason._tag === "AuthorizationError" ||
+        error.reason._tag === "AuthenticationError")));
+
+export const liveReport = (mode: LiveMode) =>
   Effect.gen(function* () {
     const lake = lakehouse({
       host: yield* Config.NonEmptyString("DATABRICKS_HOST"),
@@ -127,5 +148,7 @@ export const liveReport = (mode: "databricks" | "databricks-user") =>
             clientId: yield* Config.NonEmptyString("DATABRICKS_CLIENT_ID"),
             clientSecret: yield* Config.Redacted("DATABRICKS_CLIENT_SECRET"),
           };
-    return yield* prepareSales.pipe(Effect.provide(lake.asApp(credentials)));
+    const app = yield* Layer.build(lake.asApp(credentials));
+    const run = yield* prepareSales.pipe(Effect.provide(app));
+    return (day: Filters["day"]) => run(day).pipe(Effect.provide(app));
   });

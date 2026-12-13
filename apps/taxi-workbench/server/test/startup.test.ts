@@ -41,7 +41,7 @@ test("Warehouse can read a different table without a trip snapshot", async () =>
   });
   const services = Analytics.layer.pipe(
     Layer.provideMerge(Warehouse.layer),
-    Layer.provide(workspaceLayer),
+    Layer.provideMerge(workspaceLayer),
     Layer.provide(Settings.layer),
     Layer.provide(
       Layer.succeed(

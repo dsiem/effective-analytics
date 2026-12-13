@@ -5,7 +5,13 @@ import { Effect, Layer, Redacted } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { SqlClient } from "effect/sql/SqlClient";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
-import { Workspace, genie, lakehouse, workspace } from "../src/index.js";
+import {
+  Workspace,
+  genie,
+  lakehouse,
+  warehouse,
+  workspace,
+} from "../src/index.js";
 import { Lakebase } from "../src/lakebase.js";
 
 const host = "https://workspace.example";
@@ -210,4 +216,48 @@ test("an app page cannot run inside a viewer request", async () => {
   );
   assert.equal(error.reason._tag, "AuthenticationError");
   assert.equal(calls.length, count);
+});
+
+test("warehouse retains the viewer through Layer.provide and refreshes page credentials", async () => {
+  const { run, calls } = fixture();
+  const identity = workspace(host);
+  const viewer = (token: string) =>
+    warehouse({ warehouseId: "test" }).pipe(
+      Layer.provide(identity.asUser(headers("a", token))),
+    );
+  const page = await run(
+    DatabricksClient.DatabricksClient.use((sql) =>
+      sql.jsonPage(sql`SELECT current_user()`, { rowLimit: 2 }),
+    ).pipe(Effect.provide(viewer("first"))),
+  );
+  assert.ok(page.next);
+  const next = await run(page.next.pipe(Effect.provide(viewer("renewed"))));
+  assert.deepEqual(next.rows, [{ who: "renewed" }]);
+  assert.deepEqual(calls, ["first", "renewed"]);
+});
+
+test("app pages require a matching active workspace even with a composed warehouse", async () => {
+  const { lake, run, calls } = fixture();
+  const [{ page }, owner] = await run(
+    Effect.all([program, Workspace]).pipe(Effect.provide(lake.asApp(app))),
+  );
+  assert.ok(page.next);
+  const count = calls.length;
+  const viewer = warehouse({ warehouseId: "test" }).pipe(
+    Layer.provide(workspace(host).asUser(headers("a", "alice"))),
+  );
+  for (const attempt of [
+    page.next.pipe(Effect.provide(viewer)),
+    page.next,
+    page.next.pipe(Effect.provide(lake.asApp(app))),
+  ]) {
+    const failure = await run(Effect.flip(attempt));
+    assert.equal(failure._tag, "SqlError");
+    assert.equal(failure.reason._tag, "AuthenticationError");
+  }
+  assert.equal(calls.length, count);
+  const next = await run(
+    page.next.pipe(Effect.provideService(Workspace, owner)),
+  );
+  assert.deepEqual(next.rows, [{ who: "service" }]);
 });

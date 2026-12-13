@@ -21,7 +21,7 @@ export const warehouse = (options: WarehouseOptions) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const workspace = yield* Workspace;
-      return DatabricksClient.layer({
+      const client = DatabricksClient.layer({
         ...options,
         host: workspace.host,
         fetch: options.fetch ?? (yield* FetchHttpClient.Fetch),
@@ -38,6 +38,8 @@ export const warehouse = (options: WarehouseOptions) =>
           ),
         ),
       });
+      // Layer.provide hides its inputs. Keep the matching identity with the client.
+      return Layer.merge(Layer.succeed(Workspace, workspace), client);
     }),
   );
 
@@ -49,9 +51,9 @@ export const lakehouse = ({
 
   return {
     asApp: (credentials: AppCredentials) =>
-      warehouse(options).pipe(Layer.provideMerge(identity.asApp(credentials))),
+      warehouse(options).pipe(Layer.provide(identity.asApp(credentials))),
     asUser: (headers: ProxyHeaders) =>
-      warehouse(options).pipe(Layer.provideMerge(identity.asUser(headers))),
+      warehouse(options).pipe(Layer.provide(identity.asUser(headers))),
   };
 };
 

@@ -49,6 +49,13 @@ Viewers need warehouse access and the relevant Unity Catalog grants.
 Both layers provide `Workspace`, `DatabricksClient` and `SqlClient`. For a server
 without SQL, use `workspace(host)` with the same `asUser` and `asApp` methods.
 
+The lower-level `warehouse({ warehouseId }).pipe(Layer.provide(identity))`
+also exposes the workspace alongside the SQL client. If a custom service
+returns a client for later use, keep its workspace in scope with
+`Layer.provideMerge`. App-owned pages require the original app workspace at
+execution. [Coffee Shop](../../apps/coffee-shop/src/report.ts) builds that
+context once and provides it for both preparation and execution.
+
 - `yield* Workspace` exposes the principal and authenticated JSON and event
   stream requests. Use fixed workspace API paths controlled by your server.
 - `yield* genie(spaceId)` returns chat, agent and download clients.
@@ -59,8 +66,9 @@ without SQL, use `workspace(host)` with the same `asUser` and `asApp` methods.
   uses `all-apis` for its shared workspace services.
 - For shared application state, install `@effect/sql-pg` and import `Lakebase`
   from `@effective-analytics/lakehouse/lakebase`. Provide
-  `Lakebase.layer({ username, endpoint })` with an app workspace. The pool
-  opens lazily, refreshes credentials and rejects viewer workspaces.
+  `Lakebase.layer({ username, endpoint })` with an app workspace for automatic
+  credential refresh. For a static connection, supply `username`, `host` and
+  a redacted `password`. The pool opens lazily and rejects viewer workspaces.
   [Taxi](../../apps/taxi-workbench/server/src/lakebase.ts) uses this model.
 
 ## Verify two users
