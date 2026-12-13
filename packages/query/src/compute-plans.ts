@@ -9,7 +9,7 @@ import {
   type SourceAssumption,
 } from "./planner.js";
 import type { CatalogError } from "./catalog.js";
-import type { Fields, SqlType, Wire } from "./ir.js";
+import type { Column, Fields, SqlType, Wire } from "./ir.js";
 import * as Scalar from "./scalar.js";
 import { dialectName, sqlTypeName } from "./sql-dialect.js";
 import { encodeFixedDecimal, numericKey, numericPattern } from "./numeric.js";
@@ -32,6 +32,8 @@ export class ExecutionError extends Data.TaggedError("ExecutionError")<{
     | "Operation"
     | "SessionConflict";
   readonly message: string;
+  /** Only present for failures encoding a named argument. */
+  readonly parameter?: string;
   readonly cause?: unknown;
 }> {}
 export class CardinalityError extends Data.TaggedError("CardinalityError")<{
@@ -234,6 +236,14 @@ export const invalid = (
   reason: ExecutionError["reason"] = "Input",
 ) => new ExecutionError({ reason, message, cause });
 
+export const parameterError = (error: ExecutionError, parameter: string) =>
+  new ExecutionError({
+    reason: error.reason,
+    message: error.message,
+    cause: error.cause,
+    parameter,
+  });
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 
@@ -275,6 +285,36 @@ const validSqlValue = (
   }
 };
 
+export function encodeValue<C extends Column>(
+  column: C,
+  value: unknown,
+  dialect: Explanation["dialect"],
+  label: string,
+): Effect.Effect<SqlValue, ExecutionError, C["schema"]["EncodingServices"]> {
+  return Effect.gen(function* () {
+    const encoded = yield* Schema.encodeUnknownEffect<C["schema"]>(
+      column.schema,
+    )(value).pipe(
+      Effect.mapError((cause) => invalid(`Invalid ${label}`, cause)),
+    );
+    if (!validSqlValue(column.sqlType, column.nullable, encoded))
+      return yield* invalid("Encoded value is incompatible with its SQL type");
+    if (
+      dialect !== "postgres" &&
+      column.sqlType === "numeric" &&
+      typeof encoded === "string"
+    ) {
+      const decimal = encodeFixedDecimal(encoded, dialect);
+      if (decimal === undefined)
+        return yield* invalid(
+          `Value must fit ${dialectName[dialect]} ${sqlTypeName(dialect, "numeric")} exactly`,
+        );
+      return decimal;
+    }
+    return encoded;
+  });
+}
+
 const encode = (compiled: CompiledQuery, input: unknown) =>
   Effect.gen(function* () {
     if (typeof input !== "object" || input === null)
@@ -285,35 +325,13 @@ const encode = (compiled: CompiledQuery, input: unknown) =>
         return Effect.fail(invalid(`Missing parameter ${arg.name}`));
       const value =
         arg._tag === "Param" ? Reflect.get(input, arg.name) : arg.value;
-      return Schema.encodeUnknownEffect(arg.column.schema)(value).pipe(
-        Effect.mapError((cause) =>
-          invalid(
-            `Invalid ${arg._tag === "Param" ? `parameter ${arg.name}` : "literal"}`,
-            cause,
-          ),
-        ),
+      return encodeValue(
+        arg.column,
+        value,
+        dialect,
+        arg._tag === "Param" ? `parameter ${arg.name}` : "literal",
+      ).pipe(
         Effect.flatMap((encoded) => {
-          if (
-            !validSqlValue(arg.column.sqlType, arg.column.nullable, encoded)
-          ) {
-            return Effect.fail(
-              invalid("Encoded value is incompatible with its SQL type"),
-            );
-          }
-          if (
-            dialect !== "postgres" &&
-            arg.column.sqlType === "numeric" &&
-            typeof encoded === "string"
-          ) {
-            const decimal = encodeFixedDecimal(encoded, dialect);
-            return decimal === undefined
-              ? Effect.fail(
-                  invalid(
-                    `Value must fit ${dialectName[dialect]} ${sqlTypeName(dialect, "numeric")} exactly`,
-                  ),
-                )
-              : Effect.succeed(decimal);
-          }
           if (
             dialect === "spark" &&
             arg.nonnegative &&
@@ -328,6 +346,9 @@ const encode = (compiled: CompiledQuery, input: unknown) =>
           }
           return Effect.succeed(encoded);
         }),
+        Effect.mapError((error) =>
+          arg._tag === "Param" ? parameterError(error, arg.name) : error,
+        ),
       );
     });
     for (const key of compiled.fixtureKeys) {
@@ -359,7 +380,7 @@ const encode = (compiled: CompiledQuery, input: unknown) =>
 
 export type ReadCell = (type: SqlType, value: unknown) => unknown;
 
-const decode = (compiled: CompiledQuery, row: unknown, readCell: ReadCell) =>
+export const decodeRow = (fields: Fields, row: unknown, readCell: ReadCell) =>
   Effect.gen(function* () {
     if (typeof row !== "object" || row === null)
       return yield* invalid(
@@ -368,7 +389,7 @@ const decode = (compiled: CompiledQuery, row: unknown, readCell: ReadCell) =>
         "Decode",
       );
     const entries: Array<readonly [string, unknown]> = [];
-    for (const [name, column] of Object.entries(compiled.fields)) {
+    for (const [name, column] of Object.entries(fields)) {
       const value: unknown = Reflect.get(row, name);
       if (!Object.hasOwn(row, name))
         return yield* invalid(
@@ -452,7 +473,7 @@ export function makePlans<
           Services<Q>
         >,
       decode: (row: unknown) =>
-        decode(compiled, row, readCell) as Effect.Effect<
+        decodeRow(compiled.fields, row, readCell) as Effect.Effect<
           Row<Q>,
           ExecutionError,
           Services<Q>
