@@ -6,6 +6,7 @@
         "name": "@effect/language-service",
         "allowedExperimentalApis": ["effect/ui"],
         "allowedUnstableApis": [
+          "@effect/platform-node/NodeHttpServer#layerTest",
           "effect/encoding/Sse",
           "effect/http",
           "effect/http-api",

@@ -29,6 +29,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "effect-tsgo tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
+    "smoke:live": "pnpm run build && node --import tsx test/live.ts",
     "prepack": "pnpm run build"
   },
   "peerDependencies": {
@@ -37,6 +38,7 @@
   },
   "devDependencies": {
     "@duckdb/node-api": "2.0.1-r.1",
+    "@effect/platform-node": "4.2.1",
     "@effective-analytics/databricks-sql": "workspace:*",
     "@effective-analytics/query": "workspace:*"
   }

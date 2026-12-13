@@ -4,7 +4,7 @@ import * as Reactivity from "effect/reactivity/Reactivity";
 
 type Cell = string | null;
 
-const Submission = Schema.Struct({
+export const Submission = Schema.Struct({
   statement: Schema.String,
   parameters: Schema.Array(
     Schema.Struct({

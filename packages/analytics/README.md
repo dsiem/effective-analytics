@@ -189,3 +189,31 @@ Invalid payloads and parameter encoding failures return HTTP 400. SQL
 authorization errors return `Forbidden` (403). Other execution and row
 decoding failures return `QueryFailed` (502). Errors omit warehouse messages
 and row data.
+
+## Verify against a live SQL warehouse
+
+The opt-in [live test](test/live.ts) starts an HTTP server on loopback,
+creates a uniquely named Unity Catalog metric view over seven synthetic
+rows and queries it through the generated client. A prepared Query read
+uses the same custom scalars on the same warehouse. The test prints
+requests, parameterized SQL, statement IDs, HTTP JSON and decoded rows.
+
+Use a development schema where you can create views. This test runs
+billable SQL and can wake a stopped warehouse. Set `DATABRICKS_HOST`,
+`DATABRICKS_WAREHOUSE_ID`, `DATABRICKS_CATALOG`, `DATABRICKS_SCHEMA` and
+`DATABRICKS_TOKEN` in the environment. From the repository root, run
+
+```sh
+pnpm --filter @effective-analytics/analytics... run build
+pnpm --filter @effective-analytics/analytics run smoke:live
+```
+
+The first request establishes an unfiltered ranking. The next requests
+filter to East and West at or above 125 cm, reverse the ranking to test
+ties, and reuse the winning row as an exact filter. The warehouse sees
+`E`, `W` and 1.25 metres. The client sees the original names and centimetres
+and receives the exact bigint `9007199254740993n`.
+
+The test drops its own view when its Effect scope closes, including on
+assertion failure. If the process is killed or the warehouse connection
+is lost, check the exact `ea_live_…` name printed at startup before cleanup.
