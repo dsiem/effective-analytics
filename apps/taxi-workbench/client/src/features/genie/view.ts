@@ -12,9 +12,8 @@ import { alert, button, type Child } from "../../ui/primitives";
 import { history, turnProgress } from "./history-view";
 import { activeTurn, type Model, stoppableOperation } from "./model";
 import type { Html } from "effect/ui/html";
-import type { Action } from "./messages";
+import { type Action, Message as M } from "./messages";
 type H = Html.H<Action>;
-import { Message as M } from "./messages";
 
 type ViewInputs = {
   readonly mobile: boolean;

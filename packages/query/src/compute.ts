@@ -18,7 +18,6 @@ import {
   makePlans,
   type Operations,
   type TargetPlan,
-  type TargetDialect,
 } from "./compute-plans.js";
 
 import { ExecutionError, invalid } from "./sql-codec.js";
@@ -26,7 +25,8 @@ export { ExecutionError } from "./sql-codec.js";
 export { CardinalityError } from "./compute-plans.js";
 export type { Dialect } from "./planner-contracts.js";
 
-type ClientDialect = "postgres" | "duckdb";
+type ClientTarget = PostgresTarget | DuckDBTarget;
+type ClientDialect = ClientTarget["dialect"];
 
 export type ComputeError = ExecutionError | SqlError;
 export type Plan<
@@ -65,7 +65,7 @@ export interface Compute<
 
 export interface ComputeConfig<
   Target extends string = string,
-  Backend extends PostgresTarget | DuckDBTarget = PostgresTarget,
+  Backend extends ClientTarget = PostgresTarget,
 > {
   readonly target: Backend & { readonly id: Target };
   readonly database: string;
@@ -73,14 +73,14 @@ export interface ComputeConfig<
 
 export function make<
   const Target extends string,
-  const Backend extends PostgresTarget | DuckDBTarget = PostgresTarget,
+  const Backend extends ClientTarget = PostgresTarget,
 >(
   sqlClient: SqlClient.SqlClient,
   config: ComputeConfig<Target, Backend>,
-): Compute<Target, TargetDialect<Backend>> {
-  type D = TargetDialect<Backend>;
+): Compute<Target, Backend["dialect"]> {
+  type D = Backend["dialect"];
   const { database, target } = config;
-  const dialect = target.dialect ?? "postgres";
+  const { dialect } = target;
   const sql = sqlClient.withoutTransforms();
   const { prepare, checked, planDynamic } = makePlans(
     target,
@@ -163,11 +163,11 @@ export function make<
 export const layer = <
   Id,
   const Target extends string,
-  const Backend extends PostgresTarget | DuckDBTarget = PostgresTarget,
+  const Backend extends ClientTarget = PostgresTarget,
 >(
   service: Context.Service<
     Id,
-    Compute<NoInfer<Target>, NoInfer<TargetDialect<Backend>>>
+    Compute<NoInfer<Target>, NoInfer<Backend["dialect"]>>
   >,
   config: ComputeConfig<Target, Backend>,
 ) =>

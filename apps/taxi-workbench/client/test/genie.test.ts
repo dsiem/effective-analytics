@@ -103,7 +103,7 @@ test("sending freezes the chart and filters before navigation and preserves the 
       .emitted(Events.Opened())
       .send(Message.SendQuestion({ question: snapshot.question }));
     const turn = story.model.turns[0];
-    assert.ok(turn);
+    assert.equal(turn?.state, "submitting");
     assert.deepEqual(turn, { ...snapshot, id: turn.id, state: "submitting" });
     const persist = PersistConversation.make({ turns: [turn] });
     const submit = SubmitQuestion.make({ turn, conversation: null });

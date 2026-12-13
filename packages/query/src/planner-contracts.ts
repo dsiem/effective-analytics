@@ -9,7 +9,6 @@ const sharedCapabilities = [
   "union",
   "intersect",
   "except",
-  "groupCount",
   "aggregate",
   "order",
   "take",
@@ -40,7 +39,7 @@ interface TargetConfig {
 }
 
 export interface PostgresTarget extends TargetConfig {
-  readonly dialect?: "postgres";
+  readonly dialect: "postgres";
   readonly capabilities: readonly Capability[];
 }
 
@@ -55,7 +54,7 @@ export interface DuckDBTarget extends TargetConfig {
 }
 
 export type SqlTarget = PostgresTarget | SparkTarget | DuckDBTarget;
-export type Dialect = NonNullable<SqlTarget["dialect"]>;
+export type Dialect = SqlTarget["dialect"];
 
 export type PlanningFailure =
   | "UnresolvedRelation"
@@ -71,6 +70,7 @@ export type PlanningFailure =
   | "InvalidFixture"
   | "InvalidInsert"
   | "InvalidSetOperation"
+  | "InvalidTarget"
   | "InvalidPlanOptions"
   | "ReadOnlyTarget"
   | "IncompatibleSource"

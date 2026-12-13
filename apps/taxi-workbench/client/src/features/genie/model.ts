@@ -21,6 +21,19 @@ export const StoppingTurn = Schema.Struct({
   state: Schema.Literal("stopping"),
   operation: GenieOperation,
 });
+export const SubmittingTurn = Schema.Struct({
+  ...TurnBase,
+  state: Schema.Literal("submitting"),
+});
+const activeFields = {
+  ...TurnBase,
+  phase: Schema.optionalKey(GenieAgentPhase),
+  operation: GenieOperation,
+};
+export const RetrievingTurn = Schema.Struct({
+  ...activeFields,
+  state: Schema.Literal("retrieving"),
+});
 export const Turn = Schema.Union([
   StoppingTurn,
   Schema.Struct({
@@ -28,7 +41,7 @@ export const Turn = Schema.Union([
     state: Schema.Literal("cancelled"),
     operation: GenieOperation,
   }),
-  Schema.Struct({ ...TurnBase, state: Schema.Literal("submitting") }),
+  SubmittingTurn,
   Schema.Struct({
     ...TurnBase,
     state: Schema.Literals([
@@ -38,12 +51,8 @@ export const Turn = Schema.Union([
     ]),
     error: Notice,
   }),
-  Schema.Struct({
-    ...TurnBase,
-    state: Schema.Literals(["waiting", "retrieving"]),
-    phase: Schema.optionalKey(GenieAgentPhase),
-    operation: GenieOperation,
-  }),
+  Schema.Struct({ ...activeFields, state: Schema.Literal("waiting") }),
+  RetrievingTurn,
   Schema.Struct({
     ...TurnBase,
     state: Schema.Literal("paused"),

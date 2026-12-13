@@ -11,6 +11,16 @@ export type TableField = {
   readonly nullable?: boolean;
   readonly values: readonly (string | null)[];
 };
+
+export function fieldById(
+  fields: readonly TableField[],
+  id: string,
+): TableField {
+  const field = fields.find((field) => field.id === id);
+  if (!field) throw new RangeError(`Unknown table field: ${id}`);
+  return field;
+}
+
 const conditions = {
   number: {
     gte: "at least",
@@ -107,9 +117,10 @@ export function newRule(
 
 export function ruleError(field: TableField, { op, values }: typeof Rule.Type) {
   if (unary(op)) return;
-  if (field.kind === "date" && op === "between" && (!values[0] || !values[1]))
+  const [first = "", last = ""] = values;
+  if (field.kind === "date" && op === "between" && (!first || !last))
     return "Choose a start and end date.";
-  if (!values.length || values.some((v) => !v.trim()))
+  if (!first || (op === "between" && !last) || values.some((v) => !v.trim()))
     return "Choose a value for each input.";
   if (field.kind === "text") return;
   if (
@@ -121,9 +132,7 @@ export function ruleError(field: TableField, { op, values }: typeof Rule.Type) {
     return "Enter a valid date in YYYY-MM-DD format.";
   if (
     op === "between" &&
-    (field.kind === "number"
-      ? compareNumbers(values[0]!, values[1]!) > 0
-      : values[0]! > values[1]!)
+    (field.kind === "number" ? compareNumbers(first, last) > 0 : first > last)
   )
     return field.kind === "date"
       ? "The end date must be on or after the start date."

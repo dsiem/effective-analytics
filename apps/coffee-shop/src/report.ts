@@ -54,20 +54,18 @@ export type Row = Q.Row<typeof report>;
 
 export const products = ["All", ...Struct.keys(menu)] as const;
 
-const input = Q.inputSchema(report);
-const product = Schema.Literals(products);
+const decodeInput = Schema.decodeUnknownOption(Q.inputSchema(report));
+const decodeProduct = Schema.decodeUnknownOption(Schema.Literals(products));
 export type Filters = Q.Input<typeof report> & {
-  readonly product: typeof product.Type;
+  readonly product: (typeof products)[number];
 };
 export function parseFilters(params: URLSearchParams) {
   return Option.gen(function* () {
-    const { day } = yield* Schema.decodeUnknownOption(input)({
+    const { day } = yield* decodeInput({
       day: params.get("day") ?? days[0],
     });
-    const drink = yield* Schema.decodeUnknownOption(product)(
-      params.get("product") ?? "All",
-    );
-    return { day, product: drink };
+    const product = yield* decodeProduct(params.get("product") ?? "All");
+    return { day, product };
   });
 }
 

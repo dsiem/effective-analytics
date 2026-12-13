@@ -1,4 +1,8 @@
-import { AccessDenied, observedRead } from "../../lib/request-state";
+import {
+  AccessDenied,
+  observedRead,
+  type Notice,
+} from "../../lib/request-state";
 import { DialogTrigger, Tooltip } from "effect/ui/kit";
 import { Html } from "effect/ui/html";
 import { UiSchema } from "effect/ui";
@@ -26,7 +30,6 @@ import { analysisForm } from "./form-view";
 import { Message as M } from "./messages";
 import type { Model } from "./model";
 import { type RunStatusRead, type HistoryRead } from "./queries";
-import type { Notice } from "../../lib/request-state";
 
 type H = Html.H<typeof M.Type>;
 
@@ -151,7 +154,7 @@ const minutesLabel = (minutes: number) => `${minutes.toFixed(1)} min`;
 const status = (h: H, state: JobRunState) =>
   h.span
     .class("analysis-status")
-    .attr("data-" + "state", state)
+    .attr("data-state", state)
     .children(states[state]);
 
 const startedBy = (name: string | null) =>

@@ -4,10 +4,14 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { analysisQuestion } from "./analysis-context.js";
 import { previewTable } from "./answer.js";
 import * as GenieChat from "./chat.js";
+import { GenieId } from "./protocol.js";
+
+const Signature = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/));
+const isContinuation = Schema.is(Schema.Tuple([GenieId, Signature]));
 
 export const Receipt = Schema.Struct({
   ...GenieChat.Operation.fields,
-  signature: Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{43}$/)),
+  signature: Signature,
 });
 export type Receipt = typeof Receipt.Type;
 
@@ -114,6 +118,10 @@ function makeAssistant(
   const key = randomBytes(32);
   const sign = (id: string) =>
     createHmac("sha256", key).update(id).digest("base64url");
+  const signTurn = ({ conversationId, messageId }: GenieChat.Operation) =>
+    sign(`turn:${conversationId}:${messageId}`);
+  const matches = (signature: string, expected: string) =>
+    timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
   const submit = (input: {
     question: string;
     continuation: string | null;
@@ -128,21 +136,13 @@ function makeAssistant(
       });
       let conversationId: string | undefined;
       if (input.continuation !== null) {
-        const parts = /^([a-zA-Z0-9-]{1,100})\.([a-zA-Z0-9_-]{43})$/.exec(
-          input.continuation,
-        );
-        const id = parts?.[1],
-          signature = parts?.[2];
-        if (
-          !id ||
-          !signature ||
-          !timingSafeEqual(Buffer.from(signature), Buffer.from(sign(id)))
-        )
+        const parts = input.continuation.split(".");
+        if (!isContinuation(parts) || !matches(parts[1], sign(parts[0])))
           return yield* Effect.fail({
             _tag: "ExpiredContinuation" as const,
             message: "Start a new conversation.",
           });
-        conversationId = id;
+        conversationId = parts[0];
       }
       const operation = yield* client
         .submit({
@@ -157,24 +157,14 @@ function makeAssistant(
               "Could not confirm submission. Check the conversation history before retrying.",
           })),
         );
-      return {
-        ...operation,
-        signature: sign(
-          `turn:${operation.conversationId}:${operation.messageId}`,
-        ),
-      };
+      return { ...operation, signature: signTurn(operation) };
     });
 
   const resume = (accepted: Receipt) =>
     Effect.gen(function* () {
       if (
         !Schema.is(Receipt)(accepted) ||
-        !timingSafeEqual(
-          Buffer.from(accepted.signature),
-          Buffer.from(
-            sign(`turn:${accepted.conversationId}:${accepted.messageId}`),
-          ),
-        )
+        !matches(accepted.signature, signTurn(accepted))
       ) {
         return yield* Effect.fail({
           _tag: "InvalidReceipt" as const,
@@ -205,5 +195,5 @@ function makeAssistant(
     });
   const ask = (input: Parameters<typeof submit>[0]) =>
     submit(input).pipe(Effect.flatMap(resume));
-  return Object.assign(ask, { submit, resume });
+  return { ask, submit, resume };
 }

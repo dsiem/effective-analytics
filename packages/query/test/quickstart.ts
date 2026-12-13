@@ -16,6 +16,7 @@ const program = Effect.gen(function* () {
     target: {
       id: "quickstart",
       access: "read-only",
+      dialect: "postgres",
       capabilities: postgresCapabilities,
       domains: [],
     },

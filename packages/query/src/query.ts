@@ -144,10 +144,7 @@ export function rowSchema<Q extends Query>(read: Q) {
 }
 
 export type Needs<Q extends Statement> = Meta<Q>["needs"];
-type RowOf<F extends IR.Fields> = {
-  readonly [K in keyof F]: IR.ColumnValue<F[K]>;
-};
-export type Row<Q extends Statement> = RowOf<Q["fields"]>;
+export type Row<Q extends Statement> = IR.RowOf<Q["fields"]>;
 type Encoding<Q extends Statement> = Meta<Q>["services"];
 type EntryValue<F> = F extends unknown ? F[Exclude<keyof F, symbol>] : never;
 type Decoding<F extends IR.Fields> =
@@ -488,7 +485,6 @@ function aggregateQuery<
   K extends Selection,
   S extends Selection,
 >(
-  operation: IR.GroupOperation,
   input: Q,
   group: (row: Columns<Q["fields"]>) => K,
   pick: (group: GroupContext<Q["fields"], K>) => S,
@@ -504,7 +500,7 @@ function aggregateQuery<
     }),
   );
   return query({
-    ...operation,
+    _tag: "Aggregate",
     input: readNode(input),
     binder,
     keyBinder,
@@ -514,18 +510,6 @@ function aggregateQuery<
     fields,
     projection,
   });
-}
-
-function aggregateWithKeys<
-  Q extends Query,
-  K extends Selection,
-  S extends Selection,
->(
-  input: Q,
-  group: (row: Columns<Q["fields"]>) => K,
-  pick: (group: GroupContext<Q["fields"], K>) => S,
-) {
-  return aggregateQuery({ _tag: "Aggregate" }, input, group, pick);
 }
 
 type Aggregated<
@@ -552,8 +536,8 @@ export const aggregate = dual<
   ) => Query<F> extends Q
     ? <Self extends Q>(input: Self) => Aggregated<Self, K, S>
     : (input: Q) => Aggregated<Q, K, S>,
-  typeof aggregateWithKeys
->(3, aggregateWithKeys);
+  typeof aggregateQuery
+>(3, aggregateQuery);
 
 type ReservedMeasureNames<K> = Partial<
   Record<
@@ -666,12 +650,13 @@ function countQuery<Q extends Query>(
   group: (row: Columns<Q["fields"]>) => Selection,
   countName: string,
 ) {
-  return aggregateQuery(
-    { _tag: "GroupCount", countName },
-    input,
-    group,
-    ({ key, rows }) => ({ ...key, [countName]: rows.count() }),
-  );
+  return aggregateQuery(input, group, ({ key, rows }) => {
+    if (Object.hasOwn(key, countName))
+      throw new TypeError(
+        `Count field "${countName}" is also a group key. Choose a distinct count field.`,
+      );
+    return { ...key, [countName]: rows.count() };
+  });
 }
 export const groupCount = dual<
   <
@@ -787,7 +772,7 @@ type MergedGuarantees<P extends readonly SourceProvider[]> =
 type BoundImplementation<Id, Q extends Query> = Q extends Query
   ? Bound<Id, Input<Q>, Needs<Q>, Encoding<Q>>
   : never;
-export function bind<
+function bind<
   const Id extends string | symbol,
   const F extends IR.Fields,
   Q extends Query<CompatibleFields<NoInfer<F>>>,
@@ -812,7 +797,7 @@ function makeBinding<const Id extends string | symbol, Q extends Query>(
     sourceProviders,
   );
 }
-export function merge<const P extends readonly SourceProvider[]>(
+function merge<const P extends readonly SourceProvider[]>(
   ...providers: P
 ): SourceProvider<BindingOf<P[number]>, MergedGuarantees<P>> {
   return register(

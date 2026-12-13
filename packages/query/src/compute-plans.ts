@@ -17,7 +17,7 @@ import {
   invalid,
   parameterError,
   encodeValue,
-  decodeRow,
+  rowDecoder,
   type SqlValue,
   type ReadCell,
 } from "./sql-codec.js";
@@ -242,12 +242,6 @@ function freezeExplanation<T>(value: T): T {
   return value;
 }
 
-export type TargetDialect<T extends SqlTarget> = T extends {
-  readonly dialect: infer D extends Explanation["dialect"];
-}
-  ? D
-  : "postgres";
-
 export function makePlans<
   const Id extends string,
   const Target extends SqlTarget,
@@ -259,21 +253,27 @@ export function makePlans<
   validate: (sources: readonly SourceAssumption[]) => Effect.Effect<void, E>,
   readCell: ReadCell = (_, value) => value,
 ) {
-  type Info = Metadata & { readonly dialect: TargetDialect<Target> };
+  type Info = Metadata & { readonly dialect: Target["dialect"] };
   const target = {
     ...configured,
     domains: configured.domains.map((domain) => ({ ...domain })),
     capabilities: [...configured.capabilities],
   };
-  const plans = new WeakMap<object, CompiledQuery>();
+  const plans = new WeakMap<
+    object,
+    {
+      readonly compiled: CompiledQuery;
+      readonly decode: ReturnType<typeof rowDecoder>;
+    }
+  >();
   // The instance registry is heterogeneous. Its private plan key restores the
   // row codec and service types checked when this specific plan was compiled.
   const checked = <Q extends Statement>(
     plan: TargetPlan<Q, Id, Info>,
     ...kinds: readonly Statement["kind"][]
   ) => {
-    const compiled = plans.get(plan);
-    if (!compiled)
+    const program = plans.get(plan);
+    if (!program)
       return Effect.fail(
         invalid(
           "Plan belongs to a different compute instance. Execute it on the instance that planned it, or plan the query again here.",
@@ -289,6 +289,7 @@ export function makePlans<
           "Operation",
         ),
       );
+    const { compiled, decode } = program;
     return Effect.succeed({
       sql: compiled.sql,
       encode: (input: unknown) =>
@@ -298,11 +299,7 @@ export function makePlans<
           Services<Q>
         >,
       decode: (row: unknown) =>
-        decodeRow(compiled.fields, row, readCell) as Effect.Effect<
-          Row<Q>,
-          ExecutionError,
-          Services<Q>
-        >,
+        decode(row) as Effect.Effect<Row<Q>, ExecutionError, Services<Q>>,
     });
   };
   const planWith =
@@ -328,7 +325,10 @@ export function makePlans<
             access: target.access,
           }),
         }) as TargetPlan<Q, Id, Info>;
-        plans.set(plan, compiled);
+        plans.set(plan, {
+          compiled,
+          decode: rowDecoder(compiled.fields, readCell),
+        });
         return plan;
       });
   const prepare = <DriverError>(
@@ -376,7 +376,7 @@ export function makePlans<
                 Prepared<ClosedRead, Id, Info, DriverError>,
               ] => [
                 name,
-                bindPrepared(report.node, plans.get(plan)!.arguments, {
+                bindPrepared(report.node, plans.get(plan)!.compiled.arguments, {
                   plan,
                   all: (input: unknown = {}) => execute(plan, input),
                   exactlyOne: (input: unknown = {}) => exactlyOne(plan, input),

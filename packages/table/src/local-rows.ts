@@ -1,4 +1,5 @@
 import { compareNumbers } from "./table-distribution.js";
+import { fieldById } from "./table-rule.js";
 import type { LocalTableData } from "./local-data.js";
 import type { TableField, TableQuery } from "./table-controls.js";
 
@@ -23,7 +24,7 @@ export function resultFields({
     const label = name || `Column ${index + 1}`;
     return {
       id: String(index),
-      label: counts.get(name)! > 1 ? `${label} (${index + 1})` : label,
+      label: (counts.get(name) ?? 0) > 1 ? `${label} (${index + 1})` : label,
       kind,
       nullable: values.includes(null),
       values,
@@ -54,49 +55,55 @@ function compare(kind: Kind, a: string, b: string) {
   }
 }
 
-function matches(
-  kind: Kind,
-  raw: string | null,
+function rowFilter(
+  { kind, values: cells }: TableField,
   { op, values }: Query["filters"][number],
-) {
-  if (op === "empty") return raw === null;
-  if (op === "notEmpty") return raw !== null;
-  if (raw === null) return false;
-  const value = kind === "date" ? raw.slice(0, 10) : raw;
-  const first = values[0]!;
+): (row: number) => boolean {
+  const test = (matches: (value: string) => boolean) => (row: number) => {
+    const value = cells[row];
+    return (
+      value != null && matches(kind === "date" ? value.slice(0, 10) : value)
+    );
+  };
+  const [first = "", last = ""] = values;
   switch (op) {
     case "in":
     case "notIn": {
-      const found = values.some(
-        (choice) => choice.toLowerCase() === value.toLowerCase(),
+      const choices = new Set(values.map((value) => value.toLowerCase()));
+      return test(
+        (value) => choices.has(value.toLowerCase()) === (op === "in"),
       );
-      return op === "in" ? found : !found;
     }
     case "contains":
-      return value.toLowerCase().includes(first.toLowerCase());
-    case "startsWith":
-      return value.toLowerCase().startsWith(first.toLowerCase());
-    case "eq":
-      return compare(kind, value, first) === 0;
-    case "neq":
-      return compare(kind, value, first) !== 0;
-    case "gt":
-      return compare(kind, value, first) > 0;
-    case "gte":
-      return compare(kind, value, first) >= 0;
-    case "lt":
-      return compare(kind, value, first) < 0;
-    case "lte":
-      return compare(kind, value, first) <= 0;
-    case "between":
-      return (
-        compare(kind, value, first) >= 0 &&
-        compare(kind, value, values[1]!) <= 0
+    case "startsWith": {
+      const needle = first.toLowerCase();
+      return test(
+        op === "contains"
+          ? (value) => value.toLowerCase().includes(needle)
+          : (value) => value.toLowerCase().startsWith(needle),
       );
-    default: {
-      const exhaustive: never = op;
-      return exhaustive;
     }
+    case "eq":
+      return test((value) => compare(kind, value, first) === 0);
+    case "neq":
+      return test((value) => compare(kind, value, first) !== 0);
+    case "gt":
+      return test((value) => compare(kind, value, first) > 0);
+    case "gte":
+      return test((value) => compare(kind, value, first) >= 0);
+    case "lt":
+      return test((value) => compare(kind, value, first) < 0);
+    case "lte":
+      return test((value) => compare(kind, value, first) <= 0);
+    case "between":
+      return test(
+        (value) =>
+          compare(kind, value, first) >= 0 && compare(kind, value, last) <= 0,
+      );
+    case "empty":
+      return (row) => cells[row] == null;
+    case "notEmpty":
+      return (row) => cells[row] != null;
   }
 }
 
@@ -108,27 +115,30 @@ export function resultOrder(
     { length: fields[0]?.values.length ?? 0 },
     (_, i) => i,
   );
-  const active = query.filters.filter((rule) => !rule.disabled);
-  const filtered = active.length
-    ? rows.filter((row) => {
-        const test = (rule: Query["filters"][number]) => {
-          const field = fields[Number(rule.field)]!;
-          return matches(field.kind, field.values[row]!, rule);
-        };
-        return query.match === "all" ? active.every(test) : active.some(test);
-      })
+  const filters = query.filters
+    .filter((rule) => !rule.disabled)
+    .map((rule) => rowFilter(fieldById(fields, rule.field), rule));
+  const filtered = filters.length
+    ? rows.filter((row) =>
+        query.match === "all"
+          ? filters.every((test) => test(row))
+          : filters.some((test) => test(row)),
+      )
     : rows;
   if (!query.sorts.length) return filtered;
+  const sorts = query.sorts.map(({ field, direction }) => ({
+    field: fieldById(fields, field),
+    direction,
+  }));
   return filtered.sort((a, b) => {
-    for (const sort of query.sorts) {
-      const field = fields[Number(sort.field)]!;
-      const left = field.values[a]!;
-      const right = field.values[b]!;
+    for (const { field, direction } of sorts) {
+      const left = field.values[a] ?? null;
+      const right = field.values[b] ?? null;
       if (left === right) continue;
       if (left === null) return 1;
       if (right === null) return -1;
       const delta = compare(field.kind, left, right);
-      if (delta) return sort.direction === "asc" ? delta : -delta;
+      if (delta) return direction === "asc" ? delta : -delta;
     }
     return 0;
   });

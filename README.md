@@ -126,7 +126,7 @@ Use the `spaceId` of a Genie space configured for the trips table. Create the as
 import { Effect } from "effect";
 import * as ReportAssistant from "@effective-analytics/databricks-genie/report-assistant";
 
-const ask = ReportAssistant.make(
+const assistant = ReportAssistant.make(
   { host, token, spaceId },
   {
     table: "samples.nyctaxi.trips",
@@ -135,7 +135,7 @@ const ask = ReportAssistant.make(
 );
 
 const answer = await Effect.runPromise(
-  ask({
+  assistant.ask({
     question: "Which drop-off ZIP codes have the highest average fares?",
     filters: { zip: "10001" },
     context: { title: "Fares by pickup ZIP" },

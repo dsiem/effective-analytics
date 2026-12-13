@@ -1,7 +1,13 @@
 import { ScalarPlanner, type Scope, type ValueSql } from "./scalar-planner.js";
 import { Result } from "effect";
 import * as Scalar from "./scalar.js";
-import { cast, exactDuckDBDecimal, identifier, marker } from "./sql-dialect.js";
+import {
+  cast,
+  dialectName,
+  exactDuckDBDecimal,
+  identifier,
+  marker,
+} from "./sql-dialect.js";
 import { SharedDefinitions } from "./shared-definitions.js";
 import { completed, evaluate, type Steps } from "./planner-traversal.js";
 import {
@@ -182,7 +188,13 @@ class Compiler {
     private readonly target: SqlTarget,
     private readonly operation: Operation,
   ) {
-    this.dialect = target.dialect ?? "postgres";
+    if (!Object.hasOwn(dialectName, target.dialect))
+      fail(
+        "InvalidTarget",
+        ["target", "dialect"],
+        "Specify a supported SQL dialect",
+      );
+    this.dialect = target.dialect;
     this.scalars = new ScalarPlanner(this.dialect, this.argument.bind(this));
   }
 
@@ -505,7 +517,6 @@ class Compiler {
           ),
         };
       }
-      case "GroupCount":
       case "Aggregate":
         return yield* this.aggregate(node, providers, path);
       case "Where": {
@@ -896,21 +907,11 @@ class Compiler {
   }
 
   private *aggregate(
-    node: Extract<RelNode, { _tag: "Aggregate" | "GroupCount" }>,
+    node: Extract<RelNode, { _tag: "Aggregate" }>,
     providers: ProviderScope,
     path: Path,
   ): PlanningSteps {
-    this.require(node._tag === "GroupCount" ? "groupCount" : "aggregate", path);
-    if (
-      node._tag === "GroupCount" &&
-      Object.hasOwn(node.keyFields, node.countName)
-    ) {
-      fail(
-        "InvalidExpression",
-        [...path, "group", node.countName],
-        `Count field "${node.countName}" is also a group key. Choose a distinct count field.`,
-      );
-    }
+    this.require("aggregate", path);
     const input = yield this.plan(node.input, providers, path);
     const group = this.projections(
       node.keyFields,

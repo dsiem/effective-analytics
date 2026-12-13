@@ -75,6 +75,7 @@ test("a sales summary composes filters, calculated measures, and a second aggreg
             id: "sales",
             access: "read-only",
             domains: [],
+            dialect: "postgres",
             capabilities: postgresCapabilities,
           },
         });

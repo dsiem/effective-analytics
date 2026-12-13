@@ -3,6 +3,7 @@ import { Sse } from "effect/encoding";
 import {
   type GenieAnswer,
   type GenieAttachment,
+  QueryRows,
   queryRowsMatchMetadata,
 } from "./answer.js";
 import {
@@ -138,7 +139,7 @@ const Table = Schema.Struct({
       type: Schema.optionalKey(Schema.String),
     }),
   ),
-  preview_rows: Schema.Array(Schema.Array(Schema.NullOr(Schema.String))),
+  preview_rows: QueryRows,
   total_row_count: Schema.optionalKey(Schema.NullOr(Schema.Natural)),
 }).check(
   Schema.makeFilter(({ columns, preview_rows, total_row_count }) =>
@@ -227,7 +228,7 @@ export const make = <E, R, StreamError, StreamRequirements>(options: {
       const items: Item[] = [];
       let latestStatus: string | undefined;
       let latestTurn = true;
-      while (true) {
+      for (;;) {
         const data = yield* requestJson({
           kind: "agent-items",
           method: "GET",

@@ -1,7 +1,10 @@
 export const numericPattern =
   /^[\t\n\v\f\r ]*(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|NaN|[+-]?Inf(?:inity)?)[\t\n\v\f\r ]*$/i;
 
-export function numericKey(value: string): string {
+type Decimal = { sign: string; digits: string; power: bigint };
+function normalize(
+  value: string,
+): Decimal | "0" | "NaN" | "Infinity" | "-Infinity" {
   const text = value.trim().toLowerCase();
   if (text === "nan") return "NaN";
   if (/^[+-]?inf(?:inity)?$/.test(text))
@@ -13,11 +16,22 @@ export function numericKey(value: string): string {
   if (significant === "") return "0";
   let end = significant.length;
   while (significant[end - 1] === "0") end--;
-  const coefficient = significant.slice(0, end);
   const scale = fraction < 0 ? 0 : mantissa.length - fraction - 1;
   const trailing = significant.length - end;
   const power = BigInt(exponent) - BigInt(scale) + BigInt(trailing);
-  return `${text.startsWith("-") ? "-" : ""}${coefficient}e${power}`;
+  return {
+    sign: text.startsWith("-") ? "-" : "",
+    digits: significant.slice(0, end),
+    power,
+  };
+}
+
+const scientific = ({ sign, digits, power }: Decimal) =>
+  `${sign}${digits}e${power}`;
+
+export function numericKey(value: string): string {
+  const normalized = normalize(value);
+  return typeof normalized === "string" ? normalized : scientific(normalized);
 }
 
 function fixedDecimal(precision: number, scale: number) {
@@ -35,17 +49,15 @@ export function encodeFixedDecimal(
   value: string,
   dialect: "duckdb" | "spark",
 ): string | undefined {
-  const key = numericKey(value);
-  if (key === "0") return key;
-  const exponentAt = key.indexOf("e");
-  if (exponentAt < 0) return undefined;
-  const sign = key.startsWith("-") ? "-" : "";
-  const digits = key.slice(sign.length, exponentAt);
-  const power = Number(key.slice(exponentAt + 1));
+  const normalized = normalize(value);
+  if (typeof normalized === "string")
+    return normalized === "0" ? "0" : undefined;
+  const { sign, digits } = normalized;
+  const power = Number(normalized.power);
   const point = digits.length + power;
   const { precision, scale } = fixedDecimals[dialect];
   if (power < -scale || point > precision - scale) return undefined;
-  if (dialect === "spark") return key;
+  if (dialect === "spark") return scientific(normalized);
 
   // DuckDB can overflow on a scientific mantissa before applying its exponent.
   if (point <= 0) return sign + "0." + "0".repeat(-point) + digits;

@@ -100,6 +100,7 @@ test("groups, joins and intersections preserve a key across a deep query", () =>
     id: "facts",
     access: "read-only",
     domains: [],
+    dialect: "postgres",
     capabilities: postgresCapabilities,
   });
   assert.equal(result.explanation.ordering, "total");

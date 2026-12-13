@@ -4,11 +4,12 @@ import { CursorPage } from "./cursor-page.js";
 import { filteredSearch } from "./filters.js";
 import { TripRefinementText } from "./trip-refinement.js";
 export {
+  TripField,
   TripRefinementText,
   maxTripRefinementLength,
   decodeRefinement,
   refineTrips,
-  type TripRefinement,
+  TripRefinement,
 } from "./trip-refinement.js";
 
 export const TripSort = Schema.Literals(["newest", "fare", "distance"]);
@@ -52,7 +53,7 @@ export const TripSummary = Schema.Struct({
 export type TripSummary = typeof TripSummary.Type;
 export const TripSnapshot = Schema.Struct({
   ...TripSummary.fields,
-  // Lakebase comments retain historical trip snapshots from before enrichment.
+  // A comment can be posted before the detail request completes.
   details: Schema.optionalKey(TripDetails),
 });
 export type TripSnapshot = typeof TripSnapshot.Type;

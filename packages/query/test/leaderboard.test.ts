@@ -28,6 +28,7 @@ const target = {
   id: "reports",
   access: "read-only",
   domains: [{ domain: "commerce", database: "postgres" }],
+  dialect: "postgres",
   capabilities: postgresCapabilities,
 } as const;
 const config = { target, database: "postgres" };
@@ -124,9 +125,7 @@ test("a named compute Layer runs the same tenant report over tables and VALUES",
             ["limit", "tenantId"],
           );
           assert.ok(
-            plan.explanation.features.some(
-              (f) => f.capability === "groupCount",
-            ),
+            plan.explanation.features.some((f) => f.capability === "aggregate"),
           );
           assert.deepEqual(
             plan.explanation.bindings.map((b) => b.relation).sort(),
@@ -328,20 +327,20 @@ test("provider parameters encode and logical results decode with the caller's se
     Q.where(raw, (r) => Q.eq(r.name, param)),
     () => ({ name: param }),
   );
-  const query = Q.provide(Q.from(People), Q.bind(People, projected));
+  const query = Q.provide(Q.from(People), Provider.bind(People, projected));
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
         const { sql } = yield* makeDatabase;
         const compute = Compute.make(sql, config);
         const plan = yield* compute.plan(query);
-        const row = yield* compute
+        const read = compute
           .exactlyOne(plan, { name: "bob" })
-          .pipe(
-            Effect.provideService(Encoder, { prefix: "stored/" }),
-            Effect.provideService(Decoder, { label: "public/" }),
-          );
-        assert.deepEqual(row, { name: "public/stored/bob" });
+          .pipe(Effect.provideService(Encoder, { prefix: "stored/" }));
+        for (const label of ["public/", "private/"]) {
+          const row = yield* Effect.provideService(read, Decoder, { label });
+          assert.deepEqual(row, { name: label + "stored/bob" });
+        }
       }),
     ),
   );

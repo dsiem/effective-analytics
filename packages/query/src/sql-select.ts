@@ -118,7 +118,7 @@ export function statement(
     query.dialect === "spark" && query.aggregate?.groupBy.length === 0;
   // A projection may drop every aggregate. Keep the global group even on empty input.
   const having = globalSpark
-    ? ["count(*) >= 0", ...(query.aggregate?.having ?? [])]
+    ? ["count(*) >= 0", ...query.aggregate.having]
     : (query.aggregate?.having ?? []);
   return [
     `SELECT${distinct ? " DISTINCT" : ""} ${selectList(items)} FROM ${query.from}`,

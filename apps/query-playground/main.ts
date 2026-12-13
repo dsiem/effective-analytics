@@ -98,7 +98,7 @@ function drawBreakdowns(rows: readonly ResultRow[]) {
 }
 
 function drawTable(rows: readonly ResultRow[] | null) {
-  if (!rows?.length) {
+  if (!rows?.[0]) {
     const message = document.createElement("p");
     message.className = "message";
     message.textContent =
@@ -110,7 +110,7 @@ function drawTable(rows: readonly ResultRow[] | null) {
     resultPane.replaceChildren(message);
     return;
   }
-  const columns = Object.keys(rows[0]!);
+  const columns = Object.keys(rows[0]);
   const table = document.createElement("table");
   table.setAttribute("aria-label", "Query result");
   const header = table.createTHead().insertRow();

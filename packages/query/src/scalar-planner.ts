@@ -119,11 +119,13 @@ export class ScalarPlanner {
             ? fallbackValues(expression)
             : expression.args;
         for (const [index, arg] of args.entries()) {
-          const origin =
-            operator === "eq"
-              ? [...path, index === 0 ? "Eq.left" : "Eq.right"]
-              : [...path, operator, String(index)];
-          operands.push(yield this.planScalar(arg, scope, origin));
+          operands.push(
+            yield this.planScalar(arg, scope, [
+              ...path,
+              operator,
+              String(index),
+            ]),
+          );
         }
         const { issue, column: output } = resolveOperator(operator, operands);
         if (issue) return fail("InvalidExpression", path, issue);
@@ -138,21 +140,6 @@ export class ScalarPlanner {
               sql: operatorSql(operator, values, dialect, output.sqlType),
             };
           },
-        };
-      }
-      case "IsNull": {
-        const input = yield this.planScalar(expression.expression, scope, [
-          ...path,
-          "IsNull",
-        ]);
-        return {
-          value: function* (...rows) {
-            const value = yield input.value(...rows);
-            return { sql: `(${value.sql} IS NULL)` };
-          },
-          sqlType: "boolean",
-          representation: "boolean",
-          nullable: false,
         };
       }
     }

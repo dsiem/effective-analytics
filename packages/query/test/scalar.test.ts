@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Option, Schema, SchemaTransformation } from "effect";
-import * as Compute from "../src/compute.js";
-import * as Q from "../src/query.js";
-import * as Scalar from "../src/scalar.js";
+import { Effect, Schema, SchemaTransformation } from "effect";
+import { Compute, Provider, Q, Scalar } from "../src/index.js";
 import { postgresCapabilities } from "../src/planner.js";
 import { makeDatabase } from "./database.js";
 
@@ -11,7 +9,7 @@ test("SQL null survives custom codecs in outer joins and nullable parameters", a
   const recovered = Scalar.make(
     "text",
     Schema.String.pipe(
-      Schema.catchDecoding(() => Effect.succeed(Option.some("fallback"))),
+      Schema.catchDecoding(() => Effect.succeedSome("fallback")),
     ),
   );
   const sentinel = Scalar.make(
@@ -50,6 +48,7 @@ test("SQL null survives custom codecs in outer joins and nullable parameters", a
             id: "nullable-codecs",
             access: "read-only",
             domains: [],
+            dialect: "postgres",
             capabilities: postgresCapabilities,
           },
         });
@@ -73,6 +72,7 @@ test("built-in and custom int8 codecs round-trip PostgreSQL decimal text without
             id: "reports",
             access: "read-only",
             domains: [],
+            dialect: "postgres",
             capabilities: postgresCapabilities,
           },
         });
@@ -110,8 +110,11 @@ test("bind, equality and insert preserve the application meaning of Boolean fiel
   const fixture = Q.values({ active: flipped }, [{ active: true }]);
   const logical = Q.relation("Flags", { active: Scalar.bool });
   const physical = Q.source("local", ["public", "flags"], logical.fields);
-  // @ts-expect-error JavaScript callers can supply mismatched representations.
-  const unconverted = Q.provide(Q.from(logical), Q.bind(logical, fixture));
+  const unconverted = Q.provide(
+    Q.from(logical),
+    // @ts-expect-error JavaScript callers can supply mismatched representations.
+    Provider.bind(logical, fixture),
+  );
   const truth = Q.literal(Scalar.bool, true);
   // @ts-expect-error JavaScript callers can compare incompatible stored values.
   const wrongFilter = Q.where(fixture, (row) => Q.eq(row.active, truth));
@@ -121,11 +124,11 @@ test("bind, equality and insert preserve the application meaning of Boolean fiel
   const converted = Q.select(fixture, (row) => ({
     active: Q.eq(row.active, Q.literal(flipped, true)),
   }));
-  const provider = Q.bind(logical, converted);
+  const provider = Provider.bind(logical, converted);
   const rawBits = Q.select(fixture, (row) => ({
     active: Q.reinterpret(row.active, Scalar.bool),
   }));
-  const bitProvider = Q.bind(logical, rawBits);
+  const bitProvider = Provider.bind(logical, rawBits);
   const filtered = Q.where(Q.from(logical), (row) => row.active);
   const field = Q.param("label", Scalar.text);
   const insert = Q.insertInto(physical, filtered, (row) => ({
@@ -143,6 +146,7 @@ test("bind, equality and insert preserve the application meaning of Boolean fiel
             id: "test",
             access: "read-write",
             domains: [{ domain: "local", database: "postgres" }],
+            dialect: "postgres",
             capabilities: postgresCapabilities,
           },
         });

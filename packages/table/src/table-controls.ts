@@ -10,6 +10,7 @@ import {
   type TableField,
   multiple,
   unary,
+  fieldById,
   newRule,
   operators,
   ruleError,
@@ -55,14 +56,12 @@ type Draft = typeof TableDraft.Type;
 type Filter = Extract<Draft, { _tag: "Filter" }>;
 type Order = Query["sorts"][number];
 export const emptyQuery: Query = { match: "all", filters: [], sorts: [] };
-function direction(field: TableField, dir: Order["direction"]) {
-  const labels = {
-    number: ["Lowest first", "Highest first"],
-    date: ["Earliest first", "Latest first"],
-    text: ["A to Z", "Z to A"],
-  };
-  return labels[field.kind][dir === "asc" ? 0 : 1]!;
-}
+const directions = {
+  number: { asc: "Lowest first", desc: "Highest first" },
+  date: { asc: "Earliest first", desc: "Latest first" },
+  text: { asc: "A to Z", desc: "Z to A" },
+};
+
 function initial(field: TableField): Order {
   return { field: field.id, direction: field.kind === "text" ? "asc" : "desc" };
 }
@@ -184,7 +183,7 @@ function filterEditor<M>(
               "Filter column",
               field.id,
               fieldOptions(fields),
-              (id) => change(newRule(fields.find((f) => f.id === id)!)),
+              (id) => change(newRule(fieldById(fields, id))),
             ),
           ]),
       select(
@@ -259,8 +258,11 @@ function sortEditor<M>(
   const unused = fields.filter((f) => !orders.some((o) => o.field === f.id));
   return [
     ...orders.map((order, i) => {
-      const field = fields.find((f) => f.id === order.field)!;
-      const up = i ? orders.with(i - 1, order).with(i, orders[i - 1]!) : orders;
+      const field = fieldById(fields, order.field);
+      const previous = orders[i - 1];
+      const up = previous
+        ? orders.with(i - 1, order).with(i, previous)
+        : orders;
       return h.div.class("wb-tq-line wb-tq-sort-row").children(
         h.span.class("wb-tq-rank").children(String(i + 1)),
         selectOptions(
@@ -268,14 +270,13 @@ function sortEditor<M>(
           "Sort column " + (i + 1),
           field.id,
           fieldOptions([field, ...unused]),
-          (id) =>
-            set(orders.with(i, initial(fields.find((f) => f.id === id)!))),
+          (id) => set(orders.with(i, initial(fieldById(fields, id)))),
         ),
         select(
           h,
           "Direction " + (i + 1),
           order.direction,
-          { asc: direction(field, "asc"), desc: direction(field, "desc") },
+          directions[field.kind],
           (dir) =>
             set(
               orders.with(i, {
@@ -299,12 +300,12 @@ function sortEditor<M>(
       .key("sort-actions")
       .class("wb-tq-line")
       .children(
-        ...(unused.length
+        ...(unused[0]
           ? [
               h.button
                 .attr("type", "button")
                 .class("wb-btn wb-btn-outline")
-                .on("click", set([...orders, initial(unused[0]!)]))
+                .on("click", set([...orders, initial(unused[0])]))
                 .children(icon(h, "plus"), "Add sort"),
             ]
           : []),
@@ -343,7 +344,7 @@ export function tableControls<M>(
   },
 ) {
   const { fields, query, draft, edit, apply, fallback } = options;
-  const field = (id: string) => fields.find((f) => f.id === id)!;
+  const field = (id: string) => fieldById(fields, id);
   const orders = query.sorts.length ? query.sorts : fallback ? [fallback] : [];
   const canAdd =
     !!fields.length && query.filters.length < (options.maxFilters ?? Infinity);
@@ -362,8 +363,8 @@ export function tableControls<M>(
           ? query.sorts
           : orders.length
             ? orders
-            : fields.length
-              ? [initial(fields[0]!)]
+            : fields[0]
+              ? [initial(fields[0])]
               : [],
       });
     const column =
@@ -405,12 +406,10 @@ export function tableControls<M>(
         "title",
         query.sorts.length
           ? query.sorts
-              .map(
-                (s) =>
-                  field(s.field).label +
-                  " · " +
-                  direction(field(s.field), s.direction),
-              )
+              .map((sort) => {
+                const { label, kind } = field(sort.field);
+                return label + " · " + directions[kind][sort.direction];
+              })
               .join(", ")
           : "Edit sort order and priority",
       )
@@ -651,7 +650,7 @@ export function tableControls<M>(
       (r) => r.field === id && !r.disabled,
     );
     const title = next[0]
-      ? "Sort by " + f.label + " · " + direction(f, next[0].direction)
+      ? "Sort by " + f.label + " · " + directions[f.kind][next[0].direction]
       : "Restore default order";
     return h.span.class("wb-tq-head").children(
       h.button
@@ -661,7 +660,10 @@ export function tableControls<M>(
           "Sort by " +
             f.label +
             (current
-              ? ", " + direction(f, current.direction) + ", priority " + (i + 1)
+              ? ", " +
+                directions[f.kind][current.direction] +
+                ", priority " +
+                (i + 1)
               : ""),
         )
         .attr("title", title)

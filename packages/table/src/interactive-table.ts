@@ -42,10 +42,10 @@ export interface InteractiveTableColumn<Row> {
   readonly value: (row: Row, field: string) => string | null;
 }
 
-export interface InteractiveTableOptions<
-  M,
-  Row,
-> extends TableControlOptions<M> {
+export interface InteractiveTableOptions<M, Row> extends Omit<
+  TableControlOptions<M>,
+  "fields"
+> {
   readonly tools: Tools;
   readonly change: (tools: Tools) => M;
   readonly columns: readonly InteractiveTableColumn<Row>[];
@@ -78,12 +78,11 @@ export function interactiveTable<M, Row>(
   const { tools, query, change, actions } = options;
   const columns = gridColumns(h, {
     state: tools.columns,
-    columns: options.columns.map(({ id, label }) => ({ id, label })),
+    columns: options.columns,
     change: (next) => change({ ...tools, columns: next, selection: null }),
   });
-  const visible = columns.ids.map((id) =>
-    options.columns.find((c) => c.id === id)!,
-  );
+  const { visible } = columns;
+  const fields = options.columns.flatMap((column) => column.fields);
   const selection =
     tools.selection && tools.selection.end.row < rows.length
       ? tools.selection
@@ -102,12 +101,13 @@ export function interactiveTable<M, Row>(
     );
   const controls = tableControls(h, {
     ...options,
+    fields,
     ...(tools.inspector ? { exploreField } : {}),
   });
   const panel = explorePanel(h, {
     inspector: options.compact ? null : tools.inspector,
     change: inspect,
-    fields: options.fields,
+    fields,
     query,
     columns: columns.panel,
     values: options.facetValues,
@@ -166,8 +166,7 @@ export function interactiveTable<M, Row>(
         ...(actions ? [actions.label] : []),
       ],
       ariaSort: visible.map((c) => controls.ariaSort(c.fields[0].id)),
-      header: (th, i, label) =>
-        i < visible.length ? columns.header(th, i, label) : th.children(label),
+      header: columns.header,
       cell: (td, row, col) =>
         col < visible.length ? cells.cell(columns.cell(td, col), row, col) : td,
       cells: (row) => [

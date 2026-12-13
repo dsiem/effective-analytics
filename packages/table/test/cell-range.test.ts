@@ -76,8 +76,8 @@ test("SQL decimal values retain precision and repeating averages indicate roundi
   );
 });
 test("cell filters preserve exact text, use calendar days, and handle missing values", () => {
-  const text = column("zip", "text", []).fields[0]!;
-  const day = column("pickup", "date", []).fields[0]!;
+  const text = column("zip", "text", []).fields[0];
+  const day = column("pickup", "date", []).fields[0];
   assert.deepEqual(valueRule(text, "00123", false), {
     field: "zip",
     op: "notIn",

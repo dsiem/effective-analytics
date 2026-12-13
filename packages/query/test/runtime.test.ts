@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, pipe, Schema, Stream } from "effect";
-import * as Compute from "../src/compute.js";
-import * as Q from "../src/query.js";
-import * as Scalar from "../src/scalar.js";
+import { Compute, Provider, Q, Scalar } from "../src/index.js";
 import { postgresCapabilities } from "../src/planner.js";
 import { makeDatabase } from "./database.js";
 
@@ -21,6 +19,7 @@ const setup = Effect.gen(function* () {
       id: "test",
       access: "read-only" as const,
       domains: [{ domain: "main", database: current.name }],
+      dialect: "postgres" as const,
       capabilities: postgresCapabilities,
     },
   };
@@ -129,7 +128,7 @@ test("run plans and executes one-off reads with or without parameters", async ()
           Q.from(numbers),
           Q.where((row) => Q.eq(row.n, n)),
           Q.select((row) => ({ number: row.n })),
-          Q.provide(Q.bind(numbers, rows)),
+          Q.provide(Provider.bind(numbers, rows)),
         );
 
         assert.deepEqual(yield* compute.run(rows), [{ n: 1 }, { n: 2 }]);

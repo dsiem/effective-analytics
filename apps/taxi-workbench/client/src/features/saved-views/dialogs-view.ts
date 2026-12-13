@@ -5,8 +5,7 @@ import { alert, button } from "../../ui/primitives";
 import type { Model } from "./model";
 import type { Html } from "effect/ui/html";
 type H = Html.H<import("../filters/toolbar-message").ToolbarMessage>;
-import { Message as M } from "./messages";
-import { savedViewWrite } from "./messages";
+import { Message as M, savedViewWrite } from "./messages";
 import { rowDialogId } from "./picker";
 import { writes } from "./workflow";
 

@@ -55,3 +55,14 @@ test("an unsold drink has zero revenue even when other drinks sold", () => {
     ),
   );
 });
+
+test("zero-value sales render an empty bar and preserve product names as text", () => {
+  const day = days[0];
+  const html = page({ day, product: "All" }, [
+    { day, time: "07:00", product: "Tea & <milk>", cents: 0 },
+  ]);
+  assert.match(html, /width:0%/);
+  assert.match(html, /<span>Tea &amp; &lt;milk&gt;<\/span>/);
+  assert.match(html, /<td>Tea &amp; &lt;milk&gt;<\/td>/);
+  assert.match(html, /&amp;product=Tea%20%26%20%3Cmilk%3E/);
+});

@@ -11,6 +11,7 @@ import * as Scalar from "../src/scalar.js";
 const target: PostgresTarget = {
   id: "facts",
   access: "read-write",
+  dialect: "postgres",
   capabilities: postgresCapabilities,
   domains: [{ domain: "app", database: "db" }],
 };

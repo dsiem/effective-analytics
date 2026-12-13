@@ -1,12 +1,5 @@
 import { Effect } from "effect";
-import {
-  encodeValue,
-  decodeRow,
-  type ReadCell,
-  type ExecutionError,
-  type SqlValue,
-} from "./sql-codec.js";
-import type { Fields } from "./ir.js";
+import { encodeValue, type ReadCell, type SqlValue } from "./sql-codec.js";
 import { sqlTypeName } from "./sql-dialect.js";
 import type * as Scalar from "./scalar.js";
 export const inlineCell: ReadCell = (type, value) => {
@@ -52,17 +45,4 @@ export function parameter<C extends Scalar.Any>(column: C, value: unknown) {
       value: bindValue(encoded),
     }),
   );
-}
-
-/** Decode the warehouse's inline strings and SQL nulls through the selected scalars. */
-export function decodeInlineRow<F extends Fields>(
-  fields: F,
-  row: unknown,
-): Effect.Effect<
-  { readonly [K in keyof F]: F[K]["schema"]["Type"] },
-  ExecutionError,
-  F[keyof F]["schema"]["DecodingServices"]
->;
-export function decodeInlineRow(fields: Fields, row: unknown) {
-  return decodeRow(fields, row, inlineCell);
 }

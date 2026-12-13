@@ -2,7 +2,7 @@ import type { H } from "@effective-analytics/ui-controls";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Rule } from "./table-rule.js";
+import { fieldById, Rule } from "./table-rule.js";
 import { quickFilter } from "./quick-filter.js";
 import { LocalTableData } from "./local-data.js";
 import { resultFields, resultOrder } from "./local-rows.js";
@@ -76,7 +76,6 @@ const Result = Html.component({
     const apply = (query: typeof TableQuery.Type) => Message.Apply({ query });
     const controls = interactiveTable(h, visible, {
       compact,
-      fields,
       query,
       draft: draft?._tag === "Quick" ? null : draft,
       tools,
@@ -92,10 +91,10 @@ const Result = Html.component({
         value: (i) => field.values[i] ?? null,
         text: (i) => field.values[i] ?? null,
       })),
-      facetValues: (id, other) =>
-        resultOrder(fields, other).map(
-          (i) => fields[Number(id)]!.values[i] ?? null,
-        ),
+      facetValues: (id, other) => {
+        const { values } = fieldById(fields, id);
+        return resultOrder(fields, other).map((i) => values[i] ?? null);
+      },
       previewCount: (next) =>
         resultOrder(fields, { ...next, sorts: [] }).length +
         " of " +

@@ -149,6 +149,7 @@ const runtime = ManagedRuntime.make(
         target: {
           id: "playground",
           access: "read-only",
+          dialect: "postgres",
           capabilities: postgresCapabilities,
           domains: [{ domain: "commerce", database: "postgres" }],
         },

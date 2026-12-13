@@ -6,19 +6,15 @@ import {
 import {
   decodeRefinement,
   refineTrips,
+  TripSnapshot,
   type TripSummary,
 } from "@effective-analytics/taxi-contracts/trips";
 import { Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { TripCommentCounts } from "@effective-analytics/taxi-contracts/trip-comments";
-import {
-  TripSnapshot,
-  TripSort,
-} from "@effective-analytics/taxi-contracts/trips";
 import { records, TripQuery } from "./records";
 import { Notice } from "../../lib/request-state";
 
-export const Sort = TripSort;
 export const VisibleTrips = Schema.Struct({
   first: Schema.Int,
   last: Schema.Int,

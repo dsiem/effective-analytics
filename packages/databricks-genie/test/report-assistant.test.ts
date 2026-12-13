@@ -32,9 +32,15 @@ test("a failed wait returns a serializable receipt and resuming never resubmits"
   const assistant = ReportAssistant.make(
     { ...config, token: "fixture" },
     dataset,
-    async (_url, init) => {
-      methods.push(init!.method!);
-      if (init?.method === "POST")
+    async (url, init) => {
+      const request = new Request(url, init);
+      methods.push(request.method);
+      if (
+        request.method === "POST" &&
+        request.url.endsWith("/conversations/c/messages")
+      )
+        return Response.json({ conversation_id: "c", message_id: "next" });
+      if (request.method === "POST")
         return Response.json({
           conversation_id: "c",
           message: { message_id: "m" },
@@ -67,15 +73,30 @@ test("a failed wait returns a serializable receipt and resuming never resubmits"
   );
   assert.equal(invalid._tag, "InvalidReceipt");
   const expired = await Effect.runPromise(
-    Effect.flip(assistant({ ...question, continuation: "expired" })),
+    Effect.flip(assistant.ask({ ...question, continuation: "expired" })),
   );
   assert.equal(expired.message, "Start a new conversation.");
+  for (const continuation of [
+    result.continuation + ".extra",
+    "other." + result.continuation.split(".")[1],
+  ]) {
+    const invalid = await Effect.runPromise(
+      Effect.flip(assistant.submit({ ...question, continuation })),
+    );
+    assert.equal(invalid._tag, "ExpiredContinuation");
+  }
   assert.equal(methods.length, reads);
   assert.equal(methods.filter((m) => m === "POST").length, 1);
+  const followUp = await Effect.runPromise(
+    assistant.submit({ ...question, continuation: result.continuation }),
+  );
+  assert.equal(followUp.messageId, "next");
   available = false;
-  const legacy = await Effect.runPromise(Effect.flip(assistant(question)));
-  assert.equal(legacy._tag, "AnswerUnavailable");
-  assert.equal(legacy.accepted.messageId, "m");
+  const unavailable = await Effect.runPromise(
+    Effect.flip(assistant.ask(question)),
+  );
+  assert.equal(unavailable._tag, "AnswerUnavailable");
+  assert.equal(unavailable.accepted.messageId, "m");
 });
 
 test("the assistant layer rejects invalid origins in the error channel", async () => {

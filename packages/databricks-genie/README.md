@@ -28,7 +28,7 @@ const assistant = ReportAssistant.make(
 );
 
 const answer = await Effect.runPromise(
-  assistant({
+  assistant.ask({
     question: "Which stations recorded frost?",
     filters: { region: "North" },
     context: { title: "Daily temperatures" },

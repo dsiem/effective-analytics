@@ -119,16 +119,10 @@ test("comments persist per trip ID, preserve snapshots and authors, and safely r
   );
 });
 
-test("damaged historical measures remain unknown without losing the thread", async () => {
+test("rejects non-finite trip measures without persisting the comment", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
-      const { tripComments: comments, sql } = yield* lakebaseFixture;
-      const original = yield* comments.add(
-        { id: randomUUID(), trip, body: "Historical note" },
-        author,
-      );
-      const damaged = { ...trip, distance: null };
-      yield* sql`UPDATE app.trip_comments SET trip=${JSON.stringify(damaged)}::jsonb WHERE id=${original.id}::uuid`;
+      const { tripComments: comments } = yield* lakebaseFixture;
       const invalid = yield* Effect.result(
         comments.add(
           {
@@ -142,17 +136,38 @@ test("damaged historical measures remain unknown without losing the thread", asy
       assert.ok(
         invalid._tag === "Failure" && invalid.failure._tag === "InvalidRequest",
       );
-      const next = yield* comments.add(
-        { id: randomUUID(), trip, body: "Still readable" },
+      assert.deepEqual(
+        (yield* comments.list({ tripId: trip.trip_id })).rows,
+        [],
+      );
+      assert.deepEqual(yield* comments.counts({ tripIds: [trip.trip_id] }), {
+        [trip.trip_id]: 0,
+      });
+    }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
+  );
+});
+
+test("a stored comment with a missing measure fails its page without changing other threads", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const { tripComments: comments, sql } = yield* lakebaseFixture;
+      const input = { id: randomUUID(), trip, body: "Check fare" };
+      yield* comments.add(input, author);
+      const other = yield* comments.add(
+        {
+          ...input,
+          id: randomUUID(),
+          trip: { ...trip, trip_id: randomUUID() },
+        },
         author,
       );
-      assert.deepEqual((yield* comments.list({ tripId: trip.trip_id })).rows, [
-        next,
-        { ...original, trip: damaged },
-      ]);
-      assert.deepEqual(yield* comments.counts({ tripIds: [trip.trip_id] }), {
-        [trip.trip_id]: 2,
-      });
+      yield* sql`UPDATE app.trip_comments SET trip = ${JSON.stringify({ ...trip, fare: null })}::jsonb WHERE id = ${input.id}::uuid`;
+      const failure = yield* Effect.flip(
+        comments.list({ tripId: trip.trip_id }),
+      );
+      assert.equal(failure._tag, "ServiceUnavailable");
+      const page = yield* comments.list({ tripId: other.trip.trip_id });
+      assert.deepEqual(page.rows, [other]);
     }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
   );
 });
