@@ -1,6 +1,6 @@
 import { Schema, Struct, type Types } from "effect";
 import * as Scalar from "./scalar.js";
-import * as Spark from "./spark.js";
+import { validMetricPart } from "./sql-dialect.js";
 import { domainRow } from "./domain-row.js";
 
 type Fields = Readonly<Record<string, Scalar.Any>>;
@@ -86,9 +86,6 @@ function compileFilters<D extends Fields, F extends Filters<Key<D>>>(
   };
 }
 
-export const validPart = (name: string) =>
-  Spark.isIdentifier(name) && !!name.trim() && !name.includes(".");
-
 const limit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1000 }));
 
 /** Logical columns only. The server binds each report to a physical view. */
@@ -112,7 +109,7 @@ export function metricView<
   )
     throw new TypeError("Metric columns must be Query scalars");
   if (
-    names.some((name) => !validPart(name)) ||
+    names.some((name) => !validMetricPart(name)) ||
     new Set(names.map((name) => name.toLowerCase())).size !== names.length
   )
     throw new TypeError("Metric columns need distinct, single-part names");

@@ -536,18 +536,20 @@ a request handler without starting an HTTP server.
 | Import from                              | Use it for                                                       |
 | ---------------------------------------- | ---------------------------------------------------------------- |
 | `@effective-analytics/query`             | Logical reads, schemas, providers, compute and custom statements |
-| `@effective-analytics/query/databricks`  | Databricks compute, metric views and their bindings              |
+| `@effective-analytics/query/metric-view` | Browser-safe metric declarations and projections                 |
+| `@effective-analytics/query/databricks`  | Databricks compute and physical metric bindings                  |
 | `@effective-analytics/query/http`        | Shared Effect HTTP endpoints                                     |
 | `@effective-analytics/query/http/server` | Adapting an executable read to an endpoint                       |
 
 ### Select a metric view
 
 Define logical fields and a fixed projection. The application can share
-this declaration with a browser without including physical names or credentials.
+this declaration with a browser without installing the Databricks SQL client
+or including physical names or credentials.
 
 ```ts
 import { Scalar } from "@effective-analytics/query";
-import { metricView } from "@effective-analytics/query/databricks";
+import { metricView } from "@effective-analytics/query/metric-view";
 
 const sales = metricView({
   dimensions: { region: Scalar.text, day: Scalar.date },
@@ -615,12 +617,18 @@ Bind the read on the server. Mount the resulting layer with
 ```ts
 import { Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
+import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import { handler } from "@effective-analytics/query/http/server";
 import { api, orders } from "./api.js";
 import { ranked } from "./ranked.js";
 
 const routes = HttpApiBuilder.group(api, "reports", (group) =>
-  group.handleAll({ orders: handler(orders, ranked) }),
+  group.handleAll({
+    orders: handler(orders, ranked, {
+      classifyError: (error) =>
+        DatabricksClient.isStatementDenied(error) ? 403 : undefined,
+    }),
+  }),
 );
 export const server = HttpApiBuilder.layer(api).pipe(Layer.provide(routes));
 ```
@@ -647,7 +655,10 @@ rejects provided reads because providers can add private policy parameters.
 
 Bind sources and prepare the query on the server. Pass the prepared read to
 `handler`, or supply an `all` adapter that adds a tenant from the authenticated
-viewer. A prepared read retains its compute. Scope both preparation and
+viewer. The read must accept every public field, including optional filters,
+ordering and limits. Directly bound prepared reads must have matching parameter
+names. Use an explicit adapter when translating between contracts.
+A prepared read retains its compute. Scope both preparation and
 execution to the authorized identity. See the [DuckDB round trip](test/prepared-http.test.ts)
 and the [Coffee Shop viewer test](../../apps/coffee-shop/test/authorization.test.ts).
 
@@ -669,15 +680,26 @@ const lookup = statement(
 export const item = lookup.all({ id: 8 });
 ```
 
+`statement` decodes driver values with the row schema. By default, `report`
+publishes the decoded values in JSON. For example, a codec converting metres
+to centimetres returns `{ "cm": 100 }` for one stored metre. Use
+`report("items", items, { rowEncoding: "schema" })` only when the schema's
+encoded representation is also the intended HTTP format.
+
 Metric and SQL reads resolve `SqlClient` on each execution. Standalone reads
 retain their typed failures. The HTTP handler checks decoded rows against
 the public schema before serialization and omits private error details.
 
-| HTTP status | Cause                                                                                              |
-| ----------- | -------------------------------------------------------------------------------------------------- |
-| 400         | Invalid payload or a supplied public parameter that cannot be encoded                              |
-| 403         | SQL authorization denial during a warehouse operation                                              |
-| 502         | Invalid private inputs, OAuth or download failures, incompatible rows and other execution failures |
+By default, malformed requests and failures encoding a parameter directly
+from the request return 400. Other failures return 502. An adapter that
+constructs a new input object owns its validation, even if a private field
+shares a name with a public one.
+
+Use `classifyError` to map typed read failures to 400, 403 or 502. Returning
+`undefined` keeps the default. The example maps warehouse denials to 403
+while leaving OAuth and download failures at 502. Coffee Shop uses its
+viewer policy to cover missing credentials as well. Response validation
+always returns 502 on failure.
 
 ### Check a live metric view
 

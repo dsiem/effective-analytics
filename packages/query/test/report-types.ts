@@ -1,5 +1,6 @@
-import { Q, Scalar, statement } from "@effective-analytics/query";
-import { metric, metricView } from "@effective-analytics/query/databricks";
+import { type Compute, Q, Scalar, statement } from "@effective-analytics/query";
+import { metric } from "@effective-analytics/query/databricks";
+import { metricView } from "@effective-analytics/query/metric-view";
 import { report } from "@effective-analytics/query/http";
 import { Effect, type Schema } from "effect";
 import type { HttpApiClient } from "effect/http-api";
@@ -158,3 +159,42 @@ export const encoding: LabelServices = "WriteLabel";
 export const decoding: LabelServices = "ReadLabel";
 // @ts-expect-error metric services are limited to SQL and the selected codecs
 export const unexpected: LabelServices = "Other";
+
+export function parameterlessBindings(
+  compute: Compute.Compute<"local", "duckdb">,
+) {
+  return Effect.gen(function* () {
+    const data = Q.values(
+      {
+        region: Scalar.nullable(Scalar.text),
+        revenue: Scalar.nullable(Scalar.double),
+      },
+      [
+        { region: "A", revenue: 10 },
+        { region: "B", revenue: 20 },
+      ],
+    );
+    const { local } = yield* compute.prepare({ local: data });
+    const ranking = report("ranking", leaders);
+    // @ts-expect-error a parameterless prepared read would drop filters, order and limit
+    handler(ranking, local);
+    // @ts-expect-error optional inputs still require an adapter that receives them
+    handler(ranking, { all: () => local.all() });
+    // @ts-expect-error accepting only limit would silently drop filters and order
+    handler(ranking, { all: (_input: { limit?: number }) => local.all() });
+    handler(report("all", data), local);
+  });
+}
+
+handler(
+  events,
+  { all: (_input) => Effect.fail({ _tag: "Denied" } as const) },
+  {
+    classifyError: (error) => {
+      const tag: "Denied" = error._tag;
+      // @ts-expect-error only the read's typed errors reach the classifier
+      if (error.reason) return 502;
+      return tag === "Denied" ? 403 : undefined;
+    },
+  },
+);

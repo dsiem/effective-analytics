@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import { Q, Scalar, Spark } from "@effective-analytics/query";
+import { metricView } from "@effective-analytics/query/metric-view";
 import * as Databricks from "@effective-analytics/query/databricks";
 import { Config, Effect, Layer, Schema } from "effect";
 import { FetchHttpClient, HttpRouter } from "effect/http";
@@ -22,7 +23,7 @@ const region = Scalar.make(
   Schema.Literals(["W", "E", "N"]).transform(["West", "East", "North"]),
 );
 const dimensions = { region, cm: centimetres };
-const ranked = Databricks.metricView({
+const ranked = metricView({
   dimensions,
   measures: { units: Scalar.int8, samples: Scalar.int8 },
 }).select({

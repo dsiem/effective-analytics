@@ -70,15 +70,22 @@ test("Coffee Shop reads with each viewer's grants, even with an app token availa
       );
       const routes = HttpApiBuilder.group(api, "reports", (group) =>
         group.handleAll({
-          sales: handler(endpoint, {
-            all: (input) =>
-              Effect.gen(function* () {
-                const request = yield* HttpServerRequest.HttpServerRequest;
-                return yield* forRequest(request.headers)
-                  .all(input)
-                  .pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
-              }),
-          }),
+          sales: handler(
+            endpoint,
+            {
+              all: (input) =>
+                Effect.gen(function* () {
+                  const request = yield* HttpServerRequest.HttpServerRequest;
+                  return yield* forRequest(request.headers)
+                    .all(input)
+                    .pipe(Effect.provideService(FetchHttpClient.Fetch, fetch));
+                }),
+            },
+            {
+              classifyError: (error) =>
+                isViewerDenial("databricks-user", error) ? 403 : undefined,
+            },
+          ),
         }),
       );
       const app = HttpRouter.toWebHandler(
@@ -89,13 +96,13 @@ test("Coffee Shop reads with each viewer's grants, even with an app token availa
         { disableLogger: true },
       );
       yield* Effect.addFinalizer(() => Effect.promise(app.dispose));
-      const post = (viewer: string) =>
+      const post = (viewer?: string) =>
         Effect.promise(() =>
           app.handler(
             new Request("http://localhost/sales", {
               method: "POST",
               headers: {
-                ...headers(viewer),
+                ...(viewer ? headers(viewer) : {}),
                 "content-type": "application/json",
               },
               body: JSON.stringify({ day }),
@@ -107,6 +114,11 @@ test("Coffee Shop reads with each viewer's grants, even with an app token availa
       });
       assert.equal(alice.status, 200);
       assert.deepEqual(yield* Effect.promise(() => alice.json()), rows);
+      const anonymous = yield* post();
+      assert.equal(anonymous.status, 403);
+      assert.deepEqual(yield* Effect.promise(() => anonymous.json()), {
+        _tag: "Forbidden",
+      });
       assert.equal(bob.status, 403);
       assert.deepEqual(yield* Effect.promise(() => bob.json()), {
         _tag: "Forbidden",

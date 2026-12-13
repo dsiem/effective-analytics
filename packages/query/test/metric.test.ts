@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import { Scalar, statement } from "@effective-analytics/query";
-import { metric, metricView } from "@effective-analytics/query/databricks";
+import { metric } from "@effective-analytics/query/databricks";
+import { metricView } from "@effective-analytics/query/metric-view";
 import { warehouse } from "./metric-warehouse.js";
 
 const sales = metricView({

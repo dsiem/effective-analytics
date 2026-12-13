@@ -4,6 +4,7 @@ import {
   AuthenticationError,
   AuthorizationError,
   ConnectionError,
+  isSqlError,
   SqlError,
   SqlErrorReason,
   SqlSyntaxError,
@@ -97,6 +98,13 @@ const hasOriginalReason = Schema.is(
   }),
 );
 const decodeSqlErrorReason = Schema.decodeUnknownSync(SqlErrorReason);
+
+/** An authorization failure on the warehouse statement itself. */
+export const isStatementDenied = (error: unknown): boolean =>
+  isSqlError(error) &&
+  error.reason._tag === "AuthorizationError" &&
+  error.reason.operation !== "authenticate" &&
+  error.reason.operation !== "download";
 
 /** Includes timeouts marked nonretryable because a statement may have run. */
 export const isStatementTimeout = ({ reason }: SqlError): boolean =>

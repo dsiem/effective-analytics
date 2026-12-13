@@ -6,7 +6,7 @@ import {
   HttpApiMiddleware,
   OpenApi,
 } from "effect/http-api";
-import { metricView } from "@effective-analytics/query/databricks";
+import { metricView } from "@effective-analytics/query/metric-view";
 import { report } from "@effective-analytics/query/http";
 
 export const items = report("items", {
@@ -52,6 +52,17 @@ export const centimetres = Scalar.make(
   ),
 );
 
+export const lengths = {
+  payload: Schema.Struct({ id: Schema.Int }),
+  row: Schema.Struct({
+    cm: Schema.FiniteFromString.pipe(Schema.decodeTo(centimetres.schema)),
+  }),
+};
+export const distance = report("distance", lengths);
+export const encodedDistance = report("encodedDistance", lengths, {
+  rowEncoding: "schema",
+});
+
 export const distances = metricView({
   dimensions: {
     cm: Scalar.nullable(centimetres),
@@ -79,6 +90,8 @@ export const api = HttpApi.make("app").add(
   HttpApiGroup.make("analytics")
     .add(
       items.endpoint,
+      distance.endpoint,
+      encodedDistance.endpoint,
       report("leaders", leaders).endpoint,
       report("total", total).endpoint,
       report("distances", distances)

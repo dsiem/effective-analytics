@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   Compute,
   Provider,
+  type Read,
   Q,
   Scalar,
   duckdbCapabilities,
@@ -18,7 +19,7 @@ import {
 } from "effect/http-api";
 import { report } from "@effective-analytics/query/http";
 import { handler } from "@effective-analytics/query/http/server";
-import { centimetres } from "./report-contracts.js";
+import { centimetres, distances } from "./report-contracts.js";
 
 const lengths = Q.relation("Lengths", { id: Scalar.int8, cm: centimetres });
 const byLength = Q.from(lengths).pipe(
@@ -69,7 +70,22 @@ test("DuckDB prepared reads serve domain rows over the generated client without 
           search: Q.provide(byLength, visible),
           list: Q.provide(Q.from(lengths), visible),
           mine: Q.provide(byLength, privateSource),
+          totals: Q.values(
+            { cm: Scalar.nullable(centimetres), count: Scalar.int8 },
+            [
+              { cm: 100, count: 2n },
+              { cm: 200, count: 1n },
+            ],
+          ),
         });
+        // Widening a read to a structural interface can erase the actual parameters.
+        const ranked = report("ranked", distances);
+        const widened: Read<
+          typeof ranked.payload.Type,
+          typeof ranked.row.Type,
+          unknown
+        > = reads.totals;
+        assert.throws(() => handler(ranked, widened), /limit/);
         const handlers = HttpApiBuilder.group(api, "reports", (group) =>
           group.handleAll({
             search: handler(search, reads.search),
@@ -165,11 +181,13 @@ test("only client-supplied arguments produce 400, and incompatible domain rows f
   );
   const limited = Q.take(Q.from(lengths), Q.param("limit", Scalar.int4));
   const page = report("page", limited);
+  const internal = report("internal", limited);
   const api = HttpApi.make("boundary").add(
     HttpApiGroup.make("reports").add(
       tenant.endpoint,
       integer.endpoint,
       page.endpoint,
+      internal.endpoint,
     ),
   );
   await Effect.runPromise(
@@ -197,6 +215,9 @@ test("only client-supplied arguments produce 400, and incompatible domain rows f
             }),
             integer: handler(integer, reads.fractional),
             page: handler(page, reads.page),
+            internal: handler(internal, {
+              all: ({ limit }) => reads.page.all({ limit: limit - 10 }),
+            }),
           }),
         );
         const app = HttpRouter.toWebHandler(
@@ -211,6 +232,7 @@ test("only client-supplied arguments produce 400, and incompatible domain rows f
           ["tenant", {}, 502],
           ["integer", {}, 502],
           ["page", { limit: -1 }, 400],
+          ["internal", { limit: 1 }, 502],
         ] as const) {
           const response = yield* Effect.promise(() =>
             app.handler(

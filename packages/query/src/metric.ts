@@ -8,7 +8,8 @@ import {
   invalid,
   parameterError,
 } from "./compute-plans.js";
-import { validPart, type Operator } from "./metric-view.js";
+import type { Operator } from "./metric-view.js";
+import { validMetricPart } from "./sql-dialect.js";
 
 type Selection = {
   readonly dimensions: readonly string[];
@@ -102,7 +103,7 @@ export function metric<
   if (
     options.from.length !== 3 ||
     [...options.from, ...columns.values()].some(
-      (part) => !part || !validPart(part),
+      (part) => !part || !validMetricPart(part),
     )
   )
     throw new TypeError(
@@ -145,7 +146,9 @@ export function metric<
               rule.scalar,
               supplied.get(rule.name),
             ).pipe(
-              Effect.mapError((error) => parameterError(error, "filters")),
+              Effect.mapError((error) =>
+                parameterError(error, "filters", input),
+              ),
             ),
           );
         }

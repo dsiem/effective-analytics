@@ -37,23 +37,39 @@ export function report<
   name: Name,
   contract: Contract<Input, Row>,
 ): ReturnType<typeof declareReport<Name, Input, Row>>;
+/** Opt into the declared row codec when its encoding is also the desired wire format. */
+export function report<
+  const Name extends string,
+  Input extends Schema.Top,
+  Row extends Schema.Struct.Fields,
+>(
+  name: Name,
+  contract: Contract<Input, Row>,
+  options: { readonly rowEncoding: "schema" },
+): ReturnType<typeof declareReport<Name, Input, Row, Schema.Struct<Row>>>;
 export function report(
   name: string,
   source: Q.Query | Contract<Schema.Top, Schema.Struct.Fields>,
+  options?: { readonly rowEncoding: "schema" },
 ) {
-  return declareReport(
-    name,
+  const contract =
     "kind" in source
       ? { payload: Q.inputSchema(source), row: Q.rowSchema(source) }
-      : source,
-  );
+      : source;
+  // A driver codec may encode domain values back to storage units.
+  const responseRow =
+    options?.rowEncoding === "schema"
+      ? contract.row
+      : Schema.toType(contract.row);
+  return declareReport(name, contract, responseRow);
 }
 
 function declareReport<
   const Name extends string,
   Input extends Schema.Top,
   Row extends Schema.Struct.Fields,
->(name: Name, options: Contract<Input, Row>) {
+  ResponseRow extends Schema.Top = Schema.toType<Schema.Struct<Row>>,
+>(name: Name, options: Contract<Input, Row>, responseRow: ResponseRow) {
   if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name))
     throw new TypeError("Expected a single analytics endpoint name");
   if (!options.row.ast.propertySignatures.length)
@@ -67,10 +83,9 @@ function declareReport<
     throw new TypeError(
       "Use Schema.Record(Schema.String, Schema.Never) for an empty payload",
     );
-  const rows = Schema.Array(options.row);
   const endpoint = HttpApiEndpoint.post(name, `/${name}`, {
     payload: options.payload,
-    success: rows,
+    success: Schema.Array(responseRow),
     error: [HttpApiError.BadRequest, HttpApiError.Forbidden, QueryFailed],
   }).annotate(HttpApi.PayloadParseOptions, { onExcessProperty: "error" });
   return { endpoint, payload: options.payload, row: options.row } as const;

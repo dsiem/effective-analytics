@@ -1,7 +1,6 @@
 import type { DatabricksClient } from "@effective-analytics/databricks-sql";
 import type { SqlError } from "effect/sql/SqlError";
 import { inlineCell, bindValue } from "./databricks-codec.js";
-export { metricView } from "./metric-view.js";
 export { metric } from "./metric.js";
 import { sparkCapabilities, type SparkTarget } from "./planner.js";
 import type { Compute } from "./spark.js";

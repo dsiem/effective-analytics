@@ -19,6 +19,10 @@
       "types": "./dist/duckdb.d.ts",
       "import": "./dist/duckdb.js"
     },
+    "./metric-view": {
+      "types": "./dist/metric-view.d.ts",
+      "import": "./dist/metric-view.js"
+    },
     "./databricks": {
       "types": "./dist/databricks.d.ts",
       "import": "./dist/databricks.js"

@@ -1,4 +1,7 @@
-import { Credentials } from "@effective-analytics/databricks-sql";
+import {
+  Credentials,
+  DatabricksClient,
+} from "@effective-analytics/databricks-sql";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Context, Effect, Layer, Schema, Redacted } from "effect";
@@ -16,19 +19,32 @@ import {
   sales,
   total,
   distances,
+  distance,
+  encodedDistance,
+  lengths,
   ReportMiddleware,
 } from "./report-contracts.js";
 import { warehouse } from "./metric-warehouse.js";
 
 const from = ["main", "store", "sales"] as const;
+const readDistance = statement(
+  lengths,
+  (sql, { id }) => sql`SELECT metres AS cm FROM lengths WHERE id = ${id}`,
+);
 const routes = HttpApiBuilder.group(api, "analytics", (handlers) =>
   handlers.handleAll({
+    distance: handler(distance, readDistance),
+    encodedDistance: handler(encodedDistance, readDistance),
     items: handler(
       items,
       statement(
         items,
         (sql, { id }) => sql`SELECT label FROM items WHERE id = ${id}`,
       ),
+      {
+        classifyError: (error) =>
+          DatabricksClient.isStatementDenied(error) ? 403 : undefined,
+      },
     ),
     leaders: handler(
       leaders,
@@ -334,4 +350,33 @@ test("OAuth authorization failures happen before SQL and do not imply a viewer d
   assert.equal(response.status, 502);
   assert.deepEqual(await response.json(), { _tag: "QueryFailed" });
   assert.deepEqual(calls, []);
+});
+
+test("custom SQL returns domain units in raw JSON and through the generated client", async () => {
+  const { post, client } = fixture([{ cm: "1" }]);
+  const response = await post("distance", { id: 1 });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), [{ cm: 100 }]);
+  assert.deepEqual(
+    await Effect.runPromise(client.distance({ payload: { id: 1 } })),
+    [{ cm: 100 }],
+  );
+});
+
+test("an explicit HTTP encoding can opt into the row codec", async () => {
+  const { post, client } = fixture([{ cm: "1" }]);
+  const response = await post("encodedDistance", { id: 1 });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), [{ cm: "1" }]);
+  assert.deepEqual(
+    await Effect.runPromise(client.encodedDistance({ payload: { id: 1 } })),
+    [{ cm: 100 }],
+  );
+});
+
+test("a warehouse denial needs an explicit policy to be a public 403", async () => {
+  const { post } = fixture([], 403);
+  const response = await post("total", {});
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), { _tag: "QueryFailed" });
 });

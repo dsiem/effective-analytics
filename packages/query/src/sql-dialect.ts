@@ -23,6 +23,9 @@ export function validIdentifier(dialect: Dialect, name: string) {
   );
 }
 
+export const validMetricPart = (name: string) =>
+  validIdentifier("spark", name) && !!name.trim() && !name.includes(".");
+
 export function identifier(dialect: Dialect, name: string, path: Path): string {
   if (!validIdentifier(dialect, name)) {
     fail(

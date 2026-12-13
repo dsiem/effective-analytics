@@ -1,4 +1,5 @@
 import { Q, Scalar } from "@effective-analytics/query";
+import { metricView } from "@effective-analytics/query/metric-view";
 import { report } from "@effective-analytics/query/http";
 import * as RunPage from "@effective-analytics/workbench-ui/run-page";
 import { FetchHttpClient } from "effect/http";
@@ -17,8 +18,12 @@ const read = Q.from(results).pipe(
   Q.where((row) => Q.eq(row.id, Q.param("id", Scalar.text))),
   Q.select((row) => ({ label: row.label })),
 );
+const orders = metricView({
+  dimensions: { region: Scalar.text },
+  measures: { orders: Scalar.int8 },
+}).select({ dimensions: ["region"], measures: ["orders"] });
 const reports = HttpApiGroup.make("reports")
-  .add(report("result", read).endpoint)
+  .add(report("result", read).endpoint, report("orders", orders).endpoint)
   .prefix("/reports");
 const client = HttpApiClient.fromGroup(reports, {
   baseUrl: location.origin,
