@@ -19,8 +19,8 @@ Switch to **Sun** to see Sunday’s lattes. **Show all** brings back every drink
 
 ## How it works
 
-1. [The query](src/report.ts) defines a sale and filters sales by day. Both databases use the same sample rows. Demo and shared modes prepare the query once.
-2. [The server](src/main.ts) validates the URL and runs the query for the selected day.
+1. [The query](src/report.ts) defines a sale and filters sales by day. DuckDB prepares the full week once. Databricks receives only the requested day’s sample rows.
+2. [The server](src/main.ts) validates the day with `Q.inputSchema` and calls `read.all({ day })`. The [viewer test](test/authorization.test.ts) serves that read through Effect HTTP for two concurrent viewers.
 3. [The page](src/page.ts) calculates daily totals from those rows. The selected drink narrows the transaction list while the chart keeps all drinks visible.
 
 Try changing the price of a latte in `menu`. Run `pnpm dev` from this directory to rebuild and start the app. Run `pnpm test` to check the report.
@@ -38,7 +38,11 @@ Stop the local server and run this command from `apps/coffee-shop`.
 COFFEE_SOURCE=databricks pnpm start
 ```
 
-The warehouse runs the query over the same synthetic sales. No catalog tables are required.
+The warehouse runs one statement over the selected day’s synthetic sales.
+No catalog tables are required. Shared app mode caches successful reads by
+day for 60 seconds, with room for all seven days. Simultaneous requests for
+the same day share one submission. Changing drinks reuses the day’s rows.
+Failed reads can retry immediately.
 
 ## Run as the viewer
 
@@ -46,7 +50,8 @@ Set `COFFEE_SOURCE` to `databricks-user` in [app.yaml](app.yaml) before staging.
 Enable [Databricks user authorization](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth)
 with the `sql` scope. Grant each reader **CAN USE** on the warehouse.
 Only expose the server through the trusted Databricks Apps proxy. Each request
-prepares and runs the query with the forwarded user token. Missing credentials
+plans and runs the query with the forwarded user token. Viewer mode bypasses
+the shared cache. Missing credentials
 or denied access return HTTP 403. See the [permission tests](../../packages/lakehouse/#verify-two-users).
 
 ## Deploy as a separate Databricks App

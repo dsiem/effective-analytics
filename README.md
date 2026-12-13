@@ -30,7 +30,7 @@ The [query playground](https://dsiem.github.io/effective-analytics/query/) runs 
 
 | Package                                                               | Use it to                                                     |
 | --------------------------------------------------------------------- | ------------------------------------------------------------- |
-| [`@effective-analytics/query`](packages/query/)                       | Compose typed queries and bind data sources.                  |
+| [`@effective-analytics/query`](packages/query/)                       | Run typed queries and metric views, or serve them over HTTP.  |
 | [`@effective-analytics/lakehouse`](packages/lakehouse/)               | Run Databricks requests as the viewer or the app.             |
 | [`@effective-analytics/databricks-sql`](packages/databricks-sql/)     | Stream Databricks results with Effect SQL.                    |
 | [`@effective-analytics/databricks-genie`](packages/databricks-genie/) | Add Genie conversations to a report.                          |

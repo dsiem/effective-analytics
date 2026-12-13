@@ -14,11 +14,11 @@ test("DuckDB binds each day on the same plan", async () => {
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
-        const run = yield* localReport;
+        const read = yield* localReport;
         const defaults = Option.getOrThrow(parseFilters(new URLSearchParams()));
-        assert.equal((yield* run(defaults.day)).length, 23);
+        assert.equal((yield* read.all({ day: defaults.day })).length, 23);
         for (const day of days) {
-          const rows = yield* run(day);
+          const rows = yield* read.all({ day });
           assert.ok(rows.length > 0 && rows.every((row) => row.day === day));
         }
       }),

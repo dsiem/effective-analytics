@@ -1,33 +1,10 @@
 import type { DatabricksClient } from "@effective-analytics/databricks-sql";
 import type { SqlError } from "effect/sql/SqlError";
-import type { ReadCell } from "./compute-plans.js";
+import { inlineCell, bindValue } from "./databricks-codec.js";
+export { metric } from "./metric.js";
 import { sparkCapabilities, type SparkTarget } from "./planner.js";
 import type { Compute } from "./spark.js";
 import { type ExecuteOrdered, makeSpark } from "./spark-compute.js";
-
-const inlineCell: ReadCell = (type, value) => {
-  if (typeof value !== "string") return value;
-  switch (type) {
-    case "boolean":
-      return value === "true" ? true : value === "false" ? false : value;
-    case "int4":
-      return /^-?\d+$/.test(value) ? Number(value) : value;
-    case "double":
-      return /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(value)
-        ? Number(value)
-        : value;
-    case "text":
-    case "int8":
-    case "numeric":
-    case "date":
-    case "timestamp":
-      return value;
-    default: {
-      const exhaustive: never = type;
-      return exhaustive;
-    }
-  }
-};
 
 interface Catalogs {
   readonly catalogs: Readonly<Record<string, string>>;
@@ -49,18 +26,7 @@ export function make<const Target extends string>(
   config: Catalogs | (SparkTarget & { readonly id: Target }),
 ) {
   const execute: ExecuteOrdered<SqlError> = (sql, values) =>
-    client.unsafe(
-      sql,
-      values.map((value) =>
-        // The warehouse binder infers BIGINT for integral JS numbers. A finite
-        // double outside its safe range must reach the generated CAST as text.
-        typeof value === "number" &&
-        Number.isInteger(value) &&
-        !Number.isSafeInteger(value)
-          ? String(value)
-          : value,
-      ),
-    );
+    client.unsafe(sql, values.map(bindValue));
   if (!("catalogs" in config)) return makeSpark(execute, config, inlineCell);
   return makeSpark(
     execute,

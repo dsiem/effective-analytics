@@ -77,10 +77,7 @@ export const makeQueries = (concurrency: number) => {
                 service: "warehouse",
                 message: "The warehouse query timed out. Try again.",
               });
-            if (
-              cause.reason._tag === "AuthorizationError" &&
-              cause.reason.operation !== "download"
-            )
+            if (DatabricksClient.isStatementDenied(cause))
               return permissionDenied(errors.deniedMessage);
           }
           return errors.unavailable(cause);

@@ -1,8 +1,11 @@
 import {
+  Cache,
   Config,
   Effect,
+  Exit,
   Layer,
   Option,
+  Record,
   Redacted,
   Schema,
   Struct,
@@ -43,22 +46,28 @@ const Sales = Q.relation("Sales", {
   cents: Scalar.int4,
 });
 
-const report = Q.where(Q.from(Sales), (sale) =>
-  Q.eq(sale.day, Q.param("day", Scalar.date)),
+const saleDay = Scalar.make("date", Schema.Literals(days), "date");
+export const report = Q.where(Q.from(Sales), (sale) =>
+  Q.eq(sale.day, Q.param("day", saleDay)),
 );
 export type Row = Q.Row<typeof report>;
 
 export const products = ["All", ...Struct.keys(menu)] as const;
 
-const Filters = Schema.Struct({
-  day: Schema.Literals(days),
-  product: Schema.Literals(products),
-});
-export type Filters = typeof Filters.Type;
+const input = Q.inputSchema(report);
+const product = Schema.Literals(products);
+export type Filters = Q.Input<typeof report> & {
+  readonly product: typeof product.Type;
+};
 export function parseFilters(params: URLSearchParams) {
-  return Schema.decodeUnknownOption(Filters)({
-    day: params.get("day") ?? days[0],
-    product: params.get("product") ?? "All",
+  return Option.gen(function* () {
+    const { day } = yield* Schema.decodeUnknownOption(input)({
+      day: params.get("day") ?? days[0],
+    });
+    const drink = yield* Schema.decodeUnknownOption(product)(
+      params.get("product") ?? "All",
+    );
+    return { day, product: drink };
   });
 }
 
@@ -84,10 +93,14 @@ const sales = days.flatMap((day, d) =>
     return { day, time, product, cents: menu[product] };
   }),
 );
-const dailySales = Q.provide(
-  report,
-  Provider.bind(Sales, Q.values(Sales.fields, sales)),
-);
+const withSales = (rows: readonly Row[]) =>
+  Q.provide(report, Provider.bind(Sales, Q.values(Sales.fields, rows)));
+
+// VALUES is sent with the statement. Bind only the requested day's fixture.
+const dailySales = Record.fromIterableWith(days, (day) => [
+  day,
+  withSales(sales.filter((sale) => sale.day === day)),
+]);
 
 export const localReport = Effect.gen(function* () {
   const { makeClient } = yield* Effect.promise(
@@ -103,15 +116,22 @@ export const localReport = Effect.gen(function* () {
       domains: [],
     },
   });
-  const { read } = yield* compute.prepare({ read: dailySales });
-  return (day: Filters["day"]) => read.all({ day });
+  const { read } = yield* compute.prepare({ read: withSales(sales) });
+  return read;
 });
 
-const prepareSales = Effect.gen(function* () {
+type Day = Filters["day"];
+const loadDay = Effect.fn("CoffeeShop.loadDay")(function* (day: Day) {
+  const query = dailySales[day];
+  if (!query)
+    return yield* new Compute.ExecutionError({
+      reason: "Input",
+      parameter: "day",
+      message: "Unknown day",
+    });
   const client = yield* DatabricksClient.DatabricksClient;
   const compute = Databricks.make(client, { catalogs: {} });
-  const { read } = yield* compute.prepare({ read: dailySales });
-  return (day: Filters["day"]) => read.all({ day });
+  return yield* compute.run(query, { day });
 });
 
 type LiveMode = "databricks" | "databricks-user";
@@ -123,8 +143,10 @@ export const isViewerDenial = (
   mode === "databricks-user" &&
   (error._tag === "PermissionDenied" ||
     (isSqlError(error) &&
-      (error.reason._tag === "AuthorizationError" ||
-        error.reason._tag === "AuthenticationError")));
+      (DatabricksClient.isStatementDenied(error) ||
+        (error.reason._tag === "AuthenticationError" &&
+          error.reason.operation !== "authenticate" &&
+          error.reason.operation !== "download"))));
 
 export const liveReport = (mode: LiveMode) =>
   Effect.gen(function* () {
@@ -134,11 +156,10 @@ export const liveReport = (mode: LiveMode) =>
     });
     if (mode === "databricks-user") {
       // Both planning and execution belong to this request.
-      return (input: Filters["day"], headers: ProxyHeaders) =>
-        prepareSales.pipe(
-          Effect.flatMap((run) => run(input)),
-          Effect.provide(lake.asUser(headers)),
-        );
+      return (headers: ProxyHeaders) => ({
+        all: ({ day }: Q.Input<typeof report>) =>
+          loadDay(day).pipe(Effect.provide(lake.asUser(headers))),
+      });
     }
     const token = yield* Config.option(Config.Redacted("DATABRICKS_TOKEN"));
     const credentials =
@@ -149,6 +170,14 @@ export const liveReport = (mode: LiveMode) =>
             clientSecret: yield* Config.Redacted("DATABRICKS_CLIENT_SECRET"),
           };
     const app = yield* Layer.build(lake.asApp(credentials));
-    const run = yield* prepareSales.pipe(Effect.provide(app));
-    return (day: Filters["day"]) => run(day).pipe(Effect.provide(app));
+    const cache = yield* Cache.makeWith(
+      (day: Day) => loadDay(day).pipe(Effect.provide(app)),
+      {
+        capacity: days.length,
+        timeToLive: (exit) => (Exit.isSuccess(exit) ? "60 seconds" : 0),
+      },
+    );
+    return () => ({
+      all: ({ day }: Q.Input<typeof report>) => Cache.get(cache, day),
+    });
   });

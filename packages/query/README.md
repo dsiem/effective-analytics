@@ -526,6 +526,223 @@ const namesById = Q.from(Users).pipe(
 - When a scalar descriptor is chosen at runtime, its literal, fixture, or parameter input must satisfy every possible codec. Narrow the descriptor first to use a value accepted by only one codec.
 - Declare keys as lists of field names, such as `[["tenant", "id"]]`. Planning checks required key evidence through each substitution. The runtime checks fixture keys after encoding their rows. A key projected under two names can be witnessed by either name. Plan explanations list representative minimal keys. The planner can prove other requested combinations without enumerating every possible composite key.
 
+## Run a read with or without HTTP
+
+Call `read.all(input)` to get an Effect that returns decoded rows. A job
+can stop there. For HTTP, name the shared declaration with `report` and
+connect it to the executable with `handler`.
+
+| Source                 | Shared declaration                     | Server or job                                                  |
+| ---------------------- | -------------------------------------- | -------------------------------------------------------------- |
+| Query                  | A logical query before `Q.provide`     | `yield* compute.prepare({ daily: Q.provide(query, sources) })` |
+| Databricks metric view | `metricView(fields).select(selection)` | `Databricks.metric(selection, { from })`                       |
+| Custom SQL             | `{ input, row }` schemas               | `Read.sql(contract, (sql, input) => …)`                        |
+
+Import `Q`, `Read`, `Scalar` and `metricView` from `@effective-analytics/query`.
+Keep physical bindings in server code. The optional HTTP imports are
+`@effective-analytics/query/http` for the shared endpoint and
+`@effective-analytics/query/http/server` for the handler.
+
+### Select a metric view
+
+Define logical fields and a fixed projection. The application can share
+this declaration with a browser without installing the Databricks SQL client
+or including physical names or credentials.
+
+```ts
+import { Scalar, metricView } from "@effective-analytics/query";
+
+const sales = metricView({
+  dimensions: { region: Scalar.text, day: Scalar.date },
+  measures: { orders: Scalar.int8 },
+});
+
+export const ranking = sales.select({
+  dimensions: ["region"],
+  measures: ["orders"],
+  filters: { day: { field: "day", op: "eq", required: true } },
+  maxRows: 25,
+});
+```
+
+On the server, supply the catalog, schema, view and any physical column
+names. Each part must be a single identifier. Execute the Effect with a
+[Databricks SQL client](../databricks-sql/) in scope.
+
+```ts
+import { metric } from "@effective-analytics/query/databricks";
+import { ranking } from "./ranking.js";
+
+export const ranked = metric(ranking, {
+  from: ["main", "store", "sales"],
+  columns: { orders: "Order Count", day: "Event Date" },
+});
+
+export const top = ranked.all({
+  filters: { day: "2026-01-01" },
+  orderBy: { field: "orders", direction: "desc" },
+  limit: 10,
+});
+```
+
+The warehouse groups by the selected dimensions and evaluates each selected
+measure with `MEASURE`. Use `dimensions: []` for a grand total. Ranking uses
+selected columns, with dimensions breaking ties. One call computes all
+selected measures in one grouped statement. `maxRows` caps the requested
+limit from 1 to 1,000 and defaults to 1,000. Omitting `limit` returns at most
+100 rows or the lower cap. A row limit alone cannot bound the data scanned.
+
+Mark a filter `required: true` to make both `filters` and the named value
+mandatory for direct calls and generated clients. In this example a missing
+day or a limit above 25 fails before SQL. Other filters are optional and
+combine with AND. Use `eq`, `gt`, `gte`, `lt`, `lte`
+or `in` on dimensions. Lists accept 1 to 100 values. Nullable dimensions
+accept null for equality and list membership. Enforce access policy separately.
+The read validates its inputs even when called directly. Scalar codecs
+encode filter values into storage units and decode returned cells, including
+exact bigint counts. See the [standalone tests](test/metric.test.ts).
+
+### Serve a read over HTTP
+
+Use `report` to opt into a POST endpoint. The declaration, prefix and
+middleware are shared with Effect's generated client.
+
+```ts
+import { HttpApi, HttpApiGroup } from "effect/http-api";
+import { report } from "@effective-analytics/query/http";
+import { ranking } from "./ranking.js";
+
+export const orders = report("orders", ranking);
+export const api = HttpApi.make("app").add(
+  HttpApiGroup.make("reports").add(orders.endpoint).prefix("/api"),
+);
+```
+
+Bind the read on the server. Mount the resulting layer with
+`HttpRouter.serve` or `HttpRouter.toWebHandler`.
+
+```ts
+import { Layer } from "effect";
+import { HttpApiBuilder } from "effect/http-api";
+import { DatabricksClient } from "@effective-analytics/databricks-sql";
+import { handler } from "@effective-analytics/query/http/server";
+import { api, orders } from "./api.js";
+import { ranked } from "./ranked.js";
+
+const routes = HttpApiBuilder.group(api, "reports", (group) =>
+  group.handleAll({
+    orders: handler(orders, ranked, {
+      classifyError: (error) =>
+        DatabricksClient.isStatementDenied(error) ? 403 : undefined,
+    }),
+  }),
+);
+export const server = HttpApiBuilder.layer(api).pipe(Layer.provide(routes));
+```
+
+In a browser, the generated client uses the current origin.
+
+```ts
+import { Effect } from "effect";
+import { FetchHttpClient } from "effect/http";
+import { HttpApiClient } from "effect/http-api";
+import { api } from "./api.js";
+
+export const load = Effect.gen(function* () {
+  const { reports } = yield* HttpApiClient.make(api);
+  return yield* reports.orders({
+    payload: { filters: { day: "2026-01-01" }, limit: 10 },
+  });
+}).pipe(Effect.provide(FetchHttpClient.layer));
+```
+
+For a logical query, call `report("leaders", leaderboard)` **before**
+applying providers. The contract uses `Q.inputSchema` and `Q.rowSchema` in
+application types. Reuse the same parameter declaration wherever its name
+appears. Supply `{ payload: {} }` for a parameterless read. Input discovery
+rejects provided reads because providers can add private policy parameters.
+
+Pass the same declaration to the report and its implementation. For a
+prepared read, provide sources to the original logical query. Registration
+checks the query and its parameter identities. A query with the opposite
+predicate can have exactly the same TypeScript type and parameter names.
+
+Use a function when mapping inputs, decorating a read or supplying private
+parameters. For example,
+`handler(leaders, (input) => read.all({ ...input, tenant: viewer.tenant }))`
+adds the tenant from the authenticated viewer. The function owns the
+mapping of every public input. See the [DuckDB round trip](test/prepared-http.test.ts).
+
+### Choose the execution identity
+
+Metric and SQL reads resolve `SqlClient` on each execution. A prepared query
+retains the compute and client used to prepare it. Providing another client
+after preparation leaves that identity unchanged.
+
+For viewer credentials, pass the Effect that prepares the read to
+`Read.scoped` from `@effective-analytics/query`. Each execution of
+`Read.scoped(prepareSales).all(input).pipe(Effect.provide(lake.asUser(headers)))`
+prepares and runs under the same viewer and releases resources on scope exit.
+For a shared app identity, reusable reads can be prepared in the app scope.
+See the [Coffee Shop implementation](../../apps/coffee-shop/src/report.ts)
+and [concurrent viewer test](../../apps/coffee-shop/test/authorization.test.ts).
+
+### Declare custom SQL
+
+For custom SQL, use explicit input and driver row schemas. The same
+contract works with `report("items", items)` and `Read.sql(items, ...)`.
+
+```ts
+import { Schema } from "effect";
+import { Read } from "@effective-analytics/query";
+import { report } from "@effective-analytics/query/http";
+import { handler } from "@effective-analytics/query/http/server";
+
+const items = {
+  input: Schema.Struct({ id: Schema.Int }),
+  row: Schema.Struct({ label: Schema.String }),
+};
+const lookup = Read.sql(
+  items,
+  (sql, { id }) => sql`SELECT label FROM items WHERE id = ${id}`,
+);
+export const item = lookup.all({ id: 8 });
+export const itemReport = report("items", items);
+export const itemHandler = handler(itemReport, lookup);
+```
+
+`Read.sql` decodes driver values with the row schema. By default, `report`
+publishes the decoded values in JSON. For example, a codec converting metres
+to centimetres returns `{ "cm": 100 }` for one stored metre. Use
+`report("items", items, { rowEncoding: "schema" })` only when the schema's
+encoded representation is also the intended HTTP format.
+
+### Map HTTP failures
+
+Malformed payloads return 400 before execution. A direct `handler` also maps
+named parameter encoding failures to 400. When you pass a function to
+`handler`, its execution failures are private by default and return 502.
+This covers server-supplied values that share a name with a public input.
+
+Use `classifyError` to map typed read failures to 400, 403 or 502. Returning
+`undefined` keeps the default. The example maps warehouse denials to 403
+while leaving OAuth and download failures at 502. Coffee Shop uses its
+viewer policy to cover missing credentials as well. Both forms use
+`HttpServerResponse.schemaJson` to validate and encode the declared response
+once. Response validation and encoding failures return 502 `QueryFailed`
+without exposing private details or invoking the read error classifier.
+
+### Check a live metric view
+
+The optional [live test](test/metrics-live.ts) creates a uniquely named
+metric view over synthetic rows and exercises a generated client and a
+prepared read through a loopback server. It runs billable SQL. Use a
+development schema with create and drop permissions. Set `DATABRICKS_HOST`,
+`DATABRICKS_WAREHOUSE_ID`, `DATABRICKS_CATALOG`, `DATABRICKS_SCHEMA` and
+`DATABRICKS_TOKEN`, then run `pnpm --filter @effective-analytics/query run smoke:metrics`
+after building the workspace. The test drops the view on scope exit. If
+the process is interrupted, check the exact printed view name before cleanup.
+
 ## Plans and resources
 
 `compute.plan(query)` requires `Q.Needs<typeof query>` to be `never`. If TypeScript cannot establish which relations a dynamically assembled query supplies, use `compute.planDynamic(query)`. Both methods run the same planner and return the same typed plan.

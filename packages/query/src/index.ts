@@ -2,6 +2,8 @@ export * as Q from "./query.js";
 export * as Scalar from "./scalar.js";
 export * as Compute from "./compute.js";
 export * as Spark from "./spark.js";
+export * as Read from "./read.js";
+export { metricView } from "./metric-view.js";
 export { Provider } from "./query.js";
 export { CatalogError } from "./catalog.js";
 export { PlanningError } from "./planner.js";

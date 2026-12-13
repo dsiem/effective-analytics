@@ -17,7 +17,9 @@
     "paths": {
       "@effective-analytics/query": ["./src/index.ts"],
       "@effective-analytics/query/databricks": ["./src/databricks.ts"],
-      "@effective-analytics/query/duckdb": ["./src/duckdb.ts"]
+      "@effective-analytics/query/duckdb": ["./src/duckdb.ts"],
+      "@effective-analytics/query/http": ["./src/http.ts"],
+      "@effective-analytics/query/http/server": ["./src/http-server.ts"]
     },
     "plugins": [
       {
@@ -25,7 +27,10 @@
         "allowedUnstableApis": [
           "effect/sql",
           "effect/reactivity/Reactivity",
-          "@effect/sql-pg/PgClient#makeCompiler"
+          "@effect/sql-pg/PgClient#makeCompiler",
+          "effect/http",
+          "effect/http-api",
+          "@effect/platform-node/NodeHttpServer#layerTest"
         ],
         "overrides": [
           {

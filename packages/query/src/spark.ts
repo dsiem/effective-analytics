@@ -1,16 +1,19 @@
+import type { SqlValue } from "./sql-codec.js";
 import type { Effect } from "effect";
 import {
   type ClosedStatement,
   type Named,
   type Operations,
-  type SqlValue,
   type TargetPlan,
 } from "./compute-plans.js";
 import type { CatalogError } from "./catalog.js";
 import type { PlanningError, PlanOptions, SparkTarget } from "./planner.js";
 import type { Statement } from "./query.js";
 import { makeSpark } from "./spark-compute.js";
-import { sparkParameterName } from "./sql-dialect.js";
+import { validIdentifier, sparkParameterName } from "./sql-dialect.js";
+
+/** Whether a single name can be safely quoted as a Spark identifier. */
+export const isIdentifier = (name: string) => validIdentifier("spark", name);
 
 export type Parameters = Readonly<Record<string, SqlValue>>;
 
