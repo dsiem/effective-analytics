@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Effect, Exit, Redacted, Schema } from "effect";
+import type { SqlError } from "effect/sql/SqlError";
 import { Credentials } from "@effective-analytics/databricks-sql";
 import {
   type PermissionDenied,
@@ -10,7 +11,7 @@ import {
 
 export type AccessToken = Effect.Effect<
   Redacted.Redacted<string>,
-  ServiceUnavailable<"auth"> | PermissionDenied
+  ServiceUnavailable<"auth"> | PermissionDenied | SqlError
 >;
 
 export type AppCredentials =
@@ -47,7 +48,7 @@ export const appToken = (
         clientId: auth.clientId,
         clientSecret: auth.clientSecret,
         scope: auth.scope ?? "sql",
-      }).pipe(Effect.mapError(authError)),
+      }),
     );
   return Effect.tryPromise({
     try: async (signal) =>

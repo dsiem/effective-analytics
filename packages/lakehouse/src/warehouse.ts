@@ -26,15 +26,16 @@ export const warehouse = (options: WarehouseOptions) =>
         host: workspace.host,
         fetch: options.fetch ?? (yield* FetchHttpClient.Fetch),
         accessToken: workspace.accessToken.pipe(
-          Effect.mapError(
-            (cause) =>
-              new SqlError({
-                reason: new AuthenticationError({
-                  cause,
-                  message: "Authentication unavailable",
-                  operation: "authenticate",
+          Effect.mapError((cause) =>
+            cause._tag === "SqlError"
+              ? cause
+              : new SqlError({
+                  reason: new AuthenticationError({
+                    cause,
+                    message: "Authentication unavailable",
+                    operation: "authenticate",
+                  }),
                 }),
-              }),
           ),
         ),
       });
@@ -70,7 +71,7 @@ export const makeQueries = (concurrency: number) => {
     const run = <A>(operation: Effect.Effect<A, unknown>) =>
       operation.pipe(
         Effect.mapError((cause) => {
-          if (isSqlError(cause)) {
+          if (isSqlError(cause) && cause.reason.operation !== "authenticate") {
             if (DatabricksClient.isStatementTimeout(cause))
               return new OperationTimeout({
                 service: "warehouse",

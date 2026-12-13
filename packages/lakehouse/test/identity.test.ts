@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SqlError } from "effect/sql/SqlError";
+import { isSqlError, type SqlError } from "effect/sql/SqlError";
 import { Effect, Layer, Redacted } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { SqlClient } from "effect/sql/SqlClient";
@@ -9,9 +9,11 @@ import {
   Workspace,
   genie,
   lakehouse,
+  makeQueries,
   warehouse,
   workspace,
 } from "../src/index.js";
+import { unavailable } from "@effective-analytics/workbench-core/errors";
 import { Lakebase } from "../src/lakebase.js";
 
 const host = "https://workspace.example";
@@ -260,4 +262,56 @@ test("app pages require a matching active workspace even with a composed warehou
     page.next.pipe(Effect.provideService(Workspace, owner)),
   );
   assert.deepEqual(next.rows, [{ who: "service" }]);
+});
+
+test("OAuth failures stay distinct from warehouse denials and statement timeouts", async (t) => {
+  const calls: string[] = [];
+  let status = 403;
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (...args: Parameters<typeof fetch>) => {
+      calls.push(new Request(...args).url);
+      return new Response("private response", { status });
+    },
+  );
+  const lake = lakehouse({ host, warehouseId: "test" });
+  const queries = makeQueries(1)({
+    deniedMessage: "No table access.",
+    unavailable: (cause) => unavailable("warehouse", "Unavailable", cause),
+  });
+  for (const [code, tag] of [
+    [403, "AuthorizationError"],
+    [504, "StatementTimeoutError"],
+  ] as const) {
+    status = code;
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient;
+        const workspace = yield* Workspace;
+        const failures = [
+          yield* Effect.flip(queries.run(sql`SELECT 1`)),
+          yield* Effect.flip(workspace.request("/me")),
+        ];
+        for (const error of failures) {
+          assert.equal(error._tag, "ServiceUnavailable");
+          assert.ok(isSqlError(error.cause));
+          assert.equal(error.cause.reason.operation, "authenticate");
+          assert.equal(error.cause.reason._tag, tag);
+          assert.doesNotMatch(
+            JSON.stringify(error),
+            /private response|client-secret/,
+          );
+        }
+      }).pipe(
+        Effect.provide(
+          lake.asApp({
+            clientId: "test",
+            clientSecret: Redacted.make("client-secret"),
+          }),
+        ),
+      ),
+    );
+  }
+  assert.deepEqual(calls, Array(4).fill(host + "/oidc/v1/token"));
 });

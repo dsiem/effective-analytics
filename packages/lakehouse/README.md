@@ -64,6 +64,10 @@ context once and provides it for both preparation and execution.
 - `asApp` accepts a redacted token, OAuth client credentials (default scope
   `sql`), or a Databricks CLI profile for local development. Taxi explicitly
   uses `all-apis` for its shared workspace services.
+- SQL and `Workspace.accessToken` preserve OAuth failures as `SqlError` with
+  `reason.operation === "authenticate"`. Check that operation before reporting
+  a warehouse permission or timeout error. Workspace HTTP requests wrap the
+  same failure in `ServiceUnavailable` for the `auth` service.
 - For shared application state, install `@effect/sql-pg` and import `Lakebase`
   from `@effective-analytics/lakehouse/lakebase`. Provide
   `Lakebase.layer({ username, endpoint })` with an app workspace for automatic

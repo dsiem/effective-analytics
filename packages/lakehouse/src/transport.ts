@@ -49,7 +49,17 @@ export const transport = (
           "workspace",
           "Expected a configured workspace and a relative API path.",
         );
-      const token = yield* accessToken;
+      const token = yield* accessToken.pipe(
+        Effect.mapError((error) =>
+          error._tag === "SqlError"
+            ? unavailable(
+                "auth",
+                "Databricks OAuth token request failed.",
+                error,
+              )
+            : error,
+        ),
+      );
       return yield* Effect.gen(function* () {
         const scope = yield* Scope.fork(yield* Scope.Scope);
         const jsonRequest = HttpClientRequest.make(method)(

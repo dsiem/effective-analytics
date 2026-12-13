@@ -67,7 +67,7 @@ test("Coffee Shop reads with each viewer's grants, even with an app token availa
   );
 });
 
-test("a shared OAuth outage is a service failure, even when SQL reports AuthenticationError", async (t) => {
+test("a shared OAuth outage retains the retryable SQL connection failure", async (t) => {
   const calls: string[] = [];
   t.mock.method(
     globalThis,
@@ -96,6 +96,8 @@ test("a shared OAuth outage is a service failure, even when SQL reports Authenti
   );
   assert.deepEqual(calls, ["https://workspace.invalid/oidc/v1/token"]);
   assert.equal(failure._tag, "SqlError");
-  assert.equal(failure.reason._tag, "AuthenticationError");
+  assert.equal(failure.reason._tag, "ConnectionError");
+  assert.equal(failure.reason.operation, "authenticate");
+  assert.equal(failure.isRetryable, true);
   assert.equal(isViewerDenial("databricks", failure), false);
 });
