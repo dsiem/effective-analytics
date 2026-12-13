@@ -11,8 +11,34 @@ import {
 import { clientRequests } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import { Message as M } from "./messages";
-import { History, ResultId, StoppingTurn, Turn, turnBase } from "./model";
+import {
+  History,
+  ResultId,
+  StoppingTurn,
+  SubmittingTurn,
+  RetrievingTurn,
+  type Turn,
+  turnBase,
+} from "./model";
 const genieStorageKey = "databricks-effect-app.genie.v2";
+
+const decodeHistory = Schema.decodeSync(Schema.fromJsonString(History));
+
+function recoverTurn(turn: Turn): Turn {
+  switch (turn.state) {
+    case "submitting":
+      return {
+        ...turnBase(turn),
+        state: "submission-unknown",
+        error:
+          "The submission response was lost. The question may have been accepted. Check Genie before submitting it again.",
+      };
+    case "stopping":
+      return { ...turnBase(turn), operation: turn.operation, state: "waiting" };
+    default:
+      return turn;
+  }
+}
 
 export class RestoreConversation extends Command.Service<RestoreConversation>()(
   "RestoreConversation",
@@ -20,33 +46,19 @@ export class RestoreConversation extends Command.Service<RestoreConversation>()(
 ) {
   static readonly layer = this.toLayer(() =>
     Effect.sync(() => {
-      let turns: typeof History.Type = [];
-      let persistenceError = "";
       try {
         const stored = sessionStorage.getItem(genieStorageKey);
-        if (stored)
-          turns = Schema.decodeUnknownSync(History)(JSON.parse(stored)).map(
-            (turn) =>
-              turn.state === "submitting"
-                ? {
-                    ...turnBase(turn),
-                    state: "submission-unknown" as const,
-                    error:
-                      "The submission response was lost. The question may have been accepted. Check Genie before submitting it again.",
-                  }
-                : turn.state === "stopping"
-                  ? {
-                      ...turnBase(turn),
-                      operation: turn.operation,
-                      state: "waiting" as const,
-                    }
-                  : turn,
-          );
+        return M.RestoredConversation({
+          turns: stored ? decodeHistory(stored).map(recoverTurn) : [],
+          persistenceError: "",
+        });
       } catch {
-        persistenceError =
-          "Conversation recovery is unavailable in this browser session.";
+        return M.RestoredConversation({
+          turns: [],
+          persistenceError:
+            "Conversation recovery is unavailable in this browser session.",
+        });
       }
-      return M.RestoredConversation({ turns, persistenceError });
     }),
   );
 }
@@ -54,7 +66,7 @@ export class RestoreConversation extends Command.Service<RestoreConversation>()(
 export class SubmitQuestion extends Command.Service<SubmitQuestion>()(
   "SubmitQuestion",
   {
-    args: { turn: Turn, conversation: Schema.NullOr(GenieOperation) },
+    args: { turn: SubmittingTurn, conversation: Schema.NullOr(GenieOperation) },
     success: M.cases.ChangedTurn,
   },
 ) {
@@ -87,19 +99,21 @@ export class SubmitQuestion extends Command.Service<SubmitQuestion>()(
                 }),
               onFailure: (error) => {
                 const problem = failure(error);
+                const detail = Schema.is(ApiError)(error)
+                  ? error.error
+                  : undefined;
                 const agentUnavailable =
                   turn.mode === "agent" &&
-                  Schema.is(ApiError)(error) &&
-                  error.error.code === "genie_agent_mode_unavailable";
+                  detail?.code === "genie_agent_mode_unavailable";
                 const rejected =
                   agentUnavailable ||
-                  (Schema.is(ApiError)(error) &&
-                    (error.error.code === "invalid_request" ||
-                      error.error.code === "permission_denied" ||
-                      ("upstreamStatus" in error.error &&
-                        [400, 401, 403, 404, 409, 422, 429].includes(
-                          error.error.upstreamStatus ?? 0,
-                        ))));
+                  detail?.code === "invalid_request" ||
+                  detail?.code === "permission_denied" ||
+                  (detail !== undefined &&
+                    "upstreamStatus" in detail &&
+                    [400, 401, 403, 404, 409, 422, 429].includes(
+                      detail.upstreamStatus ?? 0,
+                    ));
                 return M.ChangedTurn({
                   turn: {
                     ...turnBase(turn),
@@ -190,14 +204,12 @@ export class StopQuestion extends Command.Service<StopQuestion>()(
 export class RetrieveQuestion extends Command.Service<RetrieveQuestion>()(
   "RetrieveQuestion",
   {
-    args: { turn: Turn },
+    args: { turn: RetrievingTurn },
     success: M.cases.ChangedTurn,
   },
 ) {
   static readonly layer = this.toLayer(
     Effect.map(clientRequests, (request) => ({ turn }) => {
-      if (!("operation" in turn))
-        return Effect.succeed(M.ChangedTurn({ turn }));
       const operation = turn.operation;
       return request(
         (client) =>

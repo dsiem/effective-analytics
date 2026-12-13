@@ -61,24 +61,25 @@ export const StatementResponse = Schema.Struct({
 });
 export type StatementResponse = typeof StatementResponse.Type;
 
+export const Manifest = Schema.Struct({
+  format: Schema.String,
+  total_chunk_count: Schema.Natural,
+  total_row_count: Schema.optional(Schema.Natural),
+  truncated: Schema.optional(Schema.Boolean),
+  chunks: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        chunk_index: Schema.Natural,
+        row_count: Schema.optional(Schema.Natural),
+        row_offset: Schema.optional(Schema.Natural),
+      }),
+    ),
+  ),
+});
+
 export const ArrowStatementResponse = Schema.Struct({
   ...StatementResponse.fields,
-  manifest: Schema.optional(
-    Schema.Struct({
-      format: Schema.String,
-      total_chunk_count: Schema.Natural,
-      total_row_count: Schema.optional(Schema.Natural),
-      truncated: Schema.optional(Schema.Boolean),
-      chunks: Schema.optional(
-        Schema.Array(
-          Schema.Struct({
-            chunk_index: Schema.Natural,
-            row_count: Schema.optional(Schema.Natural),
-          }),
-        ),
-      ),
-    }),
-  ),
+  manifest: Schema.optional(Manifest),
   result: Schema.optional(ResultChunk),
 });
 

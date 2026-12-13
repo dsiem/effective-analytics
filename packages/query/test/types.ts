@@ -5,7 +5,7 @@ import type {
   leaderboard,
   tenantLeaderboard,
 } from "../examples/leaderboard.js";
-import { Compute, Q, Scalar } from "@effective-analytics/query";
+import { Compute, Provider, Q, Scalar } from "@effective-analytics/query";
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
@@ -47,10 +47,7 @@ const logical = Q.take(
 );
 const bound = Q.provide(
   logical,
-  Q.Provider.merge(
-    Q.Provider.bind(Users, users),
-    Q.Provider.bind(Orders, orders),
-  ),
+  Provider.merge(Provider.bind(Users, users), Provider.bind(Orders, orders)),
 );
 
 const ExtraUsers = Q.relation("ExtraUsers", Users.fields);
@@ -65,10 +62,10 @@ const usersNamed = pipe(
   Q.from(Users),
   Q.where((u) => Q.eq(u.name, Q.param("name", Scalar.text))),
   Q.select((u) => ({ userId: u.id })),
-  Q.provide(Q.bind(Users, users)),
+  Q.provide(Provider.bind(Users, users)),
 );
-const supplied = Q.provide(logical, Q.bind(Users, Q.from(ExtraUsers)));
-const unused = Q.provide(Q.from(Orders), Q.bind(Users, users));
+const supplied = Q.provide(logical, Provider.bind(Users, Q.from(ExtraUsers)));
+const unused = Q.provide(Q.from(Orders), Provider.bind(Users, users));
 const withAliases = Q.select(Q.from(Users), (u) => ({
   id: u.id,
   prefix: Q.param("prefix", Scalar.text),
@@ -119,9 +116,12 @@ const accountsId = Symbol("Users");
 const analyticsId = Symbol("Users");
 const accounts = Q.relation("Users", Users.fields, [], accountsId);
 const analytics = Q.relation("Users", Users.fields, [], analyticsId);
-const sameName = Q.provide(Q.from(accounts), Q.bind(analytics, users));
+const sameName = Q.provide(Q.from(accounts), Provider.bind(analytics, users));
 const optional = Q.relation("Optional", { id: Scalar.nullable(Scalar.int4) });
-const strongerProvider = Q.provide(Q.from(optional), Q.bind(optional, users));
+const strongerProvider = Q.provide(
+  Q.from(optional),
+  Provider.bind(optional, users),
+);
 
 export function uncertainSources(
   namedRelation: Q.Logical<string, typeof rowKeys>,
@@ -133,14 +133,14 @@ export function uncertainSources(
   const remote = Q.relation("Remote", rowKeys);
   const keyed = Q.relation("Local", rowKeys, [], accountsId);
   const implementation = serviceful(codec).input;
-  const dynamic = Q.bind(namedRelation, implementation);
-  const dynamicSymbol = Q.bind(keyedRelation, implementation);
+  const dynamic = Provider.bind(namedRelation, implementation);
+  const dynamicSymbol = Provider.bind(keyedRelation, implementation);
   const either = choose
-    ? Q.bind(local, implementation)
-    : Q.bind(remote, Q.values(rowKeys, []));
+    ? Provider.bind(local, implementation)
+    : Provider.bind(remote, Q.values(rowKeys, []));
   const alternatives = choose
-    ? Q.bind(local, implementation)
-    : Q.bind(
+    ? Provider.bind(local, implementation)
+    : Provider.bind(
         local,
         Q.select(Q.values(rowKeys, []), () => ({
           id: Q.param("fallback", Scalar.int4),
@@ -151,9 +151,12 @@ export function uncertainSources(
     named: Q.provide(Q.from(local), dynamic),
     keyed: Q.provide(Q.from(keyed), dynamicSymbol),
     either: Q.provide(Q.from(local), either),
-    nested: Q.provide(Q.from(local), Q.merge(either)),
+    nested: Q.provide(Q.from(local), Provider.merge(either)),
     bothLocal: Q.provide(Q.from(local), alternatives),
-    unionName: Q.provide(Q.from(local), Q.bind(unionName, implementation)),
+    unionName: Q.provide(
+      Q.from(local),
+      Provider.bind(unionName, implementation),
+    ),
   };
 }
 type Uncertain = ReturnType<typeof uncertainSources>;
@@ -306,14 +309,14 @@ export function invalidPrograms() {
   // @ts-expect-error LIMIT requires a non-nullable canonical integer
   Q.take(Q.from(Users), Q.param("limit", Scalar.nullable(Scalar.int4)));
   // @ts-expect-error only reads can serve as source providers
-  Q.bind(Users, write);
+  Provider.bind(Users, write);
   // @ts-expect-error a statement requires the private constructor brand
   const counterfeit: Q.Statement = {
     node: logical.node,
     fields: logical.fields,
   };
   // @ts-expect-error a provider must supply every required field
-  Q.bind(Users, Q.values({ id: Scalar.int4 }, []));
+  Provider.bind(Users, Q.values({ id: Scalar.int4 }, []));
   return { incomplete, counterfeit };
 }
 
@@ -430,7 +433,7 @@ export function alternativeContracts(
   const returning = Q.insertInto(target, read, () => ({
     tag: Q.param("tag", Scalar.text),
   }));
-  const provider = Q.bind(Users, users);
+  const provider = Provider.bind(Users, users);
   const command = Q.provide(insert, provider);
   const returned = Q.provide(returning, provider);
 
@@ -454,7 +457,7 @@ export function alternativeContracts(
   // @ts-expect-error a reinterpretation cannot erase SQL nullability
   Q.reinterpret(Q.literal(Scalar.nullable(custom), null), Scalar.bool);
   // @ts-expect-error different storage representations cannot be substituted
-  Q.bind(canonical, raw);
+  Provider.bind(canonical, raw);
   // @ts-expect-error equality requires compatible storage representations
   Q.eq(Q.literal(Scalar.bool, true), Q.literal(custom, true));
   // @ts-expect-error a SQL predicate requires the canonical boolean representation
@@ -573,14 +576,14 @@ export function composedContracts(
   const records = Q.relation("Records", rowKeys);
   const view = Q.relation("View", rowKeys);
   const other = Q.relation("Other", rowKeys);
-  const local = Q.bind(
+  const local = Provider.bind(
     view,
     Q.take(Q.from(records), Q.param("limit", Scalar.int4)),
   );
-  const independent = Q.bind(other, Q.values(rowKeys, []));
-  const implementation = Q.bind(records, serviceful(codec).input);
-  const combined = Q.Provider.provide(
-    Q.merge(local, independent),
+  const independent = Provider.bind(other, Q.values(rowKeys, []));
+  const implementation = Provider.bind(records, serviceful(codec).input);
+  const combined = Provider.provide(
+    Provider.merge(local, independent),
     implementation,
   );
   return {
@@ -589,11 +592,11 @@ export function composedContracts(
     hidden: Q.provide(Q.from(records), combined),
     partial: Q.provide(
       Q.from(view),
-      Q.Provider.provide(local, choose ? implementation : independent),
+      Provider.provide(local, choose ? implementation : independent),
     ),
     conditional: Q.provide(
       Q.from(view),
-      Q.Provider.provide(choose ? local : independent, implementation),
+      Provider.provide(choose ? local : independent, implementation),
     ),
   };
 }

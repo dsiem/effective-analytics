@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Schema, SchemaTransformation } from "effect";
 import { CurrentTransformer } from "effect/sql/Statement";
-import * as Compute from "../src/compute.js";
-import * as Q from "../src/query.js";
-import * as Scalar from "../src/scalar.js";
+import { Compute, Provider, Q, Scalar } from "../src/index.js";
 import { compile, postgresCapabilities } from "../src/planner.js";
 import { makeDatabase } from "./database.js";
 
@@ -59,7 +57,7 @@ test("direct and provider uses share fixture parameters in either join order", (
   const rows = Array.from({ length: 32_768 }, (_, id) => ({ id }));
   const fixture = Q.values(fields, rows);
   const numbers = Q.relation("Numbers", fields);
-  const provided = Q.provide(Q.from(numbers), Q.bind(numbers, fixture));
+  const provided = Q.provide(Q.from(numbers), Provider.bind(numbers, fixture));
 
   for (const [left, right] of [
     [fixture, provided],
@@ -90,7 +88,7 @@ test("repeating a provider with an unordered limit shares only its repeatable in
   }));
   const chosen = Q.provide(
     Q.take(labeled, Q.literal(Scalar.int4, 1)),
-    Q.bind(numbers, fixture),
+    Provider.bind(numbers, fixture),
   );
   const query = Q.innerJoin(
     chosen,
@@ -136,7 +134,7 @@ test("sharing preserves lexical provider scope and per-use effectful encoding", 
   const Logical = Q.relation("Numbers", fields);
   const logical = Q.from(Logical);
   const bound = (id: number) =>
-    Q.provide(logical, Q.bind(Logical, Q.values(fields, [{ id }])));
+    Q.provide(logical, Provider.bind(Logical, Q.values(fields, [{ id }])));
   const twoScopes = Q.innerJoin(
     bound(1),
     bound(2),
@@ -270,7 +268,10 @@ test("an unused deep provider is left unresolved", () => {
   for (let depth = 0; depth < 20_000; depth++) {
     unused = Q.select(unused, (row) => ({ id: row.id }));
   }
-  const query = Q.provide(base, Q.bind(Q.relation("Unused", fields), unused));
+  const query = Q.provide(
+    base,
+    Provider.bind(Q.relation("Unused", fields), unused),
+  );
   const result = compile(query.node, config.target);
   assert.equal(result._tag, "Success");
   assert.deepEqual(result.success.explanation.definitions, []);

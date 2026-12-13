@@ -1,11 +1,10 @@
 import { Context, Effect, Layer } from "effect";
 import type { UserIdentity } from "@effective-analytics/workbench-core/contracts";
-import {
-  StoredTripSnapshot,
-  type TripComment,
-  type TripCommentInput,
-  type TripCommentSearch,
-  type TripCommentCountSearch,
+import type {
+  TripComment,
+  TripCommentInput,
+  TripCommentSearch,
+  TripCommentCountSearch,
 } from "@effective-analytics/taxi-contracts/trip-comments";
 import { TripSnapshot } from "@effective-analytics/taxi-contracts/trips";
 import { taxiCommentTable } from "./lakebase-schema.js";
@@ -17,15 +16,16 @@ const makeTripComments = (sql: SqlClient) =>
   RecordComments.make(sql, {
     table: taxiCommentTable,
     snapshot: TripSnapshot,
-    historicalSnapshot: StoredTripSnapshot,
     recordId: (trip) => trip.trip_id,
     readDeniedMessage: "The trip is in view. The comments are under lock.",
   });
 
-const asTripComment = <T extends TripComment["trip"]>({
+const asTripComment = ({
   record: trip,
   ...fields
-}: Omit<TripComment, "trip"> & { readonly record: T }) => ({
+}: Omit<TripComment, "trip"> & {
+  readonly record: TripSnapshot;
+}): TripComment => ({
   ...fields,
   trip,
 });

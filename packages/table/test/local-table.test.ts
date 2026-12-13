@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ruleError } from "../src/table-rule.js";
 import { resultFields, resultOrder } from "../src/local-rows.js";
 
 test("paused rules are absent from both match modes and retain the sort order", () => {
@@ -152,4 +153,41 @@ test("text and number columns compare the same displayed values differently", ()
     });
   assert.deepEqual(filtered("0", "in"), [0]);
   assert.deepEqual(filtered("1", "eq"), [0, 1]);
+});
+
+test("text filters ignore case and exclude missing cells even for negated choices", () => {
+  const fields = resultFields({
+    columns: [{ name: "name", kind: "text" }],
+    rows: [["North"], ["NORTH"], ["South"], ["West"], [null], [""]],
+  });
+  const filter = (
+    op: "in" | "notIn" | "contains" | "startsWith",
+    ...values: string[]
+  ) =>
+    resultOrder(fields, {
+      match: "all",
+      filters: [{ field: "0", op, values }],
+      sorts: [],
+    });
+  assert.deepEqual(filter("in", "north", "WEST", "North"), [0, 1, 3]);
+  assert.deepEqual(filter("notIn", "north", "WEST"), [2]);
+  assert.deepEqual(filter("contains", "TH"), [0, 1, 2]);
+  assert.deepEqual(filter("startsWith", "nO"), [0, 1]);
+});
+
+test("range filters require two bounds and compare exact decimal values", () => {
+  const field = {
+    id: "fare",
+    label: "Fare",
+    kind: "number",
+    values: [],
+  } as const;
+  const error = (...values: string[]) =>
+    ruleError(field, { field: field.id, op: "between", values });
+  assert.equal(error("1"), "Choose a value for each input.");
+  assert.equal(
+    error("9007199254740993", "9007199254740992"),
+    "The upper bound must be at least the lower bound.",
+  );
+  assert.equal(error("1", "1.0"), undefined);
 });

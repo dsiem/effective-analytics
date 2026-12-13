@@ -1,12 +1,11 @@
-import type { SavedViewServices } from "./workflow";
+import { type SavedViewServices, writes } from "./workflow";
 import { searchId } from "./picker";
-import { Command, type Component } from "effect/ui";
+import { Command, type Component, UiStruct } from "effect/ui";
 import {
   type Filters,
   sameFilters,
 } from "@effective-analytics/taxi-contracts/filters";
 import { Option } from "effect";
-import { UiStruct } from "effect/ui";
 
 import type { Transition } from "@effective-analytics/workbench-ui/transition";
 import type * as Browser from "./browser-model";
@@ -24,7 +23,6 @@ import {
   type Message,
 } from "./messages";
 import type { Model } from "./model";
-import { writes } from "./workflow";
 
 function withBrowser(
   model: Model,

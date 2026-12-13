@@ -175,7 +175,6 @@ export function recordCommentsGroup<
   Fields extends Schema.Struct.Fields,
   Search extends Schema.Top,
   Counts extends Schema.Top,
-  HistoricalFields extends Schema.Struct.Fields = Fields,
 >(
   name: Name,
   config: {
@@ -184,11 +183,9 @@ export function recordCommentsGroup<
     readonly fields: Fields;
     readonly search: Search;
     readonly counts: Counts;
-    readonly historicalFields?: HistoricalFields;
   },
 ) {
-  const { Input, Comment } = commentSchemas(config.fields);
-  const { Page } = commentSchemas(config.historicalFields ?? config.fields);
+  const { Input, Comment, Page } = commentSchemas(config.fields);
   return HttpApiGroup.make(name).add(
     HttpApiEndpoint.get("list", config.path, {
       query: config.search,

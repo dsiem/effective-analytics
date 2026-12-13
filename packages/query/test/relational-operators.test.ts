@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
-import { Compute, Q, Scalar, postgresCapabilities } from "../src/index.js";
+import {
+  Compute,
+  Provider,
+  Q,
+  Scalar,
+  postgresCapabilities,
+} from "../src/index.js";
 import { compile } from "../src/planner.js";
 import { makeDatabase } from "./database.js";
 
@@ -174,7 +180,7 @@ test("DISTINCT and set operators compare named storage tuples and respect query 
           { id: null },
         ]);
         const combined = Q.union(Q.from(logical), optional);
-        const provided = Q.provide(combined, Q.bind(logical, ids(7, 7)));
+        const provided = Q.provide(combined, Provider.bind(logical, ids(7, 7)));
         assert.deepEqual(
           yield* compute.run(Q.orderBy(provided, (r) => [Q.asc(r.id)])),
           [{ id: 7 }, { id: null }],

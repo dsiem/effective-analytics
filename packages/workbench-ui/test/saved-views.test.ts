@@ -20,6 +20,22 @@ const row = (title: string) => ({
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
 });
+
+test("saved view attribution shows a fallback email only once", () => {
+  const email = "sam@example.org";
+  const view = { ...row("Stock"), is_owner: true };
+  for (const name of [" ", ` ${email} `]) {
+    assert.equal(
+      SavedViews.attribution({ ...view, author: { name, email } }),
+      `Shared · Created by ${email} (you)`,
+    );
+  }
+  assert.equal(
+    SavedViews.attribution({ ...view, author: { name: "Sam", email } }),
+    `Shared · Created by Sam (you) (${email})`,
+  );
+});
+
 const fixture = {
   filters,
   newFilters: Effect.succeed({ station: "Ridge" }),

@@ -1,26 +1,10 @@
 import { Effect, Schema } from "effect";
 import type { SqlError } from "effect/sql/SqlError";
 import type { Read } from "../ResultPage.js";
-import { failure, StatementResponse } from "./protocol.js";
+import { failure, Manifest, StatementResponse } from "./protocol.js";
 
-const ChunkInfo = Schema.Struct({
-  chunk_index: Schema.optional(Schema.Natural),
-  row_count: Schema.optional(Schema.Natural),
-  row_offset: Schema.optional(Schema.Natural),
-});
-const Manifest = Schema.Struct({
-  format: Schema.String,
-  total_chunk_count: Schema.Natural,
-  total_row_count: Schema.optional(Schema.Natural),
-  truncated: Schema.optional(Schema.Boolean),
-  chunks: Schema.optional(
-    Schema.Array(
-      Schema.Struct({
-        ...ChunkInfo.fields,
-        chunk_index: Schema.Natural,
-      }),
-    ),
-  ),
+const InlineManifest = Schema.Struct({
+  ...Manifest.fields,
   schema: Schema.optional(
     Schema.Struct({
       column_count: Schema.optional(Schema.Natural),
@@ -37,7 +21,9 @@ const Manifest = Schema.Struct({
 });
 
 const Chunk = Schema.Struct({
-  ...ChunkInfo.fields,
+  chunk_index: Schema.optional(Schema.Natural),
+  row_count: Schema.optional(Schema.Natural),
+  row_offset: Schema.optional(Schema.Natural),
   external_links: Schema.optional(Schema.Never),
   data_array: Schema.optional(
     Schema.Array(Schema.Array(Schema.NullOr(Schema.String))),
@@ -50,7 +36,7 @@ const mismatches = (expected: number | undefined, actual: number) =>
 
 export const InlineStatementResponse = Schema.Struct({
   ...StatementResponse.fields,
-  manifest: Schema.optional(Manifest),
+  manifest: Schema.optional(InlineManifest),
 });
 
 const isChunk = Schema.is(Chunk);
@@ -80,7 +66,7 @@ export const positionalRows: ProjectRows<Values> = () =>
   Effect.succeed((rows) => rows);
 
 const validateManifest = (
-  manifest: typeof Manifest.Type | undefined,
+  manifest: typeof InlineManifest.Type | undefined,
   rowLimit: number | undefined,
 ) =>
   Effect.gen(function* () {
@@ -108,7 +94,7 @@ const validateManifest = (
     const columns = manifest.schema?.columns;
     if (
       (!columns && rowLimit === undefined && total !== 0) ||
-      (columns && mismatches(manifest.schema?.column_count, columns.length)) ||
+      (columns && mismatches(manifest.schema.column_count, columns.length)) ||
       columns?.some((column, index) => mismatches(column.position, index))
     )
       return yield* failure("Invalid inline JSON columns", "manifest");

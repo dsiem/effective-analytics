@@ -1,8 +1,7 @@
 import { Html } from "effect/ui/html";
-import { Component } from "effect/ui";
+import { Component, UiSchema } from "effect/ui";
 import { Effect, Layer, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { UiSchema } from "effect/ui";
 import { type Child, type H, card, panelHeader } from "./primitives.js";
 import { selectOptions } from "@effective-analytics/ui-controls";
 import { recordGrid } from "@effective-analytics/table";

@@ -383,22 +383,6 @@ function comparisonOperand(anchor: Expr, value: ComparisonOperand): Expr {
   return value;
 }
 
-export function eq<A extends Expr, B extends ComparisonOperand>(
-  left: A,
-  right: B & NoInfer<ComparisonCheck<A, B>>,
-): ComparisonResult<A, B> {
-  const lhs = checked(left, expressions);
-  const rhs = checked(comparisonOperand(lhs, right), expressions);
-  const output = Operators.resolveOperator("eq", [
-    lhs.column,
-    rhs.column,
-  ]).column;
-  return expr(output as ComparisonColumn<A, B>, {
-    _tag: "Eq",
-    left: lhs.node,
-    right: rhs.node,
-  });
-}
 type Canonical<T extends IR.SqlType, N extends boolean = boolean> = Expr<
   {
     [K in T]: IR.Column & {
@@ -427,7 +411,7 @@ function scalarCall<C extends IR.Column, I, R>(
   );
 }
 
-function comparison(operator: "ne" | "lt" | "lte" | "gt" | "gte") {
+function comparison(operator: "eq" | "ne" | "lt" | "lte" | "gt" | "gte") {
   return function <A extends Expr, B extends ComparisonOperand>(
     left: A,
     right: B & NoInfer<ComparisonCheck<A, B>>,
@@ -435,6 +419,7 @@ function comparison(operator: "ne" | "lt" | "lte" | "gt" | "gte") {
     return scalarCall(operator, [left, comparisonOperand(left, right)]);
   };
 }
+export const eq = comparison("eq");
 export const ne = comparison("ne");
 export const lt = comparison("lt");
 export const lte = comparison("lte");
@@ -629,10 +614,7 @@ export function reinterpret<
 export function isNull<A extends Expr>(
   value: A,
 ): Expr<typeof Scalar.bool, ExprInput<A>, ExprServices<A>> {
-  return expr(Scalar.bool, {
-    _tag: "IsNull",
-    expression: checked(value, expressions).node,
-  });
+  return scalarCall("isNull", [value]);
 }
 type Predicate = Canonical<"boolean">;
 type Filtered<Q extends Query, P extends Predicate> = Query<
@@ -909,7 +891,6 @@ function aggregateQuery<
   K extends Selection,
   S extends Selection,
 >(
-  operation: IR.GroupOperation,
   input: Q,
   group: (row: Columns<Q["fields"]>) => K,
   pick: (group: GroupContext<Q["fields"], K>) => S,
@@ -925,7 +906,7 @@ function aggregateQuery<
     }),
   );
   return query({
-    ...operation,
+    _tag: "Aggregate",
     input: readNode(input),
     binder,
     keyBinder,
@@ -935,18 +916,6 @@ function aggregateQuery<
     fields,
     projection,
   });
-}
-
-function aggregateWithKeys<
-  Q extends Query,
-  K extends Selection,
-  S extends Selection,
->(
-  input: Q,
-  group: (row: Columns<Q["fields"]>) => K,
-  pick: (group: GroupContext<Q["fields"], K>) => S,
-) {
-  return aggregateQuery({ _tag: "Aggregate" }, input, group, pick);
 }
 
 type Aggregated<
@@ -973,8 +942,8 @@ export const aggregate = dual<
   ) => Query<F> extends Q
     ? <Self extends Q>(input: Self) => Aggregated<Self, K, S>
     : (input: Q) => Aggregated<Q, K, S>,
-  typeof aggregateWithKeys
->(3, aggregateWithKeys);
+  typeof aggregateQuery
+>(3, aggregateQuery);
 
 type ReservedMeasureNames<K> = Partial<
   Record<
@@ -1087,12 +1056,13 @@ function countQuery<Q extends Query>(
   group: (row: Columns<Q["fields"]>) => Selection,
   countName: string,
 ) {
-  return aggregateQuery(
-    { _tag: "GroupCount", countName },
-    input,
-    group,
-    ({ key, rows }) => ({ ...key, [countName]: rows.count() }),
-  );
+  return aggregateQuery(input, group, ({ key, rows }) => {
+    if (Object.hasOwn(key, countName))
+      throw new TypeError(
+        `Count field "${countName}" is also a group key. Choose a distinct count field.`,
+      );
+    return { ...key, [countName]: rows.count() };
+  });
 }
 export const groupCount = dual<
   <
@@ -1208,7 +1178,7 @@ type MergedGuarantees<P extends readonly SourceProvider[]> =
 type BoundImplementation<Id, Q extends Query> = Q extends Query
   ? Bound<Id, Input<Q>, Needs<Q>, Encoding<Q>>
   : never;
-export function bind<
+function bind<
   const Id extends string | symbol,
   const F extends IR.Fields,
   Q extends Query<CompatibleFields<NoInfer<F>>>,
@@ -1233,7 +1203,7 @@ function makeBinding<const Id extends string | symbol, Q extends Query>(
     sourceProviders,
   );
 }
-export function merge<const P extends readonly SourceProvider[]>(
+function merge<const P extends readonly SourceProvider[]>(
   ...providers: P
 ): SourceProvider<BindingOf<P[number]>, MergedGuarantees<P>> {
   return register(

@@ -33,7 +33,10 @@ type Cell<M, K extends "th" | "td"> = Html.Element<
 
 // Pins form a leading group. Keep the underlying order so unpinning restores
 // the column's place instead of dropping it at the end.
-export function columnOrder(columns: readonly Column[], state: State) {
+export function columnOrder<C extends Column>(
+  columns: readonly C[],
+  state: State,
+) {
   const byId = new Map(columns.map((c) => [c.id, c]));
   const order = [...new Set([...state.order, ...byId.keys()])].filter((id) =>
     byId.has(id),
@@ -43,7 +46,9 @@ export function columnOrder(columns: readonly Column[], state: State) {
     ...order.filter(pinned),
     ...order.filter((id) => !pinned(id)),
   ];
-  const visible = grouped.filter((id) => !state.hidden.includes(id));
+  const shown = grouped.filter((id) => !state.hidden.includes(id));
+  const ids = shown.length ? shown : grouped.slice(0, 1);
+  const column = (id: string) => byId.get(id)!;
   function move(id: string, delta: -1 | 1) {
     const other = grouped[grouped.indexOf(id) + delta];
     if (other === undefined || pinned(other) !== pinned(id)) return undefined;
@@ -56,26 +61,30 @@ export function columnOrder(columns: readonly Column[], state: State) {
   }
   return {
     grouped,
-    ids: visible.length ? visible : grouped.slice(0, 1),
+    ids,
+    visible: ids.map(column),
     pinned,
     move,
-    label: (id: string) => byId.get(id)!.label,
+    label: (id: string) => column(id).label,
   };
 }
 
 const toggle = (ids: readonly string[], id: string) =>
   ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
 
-export function gridColumns<M>(
+export function gridColumns<M, C extends Column>(
   h: H<M>,
   options: {
     state: State;
     change: (state: State) => M;
-    columns: readonly Column[];
+    columns: readonly C[];
   },
 ) {
   const { state, change, columns } = options;
-  const { grouped, ids, pinned, move, label } = columnOrder(columns, state);
+  const { grouped, ids, visible, pinned, move, label } = columnOrder(
+    columns,
+    state,
+  );
   const custom = !!(
     state.order.length ||
     state.pinned.length ||
@@ -218,7 +227,7 @@ export function gridColumns<M>(
       });
   }
   return {
-    ids,
+    visible,
     panel,
     wrap: (children: readonly Child<M>[]) =>
       h.div

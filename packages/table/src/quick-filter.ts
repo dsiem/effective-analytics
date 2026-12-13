@@ -6,6 +6,7 @@ import {
 } from "@effective-analytics/ui-controls";
 import type { TableQuery } from "./table-controls.js";
 import {
+  fieldById,
   newRule,
   quickOperators,
   ruleError,
@@ -35,7 +36,7 @@ export function quickFilter<M>(
   },
 ) {
   const { caption, count, fields, query, rule, edit, apply } = options;
-  const fieldFor = (id: string) => fields.find((f) => f.id === id)!;
+  const fieldFor = (id: string) => fieldById(fields, id);
   const cancel = edit(null);
   const dismiss = (label: string, message: M) =>
     h.button

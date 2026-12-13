@@ -9,7 +9,6 @@ const sharedCapabilities = [
   "union",
   "intersect",
   "except",
-  "groupCount",
   "aggregate",
   "order",
   "take",

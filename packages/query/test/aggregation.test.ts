@@ -257,25 +257,19 @@ test("aggregate scope rejects raw, nested, sibling and captured expressions duri
   }
 });
 
-test("a computed group key that matches the count alias fails during planning", async () => {
+test("groupCount rejects a conflicting computed key when building the query", async () => {
   const countBy = (field: string) =>
     Q.groupCount(input, (row) => ({ [field]: row.team }), "count");
-  const invalid = Q.distinct(countBy("count"));
+  assert.throws(
+    () => countBy("count"),
+    /Count field "count" is also a group key/,
+  );
 
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {
         const { sql } = yield* makeDatabase;
         const compute = Compute.make(sql, { database: "postgres", target });
-        const error = yield* Effect.flip(compute.plan(invalid));
-        assert.equal(error._tag, "PlanningError");
-        assert.equal(error.reason, "InvalidExpression");
-        assert.deepEqual(error.path, [
-          "Distinct",
-          "GroupCount",
-          "group",
-          "count",
-        ]);
         assert.deepEqual(
           new Set(yield* compute.run(countBy("team"))),
           new Set([
@@ -301,22 +295,21 @@ test("general aggregates require their capability and validate operator domains 
   );
   const unsupported = {
     ...target,
-    capabilities: ["values", "groupCount"] as const,
+    capabilities: ["values"] as const,
   };
   const counted = Q.aggregate(
     input,
     () => ({}),
     ({ rows }) => ({ n: rows.count() }),
   );
-  const legacy = Q.groupCount(input, () => ({}), "n");
-  assert.equal(legacy.node._tag, "GroupCount");
-  const countNode: Extract<Q.Query["node"], { _tag: "GroupCount" }> =
-    legacy.node;
-  assert.equal(countNode.countName, "n");
-  const failed = compile(counted.node, unsupported);
-  assert.equal(failed._tag, "Failure");
-  assert.equal(failed.failure.reason, "UnsupportedFeature");
-  assert.equal(compile(legacy.node, unsupported)._tag, "Success");
+  const shorthand = Q.groupCount(input, () => ({}), "n");
+  assert.equal(shorthand.node._tag, "Aggregate");
+  assert.equal(plan(shorthand).sql, plan(counted).sql);
+  for (const query of [counted, shorthand]) {
+    const failed = compile(query.node, unsupported);
+    assert.equal(failed._tag, "Failure");
+    assert.equal(failed.failure.reason, "UnsupportedFeature");
+  }
 
   const opaque = Scalar.make("int4", Schema.Int);
   const invalid = [

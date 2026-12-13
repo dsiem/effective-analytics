@@ -78,12 +78,10 @@ export function interactiveTable<M, Row>(
   const { tools, query, change, actions } = options;
   const columns = gridColumns(h, {
     state: tools.columns,
-    columns: options.columns.map(({ id, label }) => ({ id, label })),
+    columns: options.columns,
     change: (next) => change({ ...tools, columns: next, selection: null }),
   });
-  const visible = columns.ids.map((id) =>
-    options.columns.find((c) => c.id === id)!,
-  );
+  const { visible } = columns;
   const selection =
     tools.selection && tools.selection.end.row < rows.length
       ? tools.selection

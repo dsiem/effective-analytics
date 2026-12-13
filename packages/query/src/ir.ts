@@ -81,7 +81,7 @@ export type ScalarCall =
     }
   | {
       readonly _tag: "ScalarCall";
-      readonly operator: "not" | "dateOf" | "hour";
+      readonly operator: "not" | "isNull" | "dateOf" | "hour";
       readonly args: readonly [Expression];
     }
   | {
@@ -89,6 +89,7 @@ export type ScalarCall =
       readonly operator:
         | "timestampDiffSeconds"
         | "coalesce"
+        | "eq"
         | "ne"
         | "lt"
         | "lte"
@@ -129,12 +130,6 @@ export type Expression =
       readonly column: Column;
     }
   | {
-      readonly _tag: "Eq";
-      readonly left: Expression;
-      readonly right: Expression;
-    }
-  | { readonly _tag: "IsNull"; readonly expression: Expression }
-  | {
       readonly _tag: "Reinterpret";
       readonly expression: Expression;
       readonly column: Column;
@@ -151,9 +146,6 @@ export interface Binding {
 interface Output {
   readonly fields: Fields;
 }
-export type GroupOperation =
-  | { readonly _tag: "Aggregate" }
-  | { readonly _tag: "GroupCount"; readonly countName: string };
 export type JoinKind = "inner" | "left" | "right" | "full";
 export type SetOperator = "union" | "intersect" | "except";
 export type RelNode = Output &
@@ -202,7 +194,8 @@ export type RelNode = Output &
         readonly aggregateScope: symbol;
         readonly projection: Projection;
       }
-    | (GroupOperation & {
+    | {
+        readonly _tag: "Aggregate";
         readonly input: RelNode;
         readonly binder: symbol;
         readonly group: Projection;
@@ -210,7 +203,7 @@ export type RelNode = Output &
         readonly keyBinder: symbol;
         readonly aggregateScope: symbol;
         readonly projection: Projection;
-      })
+      }
     | {
         readonly _tag: "Order";
         readonly input: RelNode;

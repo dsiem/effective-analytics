@@ -14,7 +14,6 @@ import {
 } from "./sql-dialect.js";
 import * as Scalar from "./scalar.js";
 
-type Operator = ScalarOperator | "eq";
 type Resolve = (operands: readonly ColumnStorage[]) => {
   column: Column;
   issue?: string;
@@ -202,6 +201,12 @@ const policies = {
     max: 1,
     render: ([value]) => `(NOT ${value})`,
   },
+  isNull: {
+    resolve: () => result("boolean", false),
+    min: 1,
+    max: 1,
+    render: ([value]) => `(${value} IS NULL)`,
+  },
   eq: binary(comparison, "="),
   ne: binary(comparison, "<>"),
   lt: binary(comparison, "<"),
@@ -235,7 +240,7 @@ const policies = {
   multiply: binary(arithmetic, "*"),
   divide: binary(division, "/"),
   mod: binary(arithmetic, "%"),
-} satisfies Record<Operator, Policy>;
+} satisfies Record<ScalarOperator, Policy>;
 
 const numericColumns = {
   int4: Scalar.int4,
@@ -326,7 +331,7 @@ export const averageColumns = {
 };
 
 export function resolveOperator(
-  operator: Operator,
+  operator: ScalarOperator,
   operands: readonly ColumnStorage[],
 ) {
   if (!Object.hasOwn(policies, operator))
@@ -345,7 +350,7 @@ export function resolveOperator(
 }
 
 export function operatorSql(
-  operator: Operator,
+  operator: ScalarOperator,
   values: readonly string[],
   dialect: Dialect,
   resultType: SqlType,

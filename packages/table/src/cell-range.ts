@@ -30,7 +30,7 @@ export type Rule = (typeof TableQuery.Type.filters)[number];
 export type CellColumn = {
   readonly id: string;
   readonly label: string;
-  readonly fields: readonly TableField[];
+  readonly fields: readonly [TableField, ...TableField[]];
   readonly value: (row: number, field: string) => string | null;
   readonly text: (row: number) => string;
 };
@@ -74,7 +74,7 @@ export function valueRule(
 }
 export function copyValue(column: CellColumn, row: number) {
   return column.fields.length === 1
-    ? (column.value(row, column.fields[0]!.id) ?? "")
+    ? (column.value(row, column.fields[0].id) ?? "")
     : column.text(row);
 }
 const quote = (v: string) =>
@@ -105,10 +105,10 @@ function summarize(field: TableField, s: Stats) {
     const value = BigDecimal.format(n);
     if (field.unit !== "$" || /e/i.test(value))
       return formatValue(field, value);
-    const [whole, fraction = ""] = value.split(".");
+    const [whole = "", fraction = ""] = value.split(".");
     return (
       "$" +
-      whole!.replace(/\B(?=(\d{3})+(?!\d))/g, ",") +
+      whole.replaceAll(/\B(?=(\d{3})+(?!\d))/g, ",") +
       "." +
       fraction.padEnd(2, "0")
     );
@@ -139,24 +139,24 @@ export function measureRange(
 ) {
   const { top, bottom, left, right } = bounds(selection);
   const selected = columns.slice(left, right + 1);
+  const count = (bottom - top + 1) * (right - left + 1);
   const stats = new Map<TableField, Stats>();
   const lines: string[] = [];
   for (let row = top; row <= bottom; row++) {
     const values = selected.map((column) => {
       const raw = copyValue(column, row);
       const field = column.fields[0];
-      if (field?.kind === "number" && column.fields.length === 1) {
+      if (field.kind === "number" && column.fields.length === 1) {
         const next = accumulate(stats.get(field), raw || null);
         if (next) stats.set(field, next);
       }
-      return quote(raw);
+      return count === 1 ? raw : quote(raw);
     });
     lines.push(values.join("\t"));
   }
-  const count = (bottom - top + 1) * (right - left + 1);
   return {
     count,
-    text: count === 1 ? copyValue(selected[0]!, top) : lines.join("\n"),
+    text: lines.join("\n"),
     numbers: [...stats].map(([f, s]) => summarize(f, s)),
   };
 }

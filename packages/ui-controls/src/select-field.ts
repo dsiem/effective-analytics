@@ -1,4 +1,4 @@
-import { Schema, Struct } from "effect";
+import { Record, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Select } from "effect/ui/kit";
@@ -140,7 +140,7 @@ export function selectField<M, Items extends Readonly<Record<string, string>>>(
     h,
     label,
     value,
-    Struct.keys(items).map((key) => [key, items[key]!]),
+    Record.toEntries<keyof Items & string, string>(items),
     change,
     options,
   );

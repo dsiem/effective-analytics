@@ -456,34 +456,21 @@ class Compiler {
         }
         return { value: input.value, sqlType, nullable, representation };
       }
-      case "Eq":
       case "ScalarCall": {
-        const operator = expression._tag === "Eq" ? "eq" : expression.operator;
+        const { operator } = expression;
         const operands: ScalarPlan[] = [];
-        if (expression._tag === "Eq") {
+        const args =
+          this.dialect === "duckdb" && operator === "coalesce"
+            ? fallbackValues(expression)
+            : expression.args;
+        for (const [index, arg] of args.entries()) {
           operands.push(
-            yield this.planScalar(expression.left, scope, [...path, "Eq.left"]),
-          );
-          operands.push(
-            yield this.planScalar(expression.right, scope, [
+            yield this.planScalar(arg, scope, [
               ...path,
-              "Eq.right",
+              operator,
+              String(index),
             ]),
           );
-        } else {
-          const args =
-            this.dialect === "duckdb" && operator === "coalesce"
-              ? fallbackValues(expression)
-              : expression.args;
-          for (const [index, arg] of args.entries()) {
-            operands.push(
-              yield this.planScalar(arg, scope, [
-                ...path,
-                operator,
-                String(index),
-              ]),
-            );
-          }
         }
         const { issue, column: output } = resolveOperator(operator, operands);
         if (issue) return fail("InvalidExpression", path, issue);
@@ -498,21 +485,6 @@ class Compiler {
               sql: operatorSql(operator, values, dialect, output.sqlType),
             };
           },
-        };
-      }
-      case "IsNull": {
-        const input = yield this.planScalar(expression.expression, scope, [
-          ...path,
-          "IsNull",
-        ]);
-        return {
-          value: function* (...rows) {
-            const value = yield input.value(...rows);
-            return { sql: `(${value.sql} IS NULL)` };
-          },
-          sqlType: "boolean",
-          representation: "boolean",
-          nullable: false,
         };
       }
     }
@@ -732,7 +704,6 @@ class Compiler {
           ),
         };
       }
-      case "GroupCount":
       case "Aggregate":
         return yield* this.aggregate(node, providers, path);
       case "Where": {
@@ -1120,21 +1091,11 @@ class Compiler {
   }
 
   private *aggregate(
-    node: Extract<RelNode, { _tag: "Aggregate" | "GroupCount" }>,
+    node: Extract<RelNode, { _tag: "Aggregate" }>,
     providers: ProviderScope,
     path: Path,
   ): PlanningSteps {
-    this.require(node._tag === "GroupCount" ? "groupCount" : "aggregate", path);
-    if (
-      node._tag === "GroupCount" &&
-      Object.hasOwn(node.keyFields, node.countName)
-    ) {
-      fail(
-        "InvalidExpression",
-        [...path, "group", node.countName],
-        `Count field "${node.countName}" is also a group key. Choose a distinct count field.`,
-      );
-    }
+    this.require("aggregate", path);
     const input = yield this.plan(node.input, providers, path);
     const group = this.projections(
       node.keyFields,

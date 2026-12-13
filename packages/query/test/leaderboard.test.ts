@@ -124,9 +124,7 @@ test("a named compute Layer runs the same tenant report over tables and VALUES",
             ["limit", "tenantId"],
           );
           assert.ok(
-            plan.explanation.features.some(
-              (f) => f.capability === "groupCount",
-            ),
+            plan.explanation.features.some((f) => f.capability === "aggregate"),
           );
           assert.deepEqual(
             plan.explanation.bindings.map((b) => b.relation).sort(),
@@ -328,7 +326,7 @@ test("provider parameters encode and logical results decode with the caller's se
     Q.where(raw, (r) => Q.eq(r.name, param)),
     () => ({ name: param }),
   );
-  const query = Q.provide(Q.from(People), Q.bind(People, projected));
+  const query = Q.provide(Q.from(People), Provider.bind(People, projected));
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {

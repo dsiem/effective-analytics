@@ -28,7 +28,9 @@ import {
 import { Settings } from "./settings.js";
 
 const run = promisify(execFile);
-const CliToken = Schema.Struct({ access_token: Schema.NonEmptyString });
+const CliToken = Schema.fromJsonString(
+  Schema.Struct({ access_token: Schema.NonEmptyString }),
+);
 const featureDisabled = Schema.is(
   Schema.Struct({ error_code: Schema.Literal("FEATURE_DISABLED") }),
 );
@@ -68,23 +70,19 @@ export class Workspace extends Context.Service<
           cause,
         );
       const cli = yield* Effect.tryPromise({
-        try: async (signal) =>
-          JSON.parse(
-            (
-              await run(
-                "databricks",
-                [
-                  "auth",
-                  "token",
-                  ...(settings.profile ? ["--profile", settings.profile] : []),
-                ],
-                { signal, timeout: 15000, maxBuffer: 1024 * 1024 },
-              )
-            ).stdout,
-          ) as unknown,
+        try: (signal) =>
+          run(
+            "databricks",
+            [
+              "auth",
+              "token",
+              ...(settings.profile ? ["--profile", settings.profile] : []),
+            ],
+            { signal, timeout: 15000, maxBuffer: 1024 * 1024 },
+          ),
         catch: (cause) => cause,
       }).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(CliToken)),
+        Effect.flatMap(({ stdout }) => Schema.decodeEffect(CliToken)(stdout)),
         Effect.map((value) => Redacted.make(value.access_token)),
         Effect.mapError(authError),
         Effect.cachedWithTTL((exit) =>

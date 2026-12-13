@@ -6,8 +6,7 @@ import {
   postgresCapabilities,
   type PostgresTarget,
 } from "../src/planner.js";
-import * as Q from "../src/query.js";
-import * as Scalar from "../src/scalar.js";
+import { Provider, Q, Scalar } from "../src/index.js";
 
 const target: PostgresTarget = {
   id: "test",
@@ -39,12 +38,12 @@ test("binding uses relation identity and reports the reachable implementation", 
   const unrelatedId = Symbol("UnrelatedUsers");
   const unrelatedUsers = Q.relation("Users", fields, [], unrelatedId);
   const unused = Q.param("unused", Scalar.int4);
-  const scope = Q.Provider.merge(
-    Q.Provider.bind(
+  const scope = Provider.merge(
+    Provider.bind(
       unrelatedUsers,
       Q.where(ids, ({ id }) => Q.eq(id, unused)),
     ),
-    Q.Provider.bind(users, ids),
+    Provider.bind(users, ids),
   );
   const query = Q.provide(Q.from(users), scope);
 
@@ -63,7 +62,7 @@ test("binding uses relation identity and reports the reachable implementation", 
     failure(
       Q.provide(
         Q.from(unrelatedUsers),
-        Q.Provider.bind(unrelatedUsers, Q.from(unrelatedUsers)),
+        Provider.bind(unrelatedUsers, Q.from(unrelatedUsers)),
       ),
     ).reason,
     "CyclicBinding",
@@ -74,12 +73,12 @@ test("a hidden sibling binding explains how to supply the dependency", () => {
   const Orders = Q.relation("Orders", fields);
   const OrderRecords = Q.relation("OrderRecords", fields);
   const report = Q.from(Orders);
-  const policy = Q.Provider.bind(Orders, Q.from(OrderRecords));
-  const records = Q.Provider.bind(OrderRecords, ids);
+  const policy = Provider.bind(Orders, Q.from(OrderRecords));
+  const records = Provider.bind(OrderRecords, ids);
 
   for (const siblings of [
-    Q.Provider.merge(policy, records),
-    Q.Provider.merge(records, policy),
+    Provider.merge(policy, records),
+    Provider.merge(records, policy),
   ]) {
     const error = failure(Q.provide(report, siblings));
     assert.equal(error.reason, "UnresolvedRelation");
@@ -101,10 +100,7 @@ test("a hidden sibling binding explains how to supply the dependency", () => {
   );
   const otherId = Symbol("Other records");
   const otherRecords = Q.relation("OrderRecords", fields, [], otherId);
-  const unrelated = Q.Provider.merge(
-    policy,
-    Q.Provider.bind(otherRecords, ids),
-  );
+  const unrelated = Provider.merge(policy, Provider.bind(otherRecords, ids));
   assert.equal(
     failure(Q.provide(report, unrelated)).message,
     "No implementation for logical relation OrderRecords",
@@ -112,8 +108,8 @@ test("a hidden sibling binding explains how to supply the dependency", () => {
 
   const outerRows = Q.values(fields, [{ id: 8 }]);
   const shadowed = Q.provide(
-    Q.provide(report, Q.Provider.merge(policy, records)),
-    Q.Provider.bind(OrderRecords, outerRows),
+    Q.provide(report, Provider.merge(policy, records)),
+    Provider.bind(OrderRecords, outerRows),
   );
   assert.deepEqual(
     success(shadowed).arguments.map(
@@ -127,9 +123,9 @@ test("composed providers keep dependencies private and allow outer bindings", as
   const view = Q.relation("View", fields);
   const records = Q.relation("Records", fields);
   const source = Q.relation("Source", fields);
-  const policy = Q.bind(view, Q.from(records));
-  const privateRecords = Q.bind(records, Q.from(source));
-  const composed = Q.Provider.provide(policy, privateRecords);
+  const policy = Provider.bind(view, Q.from(records));
+  const privateRecords = Provider.bind(records, Q.from(source));
+  const composed = Provider.provide(policy, privateRecords);
 
   assert.equal(
     failure(Q.provide(Q.from(records), composed)).reason,
@@ -143,9 +139,9 @@ test("composed providers keep dependencies private and allow outer bindings", as
   );
   const query = Q.provide(
     Q.provide(pair, composed),
-    Q.merge(
-      Q.bind(source, Q.values(fields, [{ id: 1 }])),
-      Q.bind(records, Q.values(fields, [{ id: 2 }])),
+    Provider.merge(
+      Provider.bind(source, Q.values(fields, [{ id: 1 }])),
+      Provider.bind(records, Q.values(fields, [{ id: 2 }])),
     ),
   );
   const plan = success(query);
@@ -166,15 +162,15 @@ test("composed providers keep dependencies private and allow outer bindings", as
 test("rejects two declarations sharing the same inference identity", () => {
   const first = Q.relation("Users", fields);
   const second = Q.relation("Users", fields);
-  const merged = Q.Provider.merge(
-    Q.Provider.bind(first, ids),
-    Q.Provider.bind(second, ids),
+  const merged = Provider.merge(
+    Provider.bind(first, ids),
+    Provider.bind(second, ids),
   );
   const error = failure(Q.provide(Q.from(first), merged));
   assert.equal(error.reason, "AmbiguousRelation");
   assert.match(error.message, /unique-symbol identities/);
 
-  const wrongDeclaration = Q.Provider.bind(second, ids);
+  const wrongDeclaration = Provider.bind(second, ids);
   assert.equal(
     failure(Q.provide(Q.from(first), wrongDeclaration)).reason,
     "AmbiguousRelation",
@@ -185,13 +181,12 @@ test("rejects replacement of a declared key with a bag lacking key evidence", ()
   const users = Q.relation("Users", fields, [["id"]]);
   const duplicates = Q.values(fields, [{ id: 1 }, { id: 1 }]);
   assert.equal(
-    failure(Q.provide(Q.from(users), Q.Provider.bind(users, duplicates)))
-      .reason,
+    failure(Q.provide(Q.from(users), Provider.bind(users, duplicates))).reason,
     "MissingKeyEvidence",
   );
   const singleton = Q.take(duplicates, Q.literal(Scalar.int4, 1));
   assert.equal(
-    success(Q.provide(Q.from(users), Q.Provider.bind(users, singleton)))
+    success(Q.provide(Q.from(users), Provider.bind(users, singleton)))
       .explanation.cardinality,
     "at-most-one",
   );
@@ -220,7 +215,7 @@ test("rejects escaped binder identities and same-name parameter declarations", (
 
 test("reports the exact binding and operator requiring a missing capability", () => {
   const users = Q.relation("Users", fields);
-  const bound = Q.provide(Q.from(users), Q.Provider.bind(users, ids));
+  const bound = Q.provide(Q.from(users), Provider.bind(users, ids));
   const error = failure(bound, { ...target, capabilities: [] });
   assert.equal(error.reason, "UnsupportedFeature");
   assert.deepEqual(error.path, ["Provide", "From", "Users", "Values"]);
@@ -449,13 +444,13 @@ test("rejects nullable or empty logical key declarations", () => {
   const users = Q.relation("Users", nullable, [["id"]]);
   const user = Q.values(nullable, [{ id: null }]);
   assert.equal(
-    failure(Q.provide(Q.from(users), Q.Provider.bind(users, user))).reason,
+    failure(Q.provide(Q.from(users), Provider.bind(users, user))).reason,
     "MissingKeyEvidence",
   );
 
   const noKey = Q.relation("EmptyKey", fields, [[]]);
   assert.equal(
-    failure(Q.provide(Q.from(noKey), Q.Provider.bind(noKey, ids))).reason,
+    failure(Q.provide(Q.from(noKey), Provider.bind(noKey, ids))).reason,
     "MissingKeyEvidence",
   );
 });

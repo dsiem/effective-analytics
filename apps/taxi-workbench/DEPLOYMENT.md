@@ -186,6 +186,12 @@ databricks bundle run setup-lakebase -t dev
 
 See the [table definitions and grants](server/src/lakebase-schema.ts).
 
+When upgrading an existing deployment, check the trip snapshots in
+`app.trip_comments.trip`. Both reads and writes require finite numbers for
+`distance`, `fare`, and `duration`. A null measure prevents the affected
+page of comments from loading. Restore missing measures from the original
+trip data before deploying. The `details` field remains optional.
+
 For a standalone database, supply its connection settings in your shell or in
 `.env` and run `pnpm run db:setup`.
 

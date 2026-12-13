@@ -338,12 +338,12 @@ test("trip refinements reject invalid fields, operators, values and sizes before
   assert.deepEqual(calls, []);
 });
 
-test("historical comments with lost measures round-trip through the HTTP reader", async (t) => {
+test("comments posted before trip details load round-trip through the HTTP reader", async (t) => {
   const history = {
     rows: [
       {
         id: "00000000-0000-4000-8000-000000000001",
-        trip: { ...trip, distance: null },
+        trip: tripSummary,
         body: "Earlier note",
         author: null,
         created_at: "2026-11-14T10:00:00Z",

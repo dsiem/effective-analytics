@@ -1,9 +1,8 @@
-import type { SavedViewServices } from "./workflow";
-import { searchId } from "./picker";
-import type { Component } from "effect/ui";
+import { type SavedViewServices, search } from "./workflow";
+import { searchId, rememberRecent } from "./picker";
+import { type Component, UiStruct } from "effect/ui";
 import { AsyncResult } from "effect/reactivity";
 import { Result, Option } from "effect";
-import { UiStruct } from "effect/ui";
 import type { Transition } from "@effective-analytics/workbench-ui/transition";
 import type { Model } from "./browser-model";
 import * as SavedViewsCommands from "./commands";
@@ -12,8 +11,6 @@ import {
   type BrowserMessage,
   type Message,
 } from "./messages";
-import { rememberRecent } from "./picker";
-import { search } from "./workflow";
 
 const loadedOrIdle = <A>(data: Option.Option<A>) =>
   Option.match(data, {

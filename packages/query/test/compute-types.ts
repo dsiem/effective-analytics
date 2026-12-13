@@ -5,6 +5,7 @@ import {
   type CatalogError,
   Compute,
   type PlanningError,
+  Provider,
   Q,
   Scalar,
   Spark,
@@ -51,7 +52,7 @@ export function planningRequirements(
   const users = Q.relation("Users", { id: Scalar.int4 });
   const read = Q.take(Q.from(users), Q.param("limit", Scalar.int4));
   const table = Q.source("app", ["public", "users"], users.fields);
-  const closed = Q.provide(read, Q.bind(users, Q.table(table)));
+  const closed = Q.provide(read, Provider.bind(users, Q.table(table)));
   const either = useTable ? closed : read;
   // @ts-expect-error Users must be supplied before planning this read.
   compute.plan(read);
@@ -99,7 +100,7 @@ export function sparkPlanning(
   const byId = Q.where(Q.from(users), (r) =>
     Q.eq(r.id, Q.param("id", Scalar.int8)),
   );
-  const bound = Q.provide(byId, Q.bind(users, Q.table(table)));
+  const bound = Q.provide(byId, Provider.bind(users, Q.table(table)));
   return Effect.gen(function* () {
     // @ts-expect-error Users requires a provider.
     yield* spark.plan(byId);
