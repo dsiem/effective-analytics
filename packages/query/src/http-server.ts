@@ -77,15 +77,24 @@ export function handler<C extends Report, E, R>(
       ? 400
       : 502;
   };
-  const respond = HttpServerResponse.schemaJson<
+  return ({ payload }: { readonly payload: Input<C> }) =>
+    respond(report, execute(payload), { classifyError: classify });
+}
+
+/** Encode a request-scoped read after the caller has supplied its input and identity. */
+export function respond<C extends Report, E, R>(
+  report: C,
+  read: Effect.Effect<readonly NoInfer<C>["contract"]["row"]["Type"][], E, R>,
+  options?: Policy<E>,
+) {
+  const encode = HttpServerResponse.schemaJson<
     readonly unknown[],
     C["success"]["EncodingServices"]
   >(report.success);
-  return ({ payload }: { readonly payload: Input<C> }) =>
-    execute(payload).pipe(
-      Effect.mapError((error) => failure(classify(error))),
-      Effect.flatMap((rows) =>
-        respond(rows).pipe(Effect.mapError(() => QueryFailed.make({}))),
-      ),
-    );
+  return read.pipe(
+    Effect.mapError((error) => failure(options?.classifyError(error) ?? 502)),
+    Effect.flatMap((rows) =>
+      encode(rows).pipe(Effect.mapError(() => QueryFailed.make({}))),
+    ),
+  );
 }

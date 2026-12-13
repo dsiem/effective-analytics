@@ -60,7 +60,7 @@ export function makeSpark<const Target extends string, E>(
     planTogether: (statements, options) =>
       Effect.suspend(() => planRecord(statements, batchPlanner(), options)),
     planDynamic,
-    run: (query, ...[input = {}]) =>
+    run: <Q extends Query>(query: Q, input: unknown = {}) =>
       Effect.flatMap(planDynamic(query), (plan) => execute(plan, input)),
     execute,
     exactlyOne,

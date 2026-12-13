@@ -145,14 +145,25 @@ export interface Operations<
     Extract<ClosedStatement, Supported>
   >;
   readonly planDynamic: PlanStatement<Target, Info, E, Statement>;
-  readonly run: <Q extends ClosedRead>(
-    query: Q,
-    ...args: RunInput<NoInfer<Q>>
-  ) => Effect.Effect<
-    ReadonlyArray<Row<Q>>,
-    PlanningError | CatalogError | ExecutionError | E,
-    Services<Q>
-  >;
+  readonly run: {
+    <Q extends ClosedRead>(
+      query: Q,
+      ...args: RunInput<NoInfer<Q>>
+    ): Effect.Effect<
+      ReadonlyArray<Row<Q>>,
+      PlanningError | CatalogError | ExecutionError | E,
+      Services<Q>
+    >;
+    // Infer inputs directly when TypeScript contextually types an inline Q.provide.
+    <F extends Fields, I, R>(
+      query: Query<F, I, never, R>,
+      ...args: RunInput<Query<F, NoInfer<I>, never, R>>
+    ): Effect.Effect<
+      ReadonlyArray<Row<Query<F, I, never, R>>>,
+      PlanningError | CatalogError | ExecutionError | E,
+      Services<Query<F, I, never, R>>
+    >;
+  };
   readonly execute: <Q extends Extract<Supported, Query | Returning>>(
     plan: TargetPlan<Q, Target, Info>,
     input: NoInfer<Input<Q>>,

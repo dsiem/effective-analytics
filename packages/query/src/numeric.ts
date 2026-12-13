@@ -34,6 +34,25 @@ export function numericKey(value: string): string {
   return typeof normalized === "string" ? normalized : scientific(normalized);
 }
 
+/** Render an exact physical decimal without a floating-point conversion. */
+export function atScale(value: string, precision: number, scale: number) {
+  if (!numericPattern.test(value)) return undefined;
+  const n = normalize(value);
+  let units = "0";
+  let sign = "";
+  if (typeof n === "string") {
+    if (n !== "0") return undefined;
+  } else {
+    const zeros = Number(n.power) + scale;
+    if (zeros < 0 || n.digits.length + zeros > precision) return undefined;
+    units = n.digits + "0".repeat(zeros);
+    sign = n.sign;
+  }
+  if (scale === 0) return sign + units;
+  const digits = units.padStart(scale + 1, "0");
+  return sign + digits.slice(0, -scale) + "." + digits.slice(-scale);
+}
+
 function fixedDecimal(precision: number, scale: number) {
   return { precision, scale, sqlType: `DECIMAL(${precision},${scale})` };
 }

@@ -14,12 +14,11 @@ const column = Schema.Struct({
     collation: Schema.optionalKey(Schema.String),
   }),
 });
-const describeResult = Schema.decodeUnknownEffect(
+export const TableMetadata = Schema.Struct({ columns: Schema.Array(column) });
+export const describeResult = Schema.decodeUnknownEffect(
   Schema.Tuple([
     Schema.Struct({
-      json_metadata: Schema.fromJsonString(
-        Schema.Struct({ columns: Schema.Array(column) }),
-      ),
+      json_metadata: Schema.fromJsonString(TableMetadata),
     }),
   ]),
 );
@@ -39,6 +38,12 @@ export const describeTable =
       `DESCRIBE TABLE EXTENDED IDENTIFIER(:${sparkParameterName(0)}) AS JSON`,
       [table],
     );
+
+export function columnType({ type }: typeof column.Type) {
+  return type.name.toLowerCase() === "decimal"
+    ? `DECIMAL(${type.precision},${type.scale})`
+    : type.name.toUpperCase();
+}
 
 export const catalogObservations = () =>
   new Map<string, ReadonlyMap<string, CatalogField>>();
@@ -63,25 +68,34 @@ export function validateSparkCatalog<E>(
           ),
         );
         columns = new Map(
-          row.json_metadata.columns.map(({ name, type, nullable }) => [
-            name,
+          row.json_metadata.columns.map((field) => [
+            field.name,
             {
-              type:
-                type.name === "decimal"
-                  ? `DECIMAL(${type.precision},${type.scale})`
-                  : type.name.toUpperCase(),
-              required: !nullable,
-              compatibleCollation: type.collation === "UTF8_BINARY",
+              type: columnType(field),
+              required: !field.nullable,
+              compatibleCollation: field.type.collation === "UTF8_BINARY",
             },
           ]),
         );
         observations.set(table, columns);
       }
+      if (
+        source.access === "write" &&
+        Object.values(source.fields).some(
+          (field) =>
+            field.sparkDecimal &&
+            field.sparkDecimal !== sqlTypeName("spark", "numeric"),
+        )
+      )
+        return yield* mismatch(
+          source,
+          "Non-default Spark decimal declarations are read-only",
+        );
       const issue = fieldMismatch(
         source.fields,
         columns,
         "UTF8_BINARY collation",
-        (type) => sqlTypeName("spark", type),
+        (field) => field.sparkDecimal ?? sqlTypeName("spark", field.sqlType),
       );
       if (issue) return yield* mismatch(source, issue);
       if (source.keys.length > 0) {
