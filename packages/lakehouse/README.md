@@ -22,7 +22,7 @@ const scheduled = report.pipe(
 
 Create `lake` once with the workspace hostname and SQL warehouse ID from server
 configuration. Pass the Node request's `headers` to `onRequest`. See the
-[Order Insights report](../../apps/order-insights/src/report.ts) for an example
+[Coffee Shop report](../../apps/coffee-shop/src/report.ts) for an example
 that plans and runs a typed query in one request.
 
 ## Run on behalf of a viewer

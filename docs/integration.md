@@ -85,8 +85,8 @@ to the execution principal's application ID. By default, the job runs as its cre
 If viewers need different Unity Catalog permissions, configure
 [Databricks user authorization](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth).
 Taxi uses shared app permissions. For a working example of per-viewer SQL, see
-[Order Insights](../apps/order-insights/#run-as-the-viewer). Provide
-[`lake.asUser(request.headers)`](../packages/lakehouse/) around both catalog
+[Coffee Shop](../apps/coffee-shop/#run-as-the-viewer). Provide
+[`lake.asUser(request.headers)`](../packages/lakehouse/) around both query
 planning and execution on each affected route.
 Disable shared caching there or include the authorization context in the
 cache key. Check record details, saved snapshots, reports, and exports too.

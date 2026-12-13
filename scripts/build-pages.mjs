@@ -33,3 +33,12 @@ for (const [path, app, script] of [
     "--emptyOutDir",
   );
 }
+
+pnpm("--filter", "@effective-analytics/coffee-shop", "run", "build");
+execFileSync(
+  process.execPath,
+  ["apps/coffee-shop/pages.mjs", resolve(output, "coffee")],
+  {
+    stdio: "inherit",
+  },
+);

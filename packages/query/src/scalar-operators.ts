@@ -5,16 +5,11 @@ import {
   type ScalarOperator,
   type SqlType,
 } from "./ir.js";
-import { fixedDecimals } from "./numeric.js";
+
 import type { Dialect } from "./planner-contracts.js";
-import {
-  exactDuckDBDecimal,
-  alignDuckDBDecimal,
-  duckdbDecimalZero,
-} from "./sql-dialect.js";
+import { exactDuckDBDecimal, duckdbDecimalBinary } from "./sql-dialect.js";
 import * as Scalar from "./scalar.js";
 
-type Operator = ScalarOperator | "eq";
 type Resolve = (operands: readonly ColumnStorage[]) => {
   column: Column;
   issue?: string;
@@ -111,16 +106,8 @@ function binary(resolve: Resolve, symbol: BinarySymbol): Policy {
         return `(${left} OPERATOR(pg_catalog.${symbol}) ${right})`;
       if (dialect === "duckdb") {
         if (symbol === "~~") return `(${left} LIKE ${right} ESCAPE '\\')`;
-        // DuckDB falls back to DOUBLE for some mixed-width DECIMAL remainders.
-        if (symbol === "%" && resultType === "numeric") {
-          return `(${alignDuckDBDecimal(left, right)} % ${alignDuckDBDecimal(right, left)})`;
-        }
-        if (symbol === "/" && resultType === "numeric") {
-          // decimal_division needs room for the denominator's scale plus
-          // the result scale, including when a SUM exposes 38-digit storage.
-          const numerator = `${left} + (${right} * ${duckdbDecimalZero})`;
-          return `system.main.decimal_division(${numerator}, ${right}, ${fixedDecimals.duckdb.scale})`;
-        }
+        if ((symbol === "%" || symbol === "/") && resultType === "numeric")
+          return duckdbDecimalBinary(symbol, left, right);
         if (symbol === "/" && resultType !== "double")
           return `(${left} // ${right})`;
       }
@@ -235,7 +222,7 @@ const policies = {
   multiply: binary(arithmetic, "*"),
   divide: binary(division, "/"),
   mod: binary(arithmetic, "%"),
-} satisfies Record<Operator, Policy>;
+} satisfies Record<ScalarOperator, Policy>;
 
 const numericColumns = {
   int4: Scalar.int4,
@@ -326,7 +313,7 @@ export const averageColumns = {
 };
 
 export function resolveOperator(
-  operator: Operator,
+  operator: ScalarOperator,
   operands: readonly ColumnStorage[],
 ) {
   if (!Object.hasOwn(policies, operator))
@@ -345,7 +332,7 @@ export function resolveOperator(
 }
 
 export function operatorSql(
-  operator: Operator,
+  operator: ScalarOperator,
   values: readonly string[],
   dialect: Dialect,
   resultType: SqlType,

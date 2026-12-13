@@ -87,6 +87,7 @@ export type ScalarCall =
   | {
       readonly _tag: "ScalarCall";
       readonly operator:
+        | "eq"
         | "timestampDiffSeconds"
         | "coalesce"
         | "ne"
@@ -127,11 +128,6 @@ export type Expression =
       readonly _tag: "Literal";
       readonly value: unknown;
       readonly column: Column;
-    }
-  | {
-      readonly _tag: "Eq";
-      readonly left: Expression;
-      readonly right: Expression;
     }
   | { readonly _tag: "IsNull"; readonly expression: Expression }
   | {

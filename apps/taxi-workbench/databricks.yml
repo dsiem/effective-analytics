@@ -29,7 +29,7 @@ sync:
     - ../../docs/
     - ../../scripts/
     - ../../test/
-    - ../../apps/order-insights/
+    - ../../apps/coffee-shop/
     - ../../apps/query-playground/
     - ../../apps/table-playground/
     - scripts/

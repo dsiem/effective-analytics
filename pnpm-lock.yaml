@@ -49,7 +49,7 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
-  apps/order-insights:
+  apps/coffee-shop:
     dependencies:
       '@duckdb/node-api':
         specifier: 2.0.1-r.1

@@ -1,12 +1,12 @@
 {
-  "name": "@effective-analytics/order-insights",
+  "name": "@effective-analytics/coffee-shop",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node styles.mjs",
     "stage": "pnpm run build && node stage.mjs",
     "start": "node dist/src/main.js",
-    "dev": "node --import tsx src/main.ts",
+    "dev": "pnpm run build && pnpm start",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts"
   },

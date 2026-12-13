@@ -6,6 +6,14 @@ Effective Analytics is a collection of [Effect](https://effect.website/) package
 
 [Try the examples in your browser](https://dsiem.github.io/effective-analytics/) · [Choose a package](#libraries) · [Adapt the workbench](docs/integration.md)
 
+## Start with Coffee Shop
+
+Where did Monday’s **€36 in latte sales** come from? Select **Latte** to see all eight €4.50 transactions. Switch days to compare sales across the week.
+
+[![Coffee Shop shows daily totals, revenue by drink and the transactions behind each bar](.github/assets/coffee-shop.png)](https://dsiem.github.io/effective-analytics/coffee/)
+
+[Try Coffee Shop in your browser](https://dsiem.github.io/effective-analytics/coffee/) · [Run Coffee Shop locally](apps/coffee-shop/#run-the-demo) · [Read the query](apps/coffee-shop/src/report.ts) · [Run it on Databricks SQL](apps/coffee-shop/#use-databricks-sql)
+
 ## Two charts, one query
 
 Your dashboard needs sales by shop **and** sales by channel. Group by both columns and you get every shop–channel pair. With [`Q.breakdowns`](https://dsiem.github.io/effective-analytics/query/#breakdowns), you get two independent sets of totals in a single SQL statement. Flip the switch in the playground and watch the charts, TypeScript and SQL change together.
@@ -51,12 +59,6 @@ Use `localTable` for rows already in the browser. Use `interactiveTable` when yo
 
 [Try the table](https://dsiem.github.io/effective-analytics/table/) · [See the component](apps/table-playground/main.ts) · [Explore the controls](docs/table/)
 
-## Run one report on two databases
-
-Develop against DuckDB on your laptop. Deploy against Databricks SQL with the same report. [Order Insights](apps/order-insights/) keeps the database choice in a provider so the report only needs to know what an order looks like. The demo and shared app plan once. In viewer mode, each request plans and runs the query with the viewer’s permissions.
-
-[Run the app locally](apps/order-insights/#run-the-demo) · [Read the report](apps/order-insights/src/report.ts) · [Connect to Databricks SQL](docs/databricks-query.md)
-
 ## Try a typed query
 
 Define the report against a relation, then supply a couple of rows with `Provider.bind`. TypeScript infers the result, right down to the `bigint` count.
@@ -83,7 +85,7 @@ With the [quickstart compute instance](packages/query/test/quickstart.ts), `comp
 
 ## Add Databricks SQL and Genie
 
-[Effective Lakehouse](packages/lakehouse/) supplies the same Effect program with either the viewer’s identity or the app’s credentials. See how [Order Insights](apps/order-insights/#run-as-the-viewer) keeps catalog checks and SQL execution under the same viewer.
+[Effective Lakehouse](packages/lakehouse/) supplies the same Effect program with either the viewer’s identity or the app’s credentials. See how [Coffee Shop](apps/coffee-shop/#run-as-the-viewer) keeps query planning and SQL execution under the same viewer.
 
 The [SQL](packages/databricks-sql/) and [Genie](packages/databricks-genie/) clients work independently on a Node server. The examples below use your workspace URL (`host`) and a server-side access token (`token`).
 

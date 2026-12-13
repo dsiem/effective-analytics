@@ -68,12 +68,9 @@ row for the grouping sets, which can increase shuffle work. Each group
 also computes all three shared measures, even when the response uses only
 two. Statement counts alone cannot predict latency or spend.
 
-[Order Insights](../apps/order-insights/src/report.ts) uses the same
-`prepare` and `.all` calls for one order report. It binds synthetic DuckDB
-rows locally or `samples.tpch.orders` on a warehouse. Demo and shared app modes prepare once
-at startup, so restart them after a schema change. In
-[viewer mode](../apps/order-insights/#run-as-the-viewer), each request prepares
-and executes the report with the same forwarded token.
+[Coffee Shop](../apps/coffee-shop/src/report.ts) prepares the sales query at
+startup in shared and demo modes. [Viewer mode](../apps/coffee-shop/#run-as-the-viewer) prepares and runs it per request. DuckDB and Databricks
+SQL both read the same synthetic rows supplied through `Q.values`.
 
 ## Measuring the overview
 
