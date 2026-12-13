@@ -6,6 +6,14 @@ Effective Analytics is a collection of [Effect](https://effect.website/) package
 
 [Try the examples in your browser](https://dsiem.github.io/effective-analytics/) · [Choose a package](#libraries) · [Adapt the workbench](docs/integration.md)
 
+## Start with Coffee Shop
+
+Where did Monday’s **€36 in latte sales** come from? Select **Latte** to see all eight €4.50 transactions. Switch days to compare sales across the week.
+
+[![Coffee Shop shows daily totals, revenue by drink and the transactions behind each bar](.github/assets/coffee-shop.png)](https://dsiem.github.io/effective-analytics/coffee/)
+
+[Try Coffee Shop in your browser](https://dsiem.github.io/effective-analytics/coffee/) · [Run Coffee Shop locally](apps/coffee-shop/#run-the-demo) · [Read the query](apps/coffee-shop/src/report.ts) · [Run it on Databricks SQL](apps/coffee-shop/#use-databricks-sql)
+
 ## Two charts, one query
 
 Your dashboard needs sales by shop **and** sales by channel. Group by both columns and you get every shop–channel pair. With [`Q.breakdowns`](https://dsiem.github.io/effective-analytics/query/#breakdowns), you get two independent sets of totals in a single SQL statement. Flip the switch in the playground and watch the charts, TypeScript and SQL change together.
@@ -49,12 +57,6 @@ Give people the part of a spreadsheet they keep exporting data for. In the [tabl
 Use `localTable` for rows already in the browser. Use `interactiveTable` when your app manages filters, streams rows or sends queries to a server. Both are available in [`@effective-analytics/table`](packages/table/).
 
 [Try the table](https://dsiem.github.io/effective-analytics/table/) · [See the component](apps/table-playground/main.ts) · [Explore the controls](docs/table/)
-
-## Run one report on two databases
-
-Develop against DuckDB on your laptop. Deploy against Databricks SQL with the same report. [Order Insights](apps/order-insights/) keeps the database choice in a provider so the report only needs to know what an order looks like. Each server plans the query once and binds the selected dates on each request.
-
-[Run the app locally](apps/order-insights/#run-the-demo) · [Read the report](apps/order-insights/src/report.ts) · [Connect to Databricks SQL](docs/databricks-query.md)
 
 ## Try a typed query
 
