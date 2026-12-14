@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { tableFromArrays, tableToIPC } from "apache-arrow";
 
-import { installPacked } from "./install-packed.mjs";
+import { installPacked, productionGraph } from "./install-packed.mjs";
 
 const directory = mkdtempSync(join(tmpdir(), "databricks-sql-package-"));
 try {
@@ -21,10 +21,14 @@ try {
     }),
   );
   await installPacked(directory, [
-    "workbench-core",
+    "service-contracts",
     "databricks-workspace",
     "databricks-sql",
   ]);
+  assert.doesNotMatch(
+    productionGraph(directory),
+    /"@effective-analytics\/workbench-/,
+  );
   const consumer = join(directory, "consumer.mjs");
   writeFileSync(
     consumer,

@@ -4,7 +4,7 @@ import { DatabricksClient } from "./index.js";
 import {
   permissionDenied,
   type ServiceUnavailable,
-} from "@effective-analytics/workbench-core/errors";
+} from "@effective-analytics/service-contracts/errors";
 import { AuthenticationError, isSqlError, SqlError } from "effect/sql/SqlError";
 import { FetchHttpClient } from "effect/http";
 import {

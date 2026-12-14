@@ -62,6 +62,7 @@ export async function create(
     "databricks-sql",
     "databricks-workspace",
     ...(workflow ? ["databricks-lakebase"] : []),
+    "service-contracts",
     "workbench-core",
     "workbench-ui",
     "table",

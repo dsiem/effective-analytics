@@ -1,26 +1,21 @@
 import { Data } from "effect";
 
-export class InvalidRequest extends Data.TaggedError("InvalidRequest")<{
-  readonly message: string;
-  readonly cause?: unknown;
-}> {}
-
-export class PermissionDenied extends Data.TaggedError("PermissionDenied")<{
-  readonly message: string;
-}> {}
+export {
+  InvalidRequest,
+  PermissionDenied,
+  ServiceUnavailable,
+  permissionDenied,
+  unavailable,
+} from "@effective-analytics/service-contracts/errors";
+export {
+  JobRunNotFound,
+  JobReportPending,
+} from "@effective-analytics/service-contracts/jobs";
 
 export class SavedFilterNotFound extends Data.TaggedError(
   "SavedFilterNotFound",
 )<{
   readonly id: string;
-  readonly message: string;
-}> {}
-
-export class JobRunNotFound extends Data.TaggedError("JobRunNotFound")<{
-  readonly message: string;
-}> {}
-
-export class JobReportPending extends Data.TaggedError("JobReportPending")<{
   readonly message: string;
 }> {}
 
@@ -30,38 +25,3 @@ export class SavedFilterConflict extends Data.TaggedError(
   readonly id: string;
   readonly message: string;
 }> {}
-
-export class ServiceUnavailable<
-  const S extends string = string,
-> extends Data.TaggedError("ServiceUnavailable")<{
-  readonly service: S;
-  readonly message: string;
-  readonly cause?: unknown;
-}> {}
-
-export class UpstreamError<
-  const S extends string = string,
-> extends Data.TaggedError("UpstreamError")<{
-  readonly service: S;
-  readonly message: string;
-  readonly upstreamStatus?: number;
-  readonly upstreamCode?: "FEATURE_DISABLED";
-  readonly cause?: unknown;
-}> {}
-
-export const unavailable = <const S extends string>(
-  service: S,
-  message: string,
-  cause?: unknown,
-) => new ServiceUnavailable({ service, message, cause });
-
-export const isWorkspacePermissionDenied = (cause: unknown) =>
-  cause instanceof UpstreamError && cause.upstreamStatus === 403;
-
-export const permissionDenied = (message: string) =>
-  new PermissionDenied({ message });
-
-export const mapWorkspacePermission =
-  (message: string) =>
-  <E>(error: E) =>
-    isWorkspacePermissionDenied(error) ? permissionDenied(message) : error;

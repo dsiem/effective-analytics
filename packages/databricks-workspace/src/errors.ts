@@ -1,14 +1,30 @@
-import { Data } from "effect";
-import type {
-  PermissionDenied,
-  ServiceUnavailable,
-  UpstreamError,
-} from "@effective-analytics/workbench-core/errors";
-export {
+import { Data, Predicate } from "effect";
+import {
+  type PermissionDenied,
+  type ServiceUnavailable,
   permissionDenied,
-  unavailable,
-  UpstreamError,
-} from "@effective-analytics/workbench-core/errors";
+} from "@effective-analytics/service-contracts/errors";
+
+export class UpstreamError<
+  const S extends string = string,
+> extends Data.TaggedError("UpstreamError")<{
+  readonly service: S;
+  readonly message: string;
+  readonly upstreamStatus?: number;
+  readonly upstreamCode?: "FEATURE_DISABLED";
+  readonly cause?: unknown;
+}> {}
+
+export const isWorkspacePermissionDenied = (cause: unknown) =>
+  Predicate.isTagged(cause, "UpstreamError") &&
+  "upstreamStatus" in cause &&
+  cause.upstreamStatus === 403;
+
+export const mapWorkspacePermission =
+  (message: string) =>
+  <E>(error: E) =>
+    isWorkspacePermissionDenied(error) ? permissionDenied(message) : error;
+
 type TimeoutService = "workspace" | "warehouse" | "genie" | "genie_csv";
 
 export class OperationTimeout<

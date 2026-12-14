@@ -158,7 +158,7 @@ const makeGenieOperations = Effect.gen(function* () {
     return submitted.pipe(
       Effect.mapError((error) =>
         input.mode === "agent" &&
-        error instanceof UpstreamError &&
+        error._tag === "UpstreamError" &&
         error.upstreamCode === "FEATURE_DISABLED"
           ? new GenieAgentModeUnavailable({
               message:

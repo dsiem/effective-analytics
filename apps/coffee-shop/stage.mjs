@@ -16,7 +16,7 @@ copyFileSync("app.yaml", target + "/app.yaml");
 const runtime = { effect: dependencies.effect };
 for (const pkg of [
   "databricks-sql",
-  "workbench-core",
+  "service-contracts",
   "databricks-workspace",
   "query",
 ]) {

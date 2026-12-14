@@ -1,18 +1,18 @@
 import { createHash } from "node:crypto";
 import { Effect, Option, Schema } from "effect";
 import {
+  JobReportPending,
+  JobRunNotFound,
   JobRunId,
   type JobRunState,
   type JobRunSummary,
-} from "@effective-analytics/workbench-core/contracts";
+} from "@effective-analytics/service-contracts/jobs";
 import {
-  JobReportPending,
-  JobRunNotFound,
   InvalidRequest,
   permissionDenied,
-  UpstreamError,
   unavailable,
-} from "@effective-analytics/workbench-core/errors";
+} from "@effective-analytics/service-contracts/errors";
+import { UpstreamError } from "./errors.js";
 import { Workspace } from "./workspace.js";
 
 export interface JobTransport<E, R = never> {

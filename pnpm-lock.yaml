@@ -287,9 +287,9 @@ importers:
       '@effective-analytics/databricks-workspace':
         specifier: workspace:*
         version: link:../databricks-workspace
-      '@effective-analytics/workbench-core':
+      '@effective-analytics/service-contracts':
         specifier: workspace:*
-        version: link:../workbench-core
+        version: link:../service-contracts
       effect:
         specifier: ~4.2.0
         version: 4.2.1
@@ -299,9 +299,9 @@ importers:
       '@effective-analytics/databricks-workspace':
         specifier: workspace:*
         version: link:../databricks-workspace
-      '@effective-analytics/workbench-core':
+      '@effective-analytics/service-contracts':
         specifier: workspace:*
-        version: link:../workbench-core
+        version: link:../service-contracts
       effect:
         specifier: ~4.2.0
         version: 4.2.1
@@ -315,9 +315,9 @@ importers:
       '@effective-analytics/databricks-workspace':
         specifier: workspace:*
         version: link:../databricks-workspace
-      '@effective-analytics/workbench-core':
+      '@effective-analytics/service-contracts':
         specifier: workspace:*
-        version: link:../workbench-core
+        version: link:../service-contracts
       apache-arrow:
         specifier: 21.2.0
         version: 21.2.0
@@ -331,9 +331,9 @@ importers:
 
   packages/databricks-workspace:
     dependencies:
-      '@effective-analytics/workbench-core':
+      '@effective-analytics/service-contracts':
         specifier: workspace:*
-        version: link:../workbench-core
+        version: link:../service-contracts
       effect:
         specifier: ~4.2.0
         version: 4.2.1
@@ -371,6 +371,12 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
+  packages/service-contracts:
+    dependencies:
+      effect:
+        specifier: ~4.2.0
+        version: 4.2.1
+
   packages/table:
     dependencies:
       '@effective-analytics/ui-controls':
@@ -404,6 +410,9 @@ importers:
 
   packages/workbench-core:
     dependencies:
+      '@effective-analytics/service-contracts':
+        specifier: workspace:*
+        version: link:../service-contracts
       effect:
         specifier: ~4.2.0
         version: 4.2.1

@@ -49,12 +49,16 @@ directly without installing collaboration.
 - Workspace owns OAuth, proxy identity, CLI credentials and HTTP transport.
   Jobs uses that transport and adds no runtime dependency. Its only application
   caller is Taxi, so it has a subpath instead of its own release.
-- The service packages share errors and contracts from `workbench-core`.
-  Core keeps the backend-independent run schemas, SQL report reader and
-  collaboration HTTP contracts. The collaboration package depends on core
-  and Lakebase. Neither imports it.
+- The Databricks clients and `workbench-core` both depend on
+  [service-contracts](../packages/service-contracts/). They can be installed
+  independently. A run ID decoded from Jobs passes directly into a local
+  report reader. Both use the same positive safe integer schema.
+- Workspace owns `UpstreamError`, `isWorkspacePermissionDenied` and
+  `mapWorkspacePermission`. Import these from `databricks-workspace`.
+  Core keeps the SQL report reader, saved-filter errors and collaboration
+  HTTP contracts. `workbench-collaboration` uses both core and Lakebase.
 - SQL owns Arrow. The [packed Lakebase test](../test/built/lakebase-package.test.mjs)
-  installs a clean consumer without SQL, Genie, Arrow or the PostgreSQL driver.
+  installs a clean consumer without Workbench, SQL, Genie, Arrow or the PostgreSQL driver.
   [Starter](../apps/starter/tools/create.ts) includes Lakebase only for a
   generated review workflow. [Coffee Shop](../apps/coffee-shop/stage.mjs)
   stages only the warehouse client and its dependencies alongside the query planner.

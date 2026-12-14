@@ -6,12 +6,11 @@ import {
   GenieDownload,
   GenieResponseError,
 } from "./index.js";
+import { unavailable } from "@effective-analytics/service-contracts/errors";
 import {
+  Workspace,
   mapWorkspacePermission,
-  ServiceUnavailable,
-  unavailable,
-} from "@effective-analytics/workbench-core/errors";
-import { Workspace } from "@effective-analytics/databricks-workspace";
+} from "@effective-analytics/databricks-workspace";
 
 const permissionCopy = {
   submit: "Even Genie needs permission to send this question.",
@@ -42,7 +41,7 @@ export const genie = (
         workspace.request(path, method).pipe(
           Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
           Effect.mapError((error) =>
-            error instanceof ServiceUnavailable
+            error._tag === "ServiceUnavailable"
               ? unavailable(error.service, error.message)
               : mapWorkspacePermission(permissionCopy["query-result"])(error),
           ),

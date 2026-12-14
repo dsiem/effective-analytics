@@ -39,6 +39,6 @@
   },
   "dependencies": {
     "@effective-analytics/databricks-workspace": "workspace:*",
-    "@effective-analytics/workbench-core": "workspace:*"
+    "@effective-analytics/service-contracts": "workspace:*"
   }
 }
