@@ -31,8 +31,9 @@ test("each read has its own slow threshold and removes its notice on exit", asyn
         withProgress("records"),
         Effect.forkChild,
       );
-      yield* TestClock.adjust("1 second");
-      const totals = yield* Effect.sleep("6 seconds").pipe(
+      // Start totals so its custom delay expires one second before the default.
+      yield* TestClock.adjust("27 seconds");
+      const totals = yield* Effect.sleep("5 seconds").pipe(
         withProgress("totals", {
           slowAfter: "2 seconds",
           message: "Adding up orders…",
@@ -43,14 +44,14 @@ test("each read has its own slow threshold and removes its notice on exit", asyn
       assert.deepEqual(yield* slow, []);
       yield* TestClock.adjust("1 second");
       assert.deepEqual(yield* slow, ["totals"]);
-      yield* TestClock.adjust("2 seconds");
+      yield* TestClock.adjust("1 second");
       assert.deepEqual((yield* slow).sort(), ["records", "totals"]);
       const current = Option.getOrThrow(yield* Stream.runHead(notices));
       assert.deepEqual(
         current.map(({ message, elapsedSeconds }) => [message, elapsedSeconds]),
         [
-          ["Loading records…", 5],
-          ["Adding up orders…", 4],
+          ["Loading records…", 30],
+          ["Adding up orders…", 3],
         ],
       );
       const target = current.find((read) => read.label === "records");

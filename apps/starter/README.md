@@ -531,7 +531,7 @@ query timer still works.
 ### Name each query and set its slow threshold
 
 The preview uses `withProgress("records")` in [src/client.ts](src/client.ts).
-By default the snackbar shows **Loading records…** after five seconds. Set
+By default the snackbar shows **Loading records…** after 30 seconds. Set
 `message` to change the text or `slowAfter` to change the delay. Both are
 optional. The server deadline stays at 90 seconds and confirmed startup
 can appear earlier.
@@ -539,7 +539,7 @@ can appear earlier.
 ```ts
 withProgress("recent orders", {
   message: "Loading the latest orders…",
-  slowAfter: "8 seconds",
+  slowAfter: "1 minute",
 });
 ```
 
@@ -547,8 +547,8 @@ When several reads pass their thresholds, the snackbar says **Some queries
 are taking longer than expected**. Confirmed warehouse startup takes
 precedence over that heading. The rows share one spinner. Each row has its own
 message, elapsed time in minutes and seconds, and **Cancel** button.
-Time starts when the read begins, so the first five seconds count even
-when the snackbar appears later. Each retry starts its own timer.
+Time starts when the read begins, including the wait before the snackbar
+appears. Each retry starts its own timer.
 Use distinct labels for the accessible names of the timer and button.
 Keep the messages specific enough to tell the rows apart.
 

@@ -152,6 +152,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
+  await page.clock.install();
   const asViewer = (token) =>
     page.setExtraHTTPHeaders({
       "x-forwarded-user": "viewer",
@@ -209,9 +210,11 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   assert.match(logs, /statement-4[\s\S]*statement-5/);
   assert.doesNotMatch(logs, /Bearer |SELECT |DESCRIBE TABLE/);
   await asViewer("denied-probe");
-  const checked = page.waitForResponse((response) =>
-    response.url().endsWith("/api/warehouse-status"),
-  );
+  const statusCheck = () =>
+    page.waitForResponse((response) =>
+      response.url().endsWith("/api/warehouse-status"),
+    );
+  const checked = statusCheck();
   await page.getByRole("button", { name: /Refresh/ }).click();
   assert.equal(await (await checked).json(), "done");
   await expect(page.getByRole("status")).toContainText("Refreshing…");
@@ -219,11 +222,17 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   await expect
     .poll(() => logs)
     .toContain("Cancelled /api/2.0/sql/statements/statement-6/cancel");
-  await page.getByRole("link", { name: "Overview" }).click();
-  await expect(notice.getByRole("status")).toHaveText("Loading records…", {
-    timeout: 8000,
-  });
-  await expect(timer).toHaveText(/^0:(?:0[5-9]|[1-5]\d)$/);
+  const waitForSlowQuery = async (button) => {
+    const probe = statusCheck();
+    await button.click();
+    await probe;
+    await expect(notice).toHaveCount(0);
+    await page.clock.fastForward(30_000);
+    await expect(cancel).toBeVisible();
+  };
+  await waitForSlowQuery(page.getByRole("link", { name: "Overview" }));
+  await expect(notice.getByRole("status")).toHaveText("Loading records…");
+  await expect(timer).toHaveText(/^0:[3-5]\d$/);
   const elapsed = await timer.textContent();
   await expect(timer).not.toHaveText(elapsed);
   await cancel.click();
@@ -236,8 +245,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("No rows matched this report.")).toBeVisible();
   await asViewer("denied-probe");
-  await page.getByRole("button", { name: /Refresh/ }).click();
-  await expect(cancel).toBeVisible({ timeout: 8000 });
+  await waitForSlowQuery(page.getByRole("button", { name: /Refresh/ }));
   await cancel.click();
   await expect(notice).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText(

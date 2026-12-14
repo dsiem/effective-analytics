@@ -82,7 +82,7 @@ export const withProgress =
   (
     label: string,
     {
-      slowAfter = "5 seconds",
+      slowAfter = "30 seconds",
       message = `Loading ${label}…`,
     }: { slowAfter?: Duration.Input; message?: string } = {},
   ) =>
