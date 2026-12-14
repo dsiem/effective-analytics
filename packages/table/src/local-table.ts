@@ -14,7 +14,9 @@ import {
   resetTableResult,
 } from "./interactive-table.js";
 
+const RowLink = Schema.Struct({ href: Schema.String, label: Schema.String });
 const Props = Schema.Struct({
+  links: Schema.optionalKey(Schema.Array(Schema.NullOr(RowLink))),
   caption: Schema.String,
   compact: Schema.optionalKey(Schema.Boolean),
   ...LocalTableData.fields,
@@ -71,7 +73,7 @@ const Result = Html.component({
       $.evolve({ query, draft: null, tools: resetTableResult($.model.tools) }),
   },
   view: (h, { query, draft, tools }) => {
-    const { caption, rows, compact = false, truncated } = h.props;
+    const { caption, rows, links, compact = false, truncated } = h.props;
     const { fields, visible } = project(h.props, query);
     const apply = (query: typeof TableQuery.Type) => Message.Apply({ query });
     const controls = interactiveTable(h, visible, {
@@ -83,6 +85,15 @@ const Result = Html.component({
       edit: (draft) => Message.Edit({ draft }),
       apply,
       grid: { caption, key: String },
+      ...(links && {
+        actions: {
+          label: "Details",
+          cell: (i: number) => {
+            const link = links[i];
+            return link ? h.a.attr("href", link.href).children(link.label) : "";
+          },
+        },
+      }),
       plainHeaders: rows.length < 2,
       columns: fields.map((field) => ({
         id: field.id,
@@ -149,12 +160,33 @@ const Result = Html.component({
   },
 });
 
-export type LocalTableOptions = typeof Props.Type & { readonly key?: string };
+export type LocalTableOptions = Omit<typeof Props.Type, "links"> & {
+  readonly key?: string;
+};
+
+export type LocalRowOptions<Row> = Omit<LocalTableOptions, "rows"> & {
+  readonly rows: readonly Row[];
+  readonly cells: (row: Row) => LocalTableOptions["rows"][number];
+  readonly link?: (row: Row) => typeof RowLink.Type | null;
+};
 
 /** Filters and sorts the supplied result. Change the key to reset its controls for new data. */
-export function localTable<M>(h: H<M>, { key, ...props }: LocalTableOptions) {
-  return Result(h, {
-    key: JSON.stringify([key, props.caption, props.columns]),
-    props,
-  });
+export function localTable<M, Row = never>(
+  h: H<M>,
+  options: LocalTableOptions | LocalRowOptions<Row>,
+) {
+  const { key: scope, ...data } = options;
+  const key = JSON.stringify([scope, data.caption, data.columns]);
+  if ("cells" in data) {
+    const { rows, cells, link, ...props } = data;
+    return Result(h, {
+      key,
+      props: {
+        ...props,
+        rows: rows.map(cells),
+        ...(link && { links: rows.map(link) }),
+      },
+    });
+  }
+  return Result(h, { key, props: data });
 }

@@ -10,9 +10,50 @@ import {
 } from "./chart-data.js";
 import type { Child, H } from "./primitives.js";
 
+/** An observation can send an Effect UI message or link to a destination. */
+export type ChartAction<Message> = {
+  readonly key?: string;
+  readonly label?: string;
+} & (
+  | {
+      readonly message: Message;
+      readonly pressed?: boolean;
+      readonly href?: never;
+    }
+  | {
+      readonly href: string;
+      readonly message?: never;
+      readonly pressed?: never;
+    }
+);
+
+function control<Message>(
+  h: H<Message>,
+  action: ChartAction<Message>,
+  label: string,
+) {
+  return (
+    action.href !== undefined
+      ? h.a.attr("href", action.href)
+      : h.button
+          .attr("type", "button")
+          .attr(
+            "aria-pressed",
+            action.pressed === undefined
+              ? undefined
+              : action.pressed
+                ? "true"
+                : "false",
+          )
+          .on("click", action.message)
+  ).attr("aria-label", action.label ?? label);
+}
+
 export function renderChart<Message>(
   h: H<Message>,
-  rows: ChartRows,
+  rows: ReadonlyArray<
+    ChartRows[number] & { readonly action?: ChartAction<Message> | undefined }
+  >,
   names: readonly string[],
   options: ChartOptions,
   temporal: boolean,
@@ -38,9 +79,32 @@ export function renderChart<Message>(
     preferredWidth === undefined &&
     readings.some(({ label }) => label.length > 2);
   const labels = labelReadings(readings, wrap, temporal);
+  const interactive = valid.some((row) => row.action !== undefined);
+  const hits = readings.flatMap((reading, index) => {
+    const action = valid[index]!.action;
+    if (!action) return [];
+    const previous = readings[index - 1];
+    const next = readings[index + 1];
+    const left = previous ? (previous.x + reading.x) / 2 : plotLeft;
+    const right = next ? (reading.x + next.x) / 2 : plotLeft + plotWidth;
+    if (right <= left) return [];
+    return [
+      h.foreignObject
+        .key(action.key ?? String(index))
+        .attr("x", String(left))
+        .attr("width", String(right - left))
+        .attr("y", String(plotTop))
+        .attr("height", String(plotBottom - plotTop))
+        .children(
+          control(h, action, readingText(reading))
+            .class("wb-chart-action")
+            .children(),
+        ),
+    ];
+  });
   const svg = h.svg
     .attr("viewBox", `0 0 ${width} ${wrap ? 282 : 260}`)
-    .attr("role", "img")
+    .attr("role", interactive ? "group" : "img")
     .attr("aria-label", title)
     .class("wb-chart")
     .children(
@@ -178,7 +242,8 @@ export function renderChart<Message>(
         ? [
             h.g
               .key("chart-interaction")
-              .attr("aria-hidden", "true")
+              .class("wb-chart-interaction")
+              .attr("aria-hidden", interactive ? undefined : "true")
               .children(
                 h.line
                   .class("wb-chart-guide")
@@ -193,6 +258,7 @@ export function renderChart<Message>(
                   .attr("height", String(plotBottom - plotTop))
                   .attr("fill", "transparent")
                   .attr("pointer-events", "all"),
+                ...hits,
               ),
           ]
         : []),
@@ -246,35 +312,40 @@ export function renderChart<Message>(
             : `${rows.length - valid.length} observations have invalid timestamps and could not be plotted.`,
         ),
     );
-  if (options.showDataTable && first)
+  if ((options.showDataTable ?? interactive) && first)
     children.push(
-      h.details
-        .class("wb-chart-values")
-        .children(
-          h.summary.children("View chart data"),
-          h.div
-            .class("wb-table-scroll")
-            .children(
-              h.table.children(
-                h.caption.children(title),
-                h.thead.children(
-                  h.tr.children(
-                    ["Observation", ...names].map((name) =>
-                      h.th.attr("scope", "col").children(name),
-                    ),
-                  ),
-                ),
-                h.tbody.children(
-                  readings.map((row) =>
-                    h.tr.children(
-                      h.th.attr("scope", "row").children(row.label),
-                      ...row.cells.map((cell) => h.td.children(cell.text)),
-                    ),
-                  ),
+      h.details.class("wb-chart-values").children(
+        h.summary.children("View chart data"),
+        h.div.class("wb-table-scroll").children(
+          h.table.children(
+            h.caption.children(title),
+            h.thead.children(
+              h.tr.children(
+                ["Observation", ...names].map((name) =>
+                  h.th.attr("scope", "col").children(name),
                 ),
               ),
             ),
+            h.tbody.children(
+              readings.map((row, index) => {
+                const action = valid[index]!.action;
+                return h.tr.children(
+                  h.th
+                    .attr("scope", "row")
+                    .children(
+                      action
+                        ? control(h, action, readingText(row)).children(
+                            row.label,
+                          )
+                        : row.label,
+                    ),
+                  ...row.cells.map((cell) => h.td.children(cell.text)),
+                );
+              }),
+            ),
+          ),
         ),
+      ),
     );
   return (
     first
@@ -291,13 +362,12 @@ export function renderChart<Message>(
   ).children(children);
 }
 
-export const chart = <Message>(
+type Datum = { readonly label: string; readonly value: number | null };
+export const chart = <Message, Row extends Datum = Datum>(
   h: H<Message>,
   options: ChartOptions & {
-    readonly data: ReadonlyArray<{
-      readonly label: string;
-      readonly value: number | null;
-    }>;
+    readonly data: ReadonlyArray<Row>;
+    readonly action?: (row: Row) => ChartAction<Message> | undefined;
   },
 ) =>
   renderChart(
@@ -306,6 +376,7 @@ export const chart = <Message>(
       position,
       label: row.label,
       values: [row.value],
+      action: options.action?.(row),
     })),
     ["Value"],
     options,

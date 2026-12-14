@@ -192,6 +192,34 @@ reading. Set `showDataTable: true` to let readers open the full values table.
 The chart adapts to its container when you omit `width`. Use `formatValue`
 and `formatTick` to supply unit-specific readings and axis labels.
 
+### Connect a chart to a filter or destination
+
+Both `seriesChart` and `chart` accept an optional `action`. Each observation
+can emit an Effect UI message, link to a page or stay passive by returning
+`undefined`.
+
+```ts
+seriesChart(h, groups, {
+  title: "Orders by region",
+  kind: "bar",
+  label: (row) => row.label,
+  value: (row) => row.value,
+  action: (row) => ({
+    key: row.key,
+    pressed: route.search.group === row.key,
+    message: Message.Select({ group: row.key }),
+  }),
+});
+```
+
+For a link, return `{ href: AppRoute.Rows.href({ search: { group: row.key } }) }`.
+The callback receives the original row even when time sorting moves a point.
+Give each observation a stable, unique string `key` when order can change.
+Override the accessible `label` to distinguish otherwise identical readings.
+Hover and arrow keys inspect values. Activate buttons with Enter or Space.
+Actions also appear in the values table, enabled by default for interactive
+charts. Keep it available for dense or coincident observations.
+
 ### Compare measurements over time
 
 Pass `time: (row) => Date.parse(row.day)` for a time axis. Without `time`,
