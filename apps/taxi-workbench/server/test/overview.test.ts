@@ -9,7 +9,7 @@ import { Overview } from "@effective-analytics/taxi-contracts/overview";
 import { AnalysisRuns } from "../src/analysis-runs.js";
 import { Analytics } from "../src/taxi/analytics.js";
 import { Genie } from "../src/genie/service.js";
-import { Collaboration } from "../src/collaboration.js";
+import { TaxiCollaboration } from "../src/collaboration.js";
 import { Routes } from "../src/routes.js";
 import { Settings } from "../src/settings.js";
 import { Warehouse } from "../src/warehouse.js";
@@ -25,7 +25,7 @@ const analyticsApp = (
     Analytics.layer,
     AnalysisRuns.layer,
     Genie.layer,
-    Collaboration.layer(),
+    TaxiCollaboration.layer(),
   ).pipe(
     Layer.provideMerge(Warehouse.layer),
     Layer.provideMerge(workspaceLayer),

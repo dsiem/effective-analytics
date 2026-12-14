@@ -1,4 +1,4 @@
-import { Collaboration, type Stores } from "../src/collaboration.js";
+import { TaxiCollaboration, type Stores } from "../src/collaboration.js";
 import { ConfigProvider, Effect, Layer, Redacted, Stream } from "effect";
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
@@ -182,7 +182,7 @@ export const fixture = (
               }),
           }),
           Layer.succeed(
-            Collaboration,
+            TaxiCollaboration,
             Effect.succeed<Stores>({
               comments: {
                 counts: (tripIds) =>

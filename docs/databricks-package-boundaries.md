@@ -4,16 +4,16 @@ Import the client for the service you use. Each client shares workspace
 authentication and HTTP utilities. Each can be installed independently. All package names below use the `@effective-analytics/`
 scope.
 
-| Task                                     | Import                                                                            | API                                                                                                    |
-| ---------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Choose the app or viewer identity        | [`databricks-workspace`](../packages/databricks-workspace/)                       | `workspace(host)`, `Workspace`, `ProxyHeaders`                                                         |
-| Submit or monitor a job                  | [`databricks-jobs`](../packages/databricks-jobs/)                                 | `job` for the current identity or `bindJob` for custom HTTP                                            |
-| Execute SQL on a warehouse               | [`databricks-sql`](../packages/databricks-sql/)                                   | `DatabricksClient`, `ResultPage`                                                                       |
-| Run a report as the app or viewer        | [`databricks-sql/warehouse`](../packages/databricks-sql/src/warehouse.ts)         | `warehouseSession({ host, warehouseId })`, `warehouse`, `makeQueries`, `observeRead`                   |
-| Ask Genie a question                     | [`databricks-genie`](../packages/databricks-genie/)                               | Chat, Agent and downloads. Use `databricks-genie/workspace` for `genie(spaceId)`.                      |
-| Call a PostgreSQL function as the viewer | [`databricks-lakebase/data-api`](../packages/databricks-lakebase/src/data-api.ts) | `rpc`, `layer`. Also available as `DataApi` from the package root.                                     |
-| Connect to PostgreSQL as the app         | [`databricks-lakebase/postgres`](../packages/databricks-lakebase/src/postgres.ts) | `Lakebase.layer` with the optional `@effect/sql-pg` driver                                             |
-| Store comments and saved filters         | [`workbench-collaboration`](../packages/workbench-collaboration/)                 | `recordComments`, `savedFilters`. Install the database functions from `workbench-collaboration/setup`. |
+| Task                                     | Import                                                                            | API                                                                                                                          |
+| ---------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Choose the app or viewer identity        | [`databricks-workspace`](../packages/databricks-workspace/)                       | `workspace(host)`, `Workspace`, `ProxyHeaders`                                                                               |
+| Submit or monitor a job                  | [`databricks-jobs`](../packages/databricks-jobs/)                                 | `job` for the current identity or `bindJob` for custom HTTP                                                                  |
+| Execute SQL on a warehouse               | [`databricks-sql`](../packages/databricks-sql/)                                   | `DatabricksClient`, `ResultPage`                                                                                             |
+| Run a report as the app or viewer        | [`databricks-sql/warehouse`](../packages/databricks-sql/src/warehouse.ts)         | `warehouseSession({ host, warehouseId })`, `warehouse`, `makeQueries`, `observeRead`                                         |
+| Ask Genie a question                     | [`databricks-genie`](../packages/databricks-genie/)                               | Chat, Agent and downloads. Use `databricks-genie/workspace` for `genie(spaceId)`.                                            |
+| Call a PostgreSQL function as the viewer | [`databricks-lakebase`](../packages/databricks-lakebase/src/data-api.ts)          | `Lakebase.method`, `Lakebase.layer`                                                                                          |
+| Connect to PostgreSQL as the app         | [`databricks-lakebase/postgres`](../packages/databricks-lakebase/src/postgres.ts) | `LakebaseSql.layer` with the optional `@effect/sql-pg` driver                                                                |
+| Store comments and saved filters         | [`workbench-collaboration`](../packages/workbench-collaboration/)                 | `Collaboration.comments`, `Collaboration.savedFilters`. Install the database functions from `workbench-collaboration/setup`. |
 
 ## Where identity belongs
 

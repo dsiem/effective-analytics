@@ -9,11 +9,8 @@ import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { dataset } from "@effective-analytics/workbench-core";
-import { DataApi } from "@effective-analytics/databricks-lakebase";
-import {
-  savedFilters,
-  recordComments,
-} from "@effective-analytics/workbench-collaboration";
+import { Lakebase } from "@effective-analytics/databricks-lakebase";
+import { Collaboration } from "@effective-analytics/workbench-collaboration";
 import { installCollaboration } from "@effective-analytics/workbench-collaboration/setup";
 import * as RecordPreview from "@effective-analytics/workbench-core/record-preview";
 import { h3Cells } from "@effective-analytics/workbench-core/spark";
@@ -163,13 +160,16 @@ try {
   assert.equal(typeof RecordExplorer.makeWithComments, "function");
   assert.equal(typeof QueryPage.make, "function");
   assert.equal(typeof installCollaboration, "function");
-  const { comments, filters } = await Effect.runPromise(
+  const { comments, filters, count } = await Effect.runPromise(
     Effect.all({
-      comments: recordComments(Stock, key),
-      filters: savedFilters(Schema.Struct({ category: Schema.String })),
+      count: Lakebase.method("stock_count", { output: Schema.Int }),
+      comments: Collaboration.comments(Stock, key),
+      filters: Collaboration.savedFilters(
+        Schema.Struct({ category: Schema.String }),
+      ),
     }).pipe(
       Effect.provide(
-        DataApi.layer(
+        Lakebase.layer(
           "https://ep-test.database.us-east-2.cloud.databricks.com/api/2.0/workspace/123/rest/databricks_postgres",
         ),
       ),
@@ -179,6 +179,7 @@ try {
     new Request("https://app.example"),
   );
   for (const read of [
+    count(),
     comments.list({ recordId: key(row) }),
     filters.list({}),
   ]) {

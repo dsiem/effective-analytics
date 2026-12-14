@@ -10,7 +10,7 @@ import {
   Stream,
 } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
-import { Collaboration, type Stores } from "../src/collaboration.js";
+import { TaxiCollaboration, type Stores } from "../src/collaboration.js";
 import { OpenApi } from "effect/http-api";
 import { ApiError, AppApi } from "@effective-analytics/taxi-contracts/api";
 import { GenieOperation } from "@effective-analytics/taxi-contracts/genie";
@@ -66,7 +66,7 @@ const appFor = (
                   }),
               }),
           Layer.succeed(
-            Collaboration,
+            TaxiCollaboration,
             Effect.succeed<Stores>({
               comments: {
                 add: () => unexpected,

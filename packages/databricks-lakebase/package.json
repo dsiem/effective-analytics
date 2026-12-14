@@ -15,11 +15,6 @@
       "analytics-source": "./src/index.ts",
       "import": "./dist/index.js"
     },
-    "./data-api": {
-      "types": "./dist/data-api.d.ts",
-      "analytics-source": "./src/data-api.ts",
-      "import": "./dist/data-api.js"
-    },
     "./postgres": {
       "types": "./dist/postgres.d.ts",
       "analytics-source": "./src/postgres.ts",

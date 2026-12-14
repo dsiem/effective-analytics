@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Cause, ConfigProvider, Effect, Exit, Layer, Redacted } from "effect";
 import { unavailable, UpstreamError } from "../src/errors.js";
-import { lakebaseLayer, Lakebase } from "../../scripts/lakebase.js";
+import { lakebaseSqlLayer, LakebaseSql } from "../../scripts/lakebase.js";
 import { Settings } from "../src/settings.js";
 import { Workspace } from "../src/workspace.js";
 
@@ -16,7 +16,7 @@ const databaseLayer = (
   request: typeof Workspace.Service.request,
   config: Record<string, string> = configured,
 ) =>
-  lakebaseLayer.pipe(
+  lakebaseSqlLayer.pipe(
     Layer.provide(
       Layer.succeed(Workspace, {
         host: "https://workspace.invalid",
@@ -39,7 +39,7 @@ test("Lakebase lazily shares one scoped client across concurrent consumers", asy
   let discoveries = 0;
   await Effect.runPromise(
     Effect.gen(function* () {
-      const database = yield* Lakebase;
+      const database = yield* LakebaseSql;
       assert.equal(discoveries, 0);
       // Obtaining the SQL facade does not open a physical connection (pool min=0).
       const clients = yield* Effect.all(
@@ -74,7 +74,7 @@ test("Lakebase retries discovery after an outage and shares the recovered client
   const diagnostic = unavailable("workspace", "Temporary discovery outage");
   await Effect.runPromise(
     Effect.gen(function* () {
-      const database = yield* Lakebase;
+      const database = yield* LakebaseSql;
       const failed = yield* Effect.exit(database.use(() => Effect.void));
       assert.ok(Exit.isFailure(failed));
       const error = Cause.findErrorOption(failed.cause);
@@ -103,7 +103,7 @@ test("Lakebase retries discovery after an outage and shares the recovered client
 
 test("denied endpoint discovery reports a Lakebase permission error", async () => {
   const result = await Effect.runPromise(
-    Effect.flatMap(Lakebase, (database) =>
+    Effect.flatMap(LakebaseSql, (database) =>
       database.use(() => Effect.void),
     ).pipe(
       Effect.result,
@@ -131,7 +131,7 @@ test("interrupted discovery leaves Lakebase retryable", async () => {
   let discoveries = 0;
   await Effect.runPromise(
     Effect.gen(function* () {
-      const database = yield* Lakebase;
+      const database = yield* LakebaseSql;
       const cancelled = yield* Effect.exit(database.use(() => Effect.void));
       assert.ok(
         Exit.isFailure(cancelled) && Cause.hasInterruptsOnly(cancelled.cause),
@@ -161,7 +161,7 @@ for (const [name, operation] of [
   test(`Lakebase preserves ${name}`, async () => {
     await Effect.runPromise(
       Effect.gen(function* () {
-        const database = yield* Lakebase;
+        const database = yield* LakebaseSql;
         const original = yield* Effect.exit(operation);
         const actual = yield* Effect.exit(database.use(() => operation));
         assert.ok(Exit.isFailure(original) && Exit.isFailure(actual));

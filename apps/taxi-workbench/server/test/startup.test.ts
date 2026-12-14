@@ -13,7 +13,7 @@ import { FetchHttpClient, HttpServerRequest } from "effect/http";
 import { Analytics } from "../src/taxi/analytics.js";
 import { unavailable } from "../src/errors.js";
 import { Genie } from "../src/genie/service.js";
-import { Collaboration } from "../src/collaboration.js";
+import { TaxiCollaboration } from "../src/collaboration.js";
 import { Settings } from "../src/settings.js";
 import { Warehouse } from "../src/warehouse.js";
 import { workspaceLayer, Workspace } from "../src/workspace.js";
@@ -99,7 +99,7 @@ test("a Data API outage leaves analytics available and the next request can reco
   const services = Layer.mergeAll(
     Analytics.layer.pipe(Layer.provide(Warehouse.layer)),
     Genie.layer,
-    Collaboration.layer(),
+    TaxiCollaboration.layer(),
   ).pipe(
     Layer.provide(
       Layer.mock(Workspace, {
@@ -115,7 +115,7 @@ test("a Data API outage leaves analytics available and the next request can reco
   await Effect.runPromise(
     Effect.gen(function* () {
       const analytics = yield* Analytics;
-      const { filters } = yield* yield* Collaboration;
+      const { filters } = yield* yield* TaxiCollaboration;
       assert.equal(calls, 0);
       assert.equal(
         (yield* Effect.flip(filters.list({})))._tag,

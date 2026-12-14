@@ -10,7 +10,7 @@ import {
   viewerRequest,
 } from "@effective-analytics/databricks-workspace";
 
-export type RpcError = WorkspaceRequestError | InvalidRequest;
+export type MethodError = WorkspaceRequestError | InvalidRequest;
 
 const invalidInput = () =>
   new InvalidRequest({ message: "Invalid Lakebase function arguments." });
@@ -62,7 +62,7 @@ const connect = Effect.fn(function* (
 class Database extends Context.Service<
   Database,
   Effect.Success<ReturnType<typeof connect>>
->()("@effective-analytics/databricks-lakebase/DataApi") {}
+>()("@effective-analytics/databricks-lakebase/Lakebase") {}
 
 export type { Database };
 
@@ -71,7 +71,7 @@ export const layer = (endpoint: string, options?: Options) =>
 
 type Bound<Input, Output> = (
   value: Input,
-) => Effect.Effect<Output, RpcError, HttpServerRequest.HttpServerRequest>;
+) => Effect.Effect<Output, MethodError, HttpServerRequest.HttpServerRequest>;
 
 type Declaration<Input, Output> = Effect.Effect<
   Bound<Input, Output>,
@@ -89,8 +89,12 @@ type Arguments<Input> =
       readonly parameter: string;
     };
 
-/** Bind a server-declared function once. Its viewer is resolved each time the method runs. */
-export function rpc<Output>(
+/**
+ * Bind a PostgreSQL function once. Each call uses the current request's viewer.
+ * Object fields become named SQL arguments. Set `parameter` to send the entire
+ * encoded input as one argument, or omit `input` for a zero-argument method.
+ */
+export function method<Output>(
   name: string,
   options: {
     readonly input?: never;
@@ -98,13 +102,13 @@ export function rpc<Output>(
     readonly output: Schema.Decoder<Output>;
   },
 ): Declaration<void, Output>;
-export function rpc<Input, Output>(
+export function method<Input, Output>(
   name: string,
   options: Arguments<Input> & {
     readonly output: Schema.Decoder<Output>;
   },
 ): Declaration<Input, Output>;
-export function rpc<Input, Output>(
+export function method<Input, Output>(
   name: string,
   {
     input,

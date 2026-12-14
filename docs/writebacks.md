@@ -20,9 +20,9 @@ stored ID and author.
 
 ```ts
 import { Effect, Schema } from "effect";
-import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
+import { Lakebase } from "@effective-analytics/databricks-lakebase";
 
-const addComment = DataApi.rpc("add_comment", {
+const addComment = Lakebase.method("add_comment", {
   parameter: "draft",
   input: Schema.Struct({
     id: Schema.String.check(Schema.isUUID(4)),
@@ -33,7 +33,7 @@ const addComment = DataApi.rpc("add_comment", {
 });
 
 const comments = Effect.all({ add: addComment }).pipe(
-  Effect.provide(DataApi.layer(url)),
+  Effect.provide(Lakebase.layer(url)),
 );
 ```
 
