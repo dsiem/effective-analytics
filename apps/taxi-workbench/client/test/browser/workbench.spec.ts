@@ -45,11 +45,17 @@ test("overview charts and browser history work through the runtime @webkit", asy
   await expect(
     page.getByRole("group", { name: "Trips by pickup date" }),
   ).toBeVisible();
-  const day = page
-    .getByRole("group", { name: "Trips by pickup date" })
-    .getByRole("button", { name: /2016-01-02/ });
+  const daily = page.locator(".daily-chart .wb-chart-frame");
+  const dates = daily.getByRole("group", { name: "Trips by pickup date" });
+  const firstDay = dates.getByRole("button", { name: /2016-01-01/ });
+  await firstDay.click();
+  await expect(firstDay).toHaveAttribute("aria-pressed", "true");
+  await expect(daily).toHaveCSS("outline-style", "none");
+  const day = dates.getByRole("button", { name: /2016-01-02/ });
   await day.press("Enter");
   await expect(day).toHaveAttribute("aria-pressed", "true");
+  await expect(day).toHaveCSS("outline-style", "solid");
+  await expect(daily).toHaveCSS("outline-style", "none");
   await expect(
     page.getByRole("link", { name: /View 30 trips/ }),
   ).toHaveAttribute("href", "/trips?from=2016-01-02&to=2016-01-02&zip=10001");
@@ -182,6 +188,11 @@ test("chart inspection shows precise values across the plot @webkit", async ({
   await page.keyboard.press("ArrowRight");
   await expect(revenue).toHaveAttribute("aria-valuetext", "Jan 2: $2,301.25");
   await expect(dailyTooltip).toHaveText("Jan 2: $2,301.25");
+  await expect(daily).toHaveCSS("outline-style", "none");
+  const marker = daily.locator(".wb-chart-focus-marker");
+  const guide = daily.locator(".wb-chart-guide");
+  await expect(marker).toBeVisible();
+  await expect(marker).toHaveAttribute("cx", (await guide.getAttribute("x1"))!);
   await showDay(7);
   await expect(dailyTooltip).toHaveText("Jan 8: $2,307.25");
   await expect(revenue).toHaveAttribute("aria-valuetext", "Jan 8: $2,307.25");
@@ -190,6 +201,13 @@ test("chart inspection shows precise values across the plot @webkit", async ({
   await expect(dailyTooltip).toHaveText("Jan 7: $2,306.25");
   await page.keyboard.press("Escape");
   await expect(dailyTooltip).toBeHidden();
+  await expect(marker).toBeVisible();
+  await page.keyboard.press("Tab");
+  const dataSummary = daily.locator("summary");
+  await expect(dataSummary).toBeFocused();
+  await expect(dataSummary).toHaveCSS("outline-style", "solid");
+  await expect(daily).toHaveCSS("outline-style", "none");
+  await expect(marker).toBeHidden();
 
   await revenueTab.focus();
   await page.getByRole("tab", { name: "Trips", exact: true }).click();

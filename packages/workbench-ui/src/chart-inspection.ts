@@ -16,9 +16,11 @@ export const ChartHover = Mount.make(
     Effect.gen(function* () {
       const plot = frame.querySelector<SVGRectElement>(".wb-chart-hit-area");
       const guide = frame.querySelector<SVGLineElement>(".wb-chart-guide");
+      const focusMarker = frame.querySelector(".wb-chart-focus-marker");
       const control = frame.querySelector("input");
       const tooltip = frame.querySelector<HTMLDivElement>(".wb-chart-tooltip");
-      if (!plot || !guide || !control || !tooltip) return Component.noop;
+      if (!plot || !guide || !focusMarker || !control || !tooltip)
+        return Component.noop;
 
       // The hit rectangle and optional HTML controls share the plot geometry.
       const surface = frame.querySelector<SVGGElement>(".wb-chart-interaction");
@@ -48,8 +50,9 @@ export const ChartHover = Mount.make(
 
       const updateControl = () => {
         const reading = readings[control.valueAsNumber];
-        if (reading)
-          control.setAttribute("aria-valuetext", readingText(reading));
+        if (!reading) return;
+        control.setAttribute("aria-valuetext", readingText(reading));
+        focusMarker.setAttribute("cx", String(reading.x));
       };
 
       const inspectWithKeyboard = () => {

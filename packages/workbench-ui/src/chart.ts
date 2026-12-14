@@ -259,6 +259,14 @@ export function renderChart<Message>(
                   .attr("fill", "transparent")
                   .attr("pointer-events", "all"),
                 ...hits,
+                h.circle
+                  .class("wb-chart-focus-marker")
+                  .attr("cx", String(readings[0]!.x))
+                  .attr("cy", String(plotBottom))
+                  .attr("r", "5")
+                  .attr("visibility", "hidden")
+                  .attr("pointer-events", "none")
+                  .attr("aria-hidden", "true"),
               ),
           ]
         : []),

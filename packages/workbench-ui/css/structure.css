@@ -40,9 +40,6 @@
     .wb-chart-frame {
       position: relative;
     }
-    .wb-chart-frame:focus-within {
-      outline: 2px solid currentColor;
-    }
     .wb-chart-action {
       display: block;
       width: 100%;
@@ -67,6 +64,15 @@
     .wb-chart-inspector {
       top: 0;
       left: 0;
+    }
+    .wb-chart-focus-marker {
+      fill: var(--wb-chart-color, currentColor);
+      stroke: var(--wb-surface, Canvas);
+      vector-effect: non-scaling-stroke;
+    }
+    .wb-chart-frame:has(> .wb-chart-inspector:focus-visible)
+      .wb-chart-focus-marker {
+      visibility: visible;
     }
     .wb-chart {
       display: block;

@@ -135,10 +135,6 @@
       }
     }
 
-    .wb-chart-frame:focus-within {
-      outline: 2px solid var(--wb-chart-color);
-      outline-offset: -2px;
-    }
     .wb-chart-tooltip {
       padding: 0.375rem 0.625rem;
       border: 1px solid var(--wb-border);
