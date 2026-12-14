@@ -1,7 +1,8 @@
 # Workbench collaboration
 
-Install `@effective-analytics/workbench-collaboration` and
-`@effective-analytics/databricks-lakebase` alongside `effect`. The
+Install `@effective-analytics/workbench-collaboration` alongside `effect`.
+Its `Lakebase` export combines the viewer client with comments and saved
+filters. Custom methods and built-in capabilities share one layer. The
 [Lakebase Data API](../databricks-lakebase/#call-lakebase-as-the-viewer)
 authenticates each request as the current viewer.
 
@@ -13,23 +14,24 @@ your HTTP handlers.
 
 ```ts
 import { Effect, Schema } from "effect";
-import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
-import {
-  recordComments,
-  savedFilters,
-} from "@effective-analytics/workbench-collaboration";
+import { Lakebase } from "@effective-analytics/workbench-collaboration";
 
 const Order = Schema.Struct({
   reference: Schema.String,
   remaining: Schema.Int,
 });
 const orders = Effect.all({
-  comments: recordComments(Order, (order) => order.reference),
-  filters: savedFilters(Schema.Struct({ region: Schema.String })),
-}).pipe(Effect.provide(DataApi.layer(url)));
+  find: Lakebase.method("find_order", {
+    input: Schema.Struct({ reference: Schema.String }),
+    output: Schema.NullOr(Order),
+  }),
+  comments: Lakebase.comments(Order, (order) => order.reference),
+  filters: Lakebase.savedFilters(Schema.Struct({ region: Schema.String })),
+}).pipe(Effect.provide(Lakebase.layer(url)));
 ```
 
-At startup, bind `const { comments, filters } = yield* orders`.
+The example assumes your app provides `find_order(reference text)`.
+At startup, bind `const { find, comments, filters } = yield* orders`.
 Inside a request, call the operations with application values. The client
 uses the configured credential source when the Effect runs. Generate a UUID once
 per new comment or filter and keep it through retries.

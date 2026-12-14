@@ -44,7 +44,7 @@ const Endpoint = Schema.Struct({
     hosts: Schema.Struct({ host: Schema.NonEmptyString }),
   }),
 });
-export type LakebaseOptions = {
+export type LakebaseSqlOptions = {
   readonly username: string;
   readonly port?: number;
   readonly database?: string;
@@ -64,8 +64,8 @@ export type LakebaseOptions = {
 );
 
 const normalizeConnection = (
-  options: LakebaseOptions,
-): LakebaseOptions | undefined => {
+  options: LakebaseSqlOptions,
+): LakebaseSqlOptions | undefined => {
   const { host: rawHost, endpoint: rawEndpoint, password, ...pool } = options;
   const host = rawHost?.trim();
   const endpoint = rawEndpoint?.trim();
@@ -81,7 +81,7 @@ const normalizeConnection = (
   };
 };
 
-const makeClient = (options: LakebaseOptions) =>
+const makeClient = (options: LakebaseSqlOptions) =>
   Effect.gen(function* () {
     const workspace = yield* Workspace;
     if (workspace.principal !== "app")
@@ -129,8 +129,8 @@ const makeClient = (options: LakebaseOptions) =>
     });
   });
 
-export class Lakebase extends Context.Service<
-  Lakebase,
+export class LakebaseSql extends Context.Service<
+  LakebaseSql,
   {
     /** Run a feature operation on the shared client. */
     readonly use: <A, E, R>(
@@ -141,10 +141,10 @@ export class Lakebase extends Context.Service<
       R
     >;
   }
->()("@effective-analytics/databricks-lakebase/Lakebase") {
-  static readonly layer = (options: LakebaseOptions) =>
+>()("@effective-analytics/databricks-lakebase/LakebaseSql") {
+  static readonly layer = (options: LakebaseSqlOptions) =>
     Layer.effect(
-      Lakebase,
+      LakebaseSql,
       Effect.gen(function* () {
         const config = normalizeConnection(options);
         if (!config) {

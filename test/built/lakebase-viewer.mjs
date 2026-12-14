@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { DataApi } from "@effective-analytics/databricks-lakebase";
+import { Lakebase } from "@effective-analytics/databricks-lakebase";
 import { Effect, Schema } from "effect";
 import { FetchHttpClient, HttpServerRequest } from "effect/http";
 
 const endpoint =
   "https://ep-test.database.us-east-2.cloud.databricks.com/api/2.0/workspace/123/rest/databricks_postgres";
 const who = await Effect.runPromise(
-  DataApi.rpc("who", { output: Schema.String }).pipe(
-    Effect.provide(DataApi.layer(endpoint)),
+  Lakebase.method("who", { output: Schema.String }).pipe(
+    Effect.provide(Lakebase.layer(endpoint)),
   ),
 );
 const calls = [];

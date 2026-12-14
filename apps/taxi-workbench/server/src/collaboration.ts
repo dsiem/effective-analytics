@@ -1,10 +1,6 @@
 import { Context, Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
-import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
-import {
-  recordComments,
-  savedFilters,
-} from "@effective-analytics/workbench-collaboration";
+import { Lakebase } from "@effective-analytics/workbench-collaboration";
 import {
   collaborationResponse,
   type CollaborationFailure,
@@ -21,13 +17,13 @@ const asTrip = <A extends { readonly record: TripSnapshot }>({
 }: A) => ({ ...rest, trip });
 
 const capabilities = Effect.all({
-  comments: recordComments(TripSnapshot, (trip) => trip.trip_id),
-  filters: savedFilters(Filters),
+  comments: Lakebase.comments(TripSnapshot, (trip) => trip.trip_id),
+  filters: Lakebase.savedFilters(Filters),
 });
 const connect = (url: string, localProfile?: string) =>
   capabilities.pipe(
     Effect.provide(
-      DataApi.layer(url, localProfile === undefined ? {} : { localProfile }),
+      Lakebase.layer(url, localProfile === undefined ? {} : { localProfile }),
     ),
     Effect.mapError(() =>
       unavailable("lakebase", "Configure the Lakebase Data API URL."),

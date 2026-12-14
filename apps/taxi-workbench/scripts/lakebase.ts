@@ -1,5 +1,5 @@
 import { Config, Effect, Layer, Redacted } from "effect";
-import { Lakebase } from "@effective-analytics/databricks-lakebase/postgres";
+import { LakebaseSql } from "@effective-analytics/databricks-lakebase/postgres";
 import { Settings } from "../server/src/settings.js";
 
 const text = (name: string, fallback = "") =>
@@ -15,10 +15,10 @@ export const setupConfig = Config.all({
   lakebaseEndpoint: text("LAKEBASE_ENDPOINT"),
 });
 
-export { Lakebase };
-export const lakebaseLayer = Layer.unwrap(
+export { LakebaseSql };
+export const lakebaseSqlLayer = Layer.unwrap(
   Effect.map(Effect.all([Settings, setupConfig]), ([{ clientId }, settings]) =>
-    Lakebase.layer({
+    LakebaseSql.layer({
       host: settings.pgHost,
       port: settings.pgPort,
       database: settings.pgDatabase,

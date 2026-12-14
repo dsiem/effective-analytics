@@ -1,1 +1,1 @@
-export * as DataApi from "./data-api.js";
+export * as Lakebase from "./data-api.js";

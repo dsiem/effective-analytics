@@ -7,15 +7,14 @@ Only the pool needs `@effect/sql-pg`. Neither entry point needs a SQL warehouse 
 ## Call Lakebase as the viewer
 
 ```ts
-import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
+import { Lakebase } from "@effective-analytics/databricks-lakebase";
 import { Effect, Schema } from "effect";
 
 const notes = Effect.all({
-  list: DataApi.rpc("list_notes", {
+  list: Lakebase.method("list_notes", {
     output: Schema.Array(Schema.String),
   }),
-  add: DataApi.rpc("add_note", {
-    parameter: "draft",
+  add: Lakebase.method("add_note", {
     input: Schema.Struct({ id: Schema.String, body: Schema.NonEmptyString }),
     output: Schema.String,
   }),
@@ -23,14 +22,17 @@ const notes = Effect.all({
 ```
 
 Build the methods once with
-`const { list, add } = yield* notes.pipe(Effect.provide(DataApi.layer(url)))`.
+`const { list, add } = yield* notes.pipe(Effect.provide(Lakebase.layer(url)))`.
 In an Effect HTTP handler use `yield* list()` or `yield* add({ id, body })`.
-By default each call
-uses the current request's forwarded OAuth token. Serve only behind the
+The object fields map directly to the arguments of `add_note(id uuid, body text)`.
+For `add_note(draft jsonb)`, set `parameter: "draft"` to send the whole object
+as one argument. Omit `input` for functions like `list_notes()`.
+
+Each call uses the current request's forwarded OAuth token by default. Serve only behind the
 trusted Apps proxy. Viewers need the `postgres` user scope and database grants.
 
 For a single-user development server bound to loopback, use
-`DataApi.layer(url, { localProfile: "taxi-viewer" })`. An empty profile
+`Lakebase.layer(url, { localProfile: "taxi-viewer" })`. An empty profile
 string selects the default CLI login. This mode obtains the user's OAuth
 token from `databricks auth token` and ignores incoming proxy headers.
 Choose the mode at startup. Never fall back to a local profile if the proxy
@@ -39,7 +41,7 @@ and database policies.
 
 The Data API entry point shares the workspace transport and has no PostgreSQL
 driver dependency. The default schema is `public`. To select a different
-schema use `DataApi.layer(url, { schema: "notes" })`. See
+schema use `Lakebase.layer(url, { schema: "notes" })`. See
 [writebacks](../../docs/writebacks.md) for field mapping and retry semantics
 and the [review setup guide](../../apps/starter/README.md#host-reviews-in-lakebase)
 for grants and policies.
@@ -48,9 +50,9 @@ For record comments and saved filters, use [workbench-collaboration](../workbenc
 
 ## Connect as the app
 
-For shared application state, install `@effect/sql-pg` and import `Lakebase`
+For shared application state, install `@effect/sql-pg` and import `LakebaseSql`
 from `@effective-analytics/databricks-lakebase/postgres`. Provide
-`Lakebase.layer({ username, endpoint })` with an app workspace for automatic
+`LakebaseSql.layer({ username, endpoint })` with an app workspace for automatic
 credential refresh. For a static connection, supply `username`, `host` and
 a redacted `password`. The pool opens lazily and rejects viewer workspaces.
 [Taxi](../../apps/taxi-workbench/scripts/lakebase.ts) uses this pool for

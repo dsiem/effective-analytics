@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Redacted, Schema } from "effect";
 import { FetchHttpClient, HttpServerRequest } from "effect/http";
-import * as DataApi from "../src/data-api.js";
+import { Lakebase } from "../src/index.js";
 import { workspace } from "@effective-analytics/databricks-workspace";
 
 const endpoint =
@@ -23,7 +23,7 @@ const asViewer = (token?: string) =>
   );
 
 test("only configured Lakebase endpoints, schemas and function names are accepted", async () => {
-  const list = DataApi.rpc("list", { output: Schema.String });
+  const list = Lakebase.method("list", { output: Schema.String });
   for (const url of [
     endpoint.replace("https:", "http:"),
     endpoint.replace(".com/", ".com.example.org/"),
@@ -34,7 +34,7 @@ test("only configured Lakebase endpoints, schemas and function names are accepte
     assert.equal(
       (
         await Effect.runPromise(
-          list.pipe(Effect.provide(DataApi.layer(url)), Effect.flip),
+          list.pipe(Effect.provide(Lakebase.layer(url)), Effect.flip),
         )
       )._tag,
       "ServiceUnavailable",
@@ -44,7 +44,7 @@ test("only configured Lakebase endpoints, schemas and function names are accepte
     (
       await Effect.runPromise(
         list.pipe(
-          Effect.provide(DataApi.layer(endpoint, { schema: "../private" })),
+          Effect.provide(Lakebase.layer(endpoint, { schema: "../private" })),
           Effect.flip,
         ),
       )
@@ -52,19 +52,19 @@ test("only configured Lakebase endpoints, schemas and function names are accepte
     "ServiceUnavailable",
   );
   for (const method of [
-    DataApi.rpc("../tables", {
+    Lakebase.method("../tables", {
       parameter: "id",
       input: Schema.String,
       output: Schema.String,
     }),
-    DataApi.rpc("get", {
+    Lakebase.method("get", {
       parameter: "../id",
       input: Schema.String,
       output: Schema.String,
     }),
   ]) {
     const error = await Effect.runPromise(
-      method.pipe(Effect.provide(DataApi.layer(endpoint)), Effect.flip),
+      method.pipe(Effect.provide(Lakebase.layer(endpoint)), Effect.flip),
     );
     assert.equal(error._tag, "ServiceUnavailable");
   }
@@ -72,7 +72,7 @@ test("only configured Lakebase endpoints, schemas and function names are accepte
 
 test("one declared operation encodes named arguments and reads each request's token at execution", async () => {
   const addComment = await Effect.runPromise(
-    DataApi.rpc("add_comment", {
+    Lakebase.method("add_comment", {
       input: Schema.Struct({
         id: Schema.String,
         recordId: Schema.String,
@@ -85,7 +85,7 @@ test("one declared operation encodes named arguments and reads each request's to
         }),
       ),
       output: Schema.Struct({ author: Schema.String }),
-    }).pipe(Effect.provide(DataApi.layer(endpoint, { schema: "notes" }))),
+    }).pipe(Effect.provide(Lakebase.layer(endpoint, { schema: "notes" }))),
   );
   const calls: string[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {
@@ -127,9 +127,9 @@ test("one declared operation encodes named arguments and reads each request's to
 
 test("no-argument functions fail closed and never retry a malformed response", async () => {
   const list = await Effect.runPromise(
-    DataApi.rpc("list_reviews", {
+    Lakebase.method("list_reviews", {
       output: Schema.Array(Schema.String),
-    }).pipe(Effect.provide(DataApi.layer(endpoint))),
+    }).pipe(Effect.provide(Lakebase.layer(endpoint))),
   );
   let calls = 0;
   const fetch: typeof globalThis.fetch = async (input, init) => {
@@ -164,13 +164,34 @@ test("no-argument functions fail closed and never retry a malformed response", a
   assert.equal(calls, 3);
 });
 
+test("a delete method sends named fields by default and accepts an empty response", async () => {
+  const remove = await Effect.runPromise(
+    Lakebase.method("remove_note", {
+      input: Schema.Struct({ id: Schema.String, version: Schema.Int }),
+      output: Schema.Void,
+    }).pipe(Effect.provide(Lakebase.layer(endpoint))),
+  );
+  const target = { id: "note-1", version: 3 };
+  await Effect.runPromise(
+    remove(target).pipe(
+      asViewer("editor"),
+      Effect.provideService(FetchHttpClient.Fetch, async (input, init) => {
+        const request = new Request(input, init);
+        assert.equal(request.url, endpoint + "/public/rpc/remove_note");
+        assert.deepEqual(await request.json(), target);
+        return new Response(null, { status: 204 });
+      }),
+    ),
+  );
+});
+
 test("a named SQL argument accepts a domain value with its own wire codec", async () => {
   const count = await Effect.runPromise(
-    DataApi.rpc("note_count", {
+    Lakebase.method("note_count", {
       parameter: "target",
       input: Schema.FiniteFromString,
       output: Schema.FiniteFromString,
-    }).pipe(Effect.provide(DataApi.layer(endpoint))),
+    }).pipe(Effect.provide(Lakebase.layer(endpoint))),
   );
   const result = await Effect.runPromise(
     count(7).pipe(
@@ -187,15 +208,17 @@ test("a named SQL argument accepts a domain value with its own wire codec", asyn
 });
 test("one declaration binds to separate schemas and preserves each method's input and output", async () => {
   const notes = Effect.all({
-    list: DataApi.rpc("list_notes", { output: Schema.Array(Schema.String) }),
-    read: DataApi.rpc("read_note", {
+    list: Lakebase.method("list_notes", {
+      output: Schema.Array(Schema.String),
+    }),
+    read: Lakebase.method("read_note", {
       input: Schema.FiniteFromString,
       parameter: "note_id",
       output: Schema.Struct({ title: Schema.String }),
     }),
   });
   const bind = (schema: string) =>
-    notes.pipe(Effect.provide(DataApi.layer(endpoint, { schema })));
+    notes.pipe(Effect.provide(Lakebase.layer(endpoint, { schema })));
   const [orders, returns] = await Effect.runPromise(
     Effect.all([bind("orders"), bind("returns")]),
   );

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Cause, Effect, Exit, Layer, Redacted } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { pgPassword, restoreCredentialFailure } from "../src/pg-credentials.js";
-import { Lakebase, type LakebaseOptions } from "../src/postgres.js";
+import { LakebaseSql, type LakebaseSqlOptions } from "../src/postgres.js";
 import {
   unavailable,
   Workspace,
@@ -27,7 +27,7 @@ test("Lakebase restores credential failures and preserves mixed causes", async (
   );
   await Effect.runPromise(
     Effect.gen(function* () {
-      const database = yield* Lakebase;
+      const database = yield* LakebaseSql;
       const failed = yield* Effect.exit(
         database.use(() => Effect.failCause(compound)),
       );
@@ -47,7 +47,7 @@ test("Lakebase restores credential failures and preserves mixed causes", async (
       assert.deepEqual(Cause.interruptors(failed.cause), new Set([42]));
     }).pipe(
       Effect.provide(
-        Lakebase.layer({
+        LakebaseSql.layer({
           host: "test.invalid",
           username: "test",
           password: Redacted.make("unused"),
@@ -97,7 +97,7 @@ test("the credential adapter preserves every reason in a mixed cause", async () 
 });
 
 test("Lakebase requires an endpoint or a host with a password before discovery", async () => {
-  const invalid: LakebaseOptions[] = [
+  const invalid: LakebaseSqlOptions[] = [
     // @ts-expect-error A static host also requires a password.
     { username: "test", host: "db.invalid" },
     { username: "test", host: "db.invalid", password: Redacted.make("") },
@@ -107,10 +107,10 @@ test("Lakebase requires an endpoint or a host with a password before discovery",
   ];
   for (const options of invalid) {
     const error = await Effect.runPromise(
-      Lakebase.use((db) => db.use(() => Effect.void)).pipe(
+      LakebaseSql.use((db) => db.use(() => Effect.void)).pipe(
         Effect.flip,
         Effect.provide(
-          Lakebase.layer(options).pipe(
+          LakebaseSql.layer(options).pipe(
             Layer.provide(
               Layer.mock(Workspace, {
                 principal: "app",
@@ -131,9 +131,9 @@ test("Lakebase requires an endpoint or a host with a password before discovery",
 test("a blank host uses the configured endpoint for discovery", async () => {
   const requests: string[] = [];
   await Effect.runPromise(
-    Lakebase.use((db) => db.use(() => Effect.void)).pipe(
+    LakebaseSql.use((db) => db.use(() => Effect.void)).pipe(
       Effect.provide(
-        Lakebase.layer({
+        LakebaseSql.layer({
           username: "test",
           host: "  ",
           endpoint: " projects/test/branches/main/endpoints/primary ",
@@ -163,9 +163,9 @@ test("a blank host uses the configured endpoint for discovery", async () => {
 test("the shared Lakebase pool rejects viewer credentials", async () => {
   const calls: string[] = [];
   const error = await Effect.runPromise(
-    Lakebase.use((db) => db.use(() => Effect.void)).pipe(
+    LakebaseSql.use((db) => db.use(() => Effect.void)).pipe(
       Effect.provide(
-        Lakebase.layer({ username: "svc", endpoint: "test" }).pipe(
+        LakebaseSql.layer({ username: "svc", endpoint: "test" }).pipe(
           Layer.provide(
             workspace("https://workspace.example").asUser({
               "x-forwarded-user": "a",

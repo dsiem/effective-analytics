@@ -3,11 +3,7 @@ import * as Reactivity from "effect/reactivity/Reactivity";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient, HttpServerRequest } from "effect/http";
 import type { SqlClient } from "effect/sql/SqlClient";
-import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
-import {
-  recordComments,
-  savedFilters,
-} from "@effective-analytics/workbench-collaboration";
+import { Lakebase } from "@effective-analytics/workbench-collaboration";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { TripSnapshot } from "@effective-analytics/taxi-contracts/trips";
 import { embeddedPostgres } from "./embedded-postgres.js";
@@ -71,9 +67,9 @@ export const lakebaseFixture = Effect.gen(function* () {
   yield* sql`GRANT ea_collaborator TO "aj@example.org",bob`;
   yield* sql`INSERT INTO ea_collaboration.viewers VALUES ('aj@example.org','123','Alice Jones'),('bob','456','Alice Jones')`;
   const stores = yield* Effect.all({
-    savedFilters: savedFilters(Filters),
-    comments: recordComments(TripSnapshot, (trip) => trip.trip_id),
-  }).pipe(Effect.provide(DataApi.layer(endpoint)));
+    savedFilters: Lakebase.savedFilters(Filters),
+    comments: Lakebase.comments(TripSnapshot, (trip) => trip.trip_id),
+  }).pipe(Effect.provide(Lakebase.layer(endpoint)));
   return {
     sql,
     ...stores,

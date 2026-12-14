@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { HttpApiError } from "effect/http-api";
-import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
+import { Lakebase } from "@effective-analytics/databricks-lakebase";
 import { Change, matches, ownsChange, reviewer, Ticket } from "./api.js";
 
 const hostedTicket = Ticket.check(
@@ -11,16 +11,16 @@ const queue = Schema.Struct({
   tickets: Schema.Array(hostedTicket),
 });
 const forbidden = () => new HttpApiError.Forbidden({});
-const failure = (error: DataApi.RpcError) =>
+const failure = (error: Lakebase.MethodError) =>
   error._tag === "PermissionDenied"
     ? forbidden()
     : new HttpApiError.ServiceUnavailable({});
 
 const reviews = Effect.gen(function* () {
-  const readQueue = yield* DataApi.rpc("ea_review_queue", {
+  const readQueue = yield* Lakebase.method("ea_review_queue", {
     output: queue,
   });
-  const saveReview = yield* DataApi.rpc("ea_review_save", {
+  const saveReview = yield* Lakebase.method("ea_review_save", {
     parameter: "change",
     input: Change,
     output: Schema.NullOr(hostedTicket),
@@ -36,4 +36,4 @@ const reviews = Effect.gen(function* () {
 });
 
 export const connectReviews = (endpoint: string) =>
-  reviews.pipe(Effect.provide(DataApi.layer(endpoint)));
+  reviews.pipe(Effect.provide(Lakebase.layer(endpoint)));

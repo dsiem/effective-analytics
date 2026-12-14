@@ -243,9 +243,9 @@ Following a link queries the warehouse with the reader's own permissions.
 A decision only updates the request. Before changing an underlying business
 record, verify its ID, permissions and business limits against trusted data.
 
-Declare a hosted method with `DataApi.rpc("ea_review_save", { parameter:
+Declare a hosted method with `Lakebase.method("ea_review_save", { parameter:
 "change", input: Change, output: Schema.NullOr(hostedTicket) })`. Supply the
-endpoint once with `DataApi.layer(endpoint)`. A handler calls the bound
+endpoint once with `Lakebase.layer(endpoint)`. A handler calls the bound
 method with its review intent. The current request supplies the credential.
 See `src/workflow/hosted.ts` for the queue and commit methods.
 
