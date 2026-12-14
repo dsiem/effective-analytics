@@ -80,8 +80,13 @@ test("a standalone table app works offline and requires a viewer when hosted", a
       env: { ...process.env, NODE_TEST_CONTEXT: undefined },
     });
   }
+  let logs = "";
   async function serve(mode) {
-    const child = spawn(process.execPath, ["dist/src/server.js"], {
+    const preload =
+      mode === "viewer"
+        ? ["--import", new URL("./starter-warehouse.mjs", import.meta.url).href]
+        : [];
+    const child = spawn(process.execPath, [...preload, "dist/src/server.js"], {
       cwd,
       env: {
         ...process.env,
@@ -90,6 +95,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
         REPORT_SOURCE: mode,
         DATABRICKS_HOST: "https://workspace.invalid",
         DATABRICKS_WAREHOUSE_ID: "test",
+        WAREHOUSE_MAX_CONCURRENCY: "1",
       },
       stdio: ["ignore", "pipe", "inherit"],
     });
@@ -106,6 +112,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
         reject(new Error("Starter exited"));
       });
       child.stdout.on("data", (chunk) => {
+        if (mode === "viewer") logs += chunk;
         const url = chunk.toString().match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
         if (url) {
           clearTimeout(timer);
@@ -121,6 +128,10 @@ test("a standalone table app works offline and requires a viewer when hosted", a
     body: "{}",
   });
   assert.equal(denied.status, 403);
+  assert.equal(denied.headers.get("cache-control"), "no-store");
+  await expect.poll(() => logs).toContain(denied.headers.get("x-report-id"));
+  assert.match(logs, /statementCount: 0/);
+  assert.equal((await fetch(viewer + "/api/warehouse-status")).status, 403);
   const write = (base, payload) =>
     fetch(base + "/api/reviews", {
       method: "POST",
@@ -141,6 +152,114 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
+  await page.clock.install();
+  const asViewer = (token) =>
+    page.setExtraHTTPHeaders({
+      "x-forwarded-user": "viewer",
+      "x-forwarded-access-token": token,
+    });
+  await asViewer("startup");
+  await page.goto(viewer);
+  const notice = page.getByRole("region", { name: "Query progress" });
+  const cancel = page.getByRole("button", { name: "Cancel loading records" });
+  const timer = notice.getByRole("timer", { name: "Elapsed time for records" });
+  await expect(notice.getByText("SQL warehouse is starting…")).toBeVisible({
+    timeout: 10000,
+  });
+  await expect(notice.getByText("Loading records…")).toBeVisible();
+  await expect(timer).toHaveText(/^\d+:[0-5]\d$/);
+  await expect(notice.locator(".wb-spinner")).toBeVisible();
+  await expect(cancel).toBeVisible();
+  // A second read waits behind the first. Its own viewer must be used after admission.
+  const queued = fetch(viewer + "/api/records", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-forwarded-user": "second",
+      "x-forwarded-access-token": "ready",
+    },
+    body: "{}",
+  });
+  await expect(page.getByText("SQL warehouse is starting…")).toHaveCount(0);
+  await expect(page.locator(".report-loading")).toHaveText("Loading records…");
+  assert.doesNotMatch(logs, /statement-2/);
+  const leaveReport = page.getByRole("link", { name: "Reviews", exact: true });
+  await leaveReport.click();
+  await expect
+    .poll(() => logs)
+    .toContain("Cancelled /api/2.0/sql/statements/statement-1/cancel");
+  const second = await queued;
+  assert.equal(second.status, 200);
+  assert.deepEqual(await second.json(), []);
+  await expect.poll(() => logs).toContain(second.headers.get("x-report-id"));
+  assert.match(logs, /Interrupted/);
+  assert.match(logs, /statementCount: 2/);
+  assert.match(logs, /statement-2[\s\S]*statement-3/);
+  await expect(page.getByText("SQL warehouse is starting…")).toHaveCount(0);
+
+  await asViewer("ready");
+  const loaded = page.waitForResponse((response) =>
+    response.url().endsWith("/api/records"),
+  );
+  await page.getByRole("link", { name: "Overview" }).click();
+  const report = await loaded;
+  assert.equal(report.status(), 200);
+  assert.equal(report.headers()["cache-control"], "no-store");
+  assert.match(report.headers()["x-report-id"], /^[0-9a-f-]{36}$/);
+  await expect.poll(() => logs).toContain(report.headers()["x-report-id"]);
+  assert.match(logs, /statement-4[\s\S]*statement-5/);
+  assert.doesNotMatch(logs, /Bearer |SELECT |DESCRIBE TABLE/);
+  await asViewer("denied-probe");
+  const statusCheck = () =>
+    page.waitForResponse((response) =>
+      response.url().endsWith("/api/warehouse-status"),
+    );
+  const checked = statusCheck();
+  await page.getByRole("button", { name: /Refresh/ }).click();
+  assert.equal(await (await checked).json(), "done");
+  await expect(page.getByRole("status")).toContainText("Refreshing…");
+  await leaveReport.click();
+  await expect
+    .poll(() => logs)
+    .toContain("Cancelled /api/2.0/sql/statements/statement-6/cancel");
+  const waitForSlowQuery = async (button) => {
+    const probe = statusCheck();
+    await button.click();
+    await probe;
+    await expect(notice).toHaveCount(0);
+    await page.clock.fastForward(30_000);
+    await expect(cancel).toBeVisible();
+  };
+  await waitForSlowQuery(page.getByRole("link", { name: "Overview" }));
+  await expect(notice.getByRole("status")).toHaveText("Loading records…");
+  await expect(timer).toHaveText(/^0:[3-5]\d$/);
+  const elapsed = await timer.textContent();
+  await expect(timer).not.toHaveText(elapsed);
+  await cancel.click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("Query cancelled.");
+  await expect
+    .poll(() => logs)
+    .toContain("Cancelled /api/2.0/sql/statements/statement-7/cancel");
+  await asViewer("ready");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("No rows matched this report.")).toBeVisible();
+  await asViewer("denied-probe");
+  await waitForSlowQuery(page.getByRole("button", { name: /Refresh/ }));
+  await cancel.click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText(
+    "Refresh cancelled. Showing previous results.",
+  );
+  await expect(page.getByText("No rows matched this report.")).toBeVisible();
+  await expect
+    .poll(() => logs)
+    .toContain("Cancelled /api/2.0/sql/statements/statement-10/cancel");
+  await asViewer("ready");
+  await page.getByRole("button", { name: /Refresh/ }).click();
+  await expect(page.getByRole("status")).toContainText("0 rows");
+  await expect(notice).toHaveCount(0);
+  await page.setExtraHTTPHeaders({});
   const filtered = demo + "/?region=West#sales";
   let reads = 0;
   let documents = 0;

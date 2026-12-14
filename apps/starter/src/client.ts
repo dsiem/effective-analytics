@@ -1,8 +1,9 @@
-import { Context, Effect, Layer, Schema } from "effect";
+import { Context, Effect, Layer, Schema, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Command, Component, Query } from "effect/ui";
 import { type AppRoute, payloadFor } from "./navigation.js";
+import { Cancelled, withProgress } from "./progress.js";
 import { api, records, type Input } from "./report.js";
 
 export class ApiClient extends Context.Service<
@@ -14,12 +15,16 @@ export class ApiClient extends Context.Service<
   );
 }
 
-export class ReportData extends Query.Service<ReportData>()("ReportData", {
-  args: { payload: records.contract.input },
-  success: Schema.Struct({ rows: records.success, source: Schema.String }),
-  error: Schema.String,
-  staleTime: 0,
-}) {
+// A one-result stream closes with the last watcher, including during a refresh.
+export class ReportData extends Query.StreamService<ReportData>()(
+  "ReportData",
+  {
+    args: { payload: records.contract.input },
+    success: Schema.Struct({ rows: records.success, source: Schema.String }),
+    error: Schema.Union([Schema.String, Cancelled]),
+    idleTimeToLive: 0,
+  },
+) {
   static readonly layer = this.toLayer(({ payload }) =>
     Effect.gen(function* () {
       const { reports } = yield* ApiClient;
@@ -38,6 +43,8 @@ export class ReportData extends Query.Service<ReportData>()("ReportData", {
           ? "Access denied. Check your sign-in, warehouse access and table grants."
           : "Could not load this report.",
       ),
+      withProgress("records"),
+      Stream.fromEffect,
     ),
   );
 }

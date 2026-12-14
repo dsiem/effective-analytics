@@ -128,6 +128,25 @@ adapter buffers one warehouse chunk at a time. For encoded data, each element
 of `sql.arrowIpcStreams(statement, { maxBytes })` is an independent IPC stream.
 Wrap downstream processing in `sql.withQueryTimeout` to include it in the deadline.
 
+## Trace a report to its statements
+
+Provide `DatabricksClient.StatementObserver` around a read to collect
+statement IDs for Query History. The callback runs synchronously once per
+received statement handle, including catalog queries. Polls and result
+chunks do not count as new statements. Keep the callback short and avoid
+throwing. Allocate a fresh collection per request.
+
+```ts
+const ids: string[] = [];
+const rows =
+  yield *
+  read.pipe(
+    Effect.provideService(DatabricksClient.StatementObserver, (id) =>
+      ids.push(id),
+    ),
+  );
+```
+
 ## Write data and handle timeouts
 
 Each statement runs independently. The adapter has no sessions, reserved

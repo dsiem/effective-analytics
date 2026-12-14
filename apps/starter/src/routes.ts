@@ -1,12 +1,16 @@
 import { Effect, Layer, Predicate } from "effect";
-import { type HttpServerRequest, HttpServerResponse } from "effect/http";
-import { HttpApiBuilder } from "effect/http-api";
+import {
+  HttpEffect,
+  type HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
+import { HttpApiBuilder, HttpApiError } from "effect/http-api";
 import { isSqlError } from "effect/sql/SqlError";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import { Q } from "@effective-analytics/query";
 import { respond } from "@effective-analytics/query/http/server";
 import type { Report } from "@effective-analytics/query/http";
-import { makeReader, type local } from "./read.js";
+import { makeReader, observeRead, type local } from "./read.js";
 import { api, records, preview } from "./report.js";
 
 // @workflow
@@ -15,7 +19,7 @@ import { reviewHandlers } from "./workflow/store.js";
 // @end
 const reports = HttpApiBuilder.group(api, "reports", (group) =>
   Effect.gen(function* () {
-    const { read, mode } = yield* makeReader;
+    const { read, mode, startup } = yield* makeReader;
     const policy = {
       classifyError: (error: unknown) =>
         Predicate.isTagged(error, "PermissionDenied") ||
@@ -40,12 +44,27 @@ const reports = HttpApiBuilder.group(api, "reports", (group) =>
       }: {
         request: HttpServerRequest.HttpServerRequest;
         payload: C["contract"]["input"]["Type"];
-      }) =>
-        respond(
-          report,
-          read(request.headers, (session) => execute(session, payload)),
-          policy,
-        ).pipe(Effect.map(headers));
+      }) => {
+        const rows = read(request.headers, (session) =>
+          execute(session, payload),
+        );
+        if (mode === "demo")
+          return respond(report, rows, policy).pipe(Effect.map(headers));
+        const requestId = crypto.randomUUID();
+        const observed = observeRead(rows, {
+          report: report.endpoint.identifier,
+          requestId,
+        });
+        return HttpEffect.appendPreResponseHandler((_, response) =>
+          Effect.succeed(
+            HttpServerResponse.setHeader(
+              headers(response),
+              "x-report-id",
+              requestId,
+            ),
+          ),
+        ).pipe(Effect.andThen(respond(report, observed, policy)));
+      };
     }
     // @workflow
     const host = yield* Config.String("APP_BIND_HOST").pipe(
@@ -56,6 +75,13 @@ const reports = HttpApiBuilder.group(api, "reports", (group) =>
     );
     // @end
     return group.handleAll({
+      warehouseStatus: ({ request }) =>
+        HttpEffect.appendPreResponseHandler((_, response) =>
+          Effect.succeed(headers(response)),
+        ).pipe(
+          Effect.andThen(startup(request.headers)),
+          Effect.mapError(() => new HttpApiError.Forbidden({})),
+        ),
       // @workflow
       ...workflow,
       // @end

@@ -128,6 +128,14 @@ Edit `src/chart.ts` to change the measure. Run `pnpm check` inside the generated
 [Chart a derived measure](../apps/starter/README.md#plot-a-measure) ·
 [Filter on the server and compute totals](../apps/starter/README.md#whole-table-totals-and-server-filters)
 
+### Show progress for slow queries
+
+The starter shows elapsed time and a **Cancel** button after 30 seconds
+or when the warehouse reports that it is starting. If you add more reads,
+[give each one a message and a delay](../apps/starter/README.md#name-each-query-and-set-its-slow-threshold).
+In this [example with three queries](../.github/assets/starter-query-progress.png),
+the viewer can cancel the totals and keep loading the other two results.
+
 ## Deploy when ready
 
 `pnpm dev` always uses synthetic data. Run `pnpm run stage` in the generated
