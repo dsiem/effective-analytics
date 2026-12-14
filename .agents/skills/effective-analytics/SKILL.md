@@ -161,7 +161,7 @@ sibling example from the checkout when available. Preserve existing edits.
   add an independent fixture calculation to test/report.test.ts.
 - For Genie, Lakebase or Jobs, follow the examples in the corresponding README
   under packages/databricks-genie, packages/databricks-lakebase or
-  packages/databricks-workspace. Use packages/query/README.md for Metric Views.
+  packages/databricks-jobs. Use packages/query/README.md for Metric Views.
   In generated projects look under node_modules/@effective-analytics/ for
   those packages and their README files. Preserve fixture mode.
 

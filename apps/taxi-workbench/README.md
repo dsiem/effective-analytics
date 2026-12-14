@@ -139,7 +139,8 @@ workspace resources. [Run the checks](DEPLOYMENT.md#verify-the-app) as you go.
 | Add an interactive table to an Effect UI app              | [Table](../../packages/table/README.md)                            |
 | Add calendars, selects, and fields to an Effect UI app    | [UI controls](../../packages/ui-controls/README.md)                |
 | Store comments and saved filters as the viewer            | [Workbench collaboration](../../packages/workbench-collaboration/) |
-| Share filters across queries or run a job                 | [Workbench core](../../packages/workbench-core/README.md)          |
+| Submit and monitor a Databricks job                       | [Databricks Jobs](../../packages/databricks-jobs/)                 |
+| Share filters across queries or run a local calculation   | [Workbench core](../../packages/workbench-core/README.md)          |
 | Build a report, record browser, or workspace in Effect UI | [Workbench UI](../../packages/workbench-ui/README.md)              |
 | Ask Genie questions from a Node server                    | [Genie client](../../packages/databricks-genie/README.md)          |
 

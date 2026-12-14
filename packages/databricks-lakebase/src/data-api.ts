@@ -5,8 +5,6 @@ import {
   permissionDenied,
   unavailable,
   type ServiceUnavailable,
-} from "@effective-analytics/service-contracts/errors";
-import {
   UpstreamError,
   type WorkspaceRequestError,
   viewerRequest,

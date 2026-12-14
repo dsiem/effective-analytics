@@ -9,7 +9,6 @@ import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { dataset } from "@effective-analytics/workbench-core";
-import { bindJob } from "@effective-analytics/databricks-workspace/jobs";
 import { DataApi } from "@effective-analytics/databricks-lakebase";
 import {
   savedFilters,
@@ -163,7 +162,6 @@ try {
   assert.equal(typeof RecordExplorer.commentThread, "function");
   assert.equal(typeof RecordExplorer.makeWithComments, "function");
   assert.equal(typeof QueryPage.make, "function");
-  assert.equal(typeof bindJob, "function");
   assert.equal(typeof installCollaboration, "function");
   const { comments, filters } = await Effect.runPromise(
     Effect.all({

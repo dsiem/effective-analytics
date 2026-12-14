@@ -1,9 +1,7 @@
 import { Schema } from "effect";
 import { Day, Zip } from "./schema.js";
-import {
-  jobRunDetails,
-  jobSubmission,
-} from "@effective-analytics/workbench-core/contracts";
+import { jobRunDetails } from "@effective-analytics/databricks-jobs/contracts";
+import { UUIDv4 } from "@effective-analytics/workbench-core/contracts";
 
 export const RouteReliabilityInput = Schema.Struct({
   baselineWeek: Day,
@@ -14,7 +12,10 @@ export const RouteReliabilityInput = Schema.Struct({
 });
 export type RouteReliabilityInput = typeof RouteReliabilityInput.Type;
 
-export const RouteReliabilitySubmission = jobSubmission(RouteReliabilityInput);
+export const RouteReliabilitySubmission = Schema.Struct({
+  input: RouteReliabilityInput,
+  requestId: UUIDv4,
+});
 export const RouteReliabilityRunDetails = jobRunDetails(RouteReliabilityInput);
 
 export const RouteReliabilityRow = Schema.Struct({

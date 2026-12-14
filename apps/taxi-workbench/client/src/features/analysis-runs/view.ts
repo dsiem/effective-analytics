@@ -13,7 +13,7 @@ import type {
   JobRunId,
   JobRunState,
   JobRunSummary,
-} from "@effective-analytics/workbench-core/contracts";
+} from "@effective-analytics/databricks-jobs/contracts";
 import type {
   RouteReliabilityInput,
   RouteReliabilityReport,

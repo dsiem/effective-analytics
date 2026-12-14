@@ -16,8 +16,8 @@ import {
   JobRunIdFromString,
   JobRunReference,
   JobRunSummary,
-  UserIdentity,
-} from "@effective-analytics/workbench-core/contracts";
+} from "@effective-analytics/databricks-jobs/contracts";
+import { UserIdentity } from "@effective-analytics/workbench-core/contracts";
 import {
   RouteReliabilityRunDetails,
   RouteReliabilitySubmission,

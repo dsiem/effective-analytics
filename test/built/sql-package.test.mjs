@@ -20,14 +20,10 @@ try {
       },
     }),
   );
-  await installPacked(directory, [
-    "service-contracts",
-    "databricks-workspace",
-    "databricks-sql",
-  ]);
+  await installPacked(directory, ["databricks-workspace", "databricks-sql"]);
   assert.doesNotMatch(
     productionGraph(directory),
-    /"@effective-analytics\/workbench-/,
+    /"@effective-analytics\/(workbench-|databricks-jobs)/,
   );
   const consumer = join(directory, "consumer.mjs");
   writeFileSync(

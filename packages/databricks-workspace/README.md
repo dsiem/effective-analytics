@@ -52,7 +52,7 @@ Viewers need warehouse access and the relevant Unity Catalog grants.
   chat, agent and download clients for the current workspace.
 - [Lakebase](../databricks-lakebase/) resolves the viewer per Data API call.
   Its optional PostgreSQL pool requires an app workspace.
-- `yield* job(definition)` from `@effective-analytics/databricks-workspace/jobs`
+- `yield* job(definition)` from [Databricks Jobs](../databricks-jobs/)
   submits and monitors runs as the chosen caller.
   The job's configured run-as identity determines who executes its tasks.
 - `asApp` accepts a redacted token, OAuth client credentials (default scope
@@ -62,31 +62,3 @@ Viewers need warehouse access and the relevant Unity Catalog grants.
   `reason.operation === "authenticate"`. Check that operation before reporting
   a warehouse permission or timeout error. Workspace HTTP requests wrap the
   same failure in `ServiceUnavailable` for the `auth` service.
-
-## Bind a Databricks job
-
-[Taxi](../../apps/taxi-workbench/server/src/analysis-runs.ts) calls
-`job(definition)` in a workspace. For a custom transport, import `bindJob`
-from `@effective-analytics/databricks-workspace/jobs` and supply two arguments.
-
-1. A transport with an authenticated `request` and `statusOf(error)`. Return
-   the HTTP status when available and `undefined` otherwise. The binding maps
-   a forbidden request to `PermissionDenied` and a missing run to `JobRunNotFound`.
-2. A `JobDefinition` with the job ID, a parameter codec, and a report reader.
-   Encode inputs as string parameters and reserve `requested_by` for viewer
-   attribution. The reader receives a validated run ID and returns an Effect
-   of an Option. If you already use Workbench, its optional
-   [SQL report reader](../workbench-core/#read-job-reports) implements this callback.
-
-The binding calls the transport when you run an operation. Running the same
-`list` Effect again fetches fresh history. If the job ID is `null`, operations
-fail with `ServiceUnavailable` before calling the transport.
-
-Reuse the request UUID when retrying `submit`. Use `list` for history rows
-and `get` for the selected run's inputs and failure details. Call `result`
-after success. An earlier read fails with `JobReportPending`.
-
-Use `JobRunId` and `JobRunSummary` from
-[`@effective-analytics/service-contracts/jobs`](../service-contracts/)
-to validate external IDs and summaries. Install that package directly if
-you import its schemas. Jobs requires no Workbench packages.

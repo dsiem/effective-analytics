@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect, Option, Schema } from "effect";
-import { JobRunId } from "@effective-analytics/workbench-core/contracts";
-import { bindJob } from "@effective-analytics/databricks-workspace/jobs";
+import { Effect, Schema } from "effect";
+import { JobRunId } from "../src/contracts.js";
+import { bindJob } from "../src/index.js";
 
 test("dictionary job inputs exclude viewer attribution and unresolved historical parameters", async () => {
   const id = Schema.decodeUnknownSync(JobRunId)(17);
@@ -28,7 +28,6 @@ test("dictionary job inputs exclude viewer attribution and unresolved historical
         {
           jobId: 8,
           parameters: Schema.Record(Schema.String, Schema.String),
-          readReport: () => Effect.succeed(Option.some("done")),
         },
       );
       const run = yield* job.get(id);
@@ -59,17 +58,11 @@ test("Jobs normalizes response statuses from a custom transport at the operation
       {
         jobId: 8,
         parameters: Schema.Record(Schema.String, Schema.String),
-        readReport: () => Effect.succeed(Option.some("done")),
       },
     );
   const missing = failedJob(404);
-  for (const lookup of [
-    Effect.asVoid(missing.get(id)),
-    Effect.asVoid(missing.result(id)),
-  ]) {
-    const error = await Effect.runPromise(Effect.flip(lookup));
-    assert.ok("_tag" in error && error._tag === "JobRunNotFound");
-  }
+  const error = await Effect.runPromise(Effect.flip(missing.get(id)));
+  assert.ok("_tag" in error && error._tag === "JobRunNotFound");
   assert.deepEqual(await Effect.runPromise(Effect.flip(missing.list)), {
     status: 404,
   });

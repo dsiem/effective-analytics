@@ -14,12 +14,7 @@ mkdirSync(target, { recursive: true });
 cpSync("dist/src", target + "/src", { recursive: true });
 copyFileSync("app.yaml", target + "/app.yaml");
 const runtime = { effect: dependencies.effect };
-for (const pkg of [
-  "databricks-sql",
-  "service-contracts",
-  "databricks-workspace",
-  "query",
-]) {
+for (const pkg of ["databricks-sql", "databricks-workspace", "query"]) {
   const file = pkg + ".tgz";
   execFileSync(
     "pnpm",

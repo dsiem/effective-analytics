@@ -3,7 +3,7 @@ import { Html, HtmlCommand } from "effect/ui/html";
 import { FormFocusInvalid } from "effect/ui/kit";
 import { Layer, Option, Schema } from "effect";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
-import { JobRunId } from "@effective-analytics/workbench-core/contracts";
+import { JobRunId } from "@effective-analytics/databricks-jobs/contracts";
 import { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
 import { analysisFormRef, analysisHeadingRef } from "../../app/focus";
 import { AppRoute, goTo } from "../../app/route";

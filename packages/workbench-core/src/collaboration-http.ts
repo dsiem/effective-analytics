@@ -13,13 +13,6 @@ import {
   SavedFilterSearch,
   savedFilterSchemas,
 } from "./contracts/saved-filter-store.js";
-import type {
-  InvalidRequest,
-  PermissionDenied,
-  SavedFilterConflict,
-  SavedFilterNotFound,
-  ServiceUnavailable,
-} from "./errors.js";
 
 export const collaborationCodes = {
   InvalidRequest: "invalid_request",
@@ -57,11 +50,18 @@ const saveErrors = [
   collaborationErrors.SavedFilterConflict,
 ] as const;
 export type CollaborationFailure =
-  | InvalidRequest
-  | PermissionDenied
-  | SavedFilterConflict
-  | SavedFilterNotFound
-  | ServiceUnavailable<"lakebase">;
+  | {
+      readonly _tag: Exclude<
+        keyof typeof collaborationCodes,
+        "ServiceUnavailable"
+      >;
+      readonly message: string;
+    }
+  | {
+      readonly _tag: "ServiceUnavailable";
+      readonly service: "lakebase";
+      readonly message: string;
+    };
 type Body<E extends CollaborationFailure> = E extends CollaborationFailure
   ? { error: { code: (typeof collaborationCodes)[E["_tag"]]; message: string } }
   : never;

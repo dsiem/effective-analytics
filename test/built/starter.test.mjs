@@ -42,6 +42,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
       "@effective-analytics/databricks-lakebase" in dependencies,
       workflow,
     );
+    assert.equal("@effective-analytics/databricks-jobs" in dependencies, false);
     assert.equal(
       "@effective-analytics/databricks-genie" in dependencies,
       false,

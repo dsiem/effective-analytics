@@ -33,6 +33,7 @@ test("analysis runs record the requester across retries, scope history and resul
   let denyJob = false;
   let reads = 0;
   let denyReport = false;
+  let missingReport = false;
   const sql = warehouseFetch(async (statement, _signal, parameters) => {
     reads++;
     assert.match(
@@ -44,7 +45,7 @@ test("analysis runs record the requester across retries, scope history and resul
       parameters.map(({ value }) => value),
       ["123"],
     );
-    return [{ report_json: JSON.stringify(report) }];
+    return missingReport ? [] : [{ report_json: JSON.stringify(report) }];
   });
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
@@ -207,10 +208,18 @@ test("analysis runs record the requester across retries, scope history and resul
   assert.equal(reads, 0);
 
   state = "TERMINATED";
+  // The fixture returns run 123 for this request, under the correct job.
+  assert.equal((await api("/125/result")).status, 404);
+  assert.equal(reads, 0);
   const result = await api("/123/result");
   assert.equal(result.status, 200);
   assert.deepEqual(await result.json(), report);
   assert.equal(reads, 1);
+  missingReport = true;
+  const missing = await api("/123/result");
+  assert.equal(missing.status, 503);
+  assert.match(await missing.text(), /completed report is missing/);
+  missingReport = false;
   const jobsOnly = HttpRouter.toWebHandler(
     Routes.pipe(
       Layer.provide(services(false)),
@@ -248,6 +257,8 @@ test("analysis runs record the requester across retries, scope history and resul
     await execution.json(),
   );
   assert.equal(failedRun.state, "failed");
+  assert.equal((await api("/123/result")).status, 409);
+  assert.equal(reads, 2);
   assert.equal(failedRun.reasonCode, "permission_denied");
   assert.ok(failedRun.reason);
   assert.match(failedRun.reason, /permission to complete the job/);

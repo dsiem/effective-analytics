@@ -1,13 +1,25 @@
-import { Effect, Option, Schema } from "effect";
+import { Data, Effect, Option, Schema } from "effect";
 import type { SqlClient } from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
-import {
-  JobRunId,
-  JobRunReference,
-  localRunSchema,
-} from "./contracts/job-runs.js";
-import { JobRunNotFound, InvalidRequest } from "./errors.js";
-import { sqlJsonReport } from "./jobs.js";
+import { sqlJsonReport } from "./reports.js";
+
+export const LocalRunId = Schema.Int.check(Schema.isGreaterThan(0)).pipe(
+  Schema.brand("LocalRunId"),
+);
+export type LocalRunId = typeof LocalRunId.Type;
+
+export class LocalRunNotFound extends Data.TaggedError("LocalRunNotFound")<{
+  readonly message: string;
+}> {}
+
+export class LocalRunConflict extends Data.TaggedError("LocalRunConflict")<{
+  readonly message: string;
+}> {}
+
+const LocalRunReference = Schema.Struct({ id: LocalRunId });
+
+export const localRunSchema = <Input extends Schema.Top>(input: Input) =>
+  Schema.Struct({ id: LocalRunId, input, completedAt: Schema.String });
 
 interface RunTable {
   readonly schema: string;
@@ -56,7 +68,7 @@ export function make<
       requestId: Schema.String,
       encoded: Schema.String,
     }),
-    Result: Schema.Struct({ id: JobRunId, matches: Schema.Boolean }),
+    Result: Schema.Struct({ id: LocalRunId, matches: Schema.Boolean }),
     execute: ({ requestId, encoded }) => sql`SELECT run_id AS id,
         input_json = ${encoded}::jsonb AS matches FROM ${target} WHERE request_id=${requestId}::uuid`,
   });
@@ -73,7 +85,7 @@ export function make<
     const existing = yield* findRequest({ requestId, encoded });
     if (Option.isSome(existing)) {
       if (!existing.value.matches)
-        return yield* new InvalidRequest({
+        return yield* new LocalRunConflict({
           message:
             "This request ID already belongs to a run with different inputs.",
         });
@@ -84,7 +96,7 @@ export function make<
     const [row] =
       yield* sql`INSERT INTO ${target} (request_id, input_json, report_json)
         VALUES (${requestId}::uuid, ${encoded}::jsonb, ${json}) RETURNING run_id AS id`;
-    return yield* Schema.decodeUnknownEffect(JobRunReference)(row);
+    return yield* Schema.decodeUnknownEffect(LocalRunReference)(row);
   }, sql.withTransaction);
   const list = SqlSchema.findAll({
     Request: Schema.Void,
@@ -93,18 +105,18 @@ export function make<
       sql`SELECT ${columns} FROM ${target} ORDER BY completed_at DESC, run_id DESC LIMIT 10`,
   })(undefined);
   const notFound = () =>
-    new JobRunNotFound({
-      message: "This job run could not be found.",
+    new LocalRunNotFound({
+      message: "This local run could not be found.",
     });
   const findRun = SqlSchema.findOneOption({
-    Request: JobRunId,
+    Request: LocalRunId,
     Result: run,
     execute: (id) => sql`SELECT ${columns} FROM ${target} WHERE run_id=${id}`,
   });
-  const get = (id: JobRunId) =>
+  const get = (id: LocalRunId) =>
     findRun(id).pipe(Effect.flatMap(Effect.fromOption(notFound)));
-  const readReport = sqlJsonReport(sql, target, options.report);
-  const result = (id: JobRunId) =>
+  const readReport = sqlJsonReport(sql, target, LocalRunId, options.report);
+  const result = (id: LocalRunId) =>
     readReport(id).pipe(Effect.flatMap(Effect.fromOption(notFound)));
   return { submit, list, get, result };
 }

@@ -10,8 +10,8 @@ import {
   OperationTimeout,
   type WorkspaceRequestError,
   UpstreamError,
+  unavailable,
 } from "./errors.js";
-import { unavailable } from "@effective-analytics/service-contracts/errors";
 import type { AccessToken } from "./credentials.js";
 
 const featureDisabled = Schema.is(

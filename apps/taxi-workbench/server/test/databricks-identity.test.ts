@@ -8,6 +8,7 @@ import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import {
   Workspace,
   workspace,
+  unavailable,
 } from "@effective-analytics/databricks-workspace";
 import { genie } from "@effective-analytics/databricks-genie/workspace";
 import {
@@ -15,7 +16,6 @@ import {
   makeQueries,
   warehouse,
 } from "@effective-analytics/databricks-sql/warehouse";
-import { unavailable } from "@effective-analytics/workbench-core/errors";
 
 const host = "https://workspace.example";
 const headers = (id: string, token: string) => ({

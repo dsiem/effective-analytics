@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Schema } from "effect";
-import { JobRunId, JobRunSummary } from "../src/jobs.js";
+import { JobRunId, JobRunSummary } from "../src/contracts.js";
 
 test("run IDs must be positive safe integers", () => {
   const valid = Schema.is(JobRunId);

@@ -1,7 +1,7 @@
 {
   "name": "@effective-analytics/workbench-core",
   "version": "0.1.0",
-  "description": "Effect SQL analytics, report runs and collaboration contracts",
+  "description": "Effect SQL analytics, local report runs and collaboration contracts",
   "license": "MIT",
   "type": "module",
   "files": [
@@ -35,11 +35,6 @@
       "analytics-source": "./src/errors.ts",
       "import": "./dist/errors.js"
     },
-    "./jobs": {
-      "types": "./dist/jobs.d.ts",
-      "analytics-source": "./src/jobs.ts",
-      "import": "./dist/jobs.js"
-    },
     "./static-pages": {
       "types": "./dist/static-pages.d.ts",
       "analytics-source": "./src/static-pages.ts",
@@ -54,6 +49,11 @@
       "types": "./dist/local-runs.d.ts",
       "analytics-source": "./src/local-runs.ts",
       "import": "./dist/local-runs.js"
+    },
+    "./reports": {
+      "types": "./dist/reports.d.ts",
+      "analytics-source": "./src/reports.ts",
+      "import": "./dist/reports.js"
     }
   },
   "scripts": {
@@ -64,8 +64,5 @@
   },
   "peerDependencies": {
     "effect": "~4.2.0"
-  },
-  "dependencies": {
-    "@effective-analytics/service-contracts": "workspace:*"
   }
 }

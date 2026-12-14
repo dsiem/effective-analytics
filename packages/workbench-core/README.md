@@ -1,8 +1,8 @@
 # @effective-analytics/workbench-core
 
 Use the same filters for a record list and the totals that explain it.
-The package works with Effect SQL clients. PostgreSQL stores and Databricks
-Jobs bindings are separate imports, so you can use just the query helpers.
+The package works with Effect SQL clients. Local runs store their inputs
+and results in PostgreSQL. No Databricks client is required.
 
 Inside this workspace, depend on `@effective-analytics/workbench-core` via `workspace:*`.
 For another app, run these commands at the repository root and install the
@@ -109,7 +109,7 @@ execute it directly for inline JSON.
 
 ## Store saved filters and record comments
 
-Use the [workbench-collaboration](../workbench-collaboration/)
+Use [workbench-collaboration](../workbench-collaboration/)
 for storage. This package supplies the HTTP contracts, pagination and errors.
 
 ## Submit a local SQL analysis
@@ -126,20 +126,24 @@ The store exposes `submit`, `list`, `get`, and `result`. The list returns the
 ten most recently completed runs. Each run link can reopen its stored result
 after it leaves the list. [Transaction and retry test](../../apps/taxi-workbench/server/test/local-report-runs.test.ts)
 
-## Read job reports
+Use `LocalRuns.LocalRunId` to validate IDs and `LocalRuns.localRunSchema(input)`
+to decode a completed run. A missing run returns
+`LocalRunNotFound`. Reusing a request ID for different inputs returns
+`LocalRunConflict`. Local runs appear in history only after commit.
 
-Use `sqlJsonReport(sql, table, schema)` from `@effective-analytics/workbench-core/jobs`
-for a report table with a BIGINT `run_id` and a JSON string `report_json`.
-For submitting and monitoring runs, see [Databricks Jobs](../databricks-workspace/#bind-a-databricks-job).
+## Read SQL reports
+
+Use `sqlJsonReport(sql, table, runIdSchema, reportSchema)` from
+`@effective-analytics/workbench-core/reports` for a table with a BIGINT
+`run_id` and a JSON string `report_json`. The reader accepts the ID type
+specified by the schema and returns an Effect of an Option. The caller
+decides what a missing row means. [Taxi's warehouse reader](../../apps/taxi-workbench/server/src/jobs/sql-json-report.ts)
+passes the remote run ID schema from [Databricks Jobs](../databricks-jobs/).
 
 ## Expose the services over HTTP
 
-Import shared schemas from `@effective-analytics/workbench-core/contracts` and tagged
-failures from `@effective-analytics/workbench-core/errors`. Both include the
-[service contracts](../service-contracts/) used by local and remote runs.
-For Databricks upstream errors and HTTP 403 mapping, import `UpstreamError`,
-`isWorkspacePermissionDenied` and `mapWorkspacePermission` from
-`@effective-analytics/databricks-workspace`.
+Import collaboration schemas from `@effective-analytics/workbench-core/contracts`
+and saved-filter failures from `@effective-analytics/workbench-core/errors`.
 Use `savedFiltersGroup`, `recordCommentsGroup` and `collaborationResponse` from
 `@effective-analytics/workbench-core/collaboration-http` to attach versioned saved filters and record
 comments to an Effect HTTP API. The group factories accept your public paths,

@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Cause, Effect, Exit, Layer, Redacted } from "effect";
 import { FetchHttpClient } from "effect/http";
-import { unavailable } from "@effective-analytics/service-contracts/errors";
 import { pgPassword, restoreCredentialFailure } from "../src/pg-credentials.js";
 import { Lakebase, type LakebaseOptions } from "../src/postgres.js";
 import {
+  unavailable,
   Workspace,
   workspace,
 } from "@effective-analytics/databricks-workspace";
