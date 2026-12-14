@@ -8,6 +8,7 @@
   },
   "packageManager": "pnpm@11.29.0",
   "scripts": {
+    "ea": "node --conditions=analytics-source --import tsx apps/starter/tools/cli.ts",
     "dev": "pnpm --filter @effective-analytics/taxi-workbench run dev",
     "start": "pnpm --filter @effective-analytics/taxi-workbench run start",
     "test:play": "pnpm --filter @effective-analytics/taxi-workbench run test:play",

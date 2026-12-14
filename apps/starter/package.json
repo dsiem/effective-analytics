@@ -7,7 +7,7 @@
     "start": "node dist/src/server.js",
     "build": "tsc && vite build --outDir dist/web",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test/*.test.ts"
+    "test": "node --import tsx --test test/*.test.ts tools/*.test.ts"
   },
   "dependencies": {
     "@effect/platform-node": "4.2.1",

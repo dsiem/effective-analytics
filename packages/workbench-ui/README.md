@@ -8,7 +8,10 @@ For a larger app, jump to [filters](#compose-filters-with-a-report),
 [records and comments](#browse-and-annotate-individual-records),
 [saved views](#save-and-reopen-views), [analysis runs](#submit-a-run-and-open-its-history),
 [Genie](#embed-genie-chat-in-a-report), or the [workspace frame](#compose-a-workspace).
-The [NYC taxi app](../../apps/taxi-workbench/) shows how the pieces fit together.
+The [NYC taxi app](https://github.com/dsiem/effective-analytics/tree/main/apps/taxi-workbench/) shows how the pieces fit together.
+
+If you used `pnpm ea create`, dependencies are already declared.
+The taxi links below open the full repository.
 
 ## Install local packages
 
@@ -197,7 +200,7 @@ and `formatTick` to supply unit-specific readings and axis labels.
 Both `seriesChart` and `chart` accept an optional `action`. Each observation
 can emit an Effect UI message, link to a page or stay passive by returning
 `undefined`. This example takes the route and messages from the
-[starter report](../../apps/starter/src/navigation.ts).
+[generated report](../../apps/starter/src/navigation.ts).
 
 ```ts
 seriesChart(h, groups, {
@@ -304,7 +307,7 @@ The defaults use CSS cascade layers so ordinary application rules can override
 them. The scope keeps Workbench rules off sibling content. Host rules such as
 `button { ... }` can still reach into a report. Keep global resets in the host
 under your control. In a Tailwind app, put `@import "@effective-analytics/workbench-ui/styles.css";`
-after `@import "tailwindcss";`. The [taxi app](../../apps/taxi-workbench/client/src/styles.css)
+after `@import "tailwindcss";`. The [taxi app](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/styles.css)
 uses the same order and watches the local stylesheet during development.
 
 ## Compose filters with a report
@@ -343,7 +346,7 @@ Add a calendar or text box from the [shared controls package](../ui-controls/).
 
 When your report grows into several pages, declare their paths and search
 schemas with `Route.union`. Build links with the route constructors and
-`print`. Pass the union to `BrowserRouter.layer`. The [taxi routes](../../apps/taxi-workbench/client/src/app/route.ts)
+`print`. Pass the union to `BrowserRouter.layer`. The [taxi routes](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/app/route.ts)
 share path constants with the server.
 
 For a full-page workbench, add `data-analytics-ui` to `<html>`. The appearance
@@ -395,15 +398,15 @@ Import `frameSubscriptions`, `frameCommands`, and `FrameBrowser` from
 parent component's `subscriptions` function. Pass the same message mappers
 as in the view. The subscriptions send parent messages for the sidebar
 shortcut, viewport breakpoint changes, and system theme changes.
-[Taxi component](../../apps/taxi-workbench/client/src/app/component.ts)
+[Taxi component](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/app/component.ts)
 
 Include `frameCommands` in the component's dependencies and provide
 `FrameBrowser.layer({ themeStorageKey: "inventory.theme.v1" })` when you mount
 the component in the browser. Choose a stable local storage key for your app.
 Use the same key in its pre-render script to apply the saved theme before the
 application loads.
-[Taxi browser entry point](../../apps/taxi-workbench/client/src/main.ts)
-· [Taxi pre-render script](../../apps/taxi-workbench/client/public/theme-init.js)
+[Taxi browser entry point](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/main.ts)
+· [Taxi pre-render script](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/public/theme-init.js)
 
 ## Embed Genie chat in a report
 
@@ -477,7 +480,7 @@ For a custom picker, use `SavedViews.makeSearch` for the infinite query and
 same instance name. Give independent workflows names such as `"Personal"`
 and `"Team"` so their layers can share a parent. The taxi picker composes
 these operations with its own recent views, shortcuts, focus and navigation.
-[Picker integration](../../apps/taxi-workbench/client/src/features/saved-views/workflow.ts)
+[Picker integration](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/features/saved-views/workflow.ts)
 
 `SavedViews.fromHttpClient` adapts a generated saved-views HTTP group to
 `SavedViews.Operations`. It closes each request scope and preserves server
@@ -529,7 +532,7 @@ all have the same height. Cells clip content to that height.
 ### Build a custom inspector
 
 If you need a different layout, compose the factories from
-`@effective-analytics/workbench-ui/record-explorer`. The [Trips page](../../apps/taxi-workbench/client/src/features/trips/page.ts)
+`@effective-analytics/workbench-ui/record-explorer`. The [Trips page](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/features/trips/page.ts)
 shows how to connect them. Give independent explorers distinct names.
 
 - `recordList` streams pages for the current sort. Keep its model in a
@@ -540,7 +543,7 @@ shows how to connect them. Give independent explorers distinct names.
   from `select` when nothing is selected. Retry with `$.run(detail.refresh(row))`.
 - `commentThread` follows the same query pattern. Use `thread.denial(read)`
   to check access before displaying `thread.rows(editorModel, row, read)`.
-  If drafts should survive navigation, keep the [editor](../../apps/taxi-workbench/client/src/features/trips/comment-editor.ts)
+  If drafts should survive navigation, keep the [editor](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/features/trips/comment-editor.ts)
   above the page. Retry a post with its original ID, body, and snapshot.
 
 ## Submit a run and open its history
@@ -616,7 +619,7 @@ Wire the page into the workspace in three places.
 For a custom form, use `RunSubmission.make` from
 `@effective-analytics/workbench-ui/run-submission` above the routes. Supply `submit`,
 `idempotency`, and an optional `onSettled` Effect.
-See the [taxi submission commands](../../apps/taxi-workbench/client/src/features/analysis-runs/commands.ts).
+See the [taxi submission commands](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/features/analysis-runs/commands.ts).
 
 ### Use run queries in a custom screen
 
@@ -651,5 +654,5 @@ and `h.queries.report`. To retry either read, pass the selected `{ id, visit }`
 to `lifecycle.retryStatus` or `lifecycle.retryReport` and run the command
 with `$.run`. The taxi page treats denied access as a status so a later
 timeout cannot reveal the previous result.
-[Taxi queries](../../apps/taxi-workbench/client/src/features/analysis-runs/queries.ts) ·
-[Taxi page](../../apps/taxi-workbench/client/src/features/analysis-runs/page.ts)
+[Taxi queries](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/features/analysis-runs/queries.ts) ·
+[Taxi page](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/features/analysis-runs/page.ts)
