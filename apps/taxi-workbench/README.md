@@ -22,8 +22,10 @@ clear it. **Revenue** switches both charts, the peak hour, the top five ZIP
 codes and their share to fare revenue without another warehouse request.
 Genie receives the selected metric and the highlighted day with the chart.
 
-**Overview** and **Patterns** show elapsed time while loading. **Cancel**
-stops the browser request. **Try again** keeps the filters. Shared warehouse
+**Overview**, **Patterns**, **Records** and **Hotspots** show placeholders
+while the first results load. A snackbar offers **Cancel** after 400 ms,
+shows elapsed time after five seconds and suggests narrowing filters after
+30 seconds. **Cancel** stops the browser request. **Try again** keeps the filters. Shared warehouse
 work may continue for other readers. To trace a slow analytics request,
 match its `x-report-id` response header with `requestId` in the server's
 `Warehouse report` log. It includes duration, outcome and statement IDs.

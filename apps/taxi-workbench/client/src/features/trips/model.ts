@@ -33,6 +33,9 @@ export const Model = Schema.Struct({
   localQuery: Schema.String,
   inspectorFocus: Schema.Literals(["details", "comments"]),
   list: records.Model,
+  previousOrder: Schema.NullOr(
+    Schema.Struct({ query: TripQuery, list: records.Model }),
+  ),
   selectedRow: Schema.Option(TripSnapshot),
   lastPost: Schema.Int,
   visible: Schema.Option(VisibleTrips),
@@ -50,6 +53,7 @@ export const init = (): Model => ({
   localQuery: "",
   inspectorFocus: "details",
   list: records.init(),
+  previousOrder: null,
   selectedRow: Option.none(),
   lastPost: 0,
   visible: Option.none(),

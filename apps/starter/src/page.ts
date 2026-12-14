@@ -1,9 +1,13 @@
-import { Effect, Layer, Option, Schema, Stream, Struct } from "effect";
-import { AsyncResult } from "effect/reactivity";
+import { Effect, Layer, Schema, Stream, Struct } from "effect";
+import { readView } from "./read-view.js";
 import { Command, Head, Router, Subscription, UiSchema } from "effect/ui";
 import { BrowserHost, BrowserRouter, Html } from "effect/ui/html";
 import type { LocalTableOptions } from "@effective-analytics/table";
-import { seriesChart } from "@effective-analytics/workbench-ui";
+import {
+  chartSkeleton,
+  tableSkeleton,
+  seriesChart,
+} from "@effective-analytics/workbench-ui";
 import { bars, chart } from "./chart.js";
 import {
   ApiClient,
@@ -14,11 +18,11 @@ import {
 } from "./client.js";
 import {
   CancelRead,
-  elapsedTime,
+  querySnackbar,
   Notice,
   notices,
   progressLayer,
-} from "./progress.js";
+} from "@effective-analytics/workbench-ui/query-progress";
 import {
   AppRoute,
   Message,
@@ -108,6 +112,7 @@ const Progress = UiSchema.TaggedEnum({
 });
 const Pending = Html.component({
   name: "Pending",
+  props: Schema.Struct({ warehouse: Schema.Boolean }),
   restore: false,
   model: Schema.Struct({
     reads: Schema.Array(Notice),
@@ -122,12 +127,13 @@ const Pending = Html.component({
     Checked: ($, { warming }) => $.evolve({ warming }),
     Cancel: ($, { id }) => $.run(CancelRead.make({ id }).pipe(Command.asNoop)),
   },
-  subscriptions: ({ model }) => [
+  subscriptions: ({ model, props }) => [
     Subscription.make(
       "ActiveReads",
       notices.pipe(Stream.map((reads) => Progress.Changed({ reads }))),
     ),
-    model.reads.length > 0 &&
+    props.warehouse &&
+      model.reads.length > 0 &&
       Subscription.make(
         "WarehouseStatus",
         Stream.fromEffectRepeat(
@@ -144,48 +150,8 @@ const Pending = Html.component({
         ),
       ),
   ],
-  view: (h, { warming, reads }) => {
-    const visible = reads.filter((read) => warming || read.slow);
-    if (!visible.length) return h.div;
-    const heading = warming
-      ? "SQL warehouse is starting…"
-      : visible.length > 1
-        ? "Some queries are taking longer than expected"
-        : undefined;
-    const spinner = h.span.class("wb-spinner").attr("aria-hidden", "true");
-    return h.section
-      .class("read-notices")
-      .attr("aria-label", "Query progress")
-      .children(
-        heading
-          ? h.div
-              .class("read-heading")
-              .attr("role", "status")
-              .children(spinner, heading)
-          : null,
-        visible.map(({ id, label, message, elapsedSeconds }) =>
-          h.div
-            .key(id)
-            .class("read-notice")
-            .children(
-              heading ? null : spinner,
-              h.span
-                .class("read-message")
-                .attr("role", "status")
-                .children(message),
-              h.span
-                .class("read-time")
-                .attr("role", "timer")
-                .attr("aria-label", `Elapsed time for ${label}`)
-                .children(elapsedTime(elapsedSeconds)),
-              h.button
-                .attr("aria-label", `Cancel loading ${label}`)
-                .on("click", Progress.Cancel({ id }))
-                .children("Cancel"),
-            ),
-        ),
-      );
-  },
+  view: (h, { warming, reads }) =>
+    querySnackbar(h, reads, (id) => Progress.Cancel({ id }), warming),
 });
 
 const Dashboard = Html.component({
@@ -244,17 +210,6 @@ const Dashboard = Html.component({
         .on("click", Message.Select({}))
         .children("All rows"),
     );
-    const failure = (reason: string) =>
-      h.div
-        .attr("role", "alert")
-        .children(
-          reason,
-          " ",
-          h.button
-            .class("wb-btn")
-            .on("click", Message.Refresh())
-            .children("Try again"),
-        );
     if (!payloadFor(route))
       return h.p
         .attr("role", "alert")
@@ -275,13 +230,29 @@ const Dashboard = Html.component({
       },
     });
     if (route._tag === "Request" || route._tag === "Reviews")
-      return h.div.children(nav, workflow);
+      return h.div.children(
+        nav,
+        workflow,
+        Pending(h, { props: { warehouse: false } }),
+      );
     // @end
     const loading = () =>
-      h.p
+      h.div
         .class("report-loading")
-        .attr("role", "status")
-        .children("Loading records…");
+        .attr("aria-busy", "true")
+        .children(
+          route._tag === "Overview" ? chartSkeleton(h, chart.title) : null,
+          h.section
+            .class("wb-card grid")
+            .children(
+              tableSkeleton(
+                h,
+                route._tag === "Groups"
+                  ? ["Group", chart.title]
+                  : columns.map((column) => column.name),
+              ),
+            ),
+        );
     const show = (
       value: typeof ReportData.success.Type,
       waiting: boolean,
@@ -341,28 +312,11 @@ const Dashboard = Html.component({
         table(),
       );
     };
-    const detail = AsyncResult.matchWithError(h.queries.report, {
-      onInitial: loading,
-      onError: (reason, { waiting, previousSuccess }) => {
-        if (typeof reason === "string")
-          return waiting ? loading() : failure(reason);
-        if (Option.isSome(previousSuccess))
-          return show(previousSuccess.value.value, waiting, true);
-        return waiting
-          ? loading()
-          : h.div
-              .class("summary")
-              .children(
-                h.p.attr("role", "status").children("Query cancelled."),
-                h.button
-                  .class("wb-btn")
-                  .on("click", Message.Refresh())
-                  .children("Try again"),
-              );
-      },
-      onDefect: (_, { waiting }) =>
-        waiting ? loading() : failure("Could not load this report."),
-      onSuccess: ({ value, waiting }) => show(value, waiting),
+    const detail = readView(h, h.queries.report, {
+      label: "Report",
+      retry: Message.Refresh(),
+      loading,
+      show,
     });
     return h.div.children(
       nav,
@@ -370,7 +324,7 @@ const Dashboard = Html.component({
       workflow,
       // @end
       detail,
-      Pending(h, {}),
+      Pending(h, { props: { warehouse: true } }),
     );
   },
 });

@@ -56,6 +56,7 @@
   }
   @media (min-width: 70rem) {
     .wb-workspace-main:has(.genie-panel:not(.expanded)) {
+      --wb-query-inset: var(--genie-width);
       --genie-width: clamp(23.25rem, 28vw, 27rem);
       > .wb-workspace-header {
         border-top-right-radius: 0;

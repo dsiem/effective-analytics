@@ -1,3 +1,9 @@
+import {
+  Cancelled,
+  pendingQuery,
+  queryFailure,
+} from "@effective-analytics/workbench-ui/query-progress";
+import { tableSkeleton } from "@effective-analytics/workbench-ui";
 import { AsyncResult } from "effect/reactivity";
 
 import { Html } from "effect/ui/html";
@@ -150,7 +156,10 @@ function trips(
 ): Child<typeof M.Type>[] {
   const { preview } = model.list;
   const loaded = previewRows(preview);
-  const rows = visibleRows(model);
+  const previous = loaded.length ? null : model.previousOrder;
+  const rows = previous
+    ? visibleRows({ ...model, list: previous.list })
+    : visibleRows(model);
   const rules = refine || model.localQuery;
   const query = rules ? decodeRefinement(rules) : emptyQuery;
   const draft = model.draft;
@@ -190,6 +199,7 @@ function trips(
       loading: preview._tag === "Loading",
       region: (div) =>
         div
+          .attr("inert", previous ? "" : undefined)
           .class("wb-table-pin-last-column")
           .attr("role", "region")
           .attr("aria-label", "Scrollable trip records"),
@@ -266,17 +276,22 @@ function trips(
       ? "Filters and sorting use loaded trips only"
       : null;
   const count = formatInteger(rows.length);
-  const label = model.localQuery
-    ? count + " of " + formatInteger(loaded.length) + " loaded"
-    : preview._tag === "Ready"
-      ? preview.hasMoreMatches
-        ? `${count} shown · more match`
-        : formatTripCount(rows.length)
-      : rows.length
-        ? `${count} loaded`
-        : null;
+  const label = previous
+    ? "Showing previous order"
+    : model.localQuery
+      ? count + " of " + formatInteger(loaded.length) + " loaded"
+      : preview._tag === "Ready"
+        ? preview.hasMoreMatches
+          ? `${count} shown · more match`
+          : formatTripCount(rows.length)
+        : rows.length
+          ? `${count} loaded`
+          : null;
   const counts = model.commentCounts.data;
   const previewFailed = preview._tag === "Failed";
+  const issue = previewFailed ? preview.error : undefined;
+  const loadError = Schema.is(Cancelled)(issue) ? undefined : issue;
+  const cancelled = previewFailed && loadError === undefined;
   const countError = Option.getOrUndefined(AsyncResult.error(counts));
 
   return [
@@ -335,7 +350,14 @@ function trips(
                     h.div
                       .class("min-w-0 space-y-2")
                       .children(
-                        ...(previewFailed ? [alert(h, preview.error)] : []),
+                        ...(cancelled
+                          ? [
+                              h.p
+                                .attr("role", "status")
+                                .children("Loading cancelled."),
+                            ]
+                          : []),
+                        ...(loadError ? [alert(h, loadError)] : []),
                         ...(countError ? [alert(h, countError)] : []),
                       ),
                     button(h, {
@@ -349,19 +371,19 @@ function trips(
                   ),
               ]
             : []),
-          ...(preview._tag === "Loading"
-            ? rows.length
-              ? [
-                  h.p
-                    .class("wb-panel-footer")
-                    .attr("role", "status")
-                    .children("Loading trip records…"),
-                ]
-              : [
-                  h.div
-                    .class("wb-loading")
-                    .children(h.p.attr("role", "status").children("Loading…")),
-                ]
+          ...(preview._tag === "Loading" && !previous
+            ? [
+                h.div
+                  .attr("aria-busy", "true")
+                  .children(
+                    tableSkeleton(
+                      h,
+                      [...columns.map((column) => column.label), "Comments"],
+                      loaded.length ? 2 : 10,
+                      !loaded.length,
+                    ),
+                  ),
+              ]
             : preview._tag === "Ready" && rows.length === 0
               ? [
                   h.p
@@ -378,7 +400,29 @@ function trips(
         ]),
       ],
       "trip-records",
-    ).attrs(controls.scope),
+    )
+      .attrs(controls.scope)
+      .attr("aria-busy", preview._tag === "Loading" ? "true" : "false"),
+    ...(loadError
+      ? [
+          queryFailure(
+            h,
+            "Trip records",
+            typeof loadError === "string" ? loadError : loadError.message,
+            M.ReloadRecords(),
+          ),
+        ]
+      : []),
+    ...(preview._tag === "Loading"
+      ? [
+          pendingQuery(
+            h,
+            "trip records",
+            String(model.list.loadGeneration),
+            M.CancelRecords({ generation: model.list.loadGeneration }),
+          ),
+        ]
+      : []),
   ];
 }
 

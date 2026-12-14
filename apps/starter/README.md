@@ -169,11 +169,7 @@ app, generate the example in a separate folder and copy the parts you need.
 
 ```ts
 const endpoint = { api, client: ApiClient, group: "reports" } as const;
-class Queue extends UiHttpApi.QueryService<Queue>()("Queue", {
-  ...endpoint,
-  endpoint: "reviews",
-  staleTime: 0,
-}) {}
+// Keep the cancellable Queue service from src/workflow/page.ts.
 class Save extends UiHttpApi.CommandService<Save>()("Save", {
   ...endpoint,
   endpoint: "write",
@@ -307,18 +303,23 @@ return typeof region === "string" && region.trim().length > 0
   : undefined;
 ```
 
-In `src/client.ts`, import `UiHttpApi` from `effect/ui`. Declare this service
-above `queries` to derive a query from the endpoint. The original `ReportData`
-uses a custom loader because it also needs the response headers.
+In `src/client.ts`, import `totals` from `./report.js`. Declare this service
+above `queries`. The generated `reportStream` gives each read its own timer
+and cancel action in the shared snackbar.
 
 ```ts
-export class Totals extends UiHttpApi.QueryService<Totals>()("Totals", {
-  api,
-  client: ApiClient,
-  group: "reports",
-  endpoint: "totals",
-  staleTime: 0,
-}) {}
+export class Totals extends Query.StreamService<Totals>()("Totals", {
+  args: { payload: totals.contract.input },
+  success: totals.success,
+  error: reportError,
+  idleTimeToLive: 0,
+}) {
+  static readonly layer = this.toLayer(({ payload }) =>
+    ApiClient.use(({ reports }) => reports.totals({ payload })).pipe(
+      reportStream("order totals"),
+    ),
+  );
+}
 ```
 
 Add one entry to `queries` in the same file. `fromRoute` passes the validated
@@ -331,20 +332,21 @@ from `queries`.
 totals: fromRoute(Totals, ({ region }) => ({ payload: { region } })),
 ```
 
-In `src/page.ts`, render the count beside the existing detail result.
-Replace `return h.div.children(nav, detail)` with this block.
+In `src/page.ts`, import `metricSkeleton` from `@effective-analytics/workbench-ui`.
+Add this before the dashboard's final return and insert `count` before
+`detail` in its children. Keep the existing `Pending` component mounted once.
 
 ```ts
-const count = AsyncResult.match(h.queries.totals, {
-  onInitial: () => h.p.children("Counting orders…"),
-  onFailure: () => failure("Could not load totals."),
-  onSuccess: ({ value }) =>
-    h.p.children(String(value[0]!.orders) + " matching orders"),
+const count = readView(h, h.queries.totals, {
+  label: "Order totals",
+  retry: Message.Refresh(),
+  loading: () => metricSkeleton(h, "Matching orders"),
+  show: (value) => h.p.children(String(value[0]!.orders) + " matching orders"),
 });
-return h.div.children(nav, count, detail);
 ```
 
-In the detail view, use `AsyncResult.isSuccess(h.queries.totals)` before
+In the detail view, import `AsyncResult` from `effect/reactivity` and
+use `AsyncResult.isSuccess(h.queries.totals)` before
 reading `h.queries.totals.value[0]!.orders`. Set the table's `truncated` flag
 when the count exceeds `BigInt(rows.length)`. Compare `/?region=West`
 and `/`. The two requests can see different snapshots if the source changes.
@@ -380,7 +382,7 @@ export const regions = report("regions", byRegion);
 ```
 
 In `src/client.ts`, copy the `Totals` service with class and service name
-`Regions` and endpoint `"regions"`. Add this to `queries`.
+`Regions` and replace `totals` with `regions` throughout. Use `reportStream("regions")`. Add this to `queries`.
 
 ```ts
 regions: fromRoute(Regions, () => ({ payload: {} })),
@@ -391,17 +393,17 @@ For a page-specific chart, read the second argument. For example,
 Render that result only on Overview. The same pattern lets the Table page
 load details on demand while totals stay mounted across pages.
 
-Remove the preview's `groupChart` call. Replace the return after `count`
-with this picker and both results. A second click clears the region.
+Remove the preview's `groupChart` call. Add this picker before `count` in the dashboard. A second click clears the region.
 Each link starts on the first page. Omit the old region and local group
 when changing region, and keep any other shared filters.
 
 ```ts
 const other = Struct.omit(search, ["region", "group"]);
-const picker = AsyncResult.match(h.queries.regions, {
-  onInitial: () => h.p.children("Loading regions…"),
-  onFailure: () => failure("Could not load regions."),
-  onSuccess: ({ value }) =>
+const picker = readView(h, h.queries.regions, {
+  label: "Regions",
+  retry: Message.Refresh(),
+  loading: () => chartSkeleton(h, "Orders by region"),
+  show: (value) =>
     seriesChart(h, value, {
       title: "Orders by region",
       kind: "bar",
@@ -416,7 +418,6 @@ const picker = AsyncResult.match(h.queries.regions, {
       }),
     }),
 });
-return h.div.children(nav, picker, count, detail);
 ```
 
 Delay a detail response, then choose another region. The chart should
@@ -530,11 +531,12 @@ query timer still works.
 
 ### Name each query and set its slow threshold
 
-The preview uses `withProgress("records")` in [src/client.ts](src/client.ts).
-By default the snackbar shows **Loading records…** after 30 seconds. Set
-`message` to change the text or `slowAfter` to change the delay. Both are
-optional. The server deadline stays at 90 seconds and confirmed startup
-can appear earlier.
+The preview uses `reportStream("records")`, which calls `withProgress` in [src/client.ts](src/client.ts).
+The chart and table show placeholders while the first result loads. After
+400 ms a snackbar shows **Loading records…** and **Cancel**. Elapsed time
+appears after five seconds. Set `message` to change the text or `slowAfter`
+to change when the slow query hint appears (30 seconds by default).
+The server deadline stays at 90 seconds.
 
 ```ts
 withProgress("recent orders", {
@@ -543,9 +545,8 @@ withProgress("recent orders", {
 });
 ```
 
-When several reads pass their thresholds, the snackbar says **Some queries
-are taking longer than expected**. Confirmed warehouse startup takes
-precedence over that heading. The rows share one spinner. Each row has its own
+Expand the snackbar to see concurrent reads. Confirmed warehouse startup
+takes precedence over the slow query hint. Each row has its own
 message, elapsed time in minutes and seconds, and **Cancel** button.
 Time starts when the read begins, including the wait before the snackbar
 appears. Each retry starts its own timer.
@@ -565,7 +566,7 @@ reports.totals({ payload }).pipe(
 );
 ```
 
-Import `withProgress` and `Cancelled` from [src/progress.ts](src/progress.ts).
+Import `withProgress` and `Cancelled` from `@effective-analytics/workbench-ui/query-progress`.
 Include `Cancelled` in the query error schema and handle it separately from
 request failures, as the preview does. Each Cancel button stops just that
 read. Cancelling an initial load offers **Try again**. Cancelling a refresh

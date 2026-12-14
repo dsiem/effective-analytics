@@ -1,3 +1,5 @@
+import { pendingQuery } from "@effective-analytics/workbench-ui/query-progress";
+import { chartSkeleton, skeleton } from "@effective-analytics/workbench-ui";
 import { Effect, Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Router, UiHttpApi } from "effect/ui";
@@ -10,8 +12,8 @@ import {
 import { AppRoute } from "../../app/route";
 import { ApiClient, withUiRequestDeadline } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
-import { reportProgress, cancelledReport } from "../../ui/report-progress";
-import { card, error } from "../../ui/primitives";
+import { cancelledReport, reportFailure } from "../../ui/report-progress";
+import { card } from "../../ui/primitives";
 import { ReportContext } from "../genie/conversation";
 import { breakdown, Message, refinement, Settings } from "./model";
 import { patternsView } from "./view";
@@ -81,13 +83,69 @@ export const PatternsPage = Html.component({
     view: (h, model) => {
       if (model.cancelled) return cancelledReport(h, Message.Retry());
       const { filters, settings } = h.props;
+      const loading = () =>
+        h.div
+          .class("patterns")
+          .children(
+            h.div
+              .attr("aria-busy", "true")
+              .children(
+                card(
+                  h,
+                  [
+                    h.div
+                      .class("pattern-stats")
+                      .children(
+                        [
+                          "All matching trips",
+                          "Fare revenue",
+                          "Avg. fare",
+                          "Avg. distance",
+                          "Avg. duration",
+                        ].map((label) =>
+                          h.div.children(
+                            h.p.class("wb-muted text-xs mb-2").children(label),
+                            skeleton(h, "65%", "1.5rem"),
+                          ),
+                        ),
+                      ),
+                  ],
+                  "pattern-summary",
+                ),
+                h.div
+                  .class("pattern-charts")
+                  .children(
+                    chartSkeleton(h, "Fare by distance"),
+                    chartSkeleton(h, "Trip duration"),
+                  ),
+              ),
+            pendingQuery(
+              h,
+              "trip patterns",
+              JSON.stringify(filters),
+              Message.Cancel(),
+            ),
+          );
       return AsyncResult.matchWithError(h.queries.patterns, {
-        onInitial: () => reportProgress(h, filters, Message.Cancel()),
-        onError: (cause) => error(h, failure(cause), Message.Retry()),
+        onInitial: loading,
+        onError: (cause, { waiting }) =>
+          waiting
+            ? loading()
+            : reportFailure(
+                h,
+                "Trip patterns",
+                failure(cause),
+                Message.Retry(),
+              ),
         onDefect: () =>
-          error(h, "Unable to load trip patterns.", Message.Retry()),
+          reportFailure(
+            h,
+            "Trip patterns",
+            "Unable to load trip patterns.",
+            Message.Retry(),
+          ),
         onSuccess: ({ value, waiting }) => {
-          if (waiting) return reportProgress(h, filters, Message.Cancel());
+          if (waiting) return loading();
           if (!value.length)
             return card(
               h,

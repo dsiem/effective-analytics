@@ -86,7 +86,7 @@ test("switching overview filters drops the old response and reports only the dis
     yield* TestHost.settle;
     assert.deepEqual(calls, ["10001", "10002"]);
     yield* Deferred.succeed(first, undefined);
-    yield* page.expect(Locator.text("Loading…")).toExist();
+    yield* page.expect(Locator.text("Trips by pickup date")).toExist();
     yield* page.expect(Locator.tag("output")).toHaveText("");
     yield* Deferred.succeed(second, undefined);
     yield* page.expect(Locator.text("42")).toExist();

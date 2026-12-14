@@ -50,6 +50,28 @@ pnpm add effect@4.2.1 ./workbench-ui.tgz ./table.tgz ./ui-controls.tgz
 The [external consumer test](../../test/built/workbench-packages.test.mjs)
 checks the quickstart against these archives.
 
+## Show query progress
+
+Use `metricSkeleton`, `chartSkeleton` and `tableSkeleton` from
+`@effective-analytics/workbench-ui` for the first load. Keep the query's
+title and column labels visible. On a refresh of the same data, keep the
+last result visible until the new one arrives. Clear it on a scope change.
+
+Import the progress helpers from `@effective-analytics/workbench-ui/query-progress`.
+
+- For one active query, render `pendingQuery(h, "orders", requestKey, cancelMessage)`
+  while waiting. Change the key when the request changes. Handle the message
+  by stopping the subscription or disabling the query.
+- For concurrent reads, provide `progressLayer` once per app, wrap each read
+  with `withProgress("orders")`, and subscribe to `notices`. Render
+  `querySnackbar(h, reads, cancelById)` once and dispatch `CancelRead` with
+  the chosen ID. The [starter](../../apps/starter/src/page.ts) shows this setup.
+- A failed read can render `queryFailure(h, "Orders", safeMessage, retryMessage)`
+  alongside its inline error. Dismissing the snackbar leaves the inline action available.
+
+The snackbar waits 400 ms before appearing. It shows a timer after five
+seconds and a slow query hint after 30 seconds. Skeletons respect reduced motion.
+
 ## Run your first report
 
 Use this `index.html` with the usual `vite/client` types. The `data-analytics-ui`

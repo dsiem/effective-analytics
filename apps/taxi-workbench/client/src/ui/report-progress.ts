@@ -1,73 +1,24 @@
-import { Clock, Effect, Schema, Stream } from "effect";
-import { Subscription, UiSchema } from "effect/ui";
-import { Html } from "effect/ui/html";
-import type { Filters } from "@effective-analytics/taxi-contracts/filters";
-import { button, card, type H } from "./primitives";
+import { queryFailure } from "@effective-analytics/workbench-ui/query-progress";
+import { button, card, error, type H } from "./primitives";
+import type { Notice } from "../lib/request-state";
 
-const Events = UiSchema.TaggedEnum({ Cancel: {} });
-const Message = UiSchema.TaggedEnum({
-  Tick: { seconds: Schema.Int },
-  Cancel: {},
-});
-
-const Progress = Html.component({
-  name: "ReportProgress",
-  restore: false,
-  model: Schema.Int,
-  message: Message,
-  events: Events,
-}).make({
-  init: () => 0,
-  subscriptions: () => [
-    Subscription.make("ReportElapsed", 0, () =>
-      Stream.unwrap(
-        Effect.map(Clock.currentTimeNanos, (start) =>
-          Stream.tick("1 second").pipe(
-            Stream.mapEffect(() => Clock.currentTimeNanos),
-            Stream.map((now) =>
-              Message.Tick({ seconds: Number((now - start) / 1_000_000_000n) }),
-            ),
-          ),
-        ),
+export const reportFailure = <M>(
+  h: H<M>,
+  label: string,
+  notice: Notice,
+  retry: M,
+) =>
+  h.div
+    .class("contents")
+    .children(
+      error(h, notice, retry),
+      queryFailure(
+        h,
+        label,
+        typeof notice === "string" ? notice : notice.message,
+        retry,
       ),
-    ),
-  ],
-  update: {
-    Tick: (_, { seconds }) => seconds,
-    Cancel: ($) => $.emit(Events.Cancel()),
-  },
-  view: (h, seconds) =>
-    card(
-      h,
-      [
-        h.div.children(
-          h.p
-            .attr("role", "status")
-            .children(
-              seconds < 30
-                ? "Loading…"
-                : "Still loading. Try a shorter date range if this takes too long.",
-            ),
-          h.span
-            .attr("role", "timer")
-            .class("tabular-nums")
-            .children(
-              Math.floor(seconds / 60) +
-                ":" +
-                String(seconds % 60).padStart(2, "0"),
-            ),
-        ),
-        button(h, { label: "Cancel", onClick: Message.Cancel() }),
-      ],
-      "wb-loading",
-    ),
-});
-
-export const reportProgress = <M>(h: H<M>, filters: Filters, cancel: M) =>
-  Progress(h, {
-    key: JSON.stringify(filters),
-    onEmit: { Cancel: () => cancel },
-  });
+    );
 
 export const cancelledReport = <M>(h: H<M>, retry: M) =>
   card(

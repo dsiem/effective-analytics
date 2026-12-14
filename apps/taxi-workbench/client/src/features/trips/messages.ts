@@ -13,6 +13,7 @@ import { VisibleTrips } from "./model";
 const pageActions = {
   RouteChanged: {},
   ReloadRecords: {},
+  CancelRecords: { generation: Schema.Int },
   Edit: tripComments.editor.messageFields.Edit,
   Post: tripComments.editor.messageFields.Post,
   CommentReadChanged: tripComments.editor.messageFields.CommentReadChanged,

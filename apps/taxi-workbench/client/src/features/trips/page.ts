@@ -1,9 +1,10 @@
+import { Cancelled } from "@effective-analytics/workbench-ui/query-progress";
 import { resetTableResult } from "@effective-analytics/table";
 import { Command, Component, Router } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Layer, Option, Schema } from "effect";
 import { AppRoute } from "../../app/route";
-import { init, Model } from "./model";
+import { emptyCommentCounts, init, Model } from "./model";
 import { Message } from "./messages";
 import { records, tripComments, tripDetail, TripQuery } from "./records";
 import { LoadCommentCounts } from "./commands";
@@ -64,6 +65,43 @@ export const TripsPage = Html.component({
           return $.send(TripCommentEditor, message);
         case "RouteChanged":
           return applyTripRoute($.model, query, $.props.preview);
+        case "CancelRecords": {
+          const { previousOrder, list } = $.model;
+          if (
+            list.preview._tag !== "Loading" ||
+            list.loadGeneration !== message.generation
+          )
+            return $.model;
+          if (previousOrder)
+            return $.evolve({
+              previousOrder: null,
+              query: previousOrder.query,
+              list: {
+                loadGeneration: list.loadGeneration + 1,
+                preview: previousOrder.list.preview,
+              },
+              tools: resetTableResult($.model.tools),
+              selectedRow: Option.none(),
+              visible: Option.none(),
+              commentCounts: emptyCommentCounts($.model.commentCounts.version),
+            }).run(
+              Router.patchSearch(
+                AppRoute,
+                AppRoute.Trips(),
+                { sort: previousOrder.query.sort },
+                { history: "replace" },
+              ).pipe(Command.asNoop),
+            );
+          return $.evolve({
+            list: records.update(
+              $.model.list,
+              records.Message.RecordsFinished({
+                generation: message.generation,
+                result: { _tag: "Failed", error: Cancelled.make({}) },
+              }),
+            ),
+          });
+        }
         case "ReloadRecords":
           return reloadTrips($.model, $.model.query);
         case "MoreComments":

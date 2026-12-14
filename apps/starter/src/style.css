@@ -43,67 +43,6 @@ nav .wb-segment[aria-current] {
 .report-loading {
   margin-top: 1.25rem;
 }
-.read-notices {
-  position: fixed;
-  z-index: 20;
-  inset-inline: 1rem;
-  bottom: calc(1.5rem + env(safe-area-inset-bottom));
-  margin-inline: auto;
-  width: fit-content;
-  max-width: min(32rem, 100% - 2rem);
-  max-height: 45dvh;
-  overflow: auto;
-  padding-inline: 1rem 0.625rem;
-  border-radius: var(--wb-radius);
-  box-shadow: var(--wb-popover-shadow);
-  background: var(--wb-primary);
-  color: var(--wb-on-primary);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-.read-heading,
-.read-notice {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  padding-block: 0.5rem;
-}
-.read-heading {
-  font-weight: 600;
-  padding-block: 0.875rem;
-}
-.read-notice + .read-notice,
-.read-heading + .read-notice {
-  border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
-}
-.read-message {
-  flex: 1;
-}
-.read-time {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  opacity: 0.8;
-}
-.read-notices .wb-spinner {
-  border-color: color-mix(in srgb, currentColor 32%, transparent);
-  border-top-color: currentColor;
-}
-.read-notice button {
-  min-height: var(--wb-control-height);
-  padding-inline: 0.75rem;
-  border: none;
-  border-radius: 0.375rem;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  color: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.read-notice button:hover {
-  background: color-mix(in srgb, currentColor 22%, transparent);
-}
-.read-notice button:focus-visible {
-  outline: 2px solid currentColor;
-}
 main a:not(.wb-chart-action, .wb-segment, .wb-btn) {
   color: var(--wb-accent);
   text-underline-offset: 3px;

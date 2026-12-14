@@ -1,3 +1,4 @@
+import { Cancelled } from "@effective-analytics/workbench-ui/query-progress";
 import type { AsyncResult } from "effect/reactivity";
 import {
   commentThread,
@@ -36,7 +37,7 @@ export const records = recordList({
   name,
   row: TripSummary,
   query: TripQuery,
-  error: Notice,
+  error: Schema.Union([Notice, Cancelled]),
   pages: ({ filters, ...table }) =>
     Stream.suspend(() => {
       const visited = new Set<string>();

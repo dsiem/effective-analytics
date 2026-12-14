@@ -23,7 +23,11 @@ import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { AppRoute } from "../../app/route";
 import { formatInteger } from "../../lib/format";
 import { icon } from "@effective-analytics/ui-controls";
-import { metricChange, seriesChart } from "@effective-analytics/workbench-ui";
+import {
+  metricChange,
+  seriesChart,
+  tableSkeleton,
+} from "@effective-analytics/workbench-ui";
 import { recordGrid } from "@effective-analytics/table";
 import { alert, button, card, panelHeader } from "../../ui/primitives";
 import { analysisForm } from "./form-view";
@@ -263,16 +267,24 @@ function recentRuns(h: H, recent: HistoryRead, filters: Filters) {
         ]
       : error
         ? []
-        : [
-            h.p
-              .class("wb-empty-state")
-              .attr("role", "status")
-              .children(
-                loading
-                  ? "Loading recent runs…"
-                  : "No runs yet. Start a new run to compare two weeks.",
-              ),
-          ]),
+        : loading
+          ? [
+              h.div
+                .attr("aria-busy", "true")
+                .children(
+                  tableSkeleton(
+                    h,
+                    ["Run", "Status", "Started", "Started by"],
+                    5,
+                  ),
+                ),
+            ]
+          : [
+              h.p
+                .class("wb-empty-state")
+                .attr("role", "status")
+                .children("No runs yet. Start a new run to compare two weeks."),
+            ]),
   ]);
 }
 
@@ -447,12 +459,16 @@ function selectedRun(h: H, model: Model, selected: SelectedRun) {
             .children("The report will appear here when the run finishes."),
         ]
       : []),
-    ...(AsyncResult.isWaiting(report)
+    ...(AsyncResult.isWaiting(report) && !reportData
       ? [
-          h.p
-            .attr("role", "status")
-            .class("wb-muted text-sm")
-            .children("Loading report…"),
+          card(h, [
+            tableSkeleton(h, [
+              "Pickup → Drop-off",
+              "Baseline P90",
+              "Comparison P90",
+              "Change",
+            ]),
+          ]).attr("aria-busy", "true"),
         ]
       : []),
     ...(reportError
