@@ -1,7 +1,12 @@
 # Your first report
 
-Run `pnpm install --frozen-lockfile` and `pnpm --filter @effective-analytics/starter... run build`
-from the repository root. In `apps/starter` run `pnpm dev`, then open the URL printed by Vite.
+Use Node 22.23.5 and pnpm 11.29.0. Run `pnpm install` and `pnpm dev`, then
+open the URL printed by Vite (normally http://127.0.0.1:3080). If the port
+is busy Vite picks another. Pin one with `DATABRICKS_APP_PORT=3091 pnpm dev`.
+The first install needs registry access or cached third-party dependencies.
+If an offline install unexpectedly misses the cache, compare `pnpm store path`
+in both directories. A project on another volume can use a separate store.
+Use the same volume or pass your existing store root to `pnpm install --offline --store-dir <root>`.
 
 Select a bar with a click, Enter or Space. Open **Table**, copy its URL and
 reload. Back returns to the chart with the same selection. Select the bar
@@ -9,10 +14,13 @@ again or choose **All rows** to reset.
 Open **Groups** to sort every group in the preview and follow a row link
 to its records. Local table filters and sorts stay in the table.
 
-Local development uses **synthetic data**. The chart and table describe the same preview of up to 250 rows.
+Local development uses **synthetic data**. The generator chooses the first
+text column other than an ID, falling back to the first column. It writes
+the choice into `src/chart.ts` so adding a column cannot change old links.
+The chart and table describe the same preview of up to 250 rows.
 Set an order before the limit if the rows must be repeatable.
 
-[Change the measure](#plot-a-measure) · [Link a chart](#connect-charts-filters-and-links) · [Open a record](#open-a-record) · [Filter on the server](#whole-table-totals-and-server-filters) · [Keep charts interactive](#keep-a-chart-active-while-details-load) · [Page through results](#keep-totals-stable-on-next)
+[Change the measure](#plot-a-measure) · [Link a chart](#connect-charts-filters-and-links) · [Open a record](#open-a-record) · [Filter on the server](#whole-table-totals-and-server-filters) · [Keep charts interactive](#keep-a-chart-active-while-details-load) · [Page through results](#keep-totals-stable-on-next) · [Deploy](#deploy-the-generated-project)
 
 ## Make it yours
 
@@ -26,7 +34,7 @@ Set an order before the limit if the rows must be repeatable.
    [src/navigation.ts](src/navigation.ts) owns the routes and messages.
    [src/client.ts](src/client.ts) loads the report and handles refresh.
    [src/style.css](src/style.css) sets the visual style.
-4. Run `pnpm test && pnpm run build` to verify the query and build
+4. Run `pnpm check` in your generated project to verify the query and build
    the app. Run `pnpm start` to serve the build.
 
 ## Plot a measure
@@ -279,7 +287,7 @@ source column. For example, `456.800000000` represents exactly 45,680 cents.
 See the checked conversion in [the drilldown test](test/drilldown.test.ts).
 Reject nonzero sub-cent digits unless you have an explicit rounding rule.
 
-For a regression test, increase the sample to 360 rows. Check
+For a regression test, increase the generated sample to 360 rows. Check
 that an unfiltered count is 360 while the preview stops at 250, West has
 90 matching rows and an unknown region returns an empty preview with a
 zero count. Compare sums with the fixture, including nulls. See
@@ -353,7 +361,10 @@ Run `pnpm test` and open [the drilldown example](test/drilldown.test.ts).
 It joins shipments and hubs, counts late deliveries, sums positive delays
 and fetches two pages. It checks null delays and a city with no matches.
 
-- For a second table, add another relation. In `src/read.ts` use `Provider.merge` for both bindings. Supply
+- For a second table, generate a distinct declaration from the checkout
+  with `pnpm ea inspect main.ops.hubs --relation Hubs --out ../dispatch/src/hubs.ts`.
+  Adjust the destination and add `--schema path/to/hubs.json` for offline use.
+  In `src/read.ts` use `Provider.merge` for both bindings. Supply
   `Provider.bind(Hubs, Q.values(Hubs.fields, hubs))` locally and
   `Provider.table(Hubs, "warehouse", ["ops", "hubs"])` for a table in
   the same catalog. Check that the join key is unique in the lookup.
@@ -436,3 +447,19 @@ Keep the preview's local grouping disabled when showing server pages.
 Update the preview label and test to use the page size. Test Next, Back
 and a filter change mid-page. Next should fetch only details. Changing
 region should fetch new totals and details, leaving the picker active.
+
+## Deploy the generated project
+
+Run `pnpm run stage` in the generated folder. Use the contents of the printed
+directory as your Databricks App source. The local package archives in
+`vendor/` travel with the app. Keep them in source control alongside the
+generated lockfile. No access to the original checkout is needed at runtime.
+
+Apps generated without a table deploy in demo mode. For a table-backed app
+the generated app.yaml selects viewer mode. Bind a SQL warehouse resource
+named `warehouse`, enable user authorization with the `sql` scope and grant
+viewers warehouse and table access. Serve viewer mode only behind the
+authenticated Apps proxy. No application credential fallback is used.
+
+Test the deployed app with two viewers with different grants. Check the
+source label, the rows and the denied state. A warehouse read can incur costs.

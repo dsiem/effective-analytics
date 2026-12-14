@@ -1,0 +1,34 @@
+{
+  "columns": [
+    {
+      "name": "region",
+      "nullable": false,
+      "type": { "name": "string", "collation": "UTF8_BINARY" }
+    },
+    {
+      "name": "channel",
+      "nullable": false,
+      "type": { "name": "string", "collation": "UTF8_BINARY" }
+    },
+    {
+      "name": "net_usd",
+      "nullable": false,
+      "type": { "name": "decimal", "precision": 12, "scale": 2 }
+    },
+    { "name": "order_id", "nullable": false, "type": { "name": "bigint" } },
+    { "name": "ordered", "nullable": false, "type": { "name": "date" } },
+    { "name": "units", "nullable": true, "type": { "name": "int" } },
+    {
+      "name": "total",
+      "nullable": true,
+      "type": { "name": "decimal", "precision": 38, "scale": 18 }
+    },
+    { "name": "paid", "nullable": false, "type": { "name": "boolean" } },
+    {
+      "name": "recorded",
+      "nullable": false,
+      "type": { "name": "timestamp_ntz" }
+    },
+    { "name": "score", "nullable": false, "type": { "name": "double" } }
+  ]
+}
