@@ -108,8 +108,8 @@ export const tripComments = commentThread({
         query: cursor ? { tripId, cursor } : { tripId },
       }),
     ).pipe(Effect.scoped, Effect.mapError(failure)),
-  post: (trip, id, body) =>
+  add: ({ record: trip, ...draft }) =>
     request((client) =>
-      client.tripComments.add({ payload: { trip, id, body } }),
+      client.tripComments.add({ payload: { trip, ...draft } }),
     ).pipe(Effect.scoped, Effect.mapError(failure)),
 });

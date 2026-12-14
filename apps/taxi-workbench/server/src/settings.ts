@@ -60,14 +60,8 @@ const config = Config.all({
     Config.withDefault(Redacted.make("")),
   ),
   genieSpaceId: text("GENIE_SPACE_ID"),
-  pgHost: text("PGHOST"),
-  pgPort: Config.Port("PGPORT").pipe(Config.withDefault(5432)),
-  pgDatabase: text("PGDATABASE", "databricks_postgres"),
-  pgUser: text("PGUSER"),
-  pgPassword: Config.Redacted("PGPASSWORD").pipe(
-    Config.withDefault(Redacted.make("")),
-  ),
-  lakebaseEndpoint: text("LAKEBASE_ENDPOINT"),
+  dataApiUrl: text("TAXI_DATA_API_URL"),
+  bindHost: text("APP_BIND_HOST", "127.0.0.1"),
 });
 export class Settings extends Context.Service<
   Settings,

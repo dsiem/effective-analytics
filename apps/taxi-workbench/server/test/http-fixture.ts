@@ -1,3 +1,4 @@
+import { Collaboration, type Stores } from "../src/collaboration.js";
 import { ConfigProvider, Effect, Layer, Redacted, Stream } from "effect";
 import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
@@ -13,9 +14,7 @@ import { Analytics } from "../src/taxi/analytics.js";
 import { TripNotFound } from "../src/errors.js";
 import { Genie } from "../src/genie/service.js";
 import { Routes } from "../src/routes.js";
-import { SavedFilters } from "../src/saved-filters.js";
 import { Settings } from "../src/settings.js";
-import { TripComments } from "../src/trip-comments.js";
 import { Workspace } from "../src/workspace.js";
 
 export const operation = {
@@ -95,6 +94,7 @@ export const fixture = (
     rows: [],
     nextCursor: null,
   },
+  author?: { name: string; email: string },
 ) => {
   const calls: Array<readonly [string, unknown]> = [];
   let savedFilters: SavedFilter[] = [];
@@ -181,66 +181,83 @@ export const fixture = (
                   }),
               }),
           }),
-          Layer.succeed(TripComments, {
-            counts: (search) => record("tripCommentCounts", search, {}),
-            list: (search) =>
-              record("tripComments", search, {
-                ...history,
-                rows: [...history.rows],
-              }),
-            add: (input, author) =>
-              record(
-                "addTripComment",
-                { input, author },
-                { ...input, author, created_at: "2026-11-14T10:00:00Z" },
-              ),
-          }),
-          Layer.succeed(SavedFilters, {
-            list: (search) =>
-              Effect.sync(() => {
-                if (
-                  search.cursor ||
-                  search.q !== undefined ||
-                  search.ids !== undefined
-                )
-                  calls.push(["savedFilters", search]);
-                return { rows: savedFilters, nextCursor: null };
-              }),
-            save: (input) =>
-              Effect.sync(() => {
-                calls.push(["save", input]);
-                const saved = {
-                  ...input,
-                  version: (input.version ?? 0) + 1,
-                  pinned: false,
-                  author: null,
-                  is_owner: false,
-                  created_at: "2026-11-13",
-                  updated_at: "2026-11-13",
-                };
-                savedFilters = [saved];
-                return saved;
-              }),
-            pin: (id, input) =>
-              record(
-                "pin",
-                { id, ...input },
-                {
-                  ...savedFilter,
-                  version: input.version + 1,
-                  pinned: input.pinned,
-                  author: null,
-                  is_owner: false,
-                  created_at: "2026-11-13",
-                  updated_at: "2026-11-13",
-                },
-              ),
-            remove: (id) =>
-              Effect.sync(() => {
-                calls.push(["remove", id]);
-                savedFilters = savedFilters.filter((entry) => entry.id !== id);
-              }),
-          }),
+          Layer.succeed(
+            Collaboration,
+            Effect.succeed<Stores>({
+              comments: {
+                counts: (tripIds) =>
+                  record("tripCommentCounts", { tripIds }, {}),
+                list: ({ recordId: tripId, ...search }) =>
+                  record(
+                    "tripComments",
+                    { tripId, ...search },
+                    {
+                      ...history,
+                      rows: history.rows.map(({ trip: record, ...rest }) => ({
+                        ...rest,
+                        record,
+                      })),
+                    },
+                  ),
+                add: ({ record: trip, ...draft }) =>
+                  record(
+                    "addTripComment",
+                    { input: { ...draft, trip } },
+                    {
+                      ...draft,
+                      record: trip,
+                      author: author ?? null,
+                      created_at: "2026-11-14T10:00:00Z",
+                    },
+                  ),
+              },
+              filters: {
+                list: (search) =>
+                  Effect.sync(() => {
+                    if (
+                      search.cursor ||
+                      search.q !== undefined ||
+                      search.ids !== undefined
+                    )
+                      calls.push(["savedFilters", search]);
+                    return { rows: savedFilters, nextCursor: null };
+                  }),
+                save: (input) =>
+                  Effect.sync(() => {
+                    calls.push(["save", input]);
+                    const saved = {
+                      ...input,
+                      version: (input.version ?? 0) + 1,
+                      pinned: false,
+                      author: null,
+                      is_owner: false,
+                      created_at: "2026-11-13",
+                      updated_at: "2026-11-13",
+                    };
+                    savedFilters = [saved];
+                    return saved;
+                  }),
+                pin: (intent) =>
+                  record("pin", intent, {
+                    ...savedFilter,
+                    version: intent.version + 1,
+                    pinned: intent.pinned,
+                    author: null,
+                    is_owner: false,
+                    created_at: "2026-11-13",
+                    updated_at: "2026-11-13",
+                  }),
+                remove: ({ id }) =>
+                  Effect.sync(() => {
+                    calls.push(["remove", id]);
+                    savedFilters = savedFilters.filter(
+                      (entry) => entry.id !== id,
+                    );
+                    return undefined;
+                  }),
+              },
+            }),
+          ),
           Settings.layer.pipe(
             Layer.provide(
               Layer.succeed(

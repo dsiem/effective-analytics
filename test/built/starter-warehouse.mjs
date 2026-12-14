@@ -9,10 +9,37 @@ const metadata = await readFile(
 const paths = "/api/2.0/sql/statements";
 let sequence = 0;
 const startup = ["STOPPED", "STARTING"];
+let submitted;
 globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
   const { origin, pathname } = new URL(request.url);
   const auth = request.headers.get("authorization");
+  const rpc = process.env.REVIEW_DATA_API_URL + "/public/rpc/";
+  if (request.url.startsWith(rpc)) {
+    if (auth !== "Bearer requester" && auth !== "Bearer reviewer")
+      return new Response(null, { status: 403 });
+    const assignedToMe = auth === "Bearer reviewer";
+    const ticket = () => ({
+      ...submitted,
+      status: "Open",
+      audit: {
+        requester: "Alex",
+        submittedAt: "2026-01-01T00:00:00Z",
+        decidedAt: null,
+        assignedToMe,
+      },
+    });
+    if (request.url === rpc + "ea_review_queue")
+      return Response.json({
+        reviewers: ["Ava"],
+        tickets: submitted ? [ticket()] : [],
+      });
+    if (request.url === rpc + "ea_review_save" && !assignedToMe) {
+      submitted = (await request.json()).change;
+      return Response.json(ticket());
+    }
+    return new Response(null, { status: 403 });
+  }
   if (origin !== "https://workspace.invalid" || !auth)
     return new Response(null, { status: 403 });
   if (pathname === "/api/2.0/sql/warehouses/test") {

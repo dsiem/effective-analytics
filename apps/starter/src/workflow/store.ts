@@ -1,7 +1,15 @@
+import { reportSource } from "../read.js";
 import { mkdirSync } from "node:fs";
-import { Effect, Schema } from "effect";
+import { Config, Effect, Schema } from "effect";
+import {
+  HttpEffect,
+  type HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
+import { allowsWrite } from "@effective-analytics/workbench-core/collaboration-http";
+import { connectReviews } from "./hosted.js";
 import { HttpApiError } from "effect/http-api";
-import { matches, Ticket, type Change } from "./api.js";
+import { matches, Ticket, type Change, type ReviewQueue } from "./api.js";
 
 const database = <A>(run: () => A) =>
   Effect.try({
@@ -53,19 +61,53 @@ export const openReviews = Effect.fn("openReviews")(function* (path: string) {
   return { list, save };
 });
 
-export const reviewHandlers = Effect.fn("reviewHandlers")(function* (
-  enabled: boolean,
-) {
-  const store = enabled
-    ? yield* Effect.gen(function* () {
-        yield* database(() => mkdirSync(".local", { recursive: true }));
-        return yield* openReviews(".local/reviews.sqlite");
-      })
-    : undefined;
+type Request = HttpServerRequest.HttpServerRequest;
+
+export const reviewHandlers = Effect.gen(function* () {
+  const mode = yield* reportSource;
+  const host = yield* Config.String("APP_BIND_HOST").pipe(
+    Config.withDefault("127.0.0.1"),
+  );
+  const app = yield* Config.String("DATABRICKS_APP_NAME").pipe(
+    Config.withDefault(""),
+  );
+  const endpoint = yield* Config.String("REVIEW_DATA_API_URL").pipe(
+    Config.withDefault(""),
+  );
   const disabled = Effect.fail(new HttpApiError.Forbidden({}));
+  const store = yield* Effect.gen(function* () {
+    if (mode === "viewer" && app && endpoint.trim())
+      return yield* connectReviews(endpoint);
+    if (mode !== "demo" || app || host !== "127.0.0.1") return undefined;
+    yield* database(() => mkdirSync(".local", { recursive: true }));
+    const local = yield* openReviews(".local/reviews.sqlite");
+    return {
+      list: Effect.map(local.list, (tickets): typeof ReviewQueue.Type => ({
+        tickets,
+        reviewers: null,
+      })),
+      save: local.save,
+    };
+  });
+  const privateResponse = HttpEffect.appendPreResponseHandler((_, response) =>
+    Effect.succeed(
+      HttpServerResponse.setHeader(response, "cache-control", "no-store"),
+    ),
+  );
   return {
-    reviews: () => (store ? store.list : disabled),
-    write: ({ payload }: { payload: Change }) =>
-      store ? store.save(payload) : disabled,
+    list: () =>
+      privateResponse.pipe(Effect.andThen(store ? store.list : disabled)),
+    save: ({ payload, request }: { payload: Change; request: Request }) => {
+      const json =
+        request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() ===
+        "application/json";
+      return privateResponse.pipe(
+        Effect.andThen(
+          store && json && allowsWrite(request)
+            ? store.save(payload)
+            : disabled,
+        ),
+      );
+    },
   };
 });

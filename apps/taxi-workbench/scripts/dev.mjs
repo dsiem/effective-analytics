@@ -3,9 +3,21 @@ import { constants } from "node:os";
 import {
   bundleResources,
   bundleTarget,
+  databricksJson,
   deployedResourceId,
 } from "./lib/databricks.mjs";
-import { lakebaseEnv } from "./lib/lakebase.mjs";
+
+function dataApiUrl(resources) {
+  const name = deployedResourceId(
+    resources,
+    "postgres_data_apis",
+    "collaboration",
+  );
+  const url = databricksJson("postgres", "get-data-api", name)?.status?.url;
+  if (typeof url !== "string" || !url.trim())
+    throw new Error("Missing the deployed Lakebase Data API URL.");
+  return url;
+}
 
 function bundleServerEnv(command) {
   const resources = bundleResources(bundleTarget(command));
@@ -21,7 +33,7 @@ function bundleServerEnv(command) {
     ANALYSIS_JOB_ID: deployedResourceId(resources, "jobs", "route_reliability"),
     ANALYSIS_RESULTS_TABLE: `${schema}.route_reliability_runs`,
     GENIE_SPACE_ID: deployedResourceId(resources, "genie_spaces", "taxi"),
-    ...lakebaseEnv(resources),
+    TAXI_DATA_API_URL: dataApiUrl(resources),
   };
 }
 
@@ -83,6 +95,7 @@ if (proxyMode) {
         ...(profile ? ["--profile", profile] : []),
         "--env=DATABRICKS_APP_NAME=",
         "--env=APP_BIND_HOST=127.0.0.1",
+        `--env=TAXI_DATA_API_URL=${serverEnv.TAXI_DATA_API_URL}`,
       ],
       { cwd: "../..", stdio: "inherit", env: serverEnv },
     ),

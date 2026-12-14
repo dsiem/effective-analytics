@@ -4,6 +4,7 @@ resources:
       name: ${var.app_name}
       description: NYC taxi analytics, Genie, and Lakebase saved filters, composed with Effect.
       source_code_path: ../../..
+      user_api_scopes: [postgres]
       config:
         env:
           - name: APP_BIND_HOST
@@ -18,10 +19,8 @@ resources:
             value: ${resources.schemas.data.catalog_name}.${resources.schemas.data.name}.route_reliability_runs
           - name: GENIE_SPACE_ID
             value_from: genie
-          - name: LAKEBASE_ENDPOINT
-            value_from: lakebase
-          - name: PGDATABASE
-            value: databricks_postgres
+          - name: TAXI_DATA_API_URL
+            value: ${resources.postgres_data_apis.collaboration.status.url}
       resources:
         - name: lakehouse
           sql_warehouse:
@@ -36,8 +35,3 @@ resources:
             name: ${resources.genie_spaces.taxi.title}
             space_id: ${resources.genie_spaces.taxi.id}
             permission: CAN_RUN
-        - name: lakebase
-          postgres:
-            branch: ${resources.postgres_branches.notebook_branch.name}
-            database: ${resources.postgres_branches.notebook_branch.name}/databases/databricks-postgres
-            permission: CAN_CONNECT_AND_CREATE

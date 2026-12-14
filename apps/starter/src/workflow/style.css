@@ -28,7 +28,7 @@
 .workflow .wb-btn {
   justify-self: start;
 }
-.workflow .wb-btn + .wb-btn {
+.workflow article .wb-btn + .wb-btn {
   margin-left: 0.5rem;
 }
 .workflow [role="status"] {
@@ -37,4 +37,35 @@
   border-radius: var(--wb-radius);
   padding: 0.75rem 1rem;
   margin-bottom: 1rem;
+}
+.workflow h3 {
+  margin-top: 1.5rem;
+  color: var(--wb-accent);
+  font-size: var(--wb-control-font-size);
+}
+.review-details {
+  display: grid;
+  min-width: 0;
+  gap: 0.375rem;
+  justify-items: start;
+}
+.review-status {
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: var(--wb-control-font-size);
+  font-weight: 500;
+  color: var(--wb-accent);
+  background: var(--wb-accent-soft);
+}
+.review-status[data-status="Approved"] {
+  color: var(--wb-success);
+  background: var(--wb-success-surface);
+}
+.review-status[data-status="Returned"] {
+  color: var(--wb-warning);
+  background: var(--wb-neutral);
+}
+.review-details h4,
+.workflow fieldset [role="status"] {
+  margin: 0;
 }

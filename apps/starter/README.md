@@ -152,14 +152,15 @@ app, generate the example in a separate folder and copy the parts you need.
 
 - **Contract.** In `src/workflow/api.ts` describe each intent with
   `Schema.TaggedStruct`. The POST endpoint validates the payload and returns
-  a typed ticket. Add both endpoints to the API in `src/report.ts`.
+  a typed ticket. Add the reviews group to the API in `src/report.ts`.
 - **Server.** Register handlers in `src/routes.ts`. In `src/workflow/store.ts`
   scope the database with `Effect.acquireRelease`. Bind parameters and guard
   transitions in SQL. A repeated operation with the same ID and values succeeds.
   A competing decision gets HTTP 409. See `test/workflow.test.ts`.
-- **Draft.** In `src/workflow/page.ts`, pair Effect UI’s `Validation.make`
-  with `Form` and `Field`. Reuse server schemas for validation. A mounted
-  child owns the draft. If a parent owns it, keep router `Props` limited to
+- **Draft.** In `src/workflow/model.ts`, use `Validation.make` with the
+  same schemas as the server. In `src/workflow/views.ts`, render the fields
+  with `Form` and `Field`. The mounted child in `src/workflow/page.ts`
+  owns the draft. If a parent owns it, keep router `Props` limited to
   the route, extend `Model`, initialize extra fields in `init` and use
   `$.evolve({ route })` on navigation. Key record drafts by stable ID.
 - **Command.** Reuse the generated `ApiClient` and endpoint names. Register
@@ -168,11 +169,11 @@ app, generate the example in a separate folder and copy the parts you need.
   the root. The root derives layers for registered queries only.
 
 ```ts
-const endpoint = { api, client: ApiClient, group: "reports" } as const;
+const endpoint = { api, client: ApiClient, group: "reviews" } as const;
 // Keep the cancellable Queue service from src/workflow/page.ts.
 class Save extends UiHttpApi.CommandService<Save>()("Save", {
   ...endpoint,
-  endpoint: "write",
+  endpoint: "save",
   invalidates: () => [Queue],
 }) {}
 ```
@@ -185,17 +186,73 @@ values on both command completion and query change. Retry with the same
 payload when still unconfirmed. After a reload, check Reviews before
 starting a new request.
 
-### Before enabling hosted writes
+On **Reviews**, assignments awaiting your decision come first. The local demo
+lets you play both roles. In Lakebase, only the assigned reviewer sees
+**Approve** and **Return**. If the reviewer directory is empty, the requester
+can keep typing and use **Refresh reviewers** after an operator adds someone.
 
-The SQLite example accepts synthetic data on local loopback in demo mode.
-Both endpoints return 403 in viewer mode and with the generated hosted binding.
-The reviewer is a label. For a real workflow authenticate the actor on the
-server, authorize each read and transition, verify the target record and
-recompute business limits from trusted data. Keep writes separate from
-the read-only report. Use a durable transactional store with a unique
-operation ID and a version check for edits. For shared Postgres state see
-the Lakebase section in `node_modules/@effective-analytics/lakehouse/README.md`.
-Test permissions with distinct identities before deployment.
+### Host reviews in Lakebase
+
+Generate with both `--table` and `--workflow`. Local development uses SQLite
+on loopback. Hosted reviews stay disabled until you set `REVIEW_DATA_API_URL`.
+The app sends the viewer's forwarded OAuth token to the Lakebase Data API.
+PostgreSQL uses `current_user` to identify the requester and assigned reviewer.
+
+1. Follow [deployment](#deploy-the-generated-project). In the Databricks App's
+   [user authorization settings](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth)
+   request both `sql` for the warehouse and `postgres` for reviews. Serve the
+   app behind the authenticated Apps proxy. Viewers must consent to the scopes.
+2. Use a dedicated Lakebase database with a separate project owner. The owner
+   cannot be a Data API viewer. Enable the [Data API](https://docs.databricks.com/aws/en/oltp/projects/data-api/)
+   and expose only `public`. As the database operator, run
+   `src/workflow/setup.sql` in the SQL editor. It installs two RPCs and keeps
+   the tables in `ea_reviews`. Repeating setup preserves existing requests.
+3. Provision each requester and reviewer using SQL. Replace the example
+   addresses with Databricks usernames. Create each role once using
+   `databricks_create_role`. Roles created in the Add role UI cannot be
+   granted to `authenticator`. Keep viewers free of elevated privileges.
+
+   ```sql
+   CREATE EXTENSION IF NOT EXISTS databricks_auth;
+   SELECT databricks_create_role('alex@example.com', 'USER');
+   SELECT databricks_create_role('ava@example.com', 'USER');
+   GRANT "alex@example.com", "ava@example.com" TO authenticator;
+   GRANT ea_review_user TO "alex@example.com", "ava@example.com";
+   INSERT INTO ea_reviews.reviewers (label, role_name)
+   VALUES ('Ava', 'ava@example.com');
+   ```
+
+4. Copy the database's Data API URL from the API tab. Add this entry under
+   `env` in `app.yaml`, replacing the example URL. Leave off the schema and
+   function path. Stage and deploy again.
+
+   ```yaml
+   - name: REVIEW_DATA_API_URL
+     value: "https://ep-example.database.us-east-2.cloud.databricks.com/api/2.0/workspace/123/rest/databricks_postgres"
+   ```
+
+5. Sign in as Alex and submit a request to Ava. Alex should see the request
+   without decision controls. As Ava, approve it and reload. A third
+   provisioned viewer should see neither the request nor its decision.
+   Delete Ava's directory entry to revoke reviewer access. Restoring the
+   same role name restores access to prior assignments. Review assignments
+   and history before reusing or renaming an identity.
+
+The group link shares its label with the reviewer. Use public group keys.
+Following a link queries the warehouse with the reader's own permissions.
+A decision only updates the request. Before changing an underlying business
+record, verify its ID, permissions and business limits against trusted data.
+
+Declare a hosted method with `DataApi.rpc("ea_review_save", { parameter:
+"change", input: Change, output: Schema.NullOr(hostedTicket) })`. Supply the
+endpoint once with `DataApi.layer(endpoint)`. A handler calls the bound
+method with its review intent. The current request supplies the credential.
+See `src/workflow/hosted.ts` for the queue and commit methods.
+
+Treat every Data API caller as able to call the RPCs directly. Keep authorization
+and data invariants in PostgreSQL. The server validates responses and maps
+denied and conflicting changes to HTTP 403 and 409. It never falls back to
+an app credential or SQLite for a hosted request.
 
 ## Open a record
 

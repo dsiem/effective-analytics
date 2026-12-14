@@ -21,7 +21,9 @@ Check these prerequisites before you start.
 - Access to the NYC yellow taxi sample files and a catalog in Unity Catalog. Setup needs permission to create a schema, manage the bundle
   resources, and grant the app access. See [which identity needs each grant](../../docs/integration.md#decide-who-can-see-the-data).
 - A [Lakebase role](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/lakebase)
-  that can create the app schema and tables and grant access.
+  that can create roles, schemas, tables and functions and grant access.
+  Use a target that supports the Lakebase Data API and the CLI's preview
+  `postgres_data_apis` bundle resource.
 
 Run the commands below from `apps/taxi-workbench`. The bundle syncs the workspace root so the app can build its shared packages. The bundle name stays the same so existing targets retain their resource identities.
 
@@ -62,64 +64,66 @@ your federation policy after the rename.
    databricks bundle run deploy-taxi-demo -t dev
    ```
 
-4. In Databricks Apps, open the app when its status is **Running**. Check that
+4. [Provision viewers](#provision-viewers) for comments and saved filters.
+   Use an account separate from the project owner for testing.
+
+5. In Databricks Apps, open the app when its status is **Running**. Check that
    **Trip overview** shows trips in your date range. To verify workspace grants
    and connections, [run the hosted browser tests](#run-hosted-browser-tests).
 
 ## Develop locally
 
-Start the client and API in watch mode using the deployed target's connections.
-If you use a named profile, export `DATABRICKS_CONFIG_PROFILE` in your shell first.
+Comments and saved filters always use the Lakebase Data API. Use a
+[provisioned viewer](#provision-viewers) with a Databricks CLI OAuth login
+and access to the development target. The Lakebase project owner needs a
+separate viewer account. Select the viewer profile before starting the app.
 
 ```sh
+databricks auth login --host https://YOUR-WORKSPACE.cloud.databricks.com --profile taxi-viewer
+export DATABRICKS_CONFIG_PROFILE=taxi-viewer
 databricks bundle run app-local -t dev
 ```
 
-Open the frontend URL printed after the API starts. Set `DATABRICKS_APP_PORT`
-to choose a different API port, or use `0` to let the OS choose one. The local
-API uses your Databricks CLI login and the resources recorded in the deployed
-bundle. Local writes reach that same target.
+Open the frontend URL printed after the API starts. This starts watch mode
+with a loopback-only server. It reads a refreshable OAuth token using
+`databricks auth token` for the selected profile. The default CLI profile
+is used if none is set. Incoming viewer headers and `DATABRICKS_TOKEN`
+cannot override the CLI identity for comments or filters. Set
+`DATABRICKS_APP_PORT` to choose another API port or `0` for automatic
+selection.
 
-The built server also defaults to loopback. The hosted bundle explicitly sets
-`APP_BIND_HOST=0.0.0.0` behind the Databricks authentication proxy. If you
-manage an existing deployment outside the bundle, set that variable in the
-hosted app configuration before upgrading. Keep local servers on loopback
-because API requests use the server’s credentials.
+**Local writes reach the selected database.** When the user and target
+match, the same private filters appear locally and in the hosted app.
+Use a development target for experiments.
 
-To check the built app with Databricks viewer headers, start it through the
-Databricks CLI proxy.
+To test the built app with the Apps authentication proxy, run the following
+command and open the CLI's proxy URL, usually `http://localhost:8001`.
 
 ```sh
 databricks bundle run app-local-proxy -t dev
 ```
 
-Open the proxy URL printed by the CLI, usually `http://localhost:8001`. The
-proxy forwards your signed-in identity on each request. Run the command again
-after editing the app to rebuild it.
+The built app always requires the forwarded viewer token, even on loopback.
+It never falls back to CLI credentials. The hosted bundle explicitly sets
+`APP_BIND_HOST=0.0.0.0` behind the trusted Databricks authentication proxy.
+Keep local servers on loopback. Run the proxy command again after editing
+the app to rebuild it.
 
-For token authentication, select a named CLI profile for the proxy. Both
-bundle commands read settings such as `GENIE_MAX_CONCURRENCY` from your shell
-and skip `.env`.
-
-To supply your own connections, copy [.env.example](.env.example) to `.env`,
-fill in the values, and run `pnpm run dev`. You can also export the values
-in your shell.
+Both bundle commands resolve `TAXI_DATA_API_URL` from the deployed database.
+They read settings from your shell and skip `.env`. To supply connections
+without reading bundle state, copy [.env.example](.env.example) to `.env`,
+set the database's Data API URL without a schema suffix, and run `pnpm run dev`.
+Only the setup script uses direct PostgreSQL connection settings.
 
 ## Release an app update
 
-After the initial setup, deploy the bundle to sync resources and source files,
+Deploy the bundle to sync resources and source files,
 then start the release. The CLI starts app compute if needed.
 
 ```sh
 databricks bundle deploy -t dev
 databricks bundle run app -t dev
 ```
-
-If the target lacks `app.user_saved_filters`, run
-`databricks bundle run setup-lakebase -t dev` as the setup identity between
-deploying the bundle and starting the app. For a GitHub deployment, run setup
-before the first release that uses this table. Setup creates an empty table
-and grants the app access. Running setup again preserves saved filters.
 
 On each deployment or start, Databricks [checks the app](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/app-runtime#configure-a-deployment-health-check)
 by requesting `/`, as configured in [app.yaml](../../app.yaml). The app has five
@@ -173,33 +177,69 @@ Databricks SQL.
 Open the `seed_trip_snapshot` task output to see ingestion counts by source
 file. Rejected counts include pickups outside the selected date range.
 
+## Provision viewers
+
+Use a dedicated Lakebase project. Setup registers the database for
+`taxi-workbench` and installs its trip and filter policies in one transaction.
+If setup reports `CollaborationDatabaseConflict`, point it at a fresh database.
+The [Data API](https://docs.databricks.com/aws/en/oltp/projects/data-api/)
+assumes each viewer's PostgreSQL role. Keep the project owner and setup
+identity separate from viewers. Expose only `public`. Check that the API is
+enabled, the `authenticator` role exists and the app has the database URL
+in `TAXI_DATA_API_URL` without a schema suffix. The bundle requests the
+[postgres user scope](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth).
+Viewers must consent and have permission to use the app.
+
+Run the following as the operator in the Lakebase SQL editor after setup.
+Use the actual Databricks username. Create the user role **once** through
+SQL. Roles created with the Add role UI cannot be granted to `authenticator`.
+Keep viewer roles free of ownership, elevated privileges and other grants
+on these tables.
+
+```sql
+CREATE EXTENSION IF NOT EXISTS databricks_auth;
+SELECT databricks_create_role('alex@example.com', 'USER');
+GRANT "alex@example.com" TO authenticator;
+GRANT ea_collaborator TO "alex@example.com";
+```
+
+Assign a permanent opaque identifier to each viewer. Verify the association
+against trusted account records. Never infer ownership from a display name
+or email address.
+
+```sql
+INSERT INTO ea_collaboration.viewers (role_name, owner_id, display_name)
+VALUES ('alex@example.com', gen_random_uuid()::text, 'Alex');
+```
+
+The operator controls this directory. The database derives authors from
+`current_user`. Display names and role names appear on shared items. When an
+account changes, revoke the old role's membership in `ea_collaborator` and
+revoke that role from `authenticator` before the username can be reassigned.
+Remove its directory entry and retain the verified owner ID for the same
+person only. Removing app access alone does not revoke direct database access.
+
 ## Set up Lakebase separately
 
-Initial setup creates `app.user_saved_filters` and `app.trip_comments` and grants
-the app access. App startup leaves the schema alone. To repeat setup, use a
-workspace identity with the [required PostgreSQL permissions](#set-up-a-target).
+The [installer](scripts/lakebase-schema.ts) creates the viewer directory,
+`record_comments` and `saved_filters` in the private `ea_collaboration` schema.
+Only the five functions in `public` are exposed through the Data API. Taxi
+adds policies that check trip snapshots and filter values, including writes
+made directly through the Data API. Use a fresh project for this layout.
+Setup leaves any tables from previous installations untouched.
+
+Run setup as the database operator with the [required PostgreSQL permissions](#set-up-a-target).
+It can be repeated without deleting rows. The app never runs setup at startup.
 
 ```sh
 databricks bundle run setup-lakebase -t dev
 ```
 
-See the [table definitions and grants](server/src/lakebase-schema.ts).
-
-Before upgrading an existing deployment, run this read-only check in Lakebase
-to find trip comments with missing or nonnumeric measures.
-
-```sql
-SELECT id, trip_key
-FROM app.trip_comments
-WHERE jsonb_typeof(trip -> 'distance') IS DISTINCT FROM 'number'
-   OR jsonb_typeof(trip -> 'fare') IS DISTINCT FROM 'number'
-   OR jsonb_typeof(trip -> 'duration') IS DISTINCT FROM 'number';
-```
-
-Restore the missing measures from the original trip data before deploying.
-Reads and writes both require finite numbers for all three measures. One
-invalid snapshot prevents its page of comments from loading. The `details`
-field remains optional.
+[Provision two viewers](#provision-viewers) and check that only the creator
+can open a private filter. Share a filter and check that the other viewer
+can read it but cannot change it. Post a comment and verify the author's
+display name from both accounts. If the functions do not appear, refresh
+the schema cache on the Data API page.
 
 For a standalone database, supply its connection settings in your shell or in
 `.env` and run `pnpm run db:setup`.
@@ -256,7 +296,8 @@ Run this suite manually with a signed-in Databricks browser session. The
 [Deploy workflow](../../.github/workflows/deploy.yml) relies on the Databricks
 startup check and leaves live integration tests to this suite.
 
-Use a test deployment and an account with `CAN USE` permission on the app. Set
+Use a test deployment and a [provisioned viewer](#provision-viewers) with
+`CAN USE` permission on the app. Set
 `DATABRICKS_APP_URL` to the URL shown in Databricks Apps.
 
 ```sh

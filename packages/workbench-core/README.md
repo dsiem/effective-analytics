@@ -109,55 +109,8 @@ execute it directly for inline JSON.
 
 ## Store saved filters and record comments
 
-Use an Effect PostgreSQL client for these features. Give each application its own tables.
-Run the initializers during database setup. Create the stores in the service
-that handles requests.
-
-```ts
-import { Schema } from "effect";
-import * as SavedFilters from "@effective-analytics/workbench-core/saved-filters";
-import * as RecordComments from "@effective-analytics/workbench-core/record-comments";
-
-const filters = Schema.Struct({ depot: Schema.String });
-const filterTable = { schema: "operations", name: "saved_filters" };
-const savedFilters = SavedFilters.make(sql, {
-  table: filterTable,
-  filters,
-  searchFields: ["depot"],
-});
-
-const order = Schema.Struct({
-  reference: Schema.String,
-  remaining: Schema.Natural,
-});
-const noteTable = {
-  schema: "operations",
-  name: "order_notes",
-  keyColumn: "order_id",
-  snapshotColumn: "snapshot",
-};
-const notes = RecordComments.make(sql, {
-  table: noteTable,
-  snapshot: order,
-  recordId: (row) => row.reference,
-});
-```
-
-Before serving requests, run `yield* SavedFilters.initializeTable(sql, filterTable)`
-and `yield* RecordComments.initializeTable(sql, noteTable)` in your setup Effect.
-
-- Give each saved filter a UUIDv4 and pass `null` as its expected version. To edit,
-  pin, or delete it, pass the version the reader saw. This catches concurrent
-  edits. Set `visibility` to `"private"` or `"shared"`. Pass the authenticated
-  viewer as the final argument to every store operation, or supply a viewer
-  resolver to `savedFilterHandlers`. Saving filters requires a stable viewer
-  ID. Only the creator can edit, pin, or delete a saved filter. Other viewers can read
-  shared rows and save copies under their own IDs. The optional author profile
-  supplies searchable name and email labels. Without an ID, viewers can only
-  read shared rows.
-  Search also uses encoded filter field names. See the [saved filter example](../../apps/taxi-workbench/server/test/custom-saved-filters.test.ts).
-- Give each comment a stable posting ID. A retry preserves the original
-  snapshot and author. See the [order annotations example](../../apps/taxi-workbench/server/test/custom-record-comments.test.ts).
+Use the [Lakebase Data API capabilities](../lakehouse/README.md#add-comments-and-saved-filters)
+for storage. This package supplies the HTTP contracts, pagination and errors.
 
 ## Submit a local SQL analysis
 
@@ -201,10 +154,10 @@ An earlier read fails with `JobReportPending`.
 
 Import shared schemas from `@effective-analytics/workbench-core/contracts` and tagged
 failures from `@effective-analytics/workbench-core/errors`.
-Use `savedFiltersGroup`, `savedFilterHandlers`, and `recordCommentsGroup` from
+Use `savedFiltersGroup`, `recordCommentsGroup` and `collaborationResponse` from
 `@effective-analytics/workbench-core/collaboration-http` to attach versioned saved filters and record
 comments to an Effect HTTP API. The group factories accept your public paths,
-filters and record schema. [Taxi API](../../apps/taxi-workbench/contracts/src/api.ts) · [Handlers](../../apps/taxi-workbench/server/src/routes.ts)
+filters and record schema. [Taxi API](../../apps/taxi-workbench/contracts/src/api.ts) · [Handlers](../../apps/taxi-workbench/server/src/collaboration.ts)
 
 To serve a built Vite client from Node, import `* as StaticPages` from
 `@effective-analytics/workbench-core/static-pages` and use `StaticPages.layer` for assets

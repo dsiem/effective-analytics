@@ -40,16 +40,6 @@
       "analytics-source": "./src/jobs.ts",
       "import": "./dist/jobs.js"
     },
-    "./saved-filters": {
-      "types": "./dist/saved-filters.d.ts",
-      "analytics-source": "./src/saved-filters.ts",
-      "import": "./dist/saved-filters.js"
-    },
-    "./record-comments": {
-      "types": "./dist/record-comments.d.ts",
-      "analytics-source": "./src/record-comments.ts",
-      "import": "./dist/record-comments.js"
-    },
     "./static-pages": {
       "types": "./dist/static-pages.d.ts",
       "analytics-source": "./src/static-pages.ts",

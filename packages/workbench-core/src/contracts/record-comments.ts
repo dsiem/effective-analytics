@@ -3,6 +3,12 @@ import { UserIdentity } from "./user-identity.js";
 import { CursorPage, CursorTimestamp } from "./cursor-page.js";
 import { boundedText, UUIDv4 } from "./fields.js";
 
+export interface CommentDraft<Snapshot> {
+  readonly record: Snapshot;
+  readonly id: string;
+  readonly body: string;
+}
+
 export const CommentCursor = Schema.Struct({
   id: UUIDv4,
   createdAt: CursorTimestamp,

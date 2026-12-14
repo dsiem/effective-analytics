@@ -1,6 +1,5 @@
-import type * as SavedFilters from "./saved-filters.js";
-import { Effect, Schema } from "effect";
-import type { HttpServerRequest } from "effect/http";
+import { Effect, Option, Schema } from "effect";
+import { HttpServerRequest } from "effect/http";
 import {
   HttpApi,
   HttpApiEndpoint,
@@ -10,7 +9,7 @@ import {
 import { CommentCounts, commentSchemas } from "./contracts/record-comments.js";
 import { UUIDv4, Version } from "./contracts/fields.js";
 import {
-  SavedFilterPin,
+  SavedFilterPinPayload,
   SavedFilterSearch,
   savedFilterSchemas,
 } from "./contracts/saved-filter-store.js";
@@ -48,6 +47,7 @@ export const collaborationErrors = {
   ServiceUnavailable: errorBody("ServiceUnavailable", 503),
 };
 const storageErrors = [
+  collaborationErrors.InvalidRequest,
   collaborationErrors.PermissionDenied,
   collaborationErrors.ServiceUnavailable,
 ] as const;
@@ -56,24 +56,24 @@ const saveErrors = [
   collaborationErrors.SavedFilterNotFound,
   collaborationErrors.SavedFilterConflict,
 ] as const;
-type StorageFailure =
+export type CollaborationFailure =
   | InvalidRequest
   | PermissionDenied
   | SavedFilterConflict
   | SavedFilterNotFound
   | ServiceUnavailable<"lakebase">;
-type Body<E extends StorageFailure> = E extends StorageFailure
+type Body<E extends CollaborationFailure> = E extends CollaborationFailure
   ? { error: { code: (typeof collaborationCodes)[E["_tag"]]; message: string } }
   : never;
 
-function response<E extends StorageFailure>(failure: E): Body<E>;
-function response(failure: StorageFailure) {
+function response<E extends CollaborationFailure>(failure: E): Body<E>;
+function response(failure: CollaborationFailure) {
   return {
     error: { code: collaborationCodes[failure._tag], message: failure.message },
   };
 }
 
-export const collaborationResponse = <A, E extends StorageFailure, R>(
+export const collaborationResponse = <A, E extends CollaborationFailure, R>(
   operation: Effect.Effect<A, E, R>,
 ) =>
   operation.pipe(
@@ -87,53 +87,6 @@ export const collaborationResponse = <A, E extends StorageFailure, R>(
     ),
     Effect.mapError(response<E>),
   );
-
-/** Hand a repository's versioned write and cursor semantics to HttpApiBuilder.handleAll. */
-export function savedFilterHandlers<
-  Filters,
-  Encoded extends Readonly<Record<string, Schema.Json>>,
->(
-  store: ReturnType<typeof SavedFilters.make<Filters, Encoded>>,
-  resolveViewer: (
-    headers: HttpServerRequest.HttpServerRequest["headers"],
-  ) => Effect.Effect<SavedFilters.SavedFilterViewer | null>,
-) {
-  type Request = { request: HttpServerRequest.HttpServerRequest };
-  const withViewer = <A, E extends StorageFailure>(
-    request: HttpServerRequest.HttpServerRequest,
-    run: (viewer: SavedFilters.SavedFilterViewer | null) => Effect.Effect<A, E>,
-  ) =>
-    collaborationResponse(Effect.flatMap(resolveViewer(request.headers), run));
-  return {
-    list: ({ request, query }: Request & { query: SavedFilterSearch }) =>
-      withViewer(request, (viewer) => store.list(query, viewer)),
-    save: ({
-      request,
-      payload,
-    }: Request & { payload: Parameters<typeof store.save>[0] }) =>
-      withViewer(request, (viewer) => store.save(payload, viewer)),
-    pin: ({
-      request,
-      params,
-      payload,
-    }: Request & {
-      params: { id: string };
-      payload: SavedFilterPin;
-    }) =>
-      withViewer(request, (viewer) => store.pin(params.id, payload, viewer)),
-    remove: ({
-      request,
-      params,
-      query,
-    }: Request & {
-      params: { id: string };
-      query: { version: number };
-    }) =>
-      withViewer(request, (viewer) =>
-        store.remove(params.id, query.version, viewer),
-      ).pipe(Effect.as({ deleted: true as const })),
-  };
-}
 
 export function savedFiltersGroup<
   const Name extends string,
@@ -155,7 +108,7 @@ export function savedFiltersGroup<
     }),
     HttpApiEndpoint.patch("pin", `${path}/:id/pin`, {
       params: { id: UUIDv4 },
-      payload: SavedFilterPin,
+      payload: SavedFilterPinPayload,
       success: SavedFilter,
       error: saveErrors,
     }),
@@ -200,7 +153,20 @@ export function recordCommentsGroup<
     HttpApiEndpoint.post("add", config.path, {
       payload: Input,
       success: Comment,
-      error: [...storageErrors, collaborationErrors.InvalidRequest],
+      error: storageErrors,
     }),
   );
+}
+
+export function allowsWrite(request: HttpServerRequest.HttpServerRequest) {
+  const { origin, referer, "sec-fetch-site": site } = request.headers;
+  // Browsers compute this before a hosting proxy can rewrite the public URL.
+  if (origin === "null") return false;
+  if (site !== undefined) return site === "same-origin";
+  if (origin === undefined && referer === undefined) return true;
+  const target =
+    URL.parse(request.originalUrl) ??
+    Option.getOrUndefined(HttpServerRequest.toURL(request));
+  const source = origin ?? URL.parse(referer ?? "")?.origin;
+  return target !== undefined && source === target.origin;
 }

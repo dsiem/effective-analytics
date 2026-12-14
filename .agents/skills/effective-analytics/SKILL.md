@@ -65,11 +65,13 @@ sibling example from the checkout when available. Preserve existing edits.
   endpoints in src/report.ts and handlers in src/routes.ts. Keep report
   queries read-only. Verify the target ID, permissions and business rules
   on the server. Use the synthetic Dispatch_ID or a verified stable key.
-- In src/workflow/page.ts reuse schemas with Validation.make, Form and Field.
+- In src/workflow/model.ts reuse schemas with Validation.make. Render Form
+  and Field in src/workflow/views.ts. Wire them in src/workflow/page.ts.
   Keep drafts in a mounted component, keyed by record when editing multiple
   rows. Separate router Props from Model. On ChangedRoute use $.evolve
   to retain local state. Keep drafts and private values out of the URL.
-- Use UiHttpApi.CommandService with ApiClient and `invalidates: () => [Queue]`.
+- Use UiHttpApi.CommandService with ApiClient, group `reviews`, endpoint
+  `save` and `invalidates: () => [Queue]`. The queue reads `reviews.list()`.
   Provide the command layer explicitly via Component.provide or alongside
   queryLayers. In update use $.evolve(...).run with Save.make({ payload })
   and Command.match. Guard duplicate submits in update and disable controls.
@@ -79,9 +81,11 @@ sibling example from the checkout when available. Preserve existing edits.
   Test invalid input, lost responses both before and after commit, a two-tab
   conflict, draft navigation and persistence across restart.
 - SQLite is local demo state. Never enable the demo store on a hosted route.
-  A reviewer label grants no rights. For hosted writes require authenticated
-  server-side authorization and a durable store such as Lakebase. Verify
-  denied reads and writes independently.
+  For hosted reviews follow “Host reviews in Lakebase” in the starter README.
+  Use the Data API with the viewer’s forwarded OAuth token and postgres
+  scope. Let PostgreSQL enforce policies using current_user. Only the
+  operator grants roles and assigns reviewers. Verify denied reads and
+  writes independently. A group link never grants access to the source rows.
 
 ## Make the smallest edit that solves the task
 

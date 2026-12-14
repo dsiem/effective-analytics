@@ -1,10 +1,9 @@
+import type { UserIdentity } from "@effective-analytics/workbench-core/contracts";
 import { Context, Effect, Exit, Layer, Schema } from "effect";
-import type { SavedFilterViewer } from "@effective-analytics/workbench-core/saved-filters";
 import { Settings } from "./settings.js";
 import { Workspace } from "./workspace.js";
 
 const WorkspaceUser = Schema.Struct({
-  id: Schema.optionalKey(Schema.NonEmptyString),
   displayName: Schema.optionalKey(Schema.String),
   userName: Schema.NonEmptyString,
 });
@@ -17,41 +16,25 @@ const makeCurrentUser = Effect.gen(function* () {
   ).pipe(
     Effect.flatMap(Schema.decodeUnknownEffect(WorkspaceUser)),
     Effect.map((user) => ({
-      id: user.id ? "local:" + user.id : null,
-      author: {
-        name: user.displayName?.trim() || user.userName,
-        email: user.userName,
-      },
+      name: user.displayName?.trim() || user.userName,
+      email: user.userName,
     })),
     Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? "5 minutes" : 0)),
   );
 
   type Headers = Readonly<Record<string, string | undefined>>;
-  const resolve = (headers: Headers) => {
-    const email = headers["x-forwarded-email"]?.trim() || null;
-    const name = headers["x-forwarded-preferred-username"]?.trim() || email;
-    const id = headers["x-forwarded-user"]?.trim();
-    if (id || name)
-      return Effect.succeed({
-        id: id ? "proxy:" + id : null,
-        author: name ? { name, email } : null,
-      });
-
-    // Only a local developer can use /Me. In an app it identifies the service principal.
-    if (settings.clientId || settings.appName || !settings.host)
-      return Effect.succeed(null);
-    return localUser.pipe(Effect.orElseSucceed(() => null));
-  };
+  const local =
+    settings.clientId || settings.appName || !settings.host
+      ? Effect.succeed(null)
+      : localUser.pipe(Effect.orElseSucceed(() => null));
 
   return {
-    profile: (headers: Headers) =>
-      Effect.map(resolve(headers), (viewer) => viewer?.author ?? null),
-    savedFilterViewer: (
-      headers: Headers,
-    ): Effect.Effect<SavedFilterViewer | null> =>
-      Effect.map(resolve(headers), (viewer) =>
-        viewer?.id ? { id: viewer.id, author: viewer.author } : null,
-      ),
+    profile: (headers: Headers): Effect.Effect<UserIdentity | null> => {
+      const email = headers["x-forwarded-email"]?.trim() || null;
+      const name = headers["x-forwarded-preferred-username"]?.trim() || email;
+      if (name) return Effect.succeed({ name, email });
+      return headers["x-forwarded-user"]?.trim() ? Effect.succeed(null) : local;
+    },
   };
 });
 

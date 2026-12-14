@@ -2,14 +2,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
-import * as Reactivity from "effect/reactivity/Reactivity";
-import {
-  TripCommentInput,
-  type TripCommentSearch,
-} from "@effective-analytics/taxi-contracts/trip-comments";
+import { HttpServerRequest } from "effect/http";
+import { TripCommentInput } from "@effective-analytics/taxi-contracts/trip-comments";
 import type { TripSnapshot } from "@effective-analytics/taxi-contracts/trips";
-import { initializeAppSchema } from "../src/lakebase-schema.js";
-import { lakebaseFixture } from "./lakebase-fixture.js";
+import { initializeAppSchema } from "../../scripts/lakebase-schema.js";
+import { withLakebase, viewer, asBob } from "./lakebase-fixture.js";
 
 const trip: TripSnapshot = {
   trip_id: "7b2c6ab2-6f7d-4f8a-a05f-d07e4eb84a19",
@@ -21,7 +18,7 @@ const trip: TripSnapshot = {
   fare: 18.5,
   duration: 14,
 };
-const author = { name: "Analyst", email: "analyst@example.test" };
+const author = { name: "Alice Jones", email: "aj@example.org" };
 
 test("comment boundaries reject empty, oversized and invalid record payloads", () => {
   const input = { id: randomUUID(), trip, body: "Check the fare" };
@@ -45,163 +42,154 @@ test("comment boundaries reject empty, oversized and invalid record payloads", (
 });
 
 test("comments persist per trip ID, preserve snapshots and authors, and safely replay a lost response", async () => {
-  await Effect.runPromise(
+  await withLakebase(({ comments, sql }) =>
     Effect.gen(function* () {
-      const { tripComments: comments, sql } = yield* lakebaseFixture;
       const input = {
         id: randomUUID(),
-        trip,
+        record: trip,
         body: "Check this fare against similar trips.",
       };
-      assert.deepEqual(yield* comments.list({ tripId: trip.trip_id }), {
+      assert.deepEqual(yield* comments.list({ recordId: trip.trip_id }), {
         rows: [],
         nextCursor: null,
       });
       const otherTripId = randomUUID();
-      assert.deepEqual(
-        yield* comments.counts({ tripIds: [trip.trip_id, otherTripId] }),
-        {
-          [trip.trip_id]: 0,
-          [otherTripId]: 0,
-        },
-      );
-      const saved = yield* comments.add(input, author);
+      assert.deepEqual(yield* comments.counts([trip.trip_id, otherTripId]), {
+        [trip.trip_id]: 0,
+        [otherTripId]: 0,
+      });
+      const saved = yield* comments.add(input);
       yield* initializeAppSchema(sql);
-      assert.deepEqual(yield* comments.add(input, author), saved);
-      assert.deepEqual((yield* comments.list({ tripId: trip.trip_id })).rows, [
-        saved,
-      ]);
+      assert.deepEqual(yield* comments.add(input), saved);
+      assert.deepEqual(
+        (yield* comments.list({ recordId: trip.trip_id })).rows,
+        [saved],
+      );
       assert.equal(saved.body, input.body);
       assert.deepEqual(saved.author, author);
-      assert.deepEqual(saved.trip, trip);
-      for (const [changed, viewer] of [
-        [{ ...input, body: "Different" }, author],
-        [{ ...input, trip: { ...trip, trip_id: randomUUID() } }, author],
-        [input, { name: "Other", email: null }],
-      ] as const) {
-        const result = yield* Effect.result(comments.add(changed, viewer));
-        assert.ok(
-          result._tag === "Failure" && result.failure._tag === "InvalidRequest",
-        );
-      }
+      assert.deepEqual(saved.record, trip);
+      for (const op of [
+        comments.add({ ...input, body: "Different" }),
+        comments.add({ ...input, record: { ...trip, trip_id: randomUUID() } }),
+        asBob(comments.add(input)),
+      ])
+        assert.equal((yield* Effect.flip(op))._tag, "InvalidRequest");
       assert.deepEqual(
-        yield* comments.add({ ...input, trip: { ...trip, fare: 25 } }, author),
+        yield* comments.add({ ...input, record: { ...trip, fare: 25 } }),
         saved,
       );
-      assert.deepEqual(yield* comments.list({ tripId: randomUUID() }), {
+      assert.deepEqual(yield* comments.list({ recordId: randomUUID() }), {
         rows: [],
         nextCursor: null,
       });
-      const anonymous = yield* comments.add(
-        { ...input, id: randomUUID() },
-        null,
-      );
-      assert.equal(anonymous.author, null);
-      assert.deepEqual(yield* comments.add(anonymous, null), anonymous);
       assert.equal(
-        (yield* comments.list({ tripId: trip.trip_id })).rows.length,
+        (yield* comments
+          .add({ ...input, id: randomUUID() })
+          .pipe(
+            Effect.provideService(
+              HttpServerRequest.HttpServerRequest,
+              viewer(""),
+            ),
+            Effect.flip,
+          ))._tag,
+        "PermissionDenied",
+      );
+      yield* asBob(comments.add({ ...input, id: randomUUID() }));
+      assert.equal(
+        (yield* comments.list({ recordId: trip.trip_id })).rows.length,
         2,
       );
-      assert.deepEqual(
-        yield* comments.counts({ tripIds: [trip.trip_id, otherTripId] }),
-        {
-          [trip.trip_id]: 2,
-          [otherTripId]: 0,
-        },
-      );
+      assert.deepEqual(yield* comments.counts([trip.trip_id, otherTripId]), {
+        [trip.trip_id]: 2,
+        [otherTripId]: 0,
+      });
       assert.equal(
-        (yield* comments.list({ tripId: trip.trip_id })).rows.find(
+        (yield* comments.list({ recordId: trip.trip_id })).rows.find(
           (row) => row.id === saved.id,
         )?.body,
         input.body,
       );
-    }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
+    }),
   );
 });
 
 test("rejects non-finite trip measures without persisting the comment", async () => {
-  await Effect.runPromise(
+  await withLakebase(({ comments }) =>
     Effect.gen(function* () {
-      const { tripComments: comments } = yield* lakebaseFixture;
       const invalid = yield* Effect.result(
-        comments.add(
-          {
-            id: randomUUID(),
-            trip: { ...trip, fare: Infinity },
-            body: "Invalid",
-          },
-          author,
-        ),
+        comments.add({
+          id: randomUUID(),
+          record: { ...trip, fare: Infinity },
+          body: "Invalid",
+        }),
       );
       assert.ok(
         invalid._tag === "Failure" && invalid.failure._tag === "InvalidRequest",
       );
       assert.deepEqual(
-        (yield* comments.list({ tripId: trip.trip_id })).rows,
+        (yield* comments.list({ recordId: trip.trip_id })).rows,
         [],
       );
-      assert.deepEqual(yield* comments.counts({ tripIds: [trip.trip_id] }), {
+      assert.deepEqual(yield* comments.counts([trip.trip_id]), {
         [trip.trip_id]: 0,
       });
-    }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
+    }),
   );
 });
 
 test("a stored comment with a missing measure fails its page without changing other threads", async () => {
-  await Effect.runPromise(
+  await withLakebase(({ comments, sql }) =>
     Effect.gen(function* () {
-      const { tripComments: comments, sql } = yield* lakebaseFixture;
-      const input = { id: randomUUID(), trip, body: "Check fare" };
-      yield* comments.add(input, author);
-      const other = yield* comments.add(
-        {
-          ...input,
-          id: randomUUID(),
-          trip: { ...trip, trip_id: randomUUID() },
-        },
-        author,
-      );
-      yield* sql`UPDATE app.trip_comments SET trip = ${JSON.stringify({ ...trip, fare: null })}::jsonb WHERE id = ${input.id}::uuid`;
+      const input = { id: randomUUID(), record: trip, body: "Check fare" };
+      yield* comments.add(input);
+      const other = yield* comments.add({
+        ...input,
+        id: randomUUID(),
+        record: { ...trip, trip_id: randomUUID() },
+      });
+      yield* sql`UPDATE ea_collaboration.record_comments SET snapshot = ${JSON.stringify({ ...trip, fare: null })}::jsonb WHERE id = ${input.id}::uuid`;
       const failure = yield* Effect.flip(
-        comments.list({ tripId: trip.trip_id }),
+        comments.list({ recordId: trip.trip_id }),
       );
       assert.equal(failure._tag, "ServiceUnavailable");
-      const page = yield* comments.list({ tripId: other.trip.trip_id });
+      const page = yield* comments.list({ recordId: other.record.trip_id });
       assert.deepEqual(page.rows, [other]);
-    }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
+    }),
   );
 });
 
 test("older comments remain reachable with microsecond timestamp ties", async () => {
-  await Effect.runPromise(
+  await withLakebase(({ comments, sql }) =>
     Effect.gen(function* () {
-      const { tripComments: comments, sql } = yield* lakebaseFixture;
       for (let index = 0; index < 53; index++)
-        yield* comments.add(
-          { id: randomUUID(), trip, body: String(index) },
-          author,
-        );
-      yield* sql`UPDATE app.trip_comments SET created_at='2026-11-14T10:00:00Z'::timestamptz + (body::int % 3) * INTERVAL '1 microsecond'`;
-      assert.deepEqual(yield* comments.counts({ tripIds: [trip.trip_id] }), {
+        yield* comments.add({
+          id: randomUUID(),
+          record: trip,
+          body: String(index),
+        });
+      yield* sql`UPDATE ea_collaboration.record_comments SET created_at='2026-11-14T10:00:00Z'::timestamptz + (body::int % 3) * INTERVAL '1 microsecond'`;
+      assert.deepEqual(yield* comments.counts([trip.trip_id]), {
         [trip.trip_id]: 53,
       });
       const expected = yield* sql<{
         id: string;
-      }>`SELECT id::text AS id FROM app.trip_comments ORDER BY created_at DESC, id DESC`;
+      }>`SELECT id::text AS id FROM ea_collaboration.record_comments ORDER BY created_at DESC, id DESC`;
       const ids: string[] = [];
-      let search: TripCommentSearch = { tripId: trip.trip_id };
+      let search: Parameters<typeof comments.list>[0] = {
+        recordId: trip.trip_id,
+      };
       for (let page = 0; ; page++) {
         assert.ok(page < 3, "cursor must advance");
         const result = yield* comments.list(search);
         ids.push(...result.rows.map((row) => row.id));
         if (!result.nextCursor) break;
-        search = { tripId: trip.trip_id, cursor: result.nextCursor };
+        search = { recordId: trip.trip_id, cursor: result.nextCursor };
       }
       assert.deepEqual(
         ids,
         expected.map((row) => row.id),
       );
       assert.equal(new Set(ids).size, 53);
-    }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
+    }),
   );
 });

@@ -40,7 +40,7 @@ test("standalone threads sharing a layer post to their own backend", async () =>
       note: Schema.Struct({ id: Schema.String }),
       cursor: Schema.String,
       list,
-      post: (_row, id, body) =>
+      add: ({ id, body }) =>
         Notes.useSync((save) => {
           save(body);
           return { id };
@@ -189,7 +189,7 @@ test("inspecting another record interrupts the previous read and preserves per-r
           )
         : Effect.succeed(row),
     inspector: (h, detail) => [h.output(detail.ticket)],
-    comments: { list, post: () => Effect.die("unexpected") },
+    comments: { list, add: () => Effect.die("unexpected") },
   });
   await Effect.runPromise(
     Effect.gen(function* () {
@@ -220,7 +220,7 @@ test("retrying a comment after reopening a refreshed record uses the original id
     inspector: () => [],
     comments: {
       list,
-      post: (row, id, body) =>
+      add: ({ record: row, id, body }) =>
         Effect.suspend(() => {
           attempts.push({ row, id, body });
           return attempts.length === 1
@@ -290,7 +290,7 @@ test("a confirmed comment survives an older read until a fresh first page succee
           }
         });
       },
-      post: (_row, id, body) =>
+      add: ({ id, body }) =>
         Effect.succeed({
           id,
           body,
@@ -405,7 +405,7 @@ test("a typed access denial from an injected source hides cached comments throug
     inspector: (h, detail) => [h.output(detail.ticket)],
     comments: {
       list: (_row, cursor) => ReadComments.use((read) => read(cursor)),
-      post: (_row, id, body) => SaveComment.useSync((save) => save(id, body)),
+      add: ({ id, body }) => SaveComment.useSync((save) => save(id, body)),
       classifyError: (error) =>
         error.code === "denied"
           ? { denied: true, message: "Access denied" }

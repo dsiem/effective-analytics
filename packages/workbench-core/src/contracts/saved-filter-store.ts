@@ -6,11 +6,22 @@ import { UserIdentity } from "./user-identity.js";
 export const SavedFilterVisibility = Schema.Literals(["private", "shared"]);
 export type SavedFilterVisibility = typeof SavedFilterVisibility.Type;
 
-export const SavedFilterPin = Schema.Struct({
+export const SavedFilterPinPayload = Schema.Struct({
   version: Version,
   pinned: Schema.Boolean,
 });
+export type SavedFilterPinPayload = typeof SavedFilterPinPayload.Type;
+export const SavedFilterPin = Schema.Struct({
+  id: UUIDv4,
+  ...SavedFilterPinPayload.fields,
+});
 export type SavedFilterPin = typeof SavedFilterPin.Type;
+export const SavedFilterTarget = Schema.Struct({
+  id: UUIDv4,
+  version: Version,
+});
+export type SavedFilterTarget = typeof SavedFilterTarget.Type;
+
 export const SavedFilterCursor = Schema.Struct({
   id: UUIDv4,
   pinned: Schema.Boolean,

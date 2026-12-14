@@ -29,7 +29,7 @@ from this checkout.
 
 For [forms and writebacks](apps/starter/README.md#forms-and-writebacks),
 run `pnpm ea create ../approvals --workflow`. Submit requests, review them
-and follow links back to the rows. Writes stay in local SQLite.
+and follow links back to the rows. Use SQLite locally or [the Lakebase Data API with row security](apps/starter/README.md#host-reviews-in-lakebase) in a table-backed app.
 
 [Inspect a table and deploy your app](docs/start.md) · [Agent skill](.agents/skills/effective-analytics/SKILL.md) · [Starter source](apps/starter/)
 

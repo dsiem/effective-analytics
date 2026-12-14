@@ -1,9 +1,5 @@
 import { execFileSync } from "node:child_process";
-import {
-  databricksJson,
-  deployedAppName,
-  deployedResourceId,
-} from "./databricks.mjs";
+import { databricksJson, deployedResourceId } from "./databricks.mjs";
 
 export function lakebaseEnv(resources) {
   const endpoint = deployedResourceId(
@@ -25,20 +21,7 @@ export function lakebaseEnv(resources) {
   };
 }
 
-export function prepareLakebaseSetup(resources) {
-  const env = lakebaseEnv(resources);
-  const principal = databricksJson(
-    "apps",
-    "get",
-    deployedAppName(resources),
-  )?.service_principal_client_id;
-  if (typeof principal !== "string" || !principal.trim()) {
-    throw new Error("Missing the deployed app service principal.");
-  }
-  return { env, principal };
-}
-
-export function initializeLakebase({ env, principal }) {
+export function initializeLakebase(env) {
   execFileSync(
     process.execPath,
     [
@@ -49,7 +32,7 @@ export function initializeLakebase({ env, principal }) {
     ],
     {
       stdio: "inherit",
-      env: { ...process.env, ...env, APP_SERVICE_PRINCIPAL_ID: principal },
+      env: { ...process.env, ...env },
     },
   );
 }

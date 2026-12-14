@@ -140,7 +140,7 @@ export function makeWrites<
             );
         case "Pin": {
           const { id, version, pinned } = action.row;
-          return options.pin(id, !pinned, version).pipe(
+          return options.pin({ id, version, pinned: !pinned }).pipe(
             Effect.match({
               onSuccess: () => Message.Pinned({ generation, pinned: !pinned }),
               onFailure: denied,
@@ -149,7 +149,7 @@ export function makeWrites<
         }
         case "Delete": {
           const { id, version } = action.row;
-          return options.remove(id, version).pipe(
+          return options.remove({ id, version }).pipe(
             Effect.match({
               onSuccess: () => Message.Deleted({ generation, id }),
               onFailure: denied,

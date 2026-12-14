@@ -5,22 +5,18 @@ import { ApiClient } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
 import { Notice } from "../../lib/request-state";
 
-const operations = SavedFilters.fromHttpClient(
+const { list, ...mutations } = SavedFilters.fromHttpClient(
   Effect.map(ApiClient, (client) => client.savedFilters),
   { onError: failure, timeout: "2 minutes" },
 );
-const name = "Taxi";
+const workflow = { name: "Taxi", filters: Filters, error: Notice } as const;
 export const search = SavedFilters.makeSearch({
-  name,
-  filters: Filters,
-  error: Notice,
-  list: operations.list,
+  ...workflow,
+  list,
 });
 export const writes = SavedFilters.makeWrites({
-  ...operations,
-  name,
-  filters: Filters,
-  error: Notice,
+  ...mutations,
+  ...workflow,
   newDraft: { input: Filters, filters: Effect.succeed },
 });
 

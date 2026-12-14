@@ -19,6 +19,10 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const principal = "472a6613-2337-4af1-a416-e9b6b61064dd";
 const endpointName = "projects/test/branches/production/endpoints/primary";
+const dataApiName =
+  "projects/test/branches/production/databases/databricks-postgres/data-api";
+const dataApiUrl =
+  "https://ep-test.database.us-east-2.cloud.databricks.com/api/2.0/workspace/123/rest/databricks_postgres";
 const deployTaxiDemo = new URL(
   "../scripts/deploy-taxi-demo.mjs",
   import.meta.url,
@@ -79,8 +83,7 @@ async function writeDevFixture(directory: string) {
       `
 const keys = [
   "DATABRICKS_HOST", "DATABRICKS_WAREHOUSE_ID", "TRIP_SNAPSHOT_TABLE", "ANALYSIS_JOB_ID",
-  "ANALYSIS_RESULTS_TABLE", "GENIE_SPACE_ID", "LAKEBASE_ENDPOINT", "PGHOST", "PGPORT",
-  "PGDATABASE", "PGUSER", "PGPASSWORD", "DATABRICKS_CONFIG_PROFILE", "DATABRICKS_TOKEN",
+  "ANALYSIS_RESULTS_TABLE", "GENIE_SPACE_ID", "TAXI_DATA_API_URL", "DATABRICKS_CONFIG_PROFILE", "DATABRICKS_TOKEN",
   "DATABRICKS_CONFIG_FILE", "GENIE_MAX_CONCURRENCY",
 ];
 console.log("SERVER " + JSON.stringify(Object.fromEntries(keys.map(key => [key, process.env[key] ?? null]))));
@@ -103,13 +106,15 @@ childProcess.execFileSync = (file, args, options) => {
     schemas: { data: { catalog_name: "configured_catalog", name: "configured-schema", id: "seed_catalog.seed-schema" } },
     jobs: { route_reliability: { id: 123456 } },
     genie_spaces: { taxi: { id: "genie" } },
+    postgres_data_apis: { collaboration: { id: "${dataApiName}" } },
     postgres_endpoints: { notebook_endpoint: { id: "${endpointName}" } },
   } });
+  if (command.startsWith("postgres get-data-api")) return JSON.stringify({ status: { url: "${dataApiUrl}" } });
   if (command.startsWith("apps get")) return JSON.stringify({ service_principal_client_id: process.env.SETUP_PRINCIPAL });
   if (command.startsWith("current-user me")) return JSON.stringify({ userName: "deployer@example.com" });
   if (args[0] === "--import") {
     console.log("LAKEBASE " + JSON.stringify({
-      host: options.env.PGHOST, principal: options.env.APP_SERVICE_PRINCIPAL_ID,
+      host: options.env.PGHOST,
       endpoint: options.env.LAKEBASE_ENDPOINT, user: options.env.PGUSER,
       port: options.env.PGPORT, database: options.env.PGDATABASE, password: options.env.PGPASSWORD,
       profile: options.env.DATABRICKS_CONFIG_PROFILE, configFile: options.env.DATABRICKS_CONFIG_FILE,
@@ -222,7 +227,6 @@ const lakebaseCalls = [
 ];
 const lakebaseSettings = {
   host: "",
-  principal,
   endpoint: endpointName,
   user: "deployer@example.com",
   port: "5432",
@@ -258,24 +262,29 @@ for (const failedCommand of [setupCalls[2]!, setupCalls[7]!, lakebaseCommand]) {
   });
 }
 
-test("bundle Lakebase setup initializes the deployed database with the hosted app's grants", async (t) => {
-  const result = await setup(t, setupBundleLakebase);
+test("standalone Lakebase setup needs only the operator and deployed database", async (t) => {
+  const result = await setup(t, setupBundleLakebase, { appPrincipal: "" });
+  assert.deepEqual(result.calls, [
+    summaryCommand,
+    "current-user me -o json",
+    lakebaseCommand,
+  ]);
   assert.equal(result.lakebase, "LAKEBASE " + JSON.stringify(lakebaseSettings));
 });
 
-test("bundle Lakebase setup stops when the hosted app principal is missing", async (t) => {
-  const result = await setup(t, setupBundleLakebase, {
+test("demo deployment stops before granting access without an app principal", async (t) => {
+  const result = await setup(t, deployTaxiDemo, {
     appPrincipal: "",
     expectedError: /Missing the deployed app service principal/,
   });
-  assert.deepEqual(result.calls, [summaryCommand, ...lakebaseCalls]);
+  assert.deepEqual(result.calls, setupCalls.slice(0, 7));
 });
 
 test("bundle dev starts the API with the deployed target and its authentication settings", async (t) => {
   const result = await setup(t, dev, { args: ["--bundle"] });
   assert.deepEqual(result.calls, [
     summaryCommand,
-    "current-user me -o json",
+    `postgres get-data-api ${dataApiName} -o json`,
     buildWorkspaces,
     watchServer,
     startClient,
@@ -288,12 +297,7 @@ test("bundle dev starts the API with the deployed target and its authentication 
     ANALYSIS_JOB_ID: "123456",
     ANALYSIS_RESULTS_TABLE: "seed_catalog.seed-schema.route_reliability_runs",
     GENIE_SPACE_ID: "genie",
-    LAKEBASE_ENDPOINT: endpointName,
-    PGHOST: "",
-    PGPORT: "5432",
-    PGDATABASE: "databricks_postgres",
-    PGUSER: "deployer@example.com",
-    PGPASSWORD: "",
+    TAXI_DATA_API_URL: dataApiUrl,
     DATABRICKS_CONFIG_PROFILE: "selected-profile",
     DATABRICKS_TOKEN: "",
     DATABRICKS_CONFIG_FILE: null,
@@ -317,9 +321,9 @@ test("bundle proxy builds the app and gives the CLI control of the backend port"
   });
   assert.deepEqual(result.calls, [
     summaryCommand,
-    "current-user me -o json",
+    `postgres get-data-api ${dataApiName} -o json`,
     "--filter @effective-analytics/taxi-workbench... run build",
-    "apps run-local --profile selected-profile --env=DATABRICKS_APP_NAME= --env=APP_BIND_HOST=127.0.0.1",
+    `apps run-local --profile selected-profile --env=DATABRICKS_APP_NAME= --env=APP_BIND_HOST=127.0.0.1 --env=TAXI_DATA_API_URL=${dataApiUrl}`,
   ]);
   assert.equal(
     result.server,

@@ -9,11 +9,9 @@ import { AnalysisRuns } from "./analysis-runs.js";
 import { Analytics } from "./taxi/analytics.js";
 import { ServerConfig } from "./config.js";
 import { Genie } from "./genie/service.js";
-import { lakebaseLayer } from "./lakebase.js";
+import { Collaboration } from "./collaboration.js";
 import { Routes } from "./routes.js";
-import { SavedFilters } from "./saved-filters.js";
 import { Settings } from "./settings.js";
-import { TripComments } from "./trip-comments.js";
 import { Warehouse } from "./warehouse.js";
 import { workspaceLayer } from "./workspace.js";
 
@@ -43,10 +41,8 @@ const Services = Layer.mergeAll(
   Analytics.layer,
   AnalysisRuns.layer,
   Genie.layer,
-  SavedFilters.layer,
-  TripComments.layer,
+  Collaboration.layer(isDev),
 ).pipe(
-  Layer.provideMerge(lakebaseLayer),
   Layer.provideMerge(Warehouse.layer),
   Layer.provideMerge(workspaceLayer),
   Layer.provideMerge(Settings.layer),

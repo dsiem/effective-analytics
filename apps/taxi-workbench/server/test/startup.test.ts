@@ -1,23 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  Cause,
   ConfigProvider,
   Effect,
-  Exit,
   Layer,
   Option,
   Redacted,
   Schema,
 } from "effect";
-import { FetchHttpClient } from "effect/http";
+import { endpoint, viewer } from "./lakebase-fixture.js";
+import { FetchHttpClient, HttpServerRequest } from "effect/http";
 import { Analytics } from "../src/taxi/analytics.js";
 import { unavailable } from "../src/errors.js";
 import { Genie } from "../src/genie/service.js";
-import { lakebaseLayer } from "../src/lakebase.js";
-import { SavedFilters } from "../src/saved-filters.js";
+import { Collaboration } from "../src/collaboration.js";
 import { Settings } from "../src/settings.js";
-import { TripComments } from "../src/trip-comments.js";
 import { Warehouse } from "../src/warehouse.js";
 import { workspaceLayer, Workspace } from "../src/workspace.js";
 import { warehouseFetch } from "./warehouse-fixture.js";
@@ -29,7 +26,7 @@ const config = Layer.succeed(
     GENIE_SPACE_ID: "fixture-space",
     DATABRICKS_WAREHOUSE_ID: "warehouse",
     TRIP_SNAPSHOT_TABLE: "test.snapshot.trips",
-    LAKEBASE_ENDPOINT: "projects/test/branches/main/endpoints/primary",
+    TAXI_DATA_API_URL: endpoint,
   }),
 );
 
@@ -89,29 +86,27 @@ test("Warehouse can read a different table without a trip snapshot", async () =>
   );
 });
 
-test("Lakebase discovery failures leave other services running and can be retried", async () => {
-  let discoveries = 0;
-  const diagnostic = new Error("Temporary discovery outage");
+test("a Data API outage leaves analytics available and the next request can recover", async () => {
+  let calls = 0;
+  const warehouse = warehouseFetch();
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const req = new Request(input, init);
+    if (!req.url.startsWith(endpoint)) return warehouse(input, init);
+    return ++calls === 1
+      ? new Response(null, { status: 503 })
+      : Response.json([]);
+  };
   const services = Layer.mergeAll(
     Analytics.layer.pipe(Layer.provide(Warehouse.layer)),
     Genie.layer,
-    SavedFilters.layer,
-    TripComments.layer,
+    Collaboration.layer(),
   ).pipe(
-    Layer.provideMerge(lakebaseLayer),
     Layer.provide(
-      Layer.succeed(Workspace, {
+      Layer.mock(Workspace, {
         host: "https://workspace.invalid",
         principal: "app",
-        requestEvents: () => Effect.die("Unexpected workspace event request"),
         accessToken: Effect.succeed(Redacted.make("unused")),
-        request: () =>
-          Effect.suspend(() => {
-            discoveries++;
-            return Effect.fail(
-              unavailable("workspace", "Discovery unavailable", diagnostic),
-            );
-          }),
+        request: () => Effect.die("Unexpected app request"),
       }),
     ),
     Layer.provide(Settings.layer),
@@ -120,33 +115,26 @@ test("Lakebase discovery failures leave other services running and can be retrie
   await Effect.runPromise(
     Effect.gen(function* () {
       const analytics = yield* Analytics;
-      const savedFilters = yield* SavedFilters;
+      const { filters } = yield* yield* Collaboration;
+      assert.equal(calls, 0);
       assert.equal(
-        discoveries,
-        0,
-        "constructing all services must not call Lakebase",
+        (yield* Effect.flip(filters.list({})))._tag,
+        "ServiceUnavailable",
       );
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        const exit = yield* Effect.exit(savedFilters.list({}));
-        assert.ok(Exit.isFailure(exit));
-        const error = Cause.findErrorOption(exit.cause);
-        assert.ok(
-          error._tag === "Some" && error.value._tag === "ServiceUnavailable",
-        );
-        assert.equal(
-          discoveries,
-          attempt,
-          "failed discovery must not poison initialization",
-        );
-        assert.deepEqual(yield* analytics.metadata, {
-          from: "2016-01-01",
-          to: "2016-12-31",
-          trips: 10,
-        });
-      }
+      assert.deepEqual(yield* analytics.metadata, {
+        from: "2016-01-01",
+        to: "2016-12-31",
+        trips: 10,
+      });
+      assert.deepEqual(yield* filters.list({}), { rows: [], nextCursor: null });
+      assert.equal(calls, 2);
     }).pipe(
       Effect.provide(services),
-      Effect.provideService(FetchHttpClient.Fetch, warehouseFetch()),
+      Effect.provideService(FetchHttpClient.Fetch, fetch),
+      Effect.provideService(
+        HttpServerRequest.HttpServerRequest,
+        viewer("token-a"),
+      ),
       Effect.scoped,
     ),
   );

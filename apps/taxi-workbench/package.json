@@ -30,7 +30,6 @@
     "@effective-analytics/workbench-ui": "workspace:*",
     "@effect/platform-browser": "4.2.1",
     "@effect/platform-node": "4.2.1",
-    "@effect/sql-pg": "4.2.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "22.20.7",
     "effect": "4.2.1",
@@ -42,6 +41,7 @@
     "@effective-analytics/query": "workspace:*"
   },
   "devDependencies": {
+    "@effect/sql-pg": "4.2.1",
     "@electric-sql/pglite": "0.6.3",
     "@playwright/test": "1.65.2",
     "tsx": "4.23.15",

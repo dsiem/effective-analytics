@@ -52,16 +52,25 @@ export const appToken = (
         scope: auth.scope ?? "sql",
       }),
     );
+  return cliToken(auth.profile);
+};
+
+export const cliToken = (profile: string) => {
   return Effect.tryPromise((signal) =>
     run(
       "databricks",
-      ["auth", "token", ...(auth.profile ? ["--profile", auth.profile] : [])],
+      ["auth", "token", ...(profile ? ["--profile", profile] : [])],
       { signal, timeout: 15000, maxBuffer: 1024 * 1024 },
     ),
   ).pipe(
     Effect.flatMap(({ stdout }) => decodeCliToken(stdout)),
     Effect.map((value) => Redacted.make(value.access_token)),
-    Effect.mapError(authError),
+    Effect.mapError(() =>
+      unavailable(
+        "auth",
+        "Databricks CLI authentication failed. Run databricks auth login locally.",
+      ),
+    ),
     Effect.cachedWithTTL((exit) => (Exit.isSuccess(exit) ? "30 seconds" : 0)),
   );
 };

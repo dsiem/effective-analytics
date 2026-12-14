@@ -15,7 +15,6 @@ import { makeReader, type local } from "./read.js";
 import { api, records, preview } from "./report.js";
 
 // @workflow
-import { Config } from "effect";
 import { reviewHandlers } from "./workflow/store.js";
 // @end
 const reports = HttpApiBuilder.group(api, "reports", (group) =>
@@ -67,14 +66,6 @@ const reports = HttpApiBuilder.group(api, "reports", (group) =>
         ).pipe(Effect.andThen(respond(report, observed, policy)));
       };
     }
-    // @workflow
-    const host = yield* Config.String("APP_BIND_HOST").pipe(
-      Config.withDefault("127.0.0.1"),
-    );
-    const workflow = yield* reviewHandlers(
-      mode === "demo" && host === "127.0.0.1",
-    );
-    // @end
     return group.handleAll({
       warehouseStatus: ({ request }) =>
         HttpEffect.appendPreResponseHandler((_, response) =>
@@ -83,13 +74,19 @@ const reports = HttpApiBuilder.group(api, "reports", (group) =>
           Effect.andThen(startup(request.headers)),
           Effect.mapError(() => new HttpApiError.Forbidden({})),
         ),
-      // @workflow
-      ...workflow,
-      // @end
       records: serve(records, ({ run, provider }, input) =>
         run(Q.provide(preview, provider), input),
       ),
     });
   }),
 );
-export const routes = HttpApiBuilder.layer(api).pipe(Layer.provide(reports));
+export const routes = HttpApiBuilder.layer(api).pipe(
+  Layer.provide([
+    reports,
+    // @workflow
+    HttpApiBuilder.group(api, "reviews", (group) =>
+      Effect.map(reviewHandlers, (handlers) => group.handleAll(handlers)),
+    ),
+    // @end
+  ]),
+);

@@ -44,27 +44,6 @@ const resolver = (
     return { ...viewer, paths };
   });
 
-test("saved filters use a stable local ID and keep proxy names separate from ownership", () =>
-  Effect.gen(function* () {
-    const { savedFilterViewer: resolve, paths } = yield* resolver(
-      { DATABRICKS_HOST: "https://workspace.example" },
-      {
-        id: "42",
-        displayName: "Avery",
-        userName: "avery@example.com",
-      },
-    );
-    assert.deepEqual(yield* resolve({}), {
-      id: "local:42",
-      author: { name: "Avery", email: "avery@example.com" },
-    });
-    assert.deepEqual(
-      yield* resolve({ "x-forwarded-email": "avery@example.com" }),
-      null,
-    );
-    assert.deepEqual(paths, ["/api/2.0/preview/scim/v2/Me"]);
-  }).pipe(Effect.runPromise));
-
 test("proxy identity takes priority over workspace credentials and stays per request", () =>
   Effect.gen(function* () {
     const { profile: resolve, paths } = yield* resolver({

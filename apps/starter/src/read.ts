@@ -86,10 +86,12 @@ export const makeWarehouse = Effect.fn(function* (
   return { lake, state, run };
 });
 
+export const reportSource = Config.String("REPORT_SOURCE").pipe(
+  Config.withDefault("demo"),
+);
+
 export const makeReader = Effect.gen(function* () {
-  const mode = yield* Config.String("REPORT_SOURCE").pipe(
-    Config.withDefault("demo"),
-  );
+  const mode = yield* reportSource;
   if (mode === "demo") {
     const session = yield* local;
     return {

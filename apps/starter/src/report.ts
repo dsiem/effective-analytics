@@ -10,7 +10,7 @@ import {
 import { Records } from "./fields.js";
 
 // @workflow
-import { reviews, write } from "./workflow/api.js";
+import { reviews } from "./workflow/api.js";
 // @end
 export const title = "Studio dispatches";
 export const limit = 250;
@@ -34,8 +34,8 @@ export const api = HttpApi.make("app").add(
   HttpApiGroup.make("reports")
     .add(records.endpoint)
     .add(warehouseStatus)
-    // @workflow
-    .add(reviews, write)
-    // @end
     .prefix("/api"),
+  // @workflow
+  reviews,
+  // @end
 );
