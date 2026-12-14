@@ -1,0 +1,40 @@
+.workflow {
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.workflow h2 {
+  margin-bottom: 1rem;
+}
+.workflow fieldset {
+  display: grid;
+  max-width: 32rem;
+  min-width: 0;
+  gap: 1rem;
+  margin-block: 1rem;
+  border: 0;
+  padding: 0;
+}
+.workflow article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  border-top: 1px solid var(--wb-row-border);
+  padding-top: 1rem;
+  margin-top: 1rem;
+}
+.workflow .wb-btn {
+  justify-self: start;
+}
+.workflow .wb-btn + .wb-btn {
+  margin-left: 0.5rem;
+}
+.workflow [role="status"] {
+  background: var(--wb-accent-soft);
+  color: var(--wb-accent);
+  border-radius: var(--wb-radius);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}

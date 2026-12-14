@@ -20,7 +20,7 @@ the choice into `src/chart.ts` so adding a column cannot change old links.
 The chart and table describe the same preview of up to 250 rows.
 Set an order before the limit if the rows must be repeatable.
 
-[Change the measure](#plot-a-measure) · [Link a chart](#connect-charts-filters-and-links) · [Open a record](#open-a-record) · [Filter on the server](#whole-table-totals-and-server-filters) · [Keep charts interactive](#keep-a-chart-active-while-details-load) · [Page through results](#keep-totals-stable-on-next) · [Deploy](#deploy-the-generated-project)
+[Change the measure](#plot-a-measure) · [Link a chart](#connect-charts-filters-and-links) · [Open a record](#open-a-record) · [Forms and writebacks](#forms-and-writebacks) · [Filter on the server](#whole-table-totals-and-server-filters) · [Keep charts interactive](#keep-a-chart-active-while-details-load) · [Page through results](#keep-totals-stable-on-next) · [Deploy](#deploy-the-generated-project)
 
 ## Make it yours
 
@@ -132,6 +132,74 @@ edits and local model fields for drafts. Declare a route once in `AppRoute`.
 The server reads the same paths. Add its label to `pages` for a navigation
 tab. Put shared filters in `search`, and page-specific fields on just that
 route. Use `sharedSearch(route)` to carry filters without a cursor or record ID.
+
+## Forms and writebacks
+
+For an editable example use `pnpm ea create ../approvals --workflow` in the
+checkout. It also works alongside `--table` and `--schema`. For an existing
+app, generate the example in a separate folder and copy the parts you need.
+
+1. Select a chart group. Open **New request**, submit an empty form, then
+   enter a request and reviewer. Visit **Table** and go Back. Your draft
+   stays in memory during navigation and clears on a full reload.
+2. **Send for review** saves the request and its selected group. Open
+   **Reviews** in two tabs. Approve in one and return the same request in
+   the other. The first decision wins. Follow the link to the original rows.
+3. Restart the server. Saved requests live in `.local/reviews.sqlite`, outside
+   the deployment directory. Node 22 may print an experimental SQLite warning.
+
+### Adapt the example
+
+- **Contract.** In `src/workflow/api.ts` describe each intent with
+  `Schema.TaggedStruct`. The POST endpoint validates the payload and returns
+  a typed ticket. Add both endpoints to the API in `src/report.ts`.
+- **Server.** Register handlers in `src/routes.ts`. In `src/workflow/store.ts`
+  scope the database with `Effect.acquireRelease`. Bind parameters and guard
+  transitions in SQL. A repeated operation with the same ID and values succeeds.
+  A competing decision gets HTTP 409. See `test/workflow.test.ts`.
+- **Draft.** In `src/workflow/page.ts`, pair Effect UI’s `Validation.make`
+  with `Form` and `Field`. Reuse server schemas for validation. A mounted
+  child owns the draft. If a parent owns it, keep router `Props` limited to
+  the route, extend `Model`, initialize extra fields in `init` and use
+  `$.evolve({ route })` on navigation. Key record drafts by stable ID.
+- **Command.** Reuse the generated `ApiClient` and endpoint names. Register
+  both services with `Component.provide(Layer.merge(Queue.layer, Save.layer))`
+  on the child, or provide the command layer alongside `...queryLayers` at
+  the root. The root derives layers for registered queries only.
+
+```ts
+const endpoint = { api, client: ApiClient, group: "reports" } as const;
+class Queue extends UiHttpApi.QueryService<Queue>()("Queue", {
+  ...endpoint,
+  endpoint: "reviews",
+  staleTime: 0,
+}) {}
+class Save extends UiHttpApi.CommandService<Save>()("Save", {
+  ...endpoint,
+  endpoint: "write",
+  invalidates: () => [Queue],
+}) {}
+```
+
+In `update`, set the pending state and run `Save.make({ payload }).pipe(Command.match({ onSuccess, onFailure }))`
+with `$.evolve(...).run(...)`. Disable repeat submits while pending.
+**A lost response can follow a committed write.** The affected query can
+refresh even on failure. Compare the returned row with the original ID and
+values on both command completion and query change. Retry with the same
+payload when still unconfirmed. After a reload, check Reviews before
+starting a new request.
+
+### Before enabling hosted writes
+
+The SQLite example accepts synthetic data on local loopback in demo mode.
+Both endpoints return 403 in viewer mode and with the generated hosted binding.
+The reviewer is a label. For a real workflow authenticate the actor on the
+server, authorize each read and transition, verify the target record and
+recompute business limits from trusted data. Keep writes separate from
+the read-only report. Use a durable transactional store with a unique
+operation ID and a version check for edits. For shared Postgres state see
+the Lakebase section in `node_modules/@effective-analytics/lakehouse/README.md`.
+Test permissions with distinct identities before deployment.
 
 ## Open a record
 

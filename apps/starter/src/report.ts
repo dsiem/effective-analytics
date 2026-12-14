@@ -3,6 +3,9 @@ import { report } from "@effective-analytics/query/http";
 import { HttpApi, HttpApiGroup } from "effect/http-api";
 import { Records } from "./fields.js";
 
+// @workflow
+import { reviews, write } from "./workflow/api.js";
+// @end
 export const title = "Studio dispatches";
 export const limit = 250;
 const source = Q.from(Records);
@@ -14,5 +17,10 @@ export type Row = Q.Row<typeof preview>;
 
 export const records = report("records", preview);
 export const api = HttpApi.make("app").add(
-  HttpApiGroup.make("reports").add(records.endpoint).prefix("/api"),
+  HttpApiGroup.make("reports")
+    .add(records.endpoint)
+    // @workflow
+    .add(reviews, write)
+    // @end
+    .prefix("/api"),
 );

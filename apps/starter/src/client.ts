@@ -58,7 +58,12 @@ function fromRoute<Q extends Query.Query.Any>(
 }
 
 export const queries = {
-  report: fromRoute(ReportData, (payload) => ({ payload })),
+  report: fromRoute(ReportData, (payload, route) => {
+    // @workflow
+    if (route._tag === "Request" || route._tag === "Reviews") return undefined;
+    // @end
+    return { payload };
+  }),
 };
 
 // Effect only refetches watched queries. Pages can disable a read with undefined args.

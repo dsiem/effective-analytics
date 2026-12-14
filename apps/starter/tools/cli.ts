@@ -126,6 +126,12 @@ const generate = Command.make(
   "create",
   {
     directory: Argument.String("directory"),
+    workflow: Flag.Boolean("workflow").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription(
+        "Include a local SQLite request form and review queue",
+      ),
+    ),
     table: flag(
       "table",
       "Bind catalog.schema.table using viewer permissions on deployment",
@@ -142,11 +148,11 @@ const generate = Command.make(
       ? yield* model(args.table.value, args)
       : undefined;
     yield* Effect.tryPromise({
-      try: () => create(args.directory, source),
+      try: () => create(args.directory, source, args.workflow),
       catch: asProblem,
     });
     yield* Console.log(
-      `\n  ✓  Created ${args.directory}\n\n  Local     DuckDB · synthetic rows\n  Hosted    ${source ? "Databricks SQL · viewer permissions" : "DuckDB · synthetic rows"}\n\n  cd '${args.directory.replaceAll("'", "'\\''")}'\n  pnpm install\n  pnpm dev\n\n  Open the URL Vite prints. Edit src/report.ts and src/chart.ts.\n`,
+      `\n  ✓  Created ${args.directory}\n\n  Local     DuckDB · synthetic rows${args.workflow ? "\n  Workflow  /request → /reviews · local SQLite only" : ""}\n  Hosted    ${source ? "Databricks SQL · viewer permissions" : "DuckDB · synthetic rows"}\n\n  cd '${args.directory.replaceAll("'", "'\\''")}'\n  pnpm install\n  pnpm dev\n\n  Open the URL Vite prints. Edit src/report.ts and src/chart.ts.\n`,
     );
   }),
 ).pipe(
@@ -157,6 +163,10 @@ const generate = Command.make(
     {
       command: "pnpm ea create ../studio-orders",
       description: "Start locally with DuckDB",
+    },
+    {
+      command: "pnpm ea create ../approvals --workflow",
+      description: "Practice validated writes and reviews locally",
     },
     {
       command:

@@ -10,7 +10,8 @@ For a larger app, jump to [filters](#compose-filters-with-a-report),
 [Genie](#embed-genie-chat-in-a-report), or the [workspace frame](#compose-a-workspace).
 The [NYC taxi app](https://github.com/dsiem/effective-analytics/tree/main/apps/taxi-workbench/) shows how the pieces fit together.
 
-If you used `pnpm ea create`, dependencies are already declared.
+If you used `pnpm ea create`, dependencies are already declared. Start with
+“Forms and writebacks” in your project's README for a local example.
 The taxi links below open the full repository.
 
 ## Install local packages

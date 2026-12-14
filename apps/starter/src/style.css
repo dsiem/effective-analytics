@@ -79,7 +79,7 @@ main a:not(.wb-chart-action, .wb-segment, .wb-btn) {
 .overview .wb-chart-values button[aria-pressed="true"] {
   text-decoration: underline double;
 }
-#report [role="alert"] {
+#report [role="alert"]:not(.wb-field-error) {
   margin-block: 1.5rem;
   color: var(--wb-danger);
 }
@@ -87,6 +87,12 @@ main a:not(.wb-chart-action, .wb-segment, .wb-btn) {
   max-height: 28rem;
 }
 @media (max-width: 640px) {
+  nav .wb-segments {
+    flex: 1 1 18rem;
+  }
+  nav .wb-segment {
+    flex: 1 0 30%;
+  }
   .overview {
     grid-template-columns: minmax(0, 1fr);
     padding: 1rem;
