@@ -1,17 +1,20 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Effect, Exit, Redacted, Schema } from "effect";
-import type { SqlError } from "effect/sql/SqlError";
-import { clientCredentials } from "./oauth.js";
+import { clientCredentials, type OAuthError } from "./oauth.js";
 import {
   type PermissionDenied,
   type ServiceUnavailable,
   unavailable,
 } from "./errors.js";
 
+export type AccessTokenError =
+  | ServiceUnavailable<"auth">
+  | PermissionDenied
+  | OAuthError;
 export type AccessToken = Effect.Effect<
   Redacted.Redacted<string>,
-  ServiceUnavailable<"auth"> | PermissionDenied | SqlError
+  AccessTokenError
 >;
 
 export type AppCredentials =

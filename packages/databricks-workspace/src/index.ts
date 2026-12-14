@@ -6,7 +6,11 @@ export {
   type Principal,
   type ProxyHeaders,
 } from "./workspace.js";
-export { type AppCredentials } from "./credentials.js";
+export type {
+  AccessToken,
+  AccessTokenError,
+  AppCredentials,
+} from "./credentials.js";
 export {
   InvalidRequest,
   PermissionDenied,

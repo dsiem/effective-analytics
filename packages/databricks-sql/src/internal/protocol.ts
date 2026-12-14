@@ -1,9 +1,11 @@
 import { Effect, Schema } from "effect";
+import type { AccessTokenError } from "@effective-analytics/databricks-workspace";
 import { endpoint } from "@effective-analytics/databricks-workspace/http";
 import * as Statement from "effect/sql/Statement";
 import {
   AuthenticationError,
   AuthorizationError,
+  ConnectionError,
   isSqlError,
   SqlError,
   SqlErrorReason,
@@ -149,6 +151,65 @@ export const afterSubmission = (
   });
 };
 
+export const timeout = (operation: string) =>
+  new SqlError({
+    reason: new StatementTimeoutError({
+      cause: undefined,
+      message: `Databricks ${operation} timed out`,
+      operation,
+    }),
+  });
+
+export const httpFailure = (status: number, operation: string) => {
+  const props = {
+    cause: undefined,
+    message: `Databricks ${operation} returned HTTP ${status}`,
+    operation,
+  };
+  return new SqlError({
+    reason:
+      status === 401
+        ? new AuthenticationError(props)
+        : status === 403
+          ? new AuthorizationError(props)
+          : status === 408 || status === 504
+            ? new StatementTimeoutError(props)
+            : status === 429 || status >= 500
+              ? new ConnectionError(props)
+              : new UnknownError(props),
+  });
+};
+
+export const authenticationFailure = (error: AccessTokenError) => {
+  const operation = "authenticate";
+  if (error._tag === "OAuthError") {
+    const { reason } = error;
+    switch (reason.kind) {
+      case "http":
+        return httpFailure(reason.status, operation);
+      case "timeout":
+        return timeout(operation);
+      case "invalid":
+        return failure(error.message, operation);
+      case "connection":
+        return new SqlError({
+          reason: new ConnectionError({
+            cause: undefined,
+            message: error.message,
+            operation,
+          }),
+        });
+    }
+  }
+  return new SqlError({
+    reason: new AuthenticationError({
+      cause: error,
+      message: "Authentication unavailable",
+      operation,
+    }),
+  });
+};
+
 export const statementFailure = (status: StatementResponse["status"]) => {
   const props = {
     cause: undefined,
@@ -170,8 +231,10 @@ export const statementFailure = (status: StatementResponse["status"]) => {
   });
 };
 
-const secureEndpoint = endpoint(false);
-const proxyEndpoint = endpoint(true);
+const secureEndpoint = endpoint();
+const proxyEndpoint = endpoint(
+  (url) => url.hostname === "storage-proxy.databricks.com" && !url.port,
+);
 
 export const decodeStorageUrl = (value: string, allowStorageProxy = false) =>
   Schema.decodeEffect(allowStorageProxy ? proxyEndpoint : secureEndpoint)(

@@ -14,8 +14,10 @@ import {
 } from "./errors.js";
 import type { AccessToken } from "./credentials.js";
 
-const featureDisabled = Schema.is(
-  Schema.Struct({ error_code: Schema.Literal("FEATURE_DISABLED") }),
+const hasErrorCode = Schema.is(
+  Schema.Struct({
+    error_code: Schema.String.check(Schema.isPattern(/^[A-Z][A-Z0-9_]{0,63}$/)),
+  }),
 );
 
 type ReadEventStream<A, E, R> = (
@@ -51,7 +53,7 @@ export const transport = (
         );
       const token = yield* accessToken.pipe(
         Effect.mapError((error) =>
-          error._tag === "SqlError"
+          error._tag === "OAuthError"
             ? unavailable(
                 "auth",
                 "Databricks OAuth token request failed.",
@@ -84,17 +86,19 @@ export const transport = (
           Effect.mapError(requestFailure),
         );
         if (response.status < 200 || response.status >= 300) {
-          const disabled =
-            response.status === 404 &&
-            accept === "text/event-stream" &&
-            (yield* response.json.pipe(
-              Effect.map(featureDisabled),
-              Effect.orElseSucceed(() => false),
-            ));
+          const upstreamCode =
+            response.status === 404 && accept === "text/event-stream"
+              ? yield* response.json.pipe(
+                  Effect.map((body) =>
+                    hasErrorCode(body) ? body.error_code : undefined,
+                  ),
+                  Effect.orElseSucceed(() => undefined),
+                )
+              : undefined;
           return yield* new UpstreamError({
             service: "workspace",
             upstreamStatus: response.status,
-            ...(disabled ? { upstreamCode: "FEATURE_DISABLED" as const } : {}),
+            ...(upstreamCode === undefined ? {} : { upstreamCode }),
             message: `Databricks returned HTTP ${response.status}. Check resource permissions and configuration.`,
           });
         }

@@ -8,7 +8,7 @@ scope.
 | ---------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | Choose the app or viewer identity        | [`databricks-workspace`](../packages/databricks-workspace/)                       | `workspace(host)`, `Workspace`, `ProxyHeaders`                                                         |
 | Submit or monitor a job                  | [`databricks-jobs`](../packages/databricks-jobs/)                                 | `job` for the current identity or `bindJob` for custom HTTP                                            |
-| Execute SQL on a warehouse               | [`databricks-sql`](../packages/databricks-sql/)                                   | `DatabricksClient`, `Credentials`, `ResultPage`                                                        |
+| Execute SQL on a warehouse               | [`databricks-sql`](../packages/databricks-sql/)                                   | `DatabricksClient`, `ResultPage`                                                                       |
 | Run a report as the app or viewer        | [`databricks-sql/warehouse`](../packages/databricks-sql/src/warehouse.ts)         | `warehouseSession({ host, warehouseId })`, `warehouse`, `makeQueries`, `observeRead`                   |
 | Ask Genie a question                     | [`databricks-genie`](../packages/databricks-genie/)                               | Chat, Agent and downloads. Use `databricks-genie/workspace` for `genie(spaceId)`.                      |
 | Call a PostgreSQL function as the viewer | [`databricks-lakebase/data-api`](../packages/databricks-lakebase/src/data-api.ts) | `rpc`, `layer`. Also available as `DataApi` from the package root.                                     |
@@ -62,6 +62,8 @@ report. Each supplies its own ID schema. The compiler keeps `LocalRunId` and
 
 - Workspace owns OAuth, proxy identity, CLI credentials, HTTP transport and
   request failures. SQL, Jobs, Genie and Lakebase each depend on Workspace.
+  Consumers supply their own timeout errors to `makeAdmission`. SQL translates
+  OAuth failures into `SqlError` and applies the managed storage proxy policy.
 - Workbench core owns the SQL report reader, saved-filter errors and collaboration
   HTTP contracts. It can be installed independently of all Databricks clients.
   `workbench-collaboration` uses core, Lakebase and Workspace.

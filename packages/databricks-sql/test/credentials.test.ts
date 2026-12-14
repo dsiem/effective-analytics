@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Redacted } from "effect";
 import * as TestClock from "effect/testing/TestClock";
-import { Credentials, DatabricksClient } from "../src/index.js";
+import { clientCredentials } from "@effective-analytics/databricks-workspace/oauth";
+import { DatabricksClient } from "../src/index.js";
 import { listen } from "./http.js";
 
 test("OAuth M2M shares concurrent token refreshes and refreshes before expiry", async (t) => {
@@ -28,7 +29,7 @@ test("OAuth M2M shares concurrent token refreshes and refreshes before expiry", 
     );
   });
   t.after(server.close);
-  const provider = Credentials.clientCredentials({
+  const provider = clientCredentials({
     host: server.origin,
     clientId: "app-id",
     clientSecret: Redacted.make("app-secret"),
@@ -66,7 +67,7 @@ test("OAuth failures remain typed and do not expose secrets or response bodies",
   t.after(server.close);
   const result = await Effect.runPromise(
     Effect.result(
-      Credentials.clientCredentials({
+      clientCredentials({
         host: server.origin,
         clientId: "app",
         clientSecret: Redacted.make("app-secret"),
@@ -75,7 +76,7 @@ test("OAuth failures remain typed and do not expose secrets or response bodies",
   );
   assert.equal(result._tag, "Failure");
   if (result._tag === "Failure") {
-    assert.equal(result.failure.reason._tag, "AuthenticationError");
+    assert.deepEqual(result.failure.reason, { kind: "http", status: 401 });
     assert.ok(!JSON.stringify(result.failure).includes("secret"));
   }
 });
@@ -83,7 +84,7 @@ test("OAuth failures remain typed and do not expose secrets or response bodies",
 test("a shared workspace identity can request the configured OAuth scope", async () => {
   let scope: string | null = null;
   const token = await Effect.runPromise(
-    Credentials.clientCredentials({
+    clientCredentials({
       host: "https://workspace.example",
       clientId: "app",
       clientSecret: Redacted.make("secret"),
@@ -106,7 +107,7 @@ test("a shared workspace identity can request the configured OAuth scope", async
 
 test("OAuth network failures allow retry before SQL submission", async () => {
   let attempts = 0;
-  const provider = Credentials.clientCredentials({
+  const provider = clientCredentials({
     host: "https://workspace.example",
     clientId: "app",
     clientSecret: Redacted.make("secret"),
@@ -149,7 +150,7 @@ test("OAuth network failures allow retry before SQL submission", async () => {
 test("invalid OAuth response JSON is a protocol failure", async () => {
   const error = await Effect.runPromise(
     Effect.flip(
-      Credentials.clientCredentials({
+      clientCredentials({
         host: "https://workspace.example",
         clientId: "app",
         clientSecret: Redacted.make("secret"),
@@ -157,8 +158,8 @@ test("invalid OAuth response JSON is a protocol failure", async () => {
       }),
     ),
   );
-  assert.equal(error.reason._tag, "UnknownError");
-  assert.equal(error.isRetryable, false);
+  assert.equal(error.reason.kind, "invalid");
+  assert.match(error.message, /OAuth response/);
   assert.doesNotMatch(JSON.stringify(error), /secret/);
 });
 
@@ -175,7 +176,7 @@ test("OAuth and SQL reject unsafe workspace origins before sending credentials",
     "https://workspace.example/#secret",
     "http://storage-proxy.databricks.com",
   ]) {
-    const accessToken = Credentials.clientCredentials({
+    const accessToken = clientCredentials({
       host,
       clientId: "app",
       clientSecret: Redacted.make("secret"),
@@ -194,7 +195,7 @@ test("OAuth and SQL reject unsafe workspace origins before sending credentials",
     );
     const oauthError = await Effect.runPromise(Effect.flip(accessToken));
     const sqlError = await Effect.runPromise(Effect.flip(sql));
-    assert.equal(oauthError.reason.operation, "authenticate");
+    assert.equal(oauthError.reason.kind, "invalid");
     assert.equal(sqlError.reason.operation, "configure");
     assert.doesNotMatch(JSON.stringify([oauthError, sqlError]), /secret/);
   }

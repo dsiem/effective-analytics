@@ -3,6 +3,7 @@ import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import { warehouseSession } from "@effective-analytics/databricks-sql/warehouse";
 import {
   makeAdmission,
+  OperationTimeout,
   type ProxyHeaders,
   Workspace,
 } from "@effective-analytics/databricks-workspace";
@@ -59,12 +60,17 @@ export const makeWarehouse = Effect.fn(function* (
     warehouseId,
   });
   const admission = makeAdmission({
-    service: "warehouse",
     concurrency: yield* Config.schema(
       Schema.Int.check(Schema.isGreaterThan(0)),
       "WAREHOUSE_MAX_CONCURRENCY",
     ).pipe(Config.withDefault(4)),
     timeout: "90 seconds",
+    onTimeout: () =>
+      new OperationTimeout({
+        service: "warehouse",
+        message:
+          "Warehouse query timed out while waiting or running. Try again.",
+      }),
   });
   const state = Workspace.use((workspace) =>
     workspace.request("/api/2.0/sql/warehouses/" + warehouseId),

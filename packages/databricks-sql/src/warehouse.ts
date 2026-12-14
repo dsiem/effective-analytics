@@ -1,7 +1,7 @@
 import { Clock, Effect, Exit, Layer, Schema } from "effect";
 import * as SqlSchema from "effect/sql/SqlSchema";
 import { DatabricksClient } from "./index.js";
-import { AuthenticationError, isSqlError, SqlError } from "effect/sql/SqlError";
+import { isSqlError } from "effect/sql/SqlError";
 import { FetchHttpClient } from "effect/http";
 import {
   permissionDenied,
@@ -27,19 +27,7 @@ export const warehouse = (options: WarehouseOptions) =>
         ...options,
         host: workspace.host,
         fetch: options.fetch ?? (yield* FetchHttpClient.Fetch),
-        accessToken: workspace.accessToken.pipe(
-          Effect.mapError((cause) =>
-            cause._tag === "SqlError"
-              ? cause
-              : new SqlError({
-                  reason: new AuthenticationError({
-                    cause,
-                    message: "Authentication unavailable",
-                    operation: "authenticate",
-                  }),
-                }),
-          ),
-        ),
+        accessToken: workspace.accessToken,
       });
       // Layer.provide hides its inputs. Keep the matching identity with the client.
       return Layer.merge(Layer.succeed(Workspace, workspace), client);
@@ -62,9 +50,14 @@ export const warehouseSession = ({
 
 export const makeQueries = (concurrency: number) => {
   const admit = makeAdmission({
-    service: "warehouse",
     concurrency,
     timeout: "90 seconds",
+    onTimeout: () =>
+      new OperationTimeout({
+        service: "warehouse",
+        message:
+          "Warehouse query timed out while waiting or running. Try again.",
+      }),
   });
   const queries = <E extends ServiceUnavailable>(errors: {
     readonly deniedMessage: string;

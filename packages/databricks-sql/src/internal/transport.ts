@@ -1,6 +1,4 @@
 import {
-  httpFailure,
-  timeout,
   WorkspaceOrigin,
   Identifier,
   withTransport,
@@ -12,7 +10,10 @@ import type { DatabricksClientConfig } from "../DatabricksClient.js";
 import {
   type ExternalLink,
   afterSubmission,
+  authenticationFailure,
   failure,
+  httpFailure,
+  timeout,
   decodeStorageUrl,
 } from "./protocol.js";
 
@@ -60,7 +61,9 @@ export const makeTransport = (options: DatabricksClientConfig) =>
     ) => {
       const read = operation === "poll" || operation === "metadata";
       const request = Effect.gen(function* () {
-        const token = yield* options.accessToken;
+        const token = yield* options.accessToken.pipe(
+          Effect.mapError(authenticationFailure),
+        );
         return yield* withTransport(
           Effect.gen(function* () {
             const client = HttpClient.filterStatusOk(

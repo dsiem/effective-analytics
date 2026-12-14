@@ -1,22 +1,16 @@
-import { Clock, Effect, Redacted, Schema, SynchronizedRef } from "effect";
+import { Clock, Data, Effect, Redacted, Schema, SynchronizedRef } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { ConnectionError, SqlError, UnknownError } from "effect/sql/SqlError";
-import {
-  withTransport,
-  httpFailure,
-  WorkspaceOrigin,
-  Identifier,
-  timeout,
-} from "./http.js";
+import { withTransport, WorkspaceOrigin, Identifier } from "./http.js";
+
+export class OAuthError extends Data.TaggedError("OAuthError")<{
+  readonly message: string;
+  readonly reason:
+    | { readonly kind: "invalid" | "connection" | "timeout" }
+    | { readonly kind: "http"; readonly status: number };
+}> {}
 
 const invalid = (message: string) =>
-  new SqlError({
-    reason: new UnknownError({
-      cause: undefined,
-      message,
-      operation: "authenticate",
-    }),
-  });
+  new OAuthError({ reason: { kind: "invalid" }, message });
 
 export interface ClientCredentialsConfig {
   readonly host: string;
@@ -74,19 +68,27 @@ const requestToken = (options: ClientCredentialsConfig) =>
       Effect.mapError((error) => {
         if (error._tag === "SchemaError" || error.reason._tag === "DecodeError")
           return invalid("Invalid Databricks OAuth response");
-        if (error.reason._tag === "StatusCodeError")
-          return httpFailure(error.reason.response.status, "authenticate");
-        return new SqlError({
-          reason: new ConnectionError({
-            cause: undefined,
-            message: "Databricks OAuth connection failed",
-            operation: "authenticate",
-          }),
+        if (error.reason._tag === "StatusCodeError") {
+          const { status } = error.reason.response;
+          return new OAuthError({
+            reason: { kind: "http", status },
+            message: `Databricks OAuth returned HTTP ${status}`,
+          });
+        }
+        return new OAuthError({
+          reason: { kind: "connection" },
+          message: "Databricks OAuth connection failed",
         });
       }),
       Effect.timeoutOrElse({
         duration: "30 seconds",
-        orElse: () => Effect.fail(timeout("authenticate")),
+        orElse: () =>
+          Effect.fail(
+            new OAuthError({
+              reason: { kind: "timeout" },
+              message: "Databricks OAuth timed out",
+            }),
+          ),
       }),
     );
   });
@@ -97,7 +99,7 @@ const requestToken = (options: ClientCredentialsConfig) =>
  */
 export const clientCredentials = (
   options: ClientCredentialsConfig,
-): Effect.Effect<Redacted.Redacted<string>, SqlError> => {
+): Effect.Effect<Redacted.Redacted<string>, OAuthError> => {
   const cache = SynchronizedRef.makeUnsafe<CachedToken | undefined>(undefined);
   return SynchronizedRef.modifyEffect(cache, (cached) =>
     Effect.gen(function* () {

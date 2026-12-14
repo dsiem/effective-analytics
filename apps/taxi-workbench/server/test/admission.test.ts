@@ -58,9 +58,9 @@ for (const outcome of ["failure", "defect", "interruption"] as const) {
       await Effect.runPromise(
         Effect.gen(function* () {
           const { effect: admit } = makeAdmission({
-            service: "warehouse",
             concurrency: 1,
             timeout: "90 seconds",
+            onTimeout: () => new Error("Unexpected timeout"),
           });
           const entered = Latch.makeUnsafe();
           const finish = Latch.makeUnsafe();
@@ -109,10 +109,11 @@ test(
   async () => {
     await Effect.runPromise(
       Effect.gen(function* () {
+        const timeout = new Error("Queue deadline");
         const { effect: admit } = makeAdmission({
-          service: "warehouse",
           concurrency: 1,
           timeout: "30 seconds",
+          onTimeout: () => timeout,
         });
         const entered = Latch.makeUnsafe();
         const cleanup = Latch.makeUnsafe();
@@ -133,9 +134,7 @@ test(
         yield* TestClock.adjust("30 seconds");
         const exit = yield* Fiber.await(queued);
         assert.ok(Exit.isFailure(exit));
-        const error = Cause.squash(exit.cause);
-        assert.ok(error instanceof OperationTimeout);
-        assert.equal(error.service, "warehouse");
+        assert.equal(Cause.squash(exit.cause), timeout);
         assert.equal(queuedStarted, false);
         yield* cleanup.open;
         yield* Fiber.await(running);

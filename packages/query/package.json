@@ -72,6 +72,7 @@
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "@effective-analytics/databricks-sql": "workspace:*",
+    "@effective-analytics/databricks-workspace": "workspace:*",
     "@effect/platform-node": "4.2.1"
   }
 }
