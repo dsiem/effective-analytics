@@ -7,7 +7,7 @@ import {
   type PermissionDenied,
   type ServiceUnavailable,
   unavailable,
-} from "@effective-analytics/service-contracts/errors";
+} from "./errors.js";
 
 export type AccessToken = Effect.Effect<
   Redacted.Redacted<string>,

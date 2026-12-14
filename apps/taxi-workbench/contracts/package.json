@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@effective-analytics/databricks-genie": "workspace:*",
+    "@effective-analytics/databricks-jobs": "workspace:*",
     "@effective-analytics/workbench-core": "workspace:*"
   },
   "peerDependencies": {

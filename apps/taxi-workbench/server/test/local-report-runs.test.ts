@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
-import { JobRunId } from "@effective-analytics/workbench-core/contracts";
 import * as LocalRuns from "@effective-analytics/workbench-core/local-runs";
 import { embeddedPostgres } from "./embedded-postgres.js";
 
@@ -27,14 +26,14 @@ test("a local calculation that fails mid-transaction rolls back before a retry",
             return { doubled: units * 2 };
           }),
       });
-      const absent = JobRunId.make(1);
+      const absent = LocalRuns.LocalRunId.make(1);
       assert.equal(
         (yield* Effect.flip(runs.get(absent)))._tag,
-        "JobRunNotFound",
+        "LocalRunNotFound",
       );
       assert.equal(
         (yield* Effect.flip(runs.result(absent)))._tag,
-        "JobRunNotFound",
+        "LocalRunNotFound",
       );
       assert.equal(
         yield* Effect.flip(runs.submit(request)),
@@ -47,6 +46,11 @@ test("a local calculation that fails mid-transaction rolls back before a retry",
       assert.deepEqual((yield* runs.get(run.id)).input, request.input);
       assert.deepEqual(yield* runs.result(run.id), { doubled: 10 });
       assert.deepEqual(yield* runs.submit(request), run);
+      const conflict = yield* Effect.flip(
+        runs.submit({ ...request, input: { units: 7 } }),
+      );
+      assert.ok(conflict instanceof LocalRuns.LocalRunConflict);
+      assert.deepEqual(yield* runs.result(run.id), { doubled: 10 });
       assert.deepEqual(yield* sql`SELECT units FROM measurements`, [
         { units: 5 },
       ]);

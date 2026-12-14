@@ -1,0 +1,39 @@
+{
+  "name": "@effective-analytics/databricks-jobs",
+  "version": "0.1.0",
+  "description": "Submit and monitor Databricks Jobs with Effect",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "analytics-source": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./contracts": {
+      "types": "./dist/contracts.d.ts",
+      "analytics-source": "./src/contracts.ts",
+      "import": "./dist/contracts.js"
+    }
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "prepack": "pnpm run build"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  },
+  "dependencies": {
+    "@effective-analytics/databricks-workspace": "workspace:*"
+  }
+}

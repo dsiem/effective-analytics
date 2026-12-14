@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
-import { JobRunId } from "@effective-analytics/service-contracts/jobs";
-import { bindJob } from "../src/jobs.js";
+import { JobRunId } from "../src/contracts.js";
+import { bindJob } from "../src/index.js";
 
 test("job requests are lazy, repeatable, and gated by configuration", async () => {
   const paths: string[] = [];
@@ -18,7 +18,6 @@ test("job requests are lazy, repeatable, and gated by configuration", async () =
       {
         jobId,
         parameters: Schema.Struct({}),
-        readReport: () => Effect.succeedNone,
       },
     );
   const disabled = bind(null);

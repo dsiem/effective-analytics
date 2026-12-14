@@ -11,13 +11,13 @@ From the repository root, build and pack the adapter and its local dependencies.
 ```sh
 pnpm install --frozen-lockfile
 pnpm --filter @effective-analytics/databricks-sql... run build
-for pkg in service-contracts databricks-workspace databricks-sql; do
+for pkg in databricks-workspace databricks-sql; do
   pnpm --filter "@effective-analytics/$pkg" pack --ignore-scripts --out "$PWD/$pkg.tgz"
 done
 ```
 
-Copy the three archives into your application and run
-`npm install ./service-contracts.tgz ./databricks-workspace.tgz ./databricks-sql.tgz effect@4.2.1`.
+Copy both archives into your application and run
+`npm install ./databricks-workspace.tgz ./databricks-sql.tgz effect@4.2.1`.
 
 ## Run a warehouse query as the viewer or app
 

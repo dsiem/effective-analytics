@@ -127,11 +127,7 @@ test("an external application can use the packed table with Effect", async (t) =
 });
 
 test("packed Workbench core loads local runs without Databricks", async (t) => {
-  const cwd = await standaloneConsumer(
-    t,
-    ["workbench-core"],
-    ["service-contracts"],
-  );
+  const cwd = await standaloneConsumer(t, ["workbench-core"], []);
   assert.doesNotMatch(
     productionGraph(cwd),
     /"@effective-analytics\/databricks-/,
@@ -144,10 +140,11 @@ test("packed Workbench core loads local runs without Databricks", async (t) => {
       `
     import assert from "node:assert/strict";
     import { Schema } from "effect";
-    import { JobRunId, JobRunIdFromString } from "@effective-analytics/workbench-core/contracts";
-    import { make } from "@effective-analytics/workbench-core/local-runs";
+    import { LocalRunId, make } from "@effective-analytics/workbench-core/local-runs";
+    import { sqlJsonReport } from "@effective-analytics/workbench-core/reports";
     assert.equal(typeof make, "function");
-    assert.equal(Schema.decodeUnknownSync(JobRunIdFromString)("17"), JobRunId.make(17));
+    assert.equal(typeof sqlJsonReport, "function");
+    assert.equal(Schema.decodeUnknownSync(LocalRunId)(17), 17);
   `,
     ],
     { cwd, stdio: "inherit" },
@@ -165,7 +162,6 @@ test("external applications can use the packed workbench modules", async (t) => 
     "ui-controls",
     "table",
     "workbench-collaboration",
-    "service-contracts",
     "workbench-core",
     "databricks-workspace",
     "databricks-lakebase",

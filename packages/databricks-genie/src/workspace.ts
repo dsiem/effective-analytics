@@ -6,8 +6,8 @@ import {
   GenieDownload,
   GenieResponseError,
 } from "./index.js";
-import { unavailable } from "@effective-analytics/service-contracts/errors";
 import {
+  unavailable,
   Workspace,
   mapWorkspacePermission,
 } from "@effective-analytics/databricks-workspace";

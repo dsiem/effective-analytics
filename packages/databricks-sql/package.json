@@ -42,8 +42,7 @@
   },
   "dependencies": {
     "apache-arrow": "21.2.0",
-    "@effective-analytics/databricks-workspace": "workspace:*",
-    "@effective-analytics/service-contracts": "workspace:*"
+    "@effective-analytics/databricks-workspace": "workspace:*"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3"

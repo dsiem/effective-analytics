@@ -5,7 +5,7 @@ import { AsyncResult } from "effect/reactivity";
 import {
   JobRunId,
   JobRunSummary,
-} from "@effective-analytics/workbench-core/contracts";
+} from "@effective-analytics/databricks-jobs/contracts";
 import {
   RouteReliabilityRunDetails,
   RouteReliabilityReport,

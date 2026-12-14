@@ -1,7 +1,7 @@
 import { Notice } from "../../lib/request-state";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
-import { JobRunId } from "@effective-analytics/workbench-core/contracts";
+import { JobRunId } from "@effective-analytics/databricks-jobs/contracts";
 import { RouteReliabilityInput } from "@effective-analytics/taxi-contracts/route-reliability";
 
 export const Message = UiSchema.TaggedEnum({

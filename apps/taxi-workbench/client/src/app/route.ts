@@ -3,7 +3,7 @@ import { Effect, Schema, Struct } from "effect";
 import {
   JobRunIdFromString,
   type JobRunId,
-} from "@effective-analytics/workbench-core/contracts";
+} from "@effective-analytics/databricks-jobs/contracts";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { pagePaths } from "@effective-analytics/taxi-contracts/page-paths";
 import {

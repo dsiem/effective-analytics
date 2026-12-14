@@ -1,7 +1,7 @@
 {
   "name": "@effective-analytics/databricks-workspace",
   "version": "0.1.0",
-  "description": "Databricks workspace authentication, HTTP transport and Jobs for Effect",
+  "description": "Databricks workspace authentication and HTTP transport for Effect",
   "type": "module",
   "license": "MIT",
   "files": [
@@ -24,11 +24,6 @@
       "types": "./dist/http.d.ts",
       "analytics-source": "./src/http.ts",
       "import": "./dist/http.js"
-    },
-    "./jobs": {
-      "types": "./dist/jobs.d.ts",
-      "analytics-source": "./src/jobs.ts",
-      "import": "./dist/jobs.js"
     }
   },
   "engines": {
@@ -42,8 +37,5 @@
   },
   "peerDependencies": {
     "effect": "~4.2.0"
-  },
-  "dependencies": {
-    "@effective-analytics/service-contracts": "workspace:*"
   }
 }

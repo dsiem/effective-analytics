@@ -58,14 +58,14 @@ The [query playground](https://dsiem.github.io/effective-analytics/query/) runs 
 | Package                                                                             | Use it to                                                     |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | [`@effective-analytics/query`](packages/query/)                                     | Run typed queries and metric views, or serve them over HTTP.  |
-| [`@effective-analytics/service-contracts`](packages/service-contracts/)             | Validate job runs and handle shared service failures.         |
-| [`@effective-analytics/databricks-workspace`](packages/databricks-workspace/)       | Authenticate as the app or viewer and run Jobs.               |
+| [`@effective-analytics/databricks-workspace`](packages/databricks-workspace/)       | Authenticate as the app or viewer.                            |
+| [`@effective-analytics/databricks-jobs`](packages/databricks-jobs/)                 | Submit jobs and monitor Databricks runs.                      |
 | [`@effective-analytics/databricks-lakebase`](packages/databricks-lakebase/)         | Call the viewer Data API or connect to PostgreSQL as the app. |
 | [`@effective-analytics/databricks-sql`](packages/databricks-sql/)                   | Stream Databricks results with Effect SQL.                    |
 | [`@effective-analytics/databricks-genie`](packages/databricks-genie/)               | Add Genie conversations to a report.                          |
 | [`@effective-analytics/table`](packages/table/)                                     | Filter, sort, and explore data in an Effect UI table.         |
 | [`@effective-analytics/ui-controls`](packages/ui-controls/)                         | Add calendars, form controls, and icons to an Effect UI view. |
-| [`@effective-analytics/workbench-core`](packages/workbench-core/)                   | Reuse filters across queries and track jobs.                  |
+| [`@effective-analytics/workbench-core`](packages/workbench-core/)                   | Reuse filters and run local SQL analyses.                     |
 | [`@effective-analytics/workbench-collaboration`](packages/workbench-collaboration/) | Store record comments and saved filters in Lakebase.          |
 | [`@effective-analytics/workbench-ui`](packages/workbench-ui/)                       | Build reports, record browsers and workspaces in Effect UI.   |
 

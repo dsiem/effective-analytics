@@ -1,19 +1,17 @@
 import { createHash } from "node:crypto";
-import { Effect, Option, Schema } from "effect";
-import {
-  JobReportPending,
-  JobRunNotFound,
-  JobRunId,
-  type JobRunState,
-  type JobRunSummary,
-} from "@effective-analytics/service-contracts/jobs";
+import { Data, Effect, Option, Schema } from "effect";
 import {
   InvalidRequest,
   permissionDenied,
   unavailable,
-} from "@effective-analytics/service-contracts/errors";
-import { UpstreamError } from "./errors.js";
-import { Workspace } from "./workspace.js";
+  UpstreamError,
+  Workspace,
+} from "@effective-analytics/databricks-workspace";
+import { JobRunId, type JobRunState, type JobRunSummary } from "./contracts.js";
+
+export class JobRunNotFound extends Data.TaggedError("JobRunNotFound")<{
+  readonly message: string;
+}> {}
 
 export interface JobTransport<E, R = never> {
   readonly request: (
@@ -141,17 +139,14 @@ type JobParameters = Readonly<Record<string, string>> & {
   readonly requested_by?: never;
 };
 
-export interface JobDefinition<Input, Report, E = never, R = never> {
+export interface JobDefinition<Input> {
   readonly jobId: number | null;
   readonly parameters: Schema.Codec<Input, JobParameters>;
-  readonly readReport: (
-    id: JobRunId,
-  ) => Effect.Effect<Option.Option<Report>, E, R>;
 }
 
-export const bindJob = <Input, Report, E, R, RequestError, RequestServices>(
+export const bindJob = <Input, RequestError, RequestServices>(
   { request, statusOf }: JobTransport<RequestError, RequestServices>,
-  { jobId, parameters, readReport }: JobDefinition<Input, Report, E, R>,
+  { jobId, parameters }: JobDefinition<Input>,
 ) => {
   const configuredId =
     jobId === null
@@ -286,32 +281,10 @@ export const bindJob = <Input, Report, E, R, RequestError, RequestServices>(
       }),
     );
 
-  const result = (id: JobRunId) =>
-    lookup(id).pipe(
-      Effect.filterOrFail(
-        (run) => runState(run) === "succeeded",
-        () =>
-          new JobReportPending({
-            message: "The report is available after the run succeeds.",
-          }),
-      ),
-      Effect.flatMap(() => readReport(id)),
-      Effect.flatMap(
-        Effect.fromOption(() =>
-          unavailable(
-            "jobs",
-            "The completed report is missing. Check the job's results table.",
-          ),
-        ),
-      ),
-    );
-
-  return { submit, list, get, result };
+  return { submit, list, get };
 };
 
-export const job = <Input, Report, E, R>(
-  definition: JobDefinition<Input, Report, E, R>,
-) =>
+export const job = <Input>(definition: JobDefinition<Input>) =>
   Effect.map(Workspace, ({ request }) =>
     bindJob(
       {

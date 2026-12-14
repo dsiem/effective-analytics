@@ -8,6 +8,11 @@ export {
 } from "./workspace.js";
 export { type AppCredentials } from "./credentials.js";
 export {
+  InvalidRequest,
+  PermissionDenied,
+  ServiceUnavailable,
+  permissionDenied,
+  unavailable,
   OperationTimeout,
   UpstreamError,
   isWorkspacePermissionDenied,

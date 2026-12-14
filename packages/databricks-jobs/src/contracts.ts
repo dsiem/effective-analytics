@@ -1,4 +1,4 @@
-import { Data, Schema } from "effect";
+import { Schema } from "effect";
 
 export const JobRunId = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
@@ -24,10 +24,16 @@ export const JobRunSummary = Schema.Struct({
 });
 export type JobRunSummary = typeof JobRunSummary.Type;
 
-export class JobRunNotFound extends Data.TaggedError("JobRunNotFound")<{
-  readonly message: string;
-}> {}
+export const JobRunIdFromString = Schema.String.check(
+  Schema.isPattern(/^[1-9]\d*$/),
+).pipe(Schema.decodeTo(Schema.FiniteFromString), Schema.decodeTo(JobRunId));
 
-export class JobReportPending extends Data.TaggedError("JobReportPending")<{
-  readonly message: string;
-}> {}
+export const JobRunReference = Schema.Struct({ id: JobRunId });
+
+export const jobRunDetails = <Input extends Schema.Top>(input: Input) =>
+  Schema.Struct({
+    ...JobRunSummary.fields,
+    input: Schema.NullOr(input),
+    reason: Schema.NullOr(Schema.String),
+    reasonCode: Schema.optionalKey(Schema.Literal("permission_denied")),
+  });

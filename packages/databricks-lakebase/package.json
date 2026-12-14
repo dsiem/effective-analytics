@@ -45,8 +45,7 @@
     }
   },
   "dependencies": {
-    "@effective-analytics/databricks-workspace": "workspace:*",
-    "@effective-analytics/service-contracts": "workspace:*"
+    "@effective-analytics/databricks-workspace": "workspace:*"
   },
   "devDependencies": {
     "@effect/sql-pg": "4.2.1"

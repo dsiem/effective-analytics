@@ -1,37 +1,40 @@
-import type {
-  OperationTimeout,
-  UpstreamError,
-} from "@effective-analytics/databricks-workspace";
-export {
-  OperationTimeout,
-  UpstreamError,
-  type WorkspaceRequestError,
-} from "@effective-analytics/databricks-workspace";
 import { Data } from "effect";
+import { JobRunNotFound } from "@effective-analytics/databricks-jobs";
+import {
+  InvalidRequest,
+  PermissionDenied,
+  ServiceUnavailable,
+  OperationTimeout,
+  UpstreamError,
+  permissionDenied,
+  unavailable,
+} from "@effective-analytics/databricks-workspace";
+import {
+  SavedFilterConflict,
+  SavedFilterNotFound,
+} from "@effective-analytics/workbench-core/errors";
 import type {
   UnavailableService,
   UpstreamService,
 } from "@effective-analytics/taxi-contracts/api";
-import {
-  InvalidRequest,
-  PermissionDenied,
-  SavedFilterNotFound,
-  JobRunNotFound,
-  JobReportPending,
-  SavedFilterConflict,
-  ServiceUnavailable,
-} from "@effective-analytics/workbench-core/errors";
+
 export {
   InvalidRequest,
   PermissionDenied,
-  SavedFilterNotFound,
-  JobRunNotFound,
-  JobReportPending,
-  SavedFilterConflict,
   ServiceUnavailable,
+  OperationTimeout,
+  UpstreamError,
   permissionDenied,
   unavailable,
-} from "@effective-analytics/workbench-core/errors";
+  SavedFilterConflict,
+  SavedFilterNotFound,
+  JobRunNotFound,
+};
+export type { WorkspaceRequestError } from "@effective-analytics/databricks-workspace";
+
+export class JobReportPending extends Data.TaggedError("JobReportPending")<{
+  readonly message: string;
+}> {}
 
 export class TripNotFound extends Data.TaggedError("TripNotFound")<{
   readonly message: string;

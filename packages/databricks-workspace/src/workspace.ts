@@ -6,10 +6,7 @@ import {
   appToken,
   cliToken,
 } from "./credentials.js";
-import {
-  permissionDenied,
-  unavailable,
-} from "@effective-analytics/service-contracts/errors";
+import { permissionDenied, unavailable } from "./errors.js";
 import { transport } from "./transport.js";
 
 export type ProxyHeaders = Readonly<

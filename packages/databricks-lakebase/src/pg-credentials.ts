@@ -2,7 +2,7 @@ import { Cause, Data, Effect, type Redacted } from "effect";
 import type {
   PermissionDenied,
   ServiceUnavailable,
-} from "@effective-analytics/service-contracts/errors";
+} from "@effective-analytics/databricks-workspace";
 
 type CredentialError = ServiceUnavailable<"lakebase"> | PermissionDenied;
 

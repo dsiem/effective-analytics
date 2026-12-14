@@ -1,6 +1,6 @@
 import { Effect, Option, type Schema } from "effect";
-import type { JobRunId } from "@effective-analytics/workbench-core/contracts";
-import { sqlJsonReport } from "@effective-analytics/workbench-core/jobs";
+import { JobRunId } from "@effective-analytics/databricks-jobs/contracts";
+import { sqlJsonReport } from "@effective-analytics/workbench-core/reports";
 import { unavailable } from "../errors.js";
 import type { Warehouse } from "../warehouse.js";
 
@@ -40,6 +40,7 @@ export const warehouseJsonReport =
         sqlJsonReport(
           sql,
           sql`${sql(catalog)}.${sql(schema)}.${sql(table)}`,
+          JobRunId,
           report,
         )(id),
       );

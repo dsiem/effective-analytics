@@ -11,14 +11,12 @@ import {
 import * as Reactivity from "effect/reactivity/Reactivity";
 import type { SqlError } from "effect/sql/SqlError";
 import type { SqlClient } from "effect/sql/SqlClient";
+import { pgPassword, restoreCredentialFailure } from "./pg-credentials.js";
 import {
   permissionDenied,
   type PermissionDenied,
   unavailable,
   type ServiceUnavailable,
-} from "@effective-analytics/service-contracts/errors";
-import { pgPassword, restoreCredentialFailure } from "./pg-credentials.js";
-import {
   Workspace,
   isWorkspacePermissionDenied,
   type WorkspaceRequestError,

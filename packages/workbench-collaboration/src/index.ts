@@ -12,10 +12,12 @@ import {
 } from "@effective-analytics/workbench-core/contracts";
 import {
   InvalidRequest,
-  SavedFilterConflict,
-  SavedFilterNotFound,
   permissionDenied,
   unavailable,
+} from "@effective-analytics/databricks-workspace";
+import {
+  SavedFilterConflict,
+  SavedFilterNotFound,
 } from "@effective-analytics/workbench-core/errors";
 import { commentPage, filterPage } from "./pages.js";
 
