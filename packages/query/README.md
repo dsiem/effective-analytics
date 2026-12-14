@@ -713,10 +713,10 @@ Give each endpoint one input shape. If one query takes `{ after }` and
 another takes `{ before }`, declare `report("after", byStart)` and
 `report("before", byEnd)` separately. Choose between the client calls at
 runtime. Deriving an input schema from the union would require both keys
-even though the endpoint rejects the extra one. TypeScript can lose this
-distinction when one query's inputs are a subset of the other's. Narrow
-the choice before deriving the schema. To serve both cases at one URL,
-declare an explicit input schema and map it in the handler.
+even though the endpoint rejects the extra one. The same rule applies
+when one branch takes `{ after }` and the other takes `{ after, before }`.
+Narrow the choice before deriving the schema. To serve both cases at one
+URL, declare an explicit input schema and map it in the handler.
 
 Pass the same declaration to the report and its implementation. For a
 prepared read, provide sources to the original logical query. Registration

@@ -78,6 +78,9 @@ interface StatementContract<F extends IR.Fields, I, N, R> {
   readonly [queryType]:
     | {
         readonly input: (input: I) => void;
+        // Keep both branches of a conditional when one takes extra parameters.
+        // The unparameterized Query constraint uses never for any input shape.
+        readonly inputShape: [I] extends [never] ? unknown : Readonly<I>;
         readonly needs: N;
         readonly services: R;
       }

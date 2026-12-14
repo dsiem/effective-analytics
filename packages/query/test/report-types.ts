@@ -145,14 +145,23 @@ report("range", chosen);
 // @ts-expect-error narrow the query before deriving its input schema
 Q.inputSchema(chosen);
 // A query with both predicates really does require both inputs.
-const range = report(
-  "range",
-  after.pipe(Q.where((row) => Q.lt(row.id, Q.param("before", Scalar.int8)))),
+const between = after.pipe(
+  Q.where((row) => Q.lt(row.id, Q.param("before", Scalar.int8))),
 );
+const range = report("range", between);
 export const bounds: typeof range.contract.input.Type = {
   after: 1n,
   before: 3n,
 };
+const optionalEnd = flag ? after : between;
+// @ts-expect-error a shared parameter does not make the other bound optional
+report("optionalEnd", optionalEnd);
+// @ts-expect-error the unfiltered branch rejects every parameter
+Q.inputSchema(flag ? source : after);
+// Compute can still accept all the inputs that either branch might need.
+export const bothBounds: Q.Input<typeof optionalEnd> = bounds;
+// @ts-expect-error the end bound can still be required at execution
+export const missingEnd: Q.Input<typeof optionalEnd> = { after: 1n };
 report("sameInput", flag ? after : Q.orderBy(after, (row) => [Q.asc(row.id)]));
 const eventRows = Effect.succeed([{ id: 1n }]);
 export const scopedResponse = respond(events, eventRows);
