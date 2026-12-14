@@ -1,6 +1,6 @@
 import { Data, Effect } from "effect";
 import type { SqlClient } from "effect/sql/SqlClient";
-import { commentPage, filterPage } from "./collaboration-pages.js";
+import { commentPage, filterPage } from "./pages.js";
 
 export class CollaborationDatabaseConflict extends Data.TaggedError(
   "CollaborationDatabaseConflict",

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { installPacked } from "./install-packed.mjs";
 
-test("a packed Lakebase viewer can call RPCs without SQL, Genie, Arrow or the PostgreSQL driver", async (t) => {
+test("a packed Lakebase viewer can call RPCs without collaboration, SQL, Genie, Arrow or the PostgreSQL driver", async (t) => {
   const cwd = await mkdtemp(join(tmpdir(), "lakebase-consumer-"));
   t.after(() => rm(cwd, { recursive: true, force: true }));
   await writeFile(
@@ -33,7 +33,7 @@ test("a packed Lakebase viewer can call RPCs without SQL, Genie, Arrow or the Po
   );
   assert.doesNotMatch(
     graph,
-    /"(@effective-analytics\/databricks-(sql|genie)|apache-arrow|@effect\/sql-pg)"/,
+    /"(@effective-analytics\/(databricks-(sql|genie)|workbench-collaboration)|apache-arrow|@effect\/sql-pg)"/,
   );
   await copyFile(
     new URL("./lakebase-viewer.mjs", import.meta.url),

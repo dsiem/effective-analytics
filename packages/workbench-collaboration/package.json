@@ -1,0 +1,39 @@
+{
+  "name": "@effective-analytics/workbench-collaboration",
+  "version": "0.1.0",
+  "description": "Record comments and saved filters for workbenches using the Lakebase Data API",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "analytics-source": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./setup": {
+      "types": "./dist/setup.d.ts",
+      "analytics-source": "./src/setup.ts",
+      "import": "./dist/setup.js"
+    }
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "prepack": "pnpm run build"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  },
+  "dependencies": {
+    "@effective-analytics/databricks-lakebase": "workspace:*",
+    "@effective-analytics/workbench-core": "workspace:*"
+  }
+}

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { Effect, Schema } from "effect";
+import { HttpServerRequest } from "effect/http";
 import * as Statement from "effect/sql/Statement";
 import { UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
@@ -9,11 +10,12 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { dataset } from "@effective-analytics/workbench-core";
 import { bindJob } from "@effective-analytics/databricks-workspace/jobs";
+import { DataApi } from "@effective-analytics/databricks-lakebase";
 import {
   savedFilters,
   recordComments,
-} from "@effective-analytics/databricks-lakebase/collaboration";
-import { installCollaboration } from "@effective-analytics/databricks-lakebase/collaboration-setup";
+} from "@effective-analytics/workbench-collaboration";
+import { installCollaboration } from "@effective-analytics/workbench-collaboration/setup";
 import * as RecordPreview from "@effective-analytics/workbench-core/record-preview";
 import { h3Cells } from "@effective-analytics/workbench-core/spark";
 import * as Layout from "@effective-analytics/workbench-ui/frame-layout";
@@ -163,8 +165,33 @@ try {
   assert.equal(typeof QueryPage.make, "function");
   assert.equal(typeof bindJob, "function");
   assert.equal(typeof installCollaboration, "function");
-  assert.equal(typeof savedFilters, "function");
-  assert.equal(typeof recordComments, "function");
+  const { comments, filters } = await Effect.runPromise(
+    Effect.all({
+      comments: recordComments(Stock, key),
+      filters: savedFilters(Schema.Struct({ category: Schema.String })),
+    }).pipe(
+      Effect.provide(
+        DataApi.layer(
+          "https://ep-test.database.us-east-2.cloud.databricks.com/api/2.0/workspace/123/rest/databricks_postgres",
+        ),
+      ),
+    ),
+  );
+  const anonymous = HttpServerRequest.fromWeb(
+    new Request("https://app.example"),
+  );
+  for (const read of [
+    comments.list({ recordId: key(row) }),
+    filters.list({}),
+  ]) {
+    const error = await Effect.runPromise(
+      read.pipe(
+        Effect.provideService(HttpServerRequest.HttpServerRequest, anonymous),
+        Effect.flip,
+      ),
+    );
+    assert.equal(error._tag, "PermissionDenied");
+  }
   assert.equal(typeof RecordPreview.make, "function");
   assert.equal(typeof h3Cells, "function");
   process.stdout.write(JSON.stringify(row));
