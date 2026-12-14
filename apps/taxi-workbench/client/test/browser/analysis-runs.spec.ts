@@ -268,11 +268,7 @@ async function analysisRun(page: Page) {
   };
 }
 
-test("analysis retries safely and a run link resumes monitoring @webkit", async ({
-  page,
-}) => {
-  const run = await analysisRun(page);
-  const { input, submissions } = run;
+async function newRunForm(page: Page) {
   await page.goto("/analysis");
   await expect(
     page.getByRole("heading", { name: "Analysis runs" }),
@@ -282,7 +278,14 @@ test("analysis retries safely and a run link resumes monitoring @webkit", async 
   ).toBeVisible();
   await expect(page.getByLabel("Baseline week starts")).toBeHidden();
   await page.getByRole("button", { name: "New run", exact: true }).click();
-  const form = await settledFormDialog(page, "New analysis run");
+  return settledFormDialog(page, "New analysis run");
+}
+
+test("a new analysis validates dates and trip counts before submission @webkit", async ({
+  page,
+}) => {
+  const { input, submissions } = await analysisRun(page);
+  const form = await newRunForm(page);
   const baseline = form.getByLabel("Baseline week starts");
   const comparison = form.getByLabel("Comparison week starts");
   const minimum = form.getByLabel("Minimum trips per week");
@@ -317,6 +320,19 @@ test("analysis retries safely and a run link resumes monitoring @webkit", async 
   }
   await minimum.fill(`${input.minimumTrips}.0e0`);
   await expect(form.locator('[aria-invalid="true"]')).toHaveCount(0);
+});
+
+test("analysis retries safely and a run link resumes monitoring @webkit", async ({
+  page,
+}) => {
+  const run = await analysisRun(page);
+  const { input, submissions } = run;
+  const form = await newRunForm(page);
+  await form.getByLabel("Baseline week starts").fill(input.baselineWeek);
+  await form.getByLabel("Comparison week starts").fill(input.comparisonWeek);
+  await form
+    .getByLabel("Minimum trips per week")
+    .fill(`${input.minimumTrips}.0e0`);
   await page.getByRole("button", { name: "Run analysis", exact: true }).click();
   await expect(page.getByText("Databricks request timed out.")).toBeVisible();
   expect(submissions).toHaveLength(1);
