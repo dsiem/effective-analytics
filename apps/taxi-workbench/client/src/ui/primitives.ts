@@ -1,4 +1,4 @@
-import { card, type H } from "@effective-analytics/workbench-ui";
+import { card, skeleton, type H } from "@effective-analytics/workbench-ui";
 import { button } from "@effective-analytics/workbench-ui/workspace-frame";
 import type { Notice } from "../lib/request-state";
 import { icon } from "@effective-analytics/ui-controls";
@@ -17,7 +17,11 @@ export {
 export const badge = <Message>(h: H<Message>, text: string) =>
   h.span.class("wb-badge").children(text);
 export const loading = <Message>(h: H<Message>, text = "Loading…") =>
-  card(h, [h.p.attr("role", "status").children(text)], "wb-loading");
+  h.div
+    .attr("aria-busy", "true")
+    .attr("aria-label", text)
+    .class("space-y-4 p-4")
+    .children(skeleton(h, "75%"), skeleton(h), skeleton(h, "58%"));
 export const error = <Message>(h: H<Message>, text: Notice, retry?: Message) =>
   card(
     h,

@@ -99,6 +99,7 @@ export async function create(
   await mkdir(join(output, "test"));
   for (const file of [
     "test/report.test.ts",
+    "test/progress.test.ts",
     ...(workflow ? ["test/workflow.test.ts"] : []),
     "test/drilldown.test.ts",
     ...(model ? ["benchmark.ts"] : []),

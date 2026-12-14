@@ -82,6 +82,8 @@ export function updateTrips(model: Model, message: GridAction): Change {
         : countComments({
             ...model,
             list,
+            previousOrder:
+              list.preview._tag === "Loading" ? model.previousOrder : null,
             tools:
               message._tag === "RecordBatch" && model.localQuery
                 ? { ...model.tools, selection: null }
@@ -136,6 +138,7 @@ export function reloadTrips(model: Model, query: typeof TripQuery.Type): Model {
     tools: resetTableResult(model.tools),
     query,
     list: records.load(model.list, query),
+    previousOrder: null,
     visible: Option.none(),
     selectedRow: Option.none(),
     commentCounts: emptyCommentCounts(model.commentCounts.version),
@@ -147,12 +150,27 @@ export function applyTripRoute(
   query: typeof TripQuery.Type,
   preview: string,
 ): Model {
-  if (model.list.preview._tag === "Idle" || !Equal.equals(model.query, query))
-    return reloadTrips({ ...model, localQuery: preview }, query);
+  if (model.list.preview._tag === "Idle" || !Equal.equals(model.query, query)) {
+    const next = reloadTrips({ ...model, localQuery: preview }, query);
+    // Only the order may differ. Never carry a preview across filter scopes.
+    if (
+      model.localQuery !== preview ||
+      !Equal.equals({ ...model.query, sort: query.sort }, query)
+    )
+      return next;
+    return {
+      ...next,
+      previousOrder:
+        model.list.preview._tag === "Ready"
+          ? { query: model.query, list: model.list }
+          : model.previousOrder,
+    };
+  }
   if (model.localQuery === preview) return model;
   return {
     ...model,
     localQuery: preview,
+    previousOrder: null,
     draft: null,
     tools: resetTableResult(model.tools),
     visible: Option.none(),

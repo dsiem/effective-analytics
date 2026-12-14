@@ -3,7 +3,10 @@ import { FetchHttpClient } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { Command, Component, Query } from "effect/ui";
 import { type AppRoute, payloadFor } from "./navigation.js";
-import { Cancelled, withProgress } from "./progress.js";
+import {
+  Cancelled,
+  withProgress,
+} from "@effective-analytics/workbench-ui/query-progress";
 import { api, records, type Input } from "./report.js";
 
 export class ApiClient extends Context.Service<
@@ -15,13 +18,27 @@ export class ApiClient extends Context.Service<
   );
 }
 
+export const reportError = Schema.Union([Schema.String, Cancelled]);
+export const reportStream =
+  (label: string) =>
+  <A, E extends { readonly _tag: string }, R>(read: Effect.Effect<A, E, R>) =>
+    read.pipe(
+      Effect.mapError((error) =>
+        error._tag === "Forbidden"
+          ? "Access denied. Check your sign-in, warehouse access and table grants."
+          : "Could not load this report.",
+      ),
+      withProgress(label),
+      Stream.fromEffect,
+    );
+
 // A one-result stream closes with the last watcher, including during a refresh.
 export class ReportData extends Query.StreamService<ReportData>()(
   "ReportData",
   {
     args: { payload: records.contract.input },
     success: Schema.Struct({ rows: records.success, source: Schema.String }),
-    error: Schema.Union([Schema.String, Cancelled]),
+    error: reportError,
     idleTimeToLive: 0,
   },
 ) {
@@ -37,15 +54,7 @@ export class ReportData extends Query.StreamService<ReportData>()(
           ? "DuckDB · Synthetic data"
           : "Databricks · Viewer";
       return { rows, source };
-    }).pipe(
-      Effect.mapError((error) =>
-        error._tag === "Forbidden"
-          ? "Access denied. Check your sign-in, warehouse access and table grants."
-          : "Could not load this report.",
-      ),
-      withProgress("records"),
-      Stream.fromEffect,
-    ),
+    }).pipe(reportStream("records")),
   );
 }
 

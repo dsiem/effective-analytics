@@ -123,12 +123,18 @@ sibling example from the checkout when available. Preserve existing edits.
   real link via AppRoute.Rows.href({ search }). Keep keys unique and public.
   Preserve keyboard controls, inspection and the values table. For daily
   series set time and maxGapMs. For clickable server filters follow “Keep
-  a chart active while details load”. Derive secondary queries with
-  UiHttpApi.QueryService and the shared ApiClient. In src/client.ts register
+  a chart active while details load”. Follow ReportData for secondary reads.
+  Use Query.StreamService with idleTimeToLive: 0, reportError and
+  ApiClient.use(...).pipe(reportStream("short label")). In src/client.ts register
   once in queries via fromRoute(Service, (input, route) => ...). Return
   undefined on pages that don't need this read. Layers and refresh are
-  derived automatically. Render each AsyncResult independently so the
-  picker stays active while details change.
+  derived automatically. Render each read independently with
+  readView from src/read-view.ts. Keep one Pending component mounted for
+  grouped progress, timers and cancellation. Use chartSkeleton, tableSkeleton,
+  metricSkeleton or skeleton from workbench-ui on initial load. Preserve
+  valid data during refresh. Keep inline retry and the picker usable while
+  details change. Keep write status separate from cancellable reads.
+  Test slow queries, cancellation, retry and reduced motion.
 - In src/navigation.ts declare routes once in AppRoute. Add tabs to pages.
   Put page-only fields such as after or id on their own route. Carry other
   filters with sharedSearch(route) and clear the cursor on filter changes.

@@ -146,7 +146,7 @@ for (const width of [390, 1440]) {
 
     const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
     await expect(
-      page.getByRole("status").filter({ hasText: "Loading…" }),
+      page.locator(".trip-records .wb-skeleton-table"),
     ).toBeVisible();
     const initial = await breadcrumb.evaluate((el) => {
       const { x, height } = el.getBoundingClientRect();
@@ -197,9 +197,7 @@ test("desktop trip records scroll with the page and keep the column headings vis
   );
   await page.goto("/trips");
 
-  await expect(
-    page.getByRole("status").filter({ hasText: "Loading…" }),
-  ).toBeVisible();
+  await expect(page.locator(".trip-records .wb-skeleton-table")).toBeVisible();
   finish();
 
   const table = page.getByRole("table", { name: "Matching trips" });

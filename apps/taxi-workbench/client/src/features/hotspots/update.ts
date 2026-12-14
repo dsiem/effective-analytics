@@ -20,6 +20,13 @@ export function updateGps(
   message: Exclude<Message, { _tag: "RequestedAnalysis" }>,
 ): Model {
   switch (message._tag) {
+    case "Cancel":
+      if (
+        message.key !== dataKey(model.query, model.endpoint, model.revision) ||
+        !model.activity.waiting
+      )
+        return model;
+      return { ...reloadGps(model), activity: AsyncResult.initial(false) };
     case "ChangedQuery":
       return reloadGps({ ...model, query: message.query });
     case "ClickedRetry":

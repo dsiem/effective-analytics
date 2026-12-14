@@ -24,7 +24,11 @@
         <span>Effective Analytics</span>
       </header>
       <h1 id="title"></h1>
-      <div id="report"><p role="status">Loading records…</p></div>
+      <div id="report">
+        <div class="wb-card" aria-busy="true" aria-label="Loading report">
+          <span class="wb-skeleton" aria-hidden="true"></span>
+        </div>
+      </div>
       <script type="module" src="/src/page.ts"></script>
     </main>
   </body>

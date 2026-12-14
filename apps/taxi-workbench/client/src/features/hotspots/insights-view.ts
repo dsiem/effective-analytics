@@ -1,3 +1,4 @@
+import { skeleton } from "@effective-analytics/workbench-ui";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type {
@@ -162,7 +163,14 @@ export function mapInsights(h: H, model: Model) {
     .attr("aria-busy", loading ? "true" : "false")
     .children(
       loading
-        ? []
+        ? [
+            card(
+              h,
+              [skeleton(h, "60%"), skeleton(h, "42%", "2rem"), skeleton(h)],
+              "space-y-4 p-5",
+            ),
+            card(h, [skeleton(h, "100%", "10rem")], "p-5"),
+          ]
         : [
             tripCoverage(
               h,

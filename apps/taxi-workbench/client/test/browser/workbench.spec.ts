@@ -254,7 +254,7 @@ test.describe("touch chart inspection", () => {
   });
 });
 
-for (const report of ["overview", "patterns"]) {
+for (const report of ["overview", "patterns", "trips"]) {
   test(`${report} stops a pending read and retries the same filters @webkit`, async ({
     page,
   }) => {
@@ -265,22 +265,41 @@ for (const report of ["overview", "patterns"]) {
     await page.route(`**/api/${report}**`, (route) => {
       requests.push(new URL(route.request().url()).search);
       if (requests.length > 1)
-        return route.fulfill({ json: report === "overview" ? overview : [] });
+        return route.fulfill(
+          report === "trips"
+            ? tripPreviewResponse([trip])
+            : { json: report === "overview" ? overview : [] },
+        );
     });
-    await page.goto((report === "overview" ? "/" : "/patterns") + "?zip=10001");
-    await expect(page.getByRole("timer")).toHaveText("0:01");
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await page.goto(
+      (report === "overview" ? "/" : "/" + report) + "?zip=10001",
+    );
+    const progress = page.getByRole("region", { name: "Query progress" });
+    await expect(progress).toBeVisible();
+    await expect(page.locator(".wb-skeleton").first()).toBeVisible();
+    await expect(progress.getByRole("timer")).toHaveCount(0);
+    await progress.getByRole("button", { name: /Cancel loading/ }).click();
+    await expect(progress).toHaveCount(0);
     await expect(page.getByText("Loading cancelled.")).toBeVisible();
     await failed;
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(
       page
-        .getByText(report === "overview" ? "Total trips" : "No pickups here.", {
-          exact: false,
-        })
+        .getByText(
+          report === "overview"
+            ? "$600"
+            : report === "trips"
+              ? "1 trip"
+              : "No pickups here.",
+          {
+            exact: false,
+          },
+        )
         .first(),
     ).toBeVisible();
-    expect(requests).toEqual(["?zip=10001", "?zip=10001"]);
+    const search = report === "trips" ? "?zip=10001&sort=newest" : "?zip=10001";
+    expect(requests).toEqual([search, search]);
+    await expect(page.locator(".wb-skeleton")).toHaveCount(0);
   });
 }
 
@@ -458,7 +477,9 @@ test("one retry reloads incomplete Records and unavailable comment counts", asyn
   const table = page.getByRole("table", { name: "Matching trips" });
   const firstFare = table.getByRole("cell", { name: "$12.00", exact: true });
   await expect(
-    page.getByText(/second trip page is temporarily unavailable/i),
+    page
+      .getByRole("alert")
+      .filter({ hasText: /second trip page is temporarily unavailable/i }),
   ).toBeVisible();
   await expect(firstFare).toBeVisible();
   await expect(page.getByText("1 loaded", { exact: true })).toBeVisible();
@@ -951,4 +972,57 @@ test("trip inspector shows recorded endpoints, payment and the full charge", asy
   await expect(
     panel.getByText("yellow_tripdata_2016-01.csv.gz", { exact: true }),
   ).toBeVisible();
+});
+
+test("cancelling a remote sort restores the original records and URL @webkit", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  await page.route("**/api/trips**", (route) => {
+    const sort = new URL(route.request().url()).searchParams.get("sort")!;
+    requests.push(sort);
+    if (sort === "newest") return route.fulfill(tripPreviewResponse([trip]));
+  });
+  await page.goto("/trips?zip=10001");
+  await expect(page.getByText("1 trip", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Sort order" }).click();
+  await choose(page.getByLabel("Default order"), "Highest fare");
+  await page.getByRole("button", { name: "Apply sort" }).click();
+  await expect(page.getByText("Showing previous order")).toBeVisible();
+  await expect(page.locator(".trip-records tbody")).toContainText(
+    trip.pickup_at,
+  );
+  await page
+    .getByRole("button", { name: "Cancel loading trip records" })
+    .click();
+  await expect(page.getByText("1 trip", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/zip=10001/);
+  await expect(page).not.toHaveURL(/sort=fare/);
+  expect(requests).toEqual(["newest", "fare"]);
+});
+
+test("mobile progress delays the timer, offers slow-query guidance and clears on navigation @webkit", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+  await page.clock.install();
+  await page.route("**/api/overview**", () => {});
+  await page.route("**/api/patterns**", (route) => route.fulfill({ json: [] }));
+  await page.goto("/");
+  const notice = page.getByRole("region", { name: "Query progress" });
+  await expect(notice).toBeVisible();
+  await expect(page.locator(".wb-skeleton").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await expect(notice.getByRole("timer")).toHaveCount(0);
+  await page.clock.fastForward(6000);
+  await expect(notice.getByRole("timer")).toBeVisible();
+  await page.clock.fastForward(25000);
+  await expect(notice.getByText(/Taking longer/)).toBeVisible();
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  await page.goto("/patterns");
+  await expect(page.getByText(/No pickups here/)).toBeVisible();
+  await expect(notice).toHaveCount(0);
 });

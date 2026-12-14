@@ -179,12 +179,7 @@ export function inspectorView(
                   : []),
               ),
             ...(AsyncResult.isWaiting(tripDetails)
-              ? [
-                  h.p
-                    .attr("role", "status")
-                    .class("wb-muted text-sm")
-                    .children("Loading trip details…"),
-                ]
+              ? [loading(h, "Loading trip details…")]
               : []),
             ...(loadError
               ? [

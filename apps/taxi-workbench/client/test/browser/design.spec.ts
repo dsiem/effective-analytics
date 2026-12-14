@@ -516,6 +516,12 @@ test("loading, empty, and error states retain the workspace layout", async ({
   await expect(
     page.getByRole("button", { name: "Try again", exact: true }),
   ).toBeVisible();
+  const failure = page.getByRole("region", { name: "Query failed" });
+  await failure.getByText("Details").click();
+  await expect(failure).toContainText("temporarily unavailable");
+  await failure.getByRole("button", { name: "Dismiss notification" }).click();
+  await expect(failure).toHaveCount(0);
+  await expect(page.getByRole("alert")).toBeVisible();
   await capture(page, info, "error");
 });
 

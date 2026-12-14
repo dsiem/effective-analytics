@@ -1,3 +1,5 @@
+import { pendingQuery } from "@effective-analytics/workbench-ui/query-progress";
+import { skeleton } from "@effective-analytics/workbench-ui";
 import { makeRadioGroup } from "effect/ui/kit";
 import { GpsEndpoint } from "@effective-analytics/taxi-contracts/map-dataset";
 import { Option } from "effect";
@@ -8,7 +10,8 @@ import { activityGradient } from "../../lib/map-colors";
 import { icon } from "@effective-analytics/ui-controls";
 import { card, error } from "../../ui/primitives";
 import { mapInsights } from "./insights-view";
-import { endpointName, frameKey, type Model } from "./model";
+import { cancelledReport, reportFailure } from "../../ui/report-progress";
+import { dataKey, endpointName, frameKey, type Model } from "./model";
 import { HotspotsMount, hotspotsHostId, type MapData } from "./mount";
 import type { Html } from "effect/ui/html";
 import { Message as M } from "./messages";
@@ -67,10 +70,7 @@ function mapPanel(h: H, model: Model, { query, filters }: ViewInputs) {
           model.showDensity ? "Show hexagon outlines" : "Show density colors",
         ),
     ),
-    loading &&
-      h.div
-        .class("wb-loading map-loading")
-        .children(h.p.attr("role", "status").children("Loading…")),
+    loading && h.div.class("map-loading").children(skeleton(h, "100%", "100%")),
   );
 }
 
@@ -146,6 +146,9 @@ function mapCard(h: H, model: Model, inputs: ViewInputs) {
 
 function gpsMap(h: H, model: Model, inputs: ViewInputs) {
   if (model.mapError) return [error(h, model.mapError, M.ClickedRetry())];
+  if (AsyncResult.isInitial(model.activity) && !model.activity.waiting)
+    return [cancelledReport(h, M.ClickedRetry())];
+  const key = dataKey(model.query, model.endpoint, model.revision);
   const loadError = Option.getOrUndefined(AsyncResult.error(model.activity));
   return [
     h.div
@@ -153,9 +156,21 @@ function gpsMap(h: H, model: Model, inputs: ViewInputs) {
       .children(
         mapCard(h, model, inputs),
         loadError
-          ? error(h, loadError, M.ClickedRetry())
+          ? reportFailure(h, "Hotspots", loadError, M.ClickedRetry())
           : mapInsights(h, model),
       ),
+    ...(model.activity.waiting
+      ? [
+          pendingQuery(
+            h,
+            model.endpoint === "pickup"
+              ? "pickup hotspots"
+              : "drop-off hotspots",
+            key,
+            M.Cancel({ key }),
+          ),
+        ]
+      : []),
   ];
 }
 export const hotspotsView = (h: H, model: Model, inputs: ViewInputs) =>

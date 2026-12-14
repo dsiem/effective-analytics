@@ -10,6 +10,7 @@ export const Message = UiSchema.TaggedEnum({
   RequestedAnalysis: {},
   ChangedQuery: { query: Schema.String },
   ClickedRetry: {},
+  Cancel: { key: Schema.String },
   SelectedEndpoint: { endpoint: GpsEndpoint },
   ToggledDensity: {},
   LoadedGps: {

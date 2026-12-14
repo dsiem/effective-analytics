@@ -202,7 +202,7 @@ test("date and pickup ZIP filters refresh drop-offs and clear the selection @web
   await dateFields.getByRole("button", { name: "Done" }).click();
   await page.getByLabel("Pickup ZIP code", { exact: true }).fill("10001");
   const query = "from=2016-01-10&to=2016-01-10&zip=10001";
-  const loading = page.getByRole("status").filter({ hasText: /^Loading…$/ });
+  const loading = page.locator(".map-loading .wb-skeleton");
   try {
     const [request] = await Promise.all([
       page.waitForRequest((request) => {
@@ -269,7 +269,9 @@ test("GPS service failure offers retry and the empty result keeps the map usable
   );
   await page.goto("/hotspots");
   await expect(
-    page.getByText("GPS data is temporarily unavailable", { exact: false }),
+    page
+      .getByRole("alert")
+      .filter({ hasText: "GPS data is temporarily unavailable" }),
   ).toBeVisible();
   fail = false;
   await page.getByRole("button", { name: "Try again", exact: true }).click();
@@ -634,4 +636,29 @@ test("sidebar groups keep link order and the active page in every layout @webkit
   await page.setViewportSize({ width: 390, height: 900 });
   await page.getByRole("button", { name: "Open navigation" }).click();
   await expectNavigation();
+});
+
+test("cancelling the hotspot read unmounts the map and retry keeps the ZIP @webkit", async ({
+  page,
+}) => {
+  let requests = 0;
+  await page.route("**/api/hotspots**", (route) => {
+    expect(new URL(route.request().url()).searchParams.get("zip")).toBe(
+      "10001",
+    );
+    if (++requests > 1) return route.fulfill({ json: gpsFixture("pickup") });
+  });
+  const aborted = page.waitForEvent("requestfailed", (request) =>
+    request.url().includes("/api/hotspots"),
+  );
+  await page.goto("/hotspots?zip=10001");
+  await expect.poll(() => requests).toBe(1);
+  await page
+    .getByRole("button", { name: "Cancel loading pickup hotspots" })
+    .click();
+  await aborted;
+  await expect(page.locator("#gps-density-map")).toHaveCount(0);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await ready(page);
+  expect(requests).toBe(2);
 });

@@ -8,7 +8,7 @@ import {
   notices,
   progressLayer,
   withProgress,
-} from "../src/progress.js";
+} from "@effective-analytics/workbench-ui/query-progress";
 
 test("elapsed time counts completed minutes and pads seconds", () => {
   assert.equal(elapsedTime(0), "0:00");
@@ -31,8 +31,21 @@ test("each read has its own slow threshold and removes its notice on exit", asyn
         withProgress("records"),
         Effect.forkChild,
       );
+      const currentReads = Stream.runHead(notices).pipe(
+        Effect.map(Option.getOrThrow),
+      );
+      yield* TestClock.adjust("399 millis");
+      assert.deepEqual(
+        (yield* currentReads).map((read) => read.visible),
+        [false],
+      );
+      yield* TestClock.adjust("1 milli");
+      assert.deepEqual(
+        (yield* currentReads).map((read) => read.visible),
+        [true],
+      );
       // Start totals so its custom delay expires one second before the default.
-      yield* TestClock.adjust("27 seconds");
+      yield* TestClock.adjust("26600 millis");
       const totals = yield* Effect.sleep("5 seconds").pipe(
         withProgress("totals", {
           slowAfter: "2 seconds",

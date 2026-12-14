@@ -1,4 +1,5 @@
-import { reportProgress, cancelledReport } from "../../ui/report-progress";
+import { pendingQuery } from "@effective-analytics/workbench-ui/query-progress";
+import { cancelledReport, reportFailure } from "../../ui/report-progress";
 import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { OverviewResult } from "./query";
@@ -7,6 +8,9 @@ import type { Overview } from "@effective-analytics/taxi-contracts/overview";
 import { Day, Zip } from "@effective-analytics/taxi-contracts/schema";
 import {
   metricGrid,
+  metricSkeleton,
+  chartSkeleton,
+  tableSkeleton,
   segmentedControlClasses,
   seriesChart,
 } from "@effective-analytics/workbench-ui";
@@ -14,15 +18,10 @@ import { recordGrid } from "@effective-analytics/table";
 import { ask } from "../../domain/analysis";
 import { AppRoute, tripsHref } from "../../app/route";
 import { money, formatInteger, formatTripCount } from "../../lib/format";
+import type { Notice } from "../../lib/request-state";
 import { failure } from "../../lib/command-result";
 import { icon } from "@effective-analytics/ui-controls";
-import {
-  button,
-  type Child,
-  card,
-  error,
-  panelHeader,
-} from "../../ui/primitives";
+import { button, type Child, card, panelHeader } from "../../ui/primitives";
 import {
   dailyChartContext,
   hourlyChartContext,
@@ -340,14 +339,66 @@ function overviewData(
 
 export const overviewView = (h: H, model: Model, inputs: ViewInputs) => {
   if (model.cancelled) return cancelledReport(h, M.ClickedRetry());
-  const loadingOverview = () => [reportProgress(h, inputs.filters, M.Cancel())];
-  const loadError = (notice: Parameters<typeof error>[1]) => [
-    error(h, notice, M.ClickedRetry()),
+  const loadingOverview = () => [
+    h.div
+      .attr("aria-busy", "true")
+      .attr("aria-label", "Trip overview")
+      .children(
+        h.div
+          .class("wb-metrics")
+          .children(
+            tripMetrics(h).map(({ label }) => metricSkeleton(h, label)),
+          ),
+        h.div
+          .class("dashboard-grid")
+          .children(
+            chartSkeleton(h, dailySeries(model.series).title),
+            chartSkeleton(h, hourlySeries(model.series).title),
+          ),
+        h.div
+          .class("dashboard-grid")
+          .children(
+            card(
+              h,
+              [
+                panelHeader(h, { title: "Top pickup ZIP codes" }),
+                tableSkeleton(
+                  h,
+                  ["Pickup ZIP", "Trips", "Fare revenue", "Avg. fare"],
+                  5,
+                ),
+              ],
+              "min-w-0",
+            ),
+            card(
+              h,
+              [
+                h.h2.children(
+                  model.series === "trips"
+                    ? "Pickup concentration"
+                    : "Revenue concentration",
+                ),
+                h.div.class("wb-skeleton mt-6"),
+              ],
+              "insight-card",
+            ),
+          ),
+      ),
+    pendingQuery(
+      h,
+      "trip overview",
+      JSON.stringify(inputs.filters),
+      M.Cancel(),
+    ),
+  ];
+  const loadError = (notice: Notice) => [
+    reportFailure(h, "Trip overview", notice, M.ClickedRetry()),
   ];
   return h.div.class("contents").children(
     ...AsyncResult.matchWithError(inputs.overview, {
       onInitial: loadingOverview,
-      onError: (cause) => loadError(failure(cause)),
+      onError: (cause, { waiting }) =>
+        waiting ? loadingOverview() : loadError(failure(cause)),
       onDefect: () => loadError("Unable to load the trip overview."),
       onSuccess: ({ value, waiting }) =>
         waiting ? loadingOverview() : overviewData(h, model, inputs, value),

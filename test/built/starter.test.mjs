@@ -38,7 +38,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
     await readFile(join(studio, "src/report.ts"), "utf8"),
     /workflow|reviews/,
   );
-  for (const args of [["install"], ["typecheck"], ["test"]]) {
+  for (const args of [["install"], ["run", "check"]]) {
     execFileSync("pnpm", args, {
       cwd: studio,
       stdio: "inherit",
@@ -81,13 +81,13 @@ test("a standalone table app works offline and requires a viewer when hosted", a
     });
   }
   let logs = "";
-  async function serve(mode) {
+  async function serve(mode, directory = cwd) {
     const preload =
       mode === "viewer"
         ? ["--import", new URL("./starter-warehouse.mjs", import.meta.url).href]
         : [];
     const child = spawn(process.execPath, [...preload, "dist/src/server.js"], {
-      cwd,
+      cwd: directory,
       env: {
         ...process.env,
         APP_BIND_HOST: "127.0.0.1",
@@ -151,6 +151,26 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   assert.equal((await write(demo, { ...sample, subject: " " })).status, 400);
   const browser = await chromium.launch();
   t.after(() => browser.close());
+  const plain = await browser.newPage();
+  const ready = Promise.withResolvers();
+  await plain.route("**/api/records", async (route) => {
+    await ready.promise;
+    await route.continue();
+  });
+  const progress = plain.getByRole("region", { name: "Query progress" });
+  try {
+    await plain.goto(await serve("demo", studio));
+    await expect(plain.locator(".wb-skeleton-plot")).toBeVisible();
+    await expect(plain.locator(".wb-skeleton-table")).toBeVisible();
+    await expect(progress.getByText("Loading records…")).toBeVisible();
+  } finally {
+    ready.resolve();
+  }
+  await expect(plain.getByText(/returned rows/).first()).toBeVisible();
+  await expect(progress).toHaveCount(0);
+  await expect(plain.locator(".wb-skeleton")).toHaveCount(0);
+  await plain.close();
+
   const page = await browser.newPage();
   await page.clock.install();
   const asViewer = (token) =>
@@ -167,7 +187,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
     timeout: 10000,
   });
   await expect(notice.getByText("Loading records…")).toBeVisible();
-  await expect(timer).toHaveText(/^\d+:[0-5]\d$/);
+  await expect(timer).toHaveCount(0);
   await expect(notice.locator(".wb-spinner")).toBeVisible();
   await expect(cancel).toBeVisible();
   // A second read waits behind the first. Its own viewer must be used after admission.
@@ -181,7 +201,17 @@ test("a standalone table app works offline and requires a viewer when hosted", a
     body: "{}",
   });
   await expect(page.getByText("SQL warehouse is starting…")).toHaveCount(0);
-  await expect(page.locator(".report-loading")).toHaveText("Loading records…");
+  await expect(
+    page.locator(".report-loading .wb-skeleton-table"),
+  ).toBeVisible();
+  await expect(page.locator(".wb-skeleton-plot")).toBeVisible();
+  for (const name of ["Groups", "Table"]) {
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(page.locator(".wb-skeleton-plot")).toHaveCount(0);
+    await expect(page.locator(".wb-skeleton-table")).toBeVisible();
+    await expect(notice).toHaveCount(1);
+    await expect(cancel).toBeVisible();
+  }
   assert.doesNotMatch(logs, /statement-2/);
   const leaveReport = page.getByRole("link", { name: "Reviews", exact: true });
   await leaveReport.click();
@@ -217,7 +247,9 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   const checked = statusCheck();
   await page.getByRole("button", { name: /Refresh/ }).click();
   assert.equal(await (await checked).json(), "done");
-  await expect(page.getByRole("status")).toContainText("Refreshing…");
+  await expect(page.locator(".summary").getByRole("status")).toContainText(
+    "Refreshing…",
+  );
   await leaveReport.click();
   await expect
     .poll(() => logs)
@@ -226,8 +258,10 @@ test("a standalone table app works offline and requires a viewer when hosted", a
     const probe = statusCheck();
     await button.click();
     await probe;
-    await expect(notice).toHaveCount(0);
+    await expect(notice).toBeVisible();
+    await expect(timer).toHaveCount(0);
     await page.clock.fastForward(30_000);
+    await expect(notice.getByText(/Taking longer/)).toBeVisible();
     await expect(cancel).toBeVisible();
   };
   await waitForSlowQuery(page.getByRole("link", { name: "Overview" }));
@@ -279,6 +313,12 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   await page.goto(filtered);
   const retry = page.getByRole("button", { name: "Try again" });
   await expect(page.getByRole("alert")).toContainText("Could not load");
+  const failed = page.getByRole("region", { name: "Query failed" });
+  await failed.getByText("Details").click();
+  await expect(failed).toContainText("Could not load this report.");
+  await failed.getByRole("button", { name: "Dismiss notification" }).click();
+  await expect(failed).toHaveCount(0);
+  await expect(retry).toBeVisible();
   const response = page.waitForResponse((r) =>
     r.url().endsWith("/api/records"),
   );
@@ -406,7 +446,39 @@ test("a standalone table app works offline and requires a viewer when hosted", a
     ),
   );
 
+  const held = Promise.withResolvers();
+  await page.route(
+    "**/api/reviews",
+    async (route) => {
+      await held.promise;
+      await route.abort();
+    },
+    { times: 1 },
+  );
   await page.getByRole("link", { name: "New request" }).click();
+  await expect(page).toHaveURL(demo + "/request?group=South");
+  try {
+    const placeholder = page.locator(".workflow .wb-skeleton");
+    await expect(placeholder).toHaveCount(2);
+    await expect(placeholder.first()).toHaveCSS("animation-name", "wb-pulse");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(placeholder.first()).toHaveCSS("animation-name", "none");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(notice).toHaveCount(1);
+    await expect(notice.getByText("Loading requests…")).toBeVisible();
+    await page.getByRole("link", { name: "Reviews", exact: true }).click();
+    await expect(page.locator(".workflow .wb-skeleton")).toHaveCount(4);
+    await notice
+      .getByRole("button", { name: "Cancel loading requests" })
+      .click();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByRole("status")).toHaveText("Query cancelled.");
+  } finally {
+    held.resolve();
+  }
+  await retry.click();
+  await expect(page.getByText("No requests yet.")).toBeVisible();
+  await page.goBack();
   await expect(page).toHaveURL(demo + "/request?group=South");
   const count = reads;
   const submit = page.getByRole("button", { name: "Send for review" });

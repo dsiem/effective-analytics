@@ -1,8 +1,22 @@
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Option, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { Command, Component, UiHttpApi, UiSchema, Validation } from "effect/ui";
+import {
+  Command,
+  Component,
+  Query,
+  UiHttpApi,
+  UiSchema,
+  Validation,
+} from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Field, Form } from "effect/ui/kit";
+import { HttpApiError } from "effect/http-api";
+import { skeleton } from "@effective-analytics/workbench-ui";
+import {
+  Cancelled,
+  withProgress,
+} from "@effective-analytics/workbench-ui/query-progress";
+import { readView } from "../read-view.js";
 import { ApiClient } from "../client.js";
 import { AppRoute } from "../navigation.js";
 import { api } from "../report.js";
@@ -10,11 +24,21 @@ import { Change, decision, matches, reviewer, subject, Ticket } from "./api.js";
 import "./style.css";
 
 const endpoint = { api, client: ApiClient, group: "reports" } as const;
-class Queue extends UiHttpApi.QueryService<Queue>()("Queue", {
-  ...endpoint,
-  endpoint: "reviews",
-  staleTime: 0,
-}) {}
+class Queue extends Query.StreamService<Queue>()("Queue", {
+  success: Schema.Array(Ticket),
+  error: Schema.Union([Schema.String, HttpApiError.Forbidden, Cancelled]),
+  idleTimeToLive: 0,
+}) {
+  static readonly layer = this.toLayer(() =>
+    ApiClient.use(({ reports }) => reports.reviews()).pipe(
+      Effect.mapError((error) =>
+        error._tag === "Forbidden" ? error : "Could not load requests.",
+      ),
+      withProgress("requests"),
+      Stream.fromEffect,
+    ),
+  );
+}
 class Save extends UiHttpApi.CommandService<Save>()("Save", {
   ...endpoint,
   endpoint: "write",
@@ -211,27 +235,25 @@ export const Workflow = Html.component({
     },
     view: (h, { draft, state }) => {
       if (!h.props.screen) return h.div;
-      const failure = () =>
-        h.p
-          .attr("role", "alert")
-          .children(
-            "Could not load requests. ",
-            h.button
-              .class("wb-btn")
-              .on("click", M.Refresh())
-              .children("Try again"),
-          );
-      return AsyncResult.matchWithError(h.queries.queue, {
-        onInitial: () =>
-          h.p.attr("role", "status").children("Loading requests…"),
-        onError: (error) =>
-          error._tag === "Forbidden"
-            ? h.p
-                .attr("role", "status")
-                .children("Reviews are available only in the local demo.")
-            : failure(),
-        onDefect: failure,
-        onSuccess: ({ value: rows, waiting }) => {
+      const editing = h.props.screen === "Request";
+      const title = editing ? "New request" : "Reviews";
+      return readView(h, h.queries.queue, {
+        label: "Requests",
+        retry: M.Refresh(),
+        forbidden: "Reviews are available only in the local demo.",
+        loading: () =>
+          h.section
+            .class("workflow wb-card")
+            .attr("aria-busy", "true")
+            .children(
+              h.h2.children(title),
+              Array.from({ length: editing ? 2 : 4 }, () =>
+                h.p.children(
+                  skeleton(h, editing ? "min(100%, 32rem)" : "75%", "2.5rem"),
+                ),
+              ),
+            ),
+        show: (rows, waiting, cancelled) => {
           const { fields } = Draft.validate(draft);
           const input = (name: keyof typeof fields, label: string) => {
             const field = fields[name];
@@ -296,12 +318,16 @@ export const Workflow = Html.component({
                   )
                 : null,
             );
-          const editing = h.props.screen === "Request";
           return h.section
             .class("workflow wb-card")
             .children(
               h.p.class("wb-muted").children("Local demo · SQLite"),
-              h.h2.children(editing ? "New request" : "Reviews"),
+              h.h2.children(title),
+              cancelled && !waiting
+                ? h.p
+                    .attr("role", "status")
+                    .children("Refresh cancelled. Showing previous results.")
+                : null,
               notice(h, state, waiting),
               editing
                 ? h.div.children(
@@ -313,6 +339,7 @@ export const Workflow = Html.component({
                 : h.div.children(
                     h.button
                       .class("wb-btn")
+                      .disabled(waiting)
                       .on("click", M.Refresh())
                       .children("Refresh reviews"),
                     rows.length

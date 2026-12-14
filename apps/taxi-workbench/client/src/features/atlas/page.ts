@@ -3,9 +3,12 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Mount, Subscription, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { makeRadioGroup } from "effect/ui/kit";
-import { segmentedControlClasses } from "@effective-analytics/workbench-ui";
+import {
+  skeleton,
+  segmentedControlClasses,
+} from "@effective-analytics/workbench-ui";
 import { icon } from "@effective-analytics/ui-controls";
-import { button, error, loading } from "../../ui/primitives";
+import { button, error } from "../../ui/primitives";
 import { AtlasCanvas } from "./canvas";
 import {
   Mode,
@@ -294,7 +297,8 @@ export const AtlasPage = Html.component({
       if (model.canvasFailed)
         return error(h, "Unable to draw the atlas.", retry);
       return AsyncResult.matchWithError(h.queries.snapshot, {
-        onInitial: () => loading(h),
+        onInitial: () =>
+          h.div.attr("aria-busy", "true").children(skeleton(h, "100%", "60vh")),
         onError: (message) => error(h, message, retry),
         onDefect: () => error(h, atlasLoadError, retry),
         onSuccess: ({ value }) =>

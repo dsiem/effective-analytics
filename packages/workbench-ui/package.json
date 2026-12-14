@@ -19,6 +19,11 @@
       "analytics-source": "./src/index.ts",
       "import": "./dist/index.js"
     },
+    "./query-progress": {
+      "types": "./dist/query-progress.d.ts",
+      "analytics-source": "./src/query-progress.ts",
+      "import": "./dist/query-progress.js"
+    },
     "./query-page": {
       "types": "./dist/query-page.d.ts",
       "analytics-source": "./src/query-page.ts",
