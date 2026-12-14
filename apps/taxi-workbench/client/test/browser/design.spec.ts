@@ -29,6 +29,7 @@ const overview: Overview = {
   daily,
   hourly: Array.from({ length: 24 }, (_, hour) => ({
     hour,
+    revenue: 13420 * (hour + 1),
     trips:
       100 *
       Math.round(
@@ -224,7 +225,7 @@ for (const { width, hasTouch } of [
         chartAction,
         zip,
         dates,
-        page.getByRole("tablist", { name: "Daily chart metric" }),
+        page.getByRole("tablist", { name: "Overview metric" }),
         apply,
         page.getByRole("button", { name: "Saved filters", exact: true }),
       ]) {
@@ -268,7 +269,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/${query}`);
     await page.getByRole("tab", { name: "Revenue", exact: true }).click();
-    const chart = page.getByRole("img", {
+    const chart = page.getByRole("group", {
       name: "Fare revenue by pickup date",
     });
     await expect(chart.getByText("$0", { exact: true })).toBeVisible();

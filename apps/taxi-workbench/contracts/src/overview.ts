@@ -13,6 +13,7 @@ export const Daily = Schema.Struct({
   revenue: Schema.Finite,
 });
 export const Hourly = Schema.Struct({
+  revenue: Schema.Finite,
   hour: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 23 })),
   trips: Schema.Natural,
   avg_fare: Schema.Finite,

@@ -1,3 +1,4 @@
+import { observeRead } from "@effective-analytics/lakehouse";
 import { Effect, Layer, Predicate } from "effect";
 import {
   HttpEffect,
@@ -10,7 +11,7 @@ import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import { Q } from "@effective-analytics/query";
 import { respond } from "@effective-analytics/query/http/server";
 import type { Report } from "@effective-analytics/query/http";
-import { makeReader, observeRead, type local } from "./read.js";
+import { makeReader, type local } from "./read.js";
 import { api, records, preview } from "./report.js";
 
 // @workflow

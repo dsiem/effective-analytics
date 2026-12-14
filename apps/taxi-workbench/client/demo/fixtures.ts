@@ -138,7 +138,12 @@ export function overview(rows: readonly Trip[]): Overview {
       const hourly = rows.filter(
         (trip) => Number(trip.pickup_at.slice(11, 13)) === hour,
       );
-      return { hour, trips: hourly.length, avg_fare: avgFare(hourly) };
+      return {
+        hour,
+        revenue: revenue(hourly),
+        trips: hourly.length,
+        avg_fare: avgFare(hourly),
+      };
     }),
     zones: Object.entries(Arr.groupBy(rows, (trip) => trip.pickup_zip))
       .map(([zip, zone]) => ({

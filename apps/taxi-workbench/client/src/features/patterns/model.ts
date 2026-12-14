@@ -26,6 +26,8 @@ export type Settings = typeof Settings.Type;
 
 export const Message = UiSchema.TaggedEnum({
   Changed: { settings: Settings },
+  Cancel: {},
+  FiltersChanged: {},
   Retry: {},
 });
 export type Message = typeof Message.Type;

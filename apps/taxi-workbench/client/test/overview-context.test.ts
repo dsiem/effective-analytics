@@ -57,8 +57,8 @@ test("oversized overview fields still produce a valid summary for Genie", () => 
   const data = { ...overview, queriedAt: "x".repeat(25_000) };
   for (const context of [
     ...contexts(data),
-    hourlyChartContext(data),
-    zonesChartContext(data),
+    hourlyChartContext(data, "trips"),
+    zonesChartContext(data, "trips"),
   ]) {
     assert.ok(Schema.is(GenieContext)(context));
     assert.deepEqual(JSON.parse(context.data ?? ""), {
@@ -67,4 +67,31 @@ test("oversized overview fields still produce a valid summary for Genie", () => 
       recordedDays: overview.daily.length,
     });
   }
+});
+
+test("Genie keeps the selected day outside recent coverage and ranks ZIPs by the displayed metric", () => {
+  const zones = Array.from({ length: 6 }, (_, index) => ({
+    zip: String(10001 + index),
+    trips: 6 - index,
+    revenue: 10 * (index + 1),
+    avg_fare: (10 * (index + 1)) / (6 - index),
+  }));
+  const data = { ...overview, zones };
+  const day = data.daily[0]!.day;
+  const page = overviewContext(
+    { ...init(), series: "revenue", day },
+    AsyncResult.success(data),
+  );
+  const snapshot = JSON.parse(page.data ?? "");
+  assert.equal(snapshot.metric, "revenue");
+  assert.deepEqual(snapshot.selectedDay, data.daily[0]);
+  assert.deepEqual(snapshot.topPickupZIPs, zones.toReversed().slice(0, 5));
+  assert.deepEqual(
+    JSON.parse(zonesChartContext(data, "revenue").data ?? "").topPickupZIPs,
+    snapshot.topPickupZIPs,
+  );
+  assert.deepEqual(
+    JSON.parse(zonesChartContext(data, "trips").data ?? "").topPickupZIPs,
+    zones.slice(0, 5),
+  );
 });

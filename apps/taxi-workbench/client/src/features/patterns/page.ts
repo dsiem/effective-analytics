@@ -3,11 +3,15 @@ import { AsyncResult } from "effect/reactivity";
 import { Command, Component, Router, UiHttpApi } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { AppApi } from "@effective-analytics/taxi-contracts/api";
-import { Filters } from "@effective-analytics/taxi-contracts/filters";
+import {
+  Filters,
+  sameFilters,
+} from "@effective-analytics/taxi-contracts/filters";
 import { AppRoute } from "../../app/route";
 import { ApiClient, withUiRequestDeadline } from "../../lib/api-client";
 import { failure } from "../../lib/command-result";
-import { card, error, loading } from "../../ui/primitives";
+import { reportProgress, cancelledReport } from "../../ui/report-progress";
+import { card, error } from "../../ui/primitives";
 import { ReportContext } from "../genie/conversation";
 import { breakdown, Message, refinement, Settings } from "./model";
 import { patternsView } from "./view";
@@ -37,20 +41,31 @@ const Refresh = Command.make(
 export const PatternsPage = Html.component({
   name: "PatternsPage",
   props: Schema.Struct({ filters: Filters, settings: Settings }),
-  model: Schema.Null,
+  model: Schema.Struct({ cancelled: Schema.Boolean }),
   message: Message,
   queries: {
     patterns: {
       query: TripPatterns,
-      args: ({ props }) => ({ query: props.filters }),
+      args: ({ props, model }) =>
+        model.cancelled ? undefined : { query: props.filters },
       dropPrevious: true,
       restore: false,
     },
   },
 })
   .make({
-    init: () => null,
+    onPropsChange: ({ filters }, previous) =>
+      sameFilters(filters, previous.filters)
+        ? undefined
+        : Message.FiltersChanged(),
+    init: () => ({ cancelled: false }),
     update: ($, message) => {
+      if (message._tag === "Cancel") return $.evolve({ cancelled: true });
+      if (
+        message._tag === "FiltersChanged" ||
+        (message._tag === "Retry" && $.model.cancelled)
+      )
+        return $.evolve({ cancelled: false });
       if (message._tag === "Retry")
         return $.run(Refresh.make({ filters: $.props.filters }));
       const { distanceBand, fareBand, durationBand, metric } = message.settings;
@@ -63,15 +78,16 @@ export const PatternsPage = Html.component({
         ).pipe(Command.asNoop),
       );
     },
-    view: (h) => {
+    view: (h, model) => {
+      if (model.cancelled) return cancelledReport(h, Message.Retry());
       const { filters, settings } = h.props;
       return AsyncResult.matchWithError(h.queries.patterns, {
-        onInitial: () => loading(h),
+        onInitial: () => reportProgress(h, filters, Message.Cancel()),
         onError: (cause) => error(h, failure(cause), Message.Retry()),
         onDefect: () =>
           error(h, "Unable to load trip patterns.", Message.Retry()),
         onSuccess: ({ value, waiting }) => {
-          if (waiting) return loading(h);
+          if (waiting) return reportProgress(h, filters, Message.Cancel());
           if (!value.length)
             return card(
               h,

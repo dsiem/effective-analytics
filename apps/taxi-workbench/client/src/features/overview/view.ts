@@ -1,9 +1,10 @@
+import { reportProgress, cancelledReport } from "../../ui/report-progress";
 import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { OverviewResult } from "./query";
 import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import type { Overview } from "@effective-analytics/taxi-contracts/overview";
-import { Zip } from "@effective-analytics/taxi-contracts/schema";
+import { Day, Zip } from "@effective-analytics/taxi-contracts/schema";
 import {
   metricGrid,
   segmentedControlClasses,
@@ -20,7 +21,6 @@ import {
   type Child,
   card,
   error,
-  loading,
   panelHeader,
 } from "../../ui/primitives";
 import {
@@ -30,13 +30,14 @@ import {
 } from "./context";
 import { makeTabs } from "effect/ui/kit";
 import { dailySeries, hourlySeries, tripMetrics } from "./report";
-import { Series, type Model } from "./model";
+import { topZones, Series, type Model } from "./model";
 import type { Html } from "effect/ui/html";
 import { Message as M } from "./messages";
 
 const MetricTabs = makeTabs({ value: Series });
 type H = Html.H<M>;
 
+const isDay = Schema.is(Day);
 const isZip = Schema.is(Zip);
 
 function zoneLink(h: H, filters: Filters, zip: string) {
@@ -75,16 +76,27 @@ function overviewData(
   const { summary, daily, hourly, zones, queriedAt } = data;
   const series = model.series;
   const dailyChart = dailySeries(series);
+  const hourChart = hourlySeries(series);
+  const selected = daily.find((row) => row.day === model.day && isDay(row.day));
+  const measure = series === "trips" ? "trip volume" : "fare revenue";
   const busiestHour = hourly.reduce<(typeof hourly)[number] | undefined>(
-    (peak, row) => (!peak || row.trips > peak.trips ? row : peak),
+    (peak, row) => (!peak || row[series] > peak[series] ? row : peak),
     undefined,
   );
-  const leadingZones = zones.slice(0, 5);
-  const leadingTrips = leadingZones.reduce((sum, zone) => sum + zone.trips, 0);
+  const leadingZones = topZones(zones, series);
+  const leadingTotal = leadingZones.reduce(
+    (sum, zone) => sum + zone[series],
+    0,
+  );
+  const total = summary[series];
+  const area =
+    leadingZones.length === 1
+      ? "the leading pickup ZIP code"
+      : `the top ${leadingZones.length} pickup ZIP codes`;
   const leadingShare = new Intl.NumberFormat("en-US", {
     style: "percent",
     maximumFractionDigits: 1,
-  }).format(leadingTrips / (summary.trips || 1));
+  }).format(leadingTotal / (total || 1));
   return [
     metricGrid(h, summary, tripMetrics(h)),
     ...(summary.trips === 0
@@ -125,14 +137,21 @@ function overviewData(
                             (context, question) =>
                               M.RequestedAnalysis({ context, question }),
                             `Ask Genie about ${dailyChart.title.toLowerCase()}`,
-                            dailyChartContext(dailyChart.title, data, series),
-                            "Explain the pattern in this chart and highlight any unusual days.",
+                            dailyChartContext(
+                              dailyChart.title,
+                              data,
+                              series,
+                              model.day,
+                            ),
+                            selected
+                              ? `Compare ${measure} on ${selected.day} with the other recorded days in this chart.`
+                              : "Explain the pattern in this chart and highlight any unusual days.",
                           ),
                           tabs
                             .list(
                               h.div
                                 .class(segmentedControlClasses.group)
-                                .attr("aria-label", "Daily chart metric"),
+                                .attr("aria-label", "Overview metric"),
                             )
                             .children(
                               tabs
@@ -157,25 +176,46 @@ function overviewData(
                       tabs.panel({ element: h.div, value: series })?.children(
                         seriesChart(h, daily, {
                           ...dailyChart,
+                          action: (row) =>
+                            isDay(row.day)
+                              ? {
+                                  key: row.day,
+                                  pressed: selected?.day === row.day,
+                                  label: `${row.day} · ${formatTripCount(row.trips)} · ${money(row.revenue, 2)}`,
+                                  message: M.SelectedDay({ day: row.day }),
+                                }
+                              : undefined,
                           width: mobile ? 400 : 700,
                         }),
                       ),
                     ),
                 }),
-                h.div
-                  .class("wb-panel-footer")
-                  .children(
-                    h.span.children("NYC yellow taxis"),
-                    h.span.children(
-                      `${daily.length} ${daily.length === 1 ? "day" : "days"} with recorded trips`,
-                    ),
+                h.div.class("wb-panel-footer").children(
+                  selected
+                    ? h.a
+                        .class("underline font-medium text-sm")
+                        .attr(
+                          "href",
+                          tripsHref({
+                            ...filters,
+                            from: selected.day,
+                            to: selected.day,
+                          }),
+                        )
+                        .children(
+                          `View ${formatTripCount(selected.trips)} on ${selected.day} ↗`,
+                        )
+                    : h.span.children("Select a day to explore trips"),
+                  h.span.children(
+                    `${daily.length} ${daily.length === 1 ? "day" : "days"} with recorded trips`,
                   ),
+                ),
               ],
               "daily-chart",
             ),
             card(h, [
               panelHeader(h, {
-                title: hourlySeries.title,
+                title: hourChart.title,
                 description: "Distribution across the day",
                 actions: [
                   ask(
@@ -183,12 +223,12 @@ function overviewData(
                     (context, question) =>
                       M.RequestedAnalysis({ context, question }),
                     "Ask Genie about pickup hours",
-                    hourlyChartContext(data),
-                    "Explain this hourly pickup pattern. Which hours stand out?",
+                    hourlyChartContext(data, series),
+                    `Explain hourly ${measure}. Which hours stand out?`,
                   ),
                 ],
               }),
-              seriesChart(h, hourly, hourlySeries),
+              seriesChart(h, hourly, hourChart),
               h.p
                 .class("wb-panel-footer")
                 .children(
@@ -196,7 +236,7 @@ function overviewData(
                     ? [
                         h.span.children("Peak hour"),
                         h.strong.children(
-                          `${hourlySeries.label(busiestHour)} · ${formatTripCount(busiestHour.trips)}`,
+                          `${hourChart.label(busiestHour)} · ${series === "trips" ? formatTripCount(busiestHour.trips) : money(busiestHour.revenue, 2)}`,
                         ),
                       ]
                     : ["Hours as recorded in the source"],
@@ -209,15 +249,15 @@ function overviewData(
               [
                 panelHeader(h, {
                   title: "Top pickup ZIP codes",
-                  description: "Pickup areas ranked by trip volume",
+                  description: `Pickup areas ranked by ${measure}`,
                   actions: [
                     ask(
                       h,
                       (context, question) =>
                         M.RequestedAnalysis({ context, question }),
                       "Ask Genie about top pickup ZIP codes",
-                      zonesChartContext(data),
-                      "Compare these pickup ZIP codes by trip volume and average fare.",
+                      zonesChartContext(data, series),
+                      `Compare these pickup ZIP codes by ${measure} and average fare.`,
                     ),
                     h.a
                       .attr(
@@ -253,8 +293,15 @@ function overviewData(
             card(
               h,
               [
-                h.h2.children("Pickup concentration"),
-                ...(leadingZones.length
+                h.h2.children(
+                  series === "trips"
+                    ? "Pickup concentration"
+                    : "Revenue concentration",
+                ),
+                ...(leadingZones.length &&
+                total > 0 &&
+                leadingTotal >= 0 &&
+                leadingTotal <= total + 1e-6
                   ? [
                       h.p.class("concentration-value").children(leadingShare),
                       h.div
@@ -265,7 +312,9 @@ function overviewData(
                   : []),
                 h.p.children(
                   leadingZones.length
-                    ? `${formatInteger(leadingTrips)} of ${formatTripCount(summary.trips)} started in ${leadingZones.length === 1 ? "the leading pickup ZIP code" : `the top ${leadingZones.length} pickup ZIP codes`}.`
+                    ? series === "trips"
+                      ? `${formatInteger(leadingTotal)} of ${formatTripCount(total)} started in ${area}.`
+                      : `Trips from ${area} generated ${money(leadingTotal, 2)} in fares. Total fare revenue was ${money(total, 2)}.`
                     : "No ranked pickup ZIP codes for this selection.",
                 ),
                 button(h, {
@@ -273,9 +322,8 @@ function overviewData(
                     .class("inline-flex items-center gap-2")
                     .children("Explore with Genie", icon(h, "arrow-up-right")),
                   onClick: M.RequestedAnalysis({
-                    context: zonesChartContext(data),
-                    question:
-                      "Compare pickup concentration across ZIP codes for this view.",
+                    context: zonesChartContext(data, series),
+                    question: `Compare the concentration of ${measure} across pickup ZIP codes for this view.`,
                   }),
                   variant: "primary",
                 }),
@@ -291,7 +339,8 @@ function overviewData(
 }
 
 export const overviewView = (h: H, model: Model, inputs: ViewInputs) => {
-  const loadingOverview = () => [loading(h)];
+  if (model.cancelled) return cancelledReport(h, M.ClickedRetry());
+  const loadingOverview = () => [reportProgress(h, inputs.filters, M.Cancel())];
   const loadError = (notice: Parameters<typeof error>[1]) => [
     error(h, notice, M.ClickedRetry()),
   ];

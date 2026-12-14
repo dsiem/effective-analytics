@@ -47,6 +47,15 @@ const compactCurrency = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
 });
 
+const formats = (series: Model["series"]) => ({
+  formatValue:
+    series === "revenue" ? (value: number) => money(value, 2) : formatInteger,
+  formatTick:
+    series === "revenue"
+      ? (value: number) => compactCurrency.format(value)
+      : formatCompactNumber,
+});
+
 export function dailySeries(
   series: Model["series"],
 ): Series<Overview["daily"][number]> {
@@ -63,19 +72,22 @@ export function dailySeries(
       return Number.isFinite(timestamp) ? dayLabel.format(timestamp) : row.day;
     },
     value: (row) => row[series],
-    formatValue:
-      series === "revenue" ? (value) => money(value, 2) : formatInteger,
-    formatTick:
-      series === "revenue"
-        ? (value) => compactCurrency.format(value)
-        : formatCompactNumber,
+    ...formats(series),
   };
 }
 
-export const hourlySeries: Series<Overview["hourly"][number]> = {
-  kind: "bar",
-  title: "Trips by pickup hour",
-  label: (row) => `${row.hour % 12 || 12} ${row.hour < 12 ? "am" : "pm"}`,
-  value: (row) => row.trips,
-  width: 400,
-};
+export function hourlySeries(
+  series: Model["series"],
+): Series<Overview["hourly"][number]> {
+  return {
+    ...formats(series),
+    kind: "bar",
+    title:
+      series === "trips"
+        ? "Trips by pickup hour"
+        : "Fare revenue by pickup hour",
+    label: (row) => `${row.hour % 12 || 12} ${row.hour < 12 ? "am" : "pm"}`,
+    value: (row) => row[series],
+    width: 400,
+  };
+}

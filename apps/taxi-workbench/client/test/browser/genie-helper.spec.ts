@@ -26,8 +26,8 @@ const overview = {
     { day: "2016-01-11", trips: 280, revenue: 3757 },
   ],
   hourly: [
-    { hour: 8, trips: 100, avg_fare: 12 },
-    { hour: 18, trips: 200, avg_fare: 15 },
+    { hour: 8, revenue: 1200, trips: 100, avg_fare: 12 },
+    { hour: 18, revenue: 3000, trips: 200, avg_fare: 15 },
   ],
   zones: [{ zip: "10001", trips: 2184, revenue: 29308, avg_fare: 13.42 }],
   queriedAt: "2026-11-14T08:00:00Z",
@@ -171,7 +171,7 @@ test("a denied Genie question keeps the chart and its filters available", async 
   ).toBeVisible();
   await helper.getByRole("button", { name: "Close Genie" }).click();
   await expect(
-    page.getByRole("img", { name: "Trips by pickup date" }),
+    page.getByRole("group", { name: "Trips by pickup date" }),
   ).toBeVisible();
   await expect(
     page.getByRole("textbox", { name: "Pickup ZIP code" }),

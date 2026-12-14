@@ -75,7 +75,7 @@ export const makeOverview = (taxi: TaxiSnapshot) =>
                   dimensions: {
                     hour: sql`CAST(HOUR(tpep_pickup_datetime) AS DOUBLE)`,
                   },
-                  measures: { trips, avg_fare },
+                  measures: { trips, revenue, avg_fare },
                   orderBy: [sql`hour`],
                 }),
               ),

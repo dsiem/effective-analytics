@@ -1,7 +1,8 @@
 import { Config, Effect } from "effect";
 import { Q } from "@effective-analytics/query";
 import { table } from "./src/data.js";
-import { makeWarehouse, observeRead } from "./src/read.js";
+import { observeRead } from "@effective-analytics/lakehouse";
+import { makeWarehouse } from "./src/read.js";
 import { initial, preview, records } from "./src/report.js";
 
 const benchmark = Effect.gen(function* () {

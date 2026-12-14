@@ -1,4 +1,4 @@
-import { Clock, Config, Effect, Exit, Schema } from "effect";
+import { Config, Effect, Schema } from "effect";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import {
   lakehouse,
@@ -85,33 +85,6 @@ export const makeWarehouse = Effect.fn(function* (
     }).pipe(admission.effect);
   return { lake, state, run };
 });
-
-export function observeRead<A, E, R>(
-  read: Effect.Effect<A, E, R>,
-  context: { report: string; requestId: string },
-) {
-  return Effect.gen(function* () {
-    const start = yield* Clock.currentTimeNanos;
-    const statementIds: string[] = [];
-    return yield* read.pipe(
-      Effect.provideService(DatabricksClient.StatementObserver, (id) =>
-        statementIds.push(id),
-      ),
-      Effect.onExit((exit) =>
-        Effect.gen(function* () {
-          const elapsed = (yield* Clock.currentTimeNanos) - start;
-          yield* Effect.logInfo("Warehouse report", {
-            ...context,
-            outcome: Exit.hasInterrupts(exit) ? "Interrupted" : exit._tag,
-            durationMs: Number(elapsed / 1_000_000n),
-            statementCount: statementIds.length,
-            statementIds,
-          });
-        }),
-      ),
-    );
-  }).pipe(Effect.withSpan("warehouse.report", { attributes: context }));
-}
 
 export const makeReader = Effect.gen(function* () {
   const mode = yield* Config.String("REPORT_SOURCE").pipe(
