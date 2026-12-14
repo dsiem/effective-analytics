@@ -1,5 +1,5 @@
 import { Effect, Layer } from "effect";
-import { embeddedPostgres } from "./embedded-postgres.js";
+import { embeddedPostgres } from "../../../../packages/lakehouse/test/embedded-postgres.js";
 import { Lakebase } from "../src/lakebase.js";
 import { initializeAppSchema } from "../src/lakebase-schema.js";
 import { SavedFilters } from "../src/saved-filters.js";

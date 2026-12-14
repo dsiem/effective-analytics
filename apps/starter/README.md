@@ -550,6 +550,32 @@ the client can distinguish a refresh from the first request. The server
 caches rows before HTTP encoding. Demo data and workflow writes bypass
 the warehouse cache.
 
+### Optional Lakebase report cache
+
+Use this in viewer mode to reuse results after restarts and share identical
+reads across replicas. The default `memory` backend needs no PostgreSQL driver.
+
+1. Run `pnpm add @effect/sql-pg@4.2.1` before staging the generated app.
+   Run `node_modules/@effective-analytics/lakehouse/src/query-cache.sql`
+   once in the target database. Give only the app role access to the cache
+   table (SELECT, INSERT, UPDATE and DELETE) and schema usage.
+2. Configure the app's Lakebase endpoint resource path in `LAKEBASE_ENDPOINT`.
+   The pool uses `DATABRICKS_CLIENT_ID` and `DATABRICKS_CLIENT_SECRET`.
+   Set `PGUSER` or `PGDATABASE` to override the client ID or
+   `databricks_postgres` defaults. Warehouse queries still run as the viewer.
+3. Set `REPORT_CACHE_BACKEND=lakebase`, `REPORT_CACHE_TTL_SECONDS=15` and a
+   unique versioned `REPORT_CACHE_NAMESPACE` such as `orders-production-v1`.
+   Supply `REPORT_CACHE_SECRET` from a secret manager, using at least 32
+   random bytes shared across replicas. Never commit it. Bump the namespace
+   when a query, codec or access policy changes.
+
+The app includes the table, report name, workspace, warehouse, viewer,
+credential and payload in the partition. Lakebase stores encrypted results.
+Each report keeps up to 64 completed results across replicas. The same
+stale-grant warning applies. A crashed worker's claim expires after 120
+seconds. Cache failures return a report error. Set the TTL to zero to
+bypass Lakebase and retain local in-flight sharing.
+
 ### Name each query and set its slow threshold
 
 The preview uses `reportStream("records", ReportData.peek({ payload }))`, which calls `withProgress` in [src/client.ts](src/client.ts).

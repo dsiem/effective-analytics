@@ -96,6 +96,63 @@ rules before calling `get`, including on a cache hit.
   `yield* orders.invalidateAll` clears every partition of this report in
   this process. Other processes have independent caches.
 
+## Share results across replicas with Lakebase
+
+Install `@effect/sql-pg` matching your Effect version. Run
+[`src/query-cache.sql`](src/query-cache.sql) once as the database owner.
+Grant the app role schema usage and only SELECT, INSERT, UPDATE and DELETE
+on `public.effective_query_cache`. Restrict access to trusted app roles.
+The application runs no DDL.
+
+Build the cache under the app-owned `Lakebase.layer` described below.
+Supply a secret from your secret manager with at least 32 random bytes.
+Use the same secret, scope, namespace, TTL and capacity on every replica.
+
+```ts
+import { Config, Effect } from "effect";
+import { lakehouse, type ProxyHeaders } from "@effective-analytics/lakehouse";
+import { makeLakebaseQueryCache } from "@effective-analytics/lakehouse/lakebase";
+
+const lake = lakehouse({ host, warehouseId, cacheScope: "sales-app" });
+const makeOrders = Effect.gen(function* () {
+  const cache = yield* makeLakebaseQueryCache(runOrders, {
+    namespace: "main.sales.orders/totals-v2",
+    secret: yield* Config.Redacted("REPORT_CACHE_SECRET"),
+    input: report.contract.input,
+    success: report.success,
+    capacity: 64,
+    timeToLive: "15 seconds",
+  });
+  return (headers: ProxyHeaders, input: typeof report.contract.input.Type) =>
+    cache.get(input).pipe(Effect.provide(lake.asUser(headers)));
+});
+```
+
+- A stable `cacheScope` explicitly links equivalent viewer factories. Host,
+  warehouse, viewer ID, exact token, TTL and encoded input still partition
+  reads. Without a scope, each factory remains separate. App layers always
+  keep their own acquisition identity, including CLI profiles.
+- Give each source and report a distinct namespace. Change its revision
+  when the query, codec or permission rules change. Use lossless JSON
+  codecs that distinguish every result-affecting input. The table stores
+  keyed digests, random claim IDs, deadlines and AES-GCM encrypted results.
+  Keys and authorization headers stay on the server.
+- Every hit checks Lakebase. Only successful publication starts the fixed
+  TTL. **A hit skips the warehouse grant check** until expiry or invalidation.
+  Capacity counts completed results across replicas in the namespace.
+  Publication removes expired rows. Schedule an expiry sweep separately
+  if data must be physically removed while the app is idle.
+- A miss claims the key for up to 120 seconds. Warehouse work has a
+  90-second deadline. Local waiters share cancellation. Other replicas
+  poll without holding a connection and can take over after failure,
+  last local cancellation or lease expiry. A crash can delay takeover
+  until expiry. Refresh joins a live claim. `invalidate(input)` removes one
+  partition and `invalidateAll` clears the namespace across replicas.
+  A detached query can finish for its callers but cannot refill the cache.
+- Storage errors and unreadable payloads fail with `ServiceUnavailable`.
+  Repair the connection or refresh an unreadable entry. A zero TTL uses
+  local in-flight sharing only.
+
 ## Compose services
 
 Both layers provide `Workspace`, `DatabricksClient` and `SqlClient`. For a server

@@ -1,5 +1,5 @@
 import { observeRead } from "@effective-analytics/lakehouse";
-import { Effect, Layer, Predicate } from "effect";
+import { Effect, Layer, Predicate, type Schema } from "effect";
 import {
   HttpEffect,
   type HttpServerRequest,
@@ -33,13 +33,25 @@ const reports = HttpApiBuilder.group(api, "reports", (group) =>
       "x-report-source": mode,
     });
     function* serve<C extends Report, E, R>(
-      report: C,
+      report: C & {
+        readonly contract: {
+          readonly input: Schema.Codec<C["contract"]["input"]["Type"], unknown>;
+        };
+        readonly success: Schema.Codec<
+          readonly C["contract"]["row"]["Type"][],
+          unknown
+        >;
+      },
       execute: (
         session: Effect.Success<typeof local>,
         input: C["contract"]["input"]["Type"],
       ) => Effect.Effect<readonly C["contract"]["row"]["Type"][], E, R>,
     ) {
-      const read = yield* prepare(execute);
+      const read = yield* prepare(execute, {
+        name: report.endpoint.identifier,
+        input: report.contract.input,
+        success: report.success,
+      });
       return ({
         request,
         payload,

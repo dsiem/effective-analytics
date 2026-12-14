@@ -1,15 +1,10 @@
 import { Cache, Context, Duration, Effect, Exit, Option } from "effect";
 import { queryOwner } from "./workspace.js";
 
-/**
- * Allocate once per read and source, outside request layers. Pass immutable
- * inputs containing every filter and policy dimension. Only cache materialized
- * data. A positive TTL permits stale grants until expiry or invalidation.
- */
-export const makeQueryCache = <Input, A, E, R>(
-  lookup: (input: Input) => Effect.Effect<A, E, R>,
-  options: { readonly capacity: number; readonly timeToLive?: Duration.Input },
-) =>
+export const queryCacheTTL = (options: {
+  readonly capacity: number;
+  readonly timeToLive?: Duration.Input;
+}) =>
   Effect.gen(function* () {
     const { capacity } = options;
     if (!Number.isSafeInteger(capacity) || capacity < 1)
@@ -22,14 +17,34 @@ export const makeQueryCache = <Input, A, E, R>(
         new RangeError("Expected a finite non-negative query cache TTL"),
       );
 
+    return ttl;
+  });
+
+export const makePending = <K, A, E, R>(
+  lookup: (key: K) => Effect.Effect<A, E, R>,
+) =>
+  Cache.makeWith(lookup, {
+    capacity: Infinity,
+    requireServicesAt: "lookup",
+    timeToLive: () => 0,
+  }).pipe(Effect.updateContext<never, never>(() => Context.empty()));
+
+/**
+ * Allocate once per read and source, outside request layers. Pass immutable
+ * inputs containing every filter and policy dimension. Only cache materialized
+ * data. A positive TTL permits stale grants until expiry or invalidation.
+ */
+export const makeQueryCache = <Input, A, E, R>(
+  lookup: (input: Input) => Effect.Effect<A, E, R>,
+  options: { readonly capacity: number; readonly timeToLive?: Duration.Input },
+) =>
+  Effect.gen(function* () {
+    const { capacity } = options;
+    const ttl = yield* queryCacheTTL(options);
     type Key = { owner: Effect.Success<typeof queryOwner>; input: Input };
     // Never evict active work under result-cache pressure. Effect removes the
     // entry on completion or when the last waiting request disconnects.
-    const pending = yield* Cache.makeWith(({ input }: Key) => lookup(input), {
-      capacity: Infinity,
-      requireServicesAt: "lookup",
-      timeToLive: () => 0,
-    });
+    const pending = yield* makePending(({ input }: Key) => lookup(input));
     const results = yield* Cache.makeWith(
       (key: Key) => Cache.get(pending, key),
       {
