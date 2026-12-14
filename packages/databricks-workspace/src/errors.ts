@@ -32,7 +32,7 @@ export class UpstreamError<
   readonly service: S;
   readonly message: string;
   readonly upstreamStatus?: number;
-  readonly upstreamCode?: "FEATURE_DISABLED";
+  readonly upstreamCode?: string;
   readonly cause?: unknown;
 }> {}
 
@@ -46,10 +46,8 @@ export const mapWorkspacePermission =
   <E>(error: E) =>
     isWorkspacePermissionDenied(error) ? permissionDenied(message) : error;
 
-type TimeoutService = "workspace" | "warehouse" | "genie" | "genie_csv";
-
 export class OperationTimeout<
-  const S extends TimeoutService = TimeoutService,
+  const S extends string = string,
 > extends Data.TaggedError("OperationTimeout")<{
   readonly service: S;
   readonly message: string;

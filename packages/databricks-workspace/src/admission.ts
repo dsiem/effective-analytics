@@ -1,28 +1,19 @@
 import { type Duration, Effect, Exit, Scope, Semaphore } from "effect";
-import { OperationTimeout } from "./errors.js";
 
-// Construct once per service, outside request and cache lookups. The deadline
-// surrounds acquisition so expired or interrupted waiters cannot start work.
-const operation = {
-  warehouse: "Warehouse query",
-  genie: "Genie submission",
-  genie_csv: "Genie CSV export",
-};
-
-export const makeAdmission = <const S extends keyof typeof operation>(options: {
+// Construct once per service. The deadline includes waiting for a permit.
+export const makeAdmission = <Timeout>({
+  concurrency,
+  timeout,
+  onTimeout,
+}: {
   readonly concurrency: number;
   readonly timeout: Duration.Input;
-  readonly service: S;
+  readonly onTimeout: () => Timeout;
 }) => {
-  const semaphore = Semaphore.makeUnsafe(options.concurrency);
-  const timeout = () =>
-    new OperationTimeout({
-      service: options.service,
-      message: `${operation[options.service]} timed out while waiting or running. Try again.`,
-    });
+  const semaphore = Semaphore.makeUnsafe(concurrency);
   const withinDeadline = Effect.timeoutOrElse({
-    duration: options.timeout,
-    orElse: () => Effect.fail(timeout()),
+    duration: timeout,
+    orElse: () => Effect.fail(onTimeout()),
   });
   return {
     effect: <A, E, R>(effect: Effect.Effect<A, E, R>) =>

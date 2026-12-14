@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { Config, Effect } from "effect";
-import { Credentials, DatabricksClient } from "../dist/index.js";
+import { clientCredentials } from "@effective-analytics/databricks-workspace/oauth";
+import { DatabricksClient } from "../dist/index.js";
 
 // This read-only query works on any warehouse without access to user tables.
 const program = Effect.gen(function* () {
@@ -8,7 +9,7 @@ const program = Effect.gen(function* () {
   const warehouseId = yield* Config.String("DATABRICKS_WAREHOUSE_ID");
   const accessToken = process.env.DATABRICKS_TOKEN
     ? Effect.succeed(yield* Config.Redacted("DATABRICKS_TOKEN"))
-    : Credentials.clientCredentials({
+    : clientCredentials({
         host,
         clientId: yield* Config.String("DATABRICKS_CLIENT_ID"),
         clientSecret: yield* Config.Redacted("DATABRICKS_CLIENT_SECRET"),

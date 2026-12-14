@@ -101,10 +101,11 @@ directly in the SQL template. For an explicit type, use
 
 In a server, provide the warehouse layer once at startup. Use
 `DatabricksClient.layer` for resolved settings. For OAuth, create one
-`Credentials.clientCredentials(...)` provider per identity and pass it as
-`accessToken`. To reuse Effect HTTP middleware, pass `workspaceHttpClient`
-and configure it to send each submission once. Signed storage downloads
-use a separate fetch client.
+`clientCredentials(...)` provider per identity from
+`@effective-analytics/databricks-workspace/oauth` and pass it as `accessToken`.
+To reuse Effect HTTP middleware, pass `workspaceHttpClient` and configure
+it to send each submission once. Signed storage downloads use a separate
+fetch client.
 
 ## Choose a result format
 

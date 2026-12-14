@@ -1,7 +1,5 @@
-import {
-  Credentials,
-  DatabricksClient,
-} from "@effective-analytics/databricks-sql";
+import { DatabricksClient } from "@effective-analytics/databricks-sql";
+import { clientCredentials } from "@effective-analytics/databricks-workspace/oauth";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Context, Effect, Layer, Schema, Redacted } from "effect";
@@ -346,7 +344,7 @@ test("Spark identifiers reject substitution and malformed names before binding",
 });
 
 test("OAuth authorization failures happen before SQL and do not imply a viewer denial", async () => {
-  const token = Credentials.clientCredentials({
+  const token = clientCredentials({
     host: "https://workspace.example",
     clientId: "test",
     clientSecret: Redacted.make("test-secret"),

@@ -358,6 +358,9 @@ importers:
       '@effective-analytics/databricks-sql':
         specifier: workspace:*
         version: link:../databricks-sql
+      '@effective-analytics/databricks-workspace':
+        specifier: workspace:*
+        version: link:../databricks-workspace
       '@electric-sql/pglite':
         specifier: 0.6.3
         version: 0.6.3

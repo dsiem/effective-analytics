@@ -14,6 +14,7 @@ import {
   SavedFilterNotFound,
 } from "@effective-analytics/workbench-core/errors";
 import type {
+  TimeoutService,
   UnavailableService,
   UpstreamService,
 } from "@effective-analytics/taxi-contracts/api";
@@ -61,6 +62,6 @@ export type ServiceError =
   | SavedFilterConflict
   | ServiceUnavailable<Exclude<UnavailableService, "analysis"> | "jobs">
   | UpstreamError<Exclude<UpstreamService, "analysis"> | "jobs">
-  | OperationTimeout
+  | OperationTimeout<TimeoutService>
   | GenieFailed
   | GenieAgentModeUnavailable;

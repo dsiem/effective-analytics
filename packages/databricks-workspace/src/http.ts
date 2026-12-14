@@ -1,13 +1,5 @@
 import { Effect, Schema, type Scope } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
-import {
-  AuthenticationError,
-  AuthorizationError,
-  ConnectionError,
-  SqlError,
-  StatementTimeoutError,
-  UnknownError,
-} from "effect/sql/SqlError";
 export { scopedFetchBody } from "./fetch-body.js";
 
 // Scope the response body as well as the request. Closing the scope releases
@@ -30,8 +22,7 @@ export const withTransport = <A, E>(
   });
 };
 
-/** Permit HTTP only for local development and the opt-in managed storage proxy. */
-export const endpoint = (allowStorageProxy: boolean) =>
+export const endpoint = (allowHttp: (url: URL) => boolean = () => false) =>
   Schema.URLFromString.check(
     Schema.makeFilter((url) => {
       if (url.username || url.password || url.hash) return false;
@@ -39,45 +30,13 @@ export const endpoint = (allowStorageProxy: boolean) =>
       if (url.protocol !== "http:") return false;
       return (
         ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
-        (allowStorageProxy &&
-          url.hostname === "storage-proxy.databricks.com" &&
-          !url.port)
+        allowHttp(url)
       );
     }),
   );
 
-const secureEndpoint = endpoint(false);
 export const Identifier = Schema.String.check(Schema.isPattern(/\S/));
 
-export const WorkspaceOrigin = secureEndpoint.check(
+export const WorkspaceOrigin = endpoint().check(
   Schema.makeFilter((url) => url.pathname === "/" && !url.search),
 );
-
-export const timeout = (operation: string) =>
-  new SqlError({
-    reason: new StatementTimeoutError({
-      cause: undefined,
-      message: `Databricks ${operation} timed out`,
-      operation,
-    }),
-  });
-
-export const httpFailure = (status: number, operation: string) => {
-  const props = {
-    cause: undefined,
-    message: `Databricks ${operation} returned HTTP ${status}`,
-    operation,
-  };
-  return new SqlError({
-    reason:
-      status === 401
-        ? new AuthenticationError(props)
-        : status === 403
-          ? new AuthorizationError(props)
-          : status === 408 || status === 504
-            ? new StatementTimeoutError(props)
-            : status === 429 || status >= 500
-              ? new ConnectionError(props)
-              : new UnknownError(props),
-  });
-};

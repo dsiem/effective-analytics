@@ -13,7 +13,11 @@ import {
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { SqlError } from "effect/sql/SqlError";
 import * as TestClock from "effect/testing/TestClock";
-import { Credentials, DatabricksClient } from "../src/index.js";
+import {
+  clientCredentials,
+  OAuthError,
+} from "@effective-analytics/databricks-workspace/oauth";
+import { DatabricksClient } from "../src/index.js";
 import { listen } from "./http.js";
 
 for (const policy of ["workspace", "download", "oauth"] as const) {
@@ -55,9 +59,9 @@ for (const policy of ["workspace", "download", "oauth"] as const) {
     });
     t.after(server.close);
     const result = await Effect.runPromise(
-      Effect.result(
+      Effect.result<unknown, OAuthError | SqlError, never>(
         policy === "oauth"
-          ? Credentials.clientCredentials({
+          ? clientCredentials({
               host: server.origin,
               clientId: "client",
               clientSecret: Redacted.make("private-secret"),
@@ -105,7 +109,7 @@ for (const stop of ["interruption", "deadline"] as const) {
       let attempts = 0;
       let signal: AbortSignal | null | undefined;
       const started = Latch.makeUnsafe();
-      const provider = Credentials.clientCredentials({
+      const provider = clientCredentials({
         host: "https://workspace.example",
         clientId: "client",
         clientSecret: Redacted.make("secret"),
@@ -150,8 +154,8 @@ for (const stop of ["interruption", "deadline"] as const) {
       if (stop === "interruption") assert.ok(Cause.hasInterrupts(exit.cause));
       else {
         const error = Cause.squash(exit.cause);
-        assert.ok(error instanceof SqlError);
-        assert.equal(error.reason._tag, "StatementTimeoutError");
+        assert.ok(error instanceof OAuthError);
+        assert.equal(error.reason.kind, "timeout");
       }
       assert.equal(signal?.aborted, true);
       assert.equal(attempts, 2);

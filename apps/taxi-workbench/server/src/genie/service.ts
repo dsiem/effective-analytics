@@ -113,14 +113,24 @@ const makeGenieOperations = Effect.gen(function* () {
     allowDatabricksStorageProxy: !!settings.appName,
   });
   const admitSubmission = makeAdmission({
-    service: "genie",
     concurrency: settings.genieConcurrency,
     timeout: "30 seconds",
+    onTimeout: () =>
+      new OperationTimeout({
+        service: "genie",
+        message:
+          "Genie submission timed out while waiting or running. Try again.",
+      }),
   });
   const admitDownload = makeAdmission({
-    service: "genie_csv",
     concurrency: settings.genieConcurrency,
     timeout: genieResultTimeoutMs,
+    onTimeout: () =>
+      new OperationTimeout({
+        service: "genie_csv",
+        message:
+          "Genie CSV export timed out while waiting or running. Try again.",
+      }),
   });
   const downloadCsv = (reference: GenieQueryPath) =>
     downloads.download(reference).pipe(
@@ -159,6 +169,7 @@ const makeGenieOperations = Effect.gen(function* () {
       Effect.mapError((error) =>
         input.mode === "agent" &&
         error._tag === "UpstreamError" &&
+        error.upstreamStatus === 404 &&
         error.upstreamCode === "FEATURE_DISABLED"
           ? new GenieAgentModeUnavailable({
               message:

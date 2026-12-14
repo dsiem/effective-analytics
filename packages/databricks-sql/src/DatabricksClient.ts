@@ -1,3 +1,4 @@
+import type { AccessToken } from "@effective-analytics/databricks-workspace";
 import type { RecordBatch, Table } from "apache-arrow";
 import {
   Config,
@@ -6,7 +7,6 @@ import {
   Effect,
   Layer,
   Option,
-  type Redacted,
   Stream,
 } from "effect";
 import type { HttpClient } from "effect/http";
@@ -70,7 +70,7 @@ export interface DatabricksClientConfig {
   readonly host: string;
   readonly warehouseId: string;
   /** Evaluated for every workspace request, allowing expiry-aware token providers. */
-  readonly accessToken: Effect.Effect<Redacted.Redacted<string>, SqlError>;
+  readonly accessToken: AccessToken;
   readonly catalog?: string;
   readonly schema?: string;
   readonly pollInterval?: Duration.Input;
