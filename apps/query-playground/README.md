@@ -9,8 +9,8 @@ From the repository root, run
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @effective-analytics/query build
-pnpm --filter @effective-analytics/query-playground dev
+pnpm --filter '@effective-analytics/query-playground^...' run build
+pnpm --filter @effective-analytics/query-playground run dev
 ```
 
 Rebuild the library after changing its source. To serve the playground

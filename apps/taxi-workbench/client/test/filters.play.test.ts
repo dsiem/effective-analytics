@@ -237,7 +237,7 @@ test("reset discards a draft even when the applied URL stays the same", () =>
     yield* page.expect(zip).toHaveValue("");
     yield* page.expect(Locator.text("Unapplied changes")).toBeAbsent();
     yield* page
-      .expect(HtmlLocator.role("button", { name: "Save view" }))
+      .expect(HtmlLocator.role("button", { name: "Save filters" }))
       .toBeDisabled(false);
     assert.equal((yield* Router.Router).location().url, "/trips");
   }));
@@ -254,7 +254,7 @@ for (const [path, search] of [
       function* (page) {
         yield* page
           .expect(
-            HtmlLocator.role("heading", { name: "Invalid Explore filters" }),
+            HtmlLocator.role("heading", { name: "Invalid pickup filters" }),
           )
           .toExist();
         yield* page
@@ -270,7 +270,7 @@ for (const [path, search] of [
           [
             "/api/overview",
             "/api/trips",
-            "/api/saved-views",
+            "/api/saved-filters",
             "/api/genie",
           ].includes(url.pathname)
         )

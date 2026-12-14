@@ -9,6 +9,11 @@ import {
   GenieReply,
 } from "@effective-analytics/taxi-contracts/genie";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
+
+// Keep the Records title in local history. Only workspace filters go to Genie.
+export const sharesPageContext = (context: GenieContext) =>
+  context.page !== "trips";
+
 export const TurnBase = {
   id: Schema.String,
   question: Schema.String,

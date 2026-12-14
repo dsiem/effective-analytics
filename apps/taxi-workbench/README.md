@@ -9,24 +9,25 @@ a conversation with Genie can all answer questions about the same data.
 [Adapt the app](../../docs/integration.md) ·
 [Reuse a package](#reuse-a-package)
 
-Try following one number through the demo. In **Trip overview**, set both
+Try following one number through the demo. In **Overview**, set both
 pickup dates to `2016-01-04`, enter ZIP code `10001`, and select **Apply**.
-The average fare is **$7.50**. Open **Trip explorer** and you'll find the two
+The average fare is **$7.50**. Open **Records** and you'll find the two
 trips behind that number. Their fares were **$7** and **$8**.
 
-![The taxi demo shows daily fare revenue, trips sorted by distance, a trip detail, and a route reliability report.](../../.github/assets/nyc-taxi-demo.webp)
+![Filtering January 4 by pickup ZIP 10001 shows a $7.50 average fare. Records shows the $7 and $8 trips and details for the $8 trip.](../../.github/assets/nyc-taxi-demo.webp)
 
 ## Explore trip patterns
 
-Open **Trip patterns** with all dates and pickup ZIP codes. In the demo,
+Open **Patterns** with all dates and pickup ZIP codes. In the demo,
 select the heatmap cell for **4–5 miles** and **$15–18**. The duration chart
 shows how long those 44 trips took. Select a duration to narrow the results,
-then choose **View trips** to inspect the records in Trip explorer.
+then choose **View trips** to inspect the matching rows in **Records**.
 
 Switch between **Trips** and **Revenue** to see how the same journeys
 contribute to volume and fares. Each range includes its lower bound and
 excludes its upper bound. Copy the page URL to share the chart selection.
-Saved views keep the pickup dates and ZIP.
+**Save filters** keeps only the pickup dates and ZIP. Applying saved filters
+updates the current page and clears its chart selection or table rules.
 
 ## Run the demo locally
 
@@ -54,11 +55,12 @@ Open the local URL that Vite prints and choose **NYC Taxi Workbench**. To experi
 You can then [develop locally](DEPLOYMENT.md#develop-locally) against the same resources.
 
 - Databricks SQL computes the charts and map over the filtered snapshot.
-  **Trip explorer** previews up to 10,000 matching trips.
+  **Records** previews up to 10,000 matching trips.
   [Table filters and sorting](../../docs/table/README.md) work locally by default. You can rerun them across all matching trips.
-- Genie answers questions about your selection and shows the SQL behind query results.
-- Lakebase stores private and shared views, their findings, and shared trip comments.
-  New views start private. Search saved views by creator name or email.
+- Genie can use the chart selection on **Patterns**. In **Records**, it receives
+  only the applied pickup dates and ZIP. Check the SQL behind each answer.
+- Lakebase stores private and shared filters, their findings, and shared trip comments.
+  Saved filters start private. Search saved filters by creator name or email.
 - Databricks Jobs runs analyses you can reopen by URL. In **Analysis runs**,
   select **New run**, choose two weeks and a minimum trip count, then select
   **Run analysis**. The report compares 90th-percentile journey times by

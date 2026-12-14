@@ -16,26 +16,35 @@ import { filterSummary } from "../../domain/filter-summary";
 
 import { icon } from "@effective-analytics/ui-controls";
 import { button } from "../../ui/primitives";
-import { searchId } from "../saved-views/picker";
+import { searchId } from "../saved-filters/picker";
 import { AsyncResult } from "effect/reactivity";
-import { FocusSavedView } from "../saved-views/commands";
-import { deleteDialogView, editorView } from "../saved-views/dialogs-view";
-import { Message as Saved } from "../saved-views/messages";
-import * as SavedViews from "../saved-views/model";
-import { savedViewsView } from "../saved-views/view";
-import { search } from "../saved-views/workflow";
+import { FocusSavedFilter } from "../saved-filters/commands";
+import { deleteDialogView, editorView } from "../saved-filters/dialogs-view";
+import { Message as Saved } from "../saved-filters/messages";
+import * as SavedFilters from "../saved-filters/model";
+import { savedFiltersControl } from "../saved-filters/view";
+import { search } from "../saved-filters/workflow";
 import { dateBounds } from "./dates";
 import { Message as Edit } from "./messages";
 import * as Draft from "./model";
 import { validateDraft } from "./update";
 import { filterFields } from "./view";
 
-import { ToolbarMessage, FindingsChanged } from "./toolbar-message";
+import { ToolbarMessage, SavedFiltersChanged } from "./toolbar-message";
 const EditSession = Schema.Struct({ visit: Schema.Int, draft: Draft.Model });
 const currentDraft = (
   edit: typeof EditSession.Type | null,
   { route, visit }: { route: AppRoute; visit: number },
 ) => (edit?.visit === visit ? edit.draft : Draft.init(scopeSearch(route)));
+
+function savedFilterHint(page: AppRoute["_tag"]) {
+  const summary = "Only the pickup dates and ZIP are saved.";
+  if (page === "Trips")
+    return `${summary} Copy the page link to keep table filters and sorting.`;
+  if (page === "Patterns")
+    return `${summary} Copy the page link to keep the chart selection.`;
+  return summary;
+}
 
 export const FilterToolbar = Html.component({
   name: "FilterToolbar",
@@ -43,7 +52,7 @@ export const FilterToolbar = Html.component({
     route: AppRoute,
     visit: Schema.Int,
     metadata: Schema.NullOr(DatasetMetadata),
-    saved: SavedViews.Model,
+    saved: SavedFilters.Model,
   }),
   model: Schema.Struct({
     focusAfterPage: Schema.Boolean,
@@ -52,9 +61,9 @@ export const FilterToolbar = Html.component({
   message: ToolbarMessage,
   events: Saved,
   queries: {
-    findings: {
+    savedFilters: {
       query: search.query,
-      onChange: () => FindingsChanged.make({}),
+      onChange: () => SavedFiltersChanged.make({}),
       args: ({ props }) =>
         props.saved.browser.pickerOpen &&
         props.saved.browser.pickerMode !== "Quick"
@@ -71,22 +80,22 @@ export const FilterToolbar = Html.component({
     update: ($, message) => {
       const { route, visit, metadata } = $.props;
       switch (message._tag) {
-        case "LoadMoreViews":
-          return $.evolve({ focusAfterPage: true }).loadMore("findings");
+        case "LoadMoreFilters":
+          return $.evolve({ focusAfterPage: true }).loadMore("savedFilters");
         case "LeftLoadMore":
           return $.evolve({ focusAfterPage: false });
-        case "FindingsChanged": {
+        case "SavedFiltersChanged": {
           if (!$.model.focusAfterPage) return $.model;
           const result = Option.getOrUndefined(
-            AsyncResult.value($.queries.findings),
+            AsyncResult.value($.queries.savedFilters),
           );
           if (result?.more._tag === "Loading") return $.model;
           const settled = $.evolve({ focusAfterPage: false });
           return result?.more._tag === "End" && $.props.saved.browser.pickerOpen
-            ? settled.run(FocusSavedView.make({ id: searchId }))
+            ? settled.run(FocusSavedFilter.make({ id: searchId }))
             : settled;
         }
-        case "RefreshViewList":
+        case "RefreshSavedFilters":
           return $.run(search.refresh.make());
         case "ZipChanged":
         case "DatesChanged": {
@@ -125,9 +134,14 @@ export const FilterToolbar = Html.component({
         }
       }
       const step = $.emit(message);
-      if (message._tag === "RestoreView" || message._tag === "ClearView") {
+      if (
+        message._tag === "ApplySavedFilter" ||
+        message._tag === "ClearSavedFilter"
+      ) {
         const filters =
-          message._tag === "RestoreView" ? message.savedView.filters : {};
+          message._tag === "ApplySavedFilter"
+            ? message.savedFilter.filters
+            : {};
         return step
           .evolve({ edit: null })
           .run(goTo(restoreScope(route, filters, false)));
@@ -142,6 +156,7 @@ export const FilterToolbar = Html.component({
         !filters ||
         !Draft.sameDraft(draft.filterDraft, Draft.init(filters).filterDraft);
       const canSave = !!filters && !dirty;
+      const saveHint = savedFilterHint(route._tag);
       const errors =
         draft.submitted || !filters
           ? Option.getOrNull(
@@ -159,37 +174,33 @@ export const FilterToolbar = Html.component({
             onZipChange: (zip) => Edit.ZipChanged({ zip }),
           }),
           toolbar: [
-            h.div.class("filter-view").children(
-              h.span.class("filter-view-label").children("View"),
-              savedViewsView(h, saved, {
+            h.div.class("saved-filter-control").children(
+              h.span
+                .class("saved-filter-control-label")
+                .children("Saved filters"),
+              savedFiltersControl(h, saved, {
                 filters: filters ?? {},
                 canSave,
-                results: h.queries.findings,
+                results: h.queries.savedFilters,
               }),
             ),
             DialogTrigger(h, {
               element: button(h, {
-                className: "save-view",
-                onClick: Saved.NewSavedView(),
+                className: "save-filters",
+                onClick: Saved.NewSavedFilter(),
                 label: h.span
                   .class("inline-flex items-center gap-2")
-                  .children(icon(h, "plus"), "Save view"),
+                  .children(icon(h, "plus"), "Save filters"),
                 disabled: !canSave,
                 busy:
                   saved.writes.panel._tag === "Preparing" ||
                   saved.writes.panel._tag === "Pinning",
               }).attr(
                 "title",
-                dirty
-                  ? "Apply your changes before saving a view"
-                  : route._tag === "Trips"
-                    ? "Save the date range and pickup ZIP. Copy the page link to keep table filters and sorting."
-                    : route._tag === "Patterns"
-                      ? "Save the date range and pickup ZIP. Copy the page link to keep the chart selection."
-                      : "Save the applied filters",
+                dirty ? "Apply your changes before saving filters" : saveHint,
               ),
               props: {
-                popupId: "saved-view-dialog",
+                popupId: "saved-filter-dialog",
                 open:
                   !saved.browser.pickerOpen &&
                   saved.writes.panel._tag === "Editor",
@@ -205,7 +216,7 @@ export const FilterToolbar = Html.component({
           ...(draft.submitted && errors ? { error: errors.summary } : {}),
           notice: saved.notice,
         }),
-        editorView(h, saved),
+        editorView(h, saved, saveHint),
         deleteDialogView(h, saved),
       );
     },

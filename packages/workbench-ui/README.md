@@ -6,7 +6,7 @@ without a server connection.
 
 For a larger app, jump to [filters](#compose-filters-with-a-report),
 [records and comments](#browse-and-annotate-individual-records),
-[saved views](#save-and-reopen-views), [analysis runs](#submit-a-run-and-open-its-history),
+[saved filters](#save-and-apply-filters), [analysis runs](#submit-a-run-and-open-its-history),
 [Genie](#embed-genie-chat-in-a-report), or the [workspace frame](#compose-a-workspace).
 The [NYC taxi app](https://github.com/dsiem/effective-analytics/tree/main/apps/taxi-workbench/) shows how the pieces fit together.
 
@@ -336,7 +336,7 @@ filterPanel(h, {
 });
 ```
 
-Add a reset message with `onReset`. Put a saved-view picker or export button
+Add a reset message with `onReset`. Put a saved-filter picker or export button
 in the optional `toolbar` array. The app owns draft values, URL encoding,
 validation and the Effect that loads matching rows. It can pass an `error`
 to the panel and an `appliedSummary` to show alongside unapplied changes.
@@ -455,36 +455,36 @@ view: (h, model) =>
   );
 ```
 
-## Save and reopen views
+## Save and apply filters
 
-Import `* as SavedViews` from `@effective-analytics/workbench-ui/saved-views`. Use
-`SavedViews.makePanel` when readers want to return to a set of filters.
+Import `* as SavedFilters` from `@effective-analytics/workbench-ui/saved-filters`. Use
+`SavedFilters.makePanel` when readers want to return to a set of filters.
 Supply a name, filter schema, an Effect that reads the active filters, and
-operations to list, save, pin, and delete views. Use `describe` for a readable
+operations to list, save, pin, and delete filters. Use `describe` for a readable
 summary and `href` for a link to the filtered report. Render the panel with
 `Panel(h, { props: {} })`.
 
 The panel owns search, cursor paging, editing and delete confirmation. Edits,
 pins and deletes use the version the user saw. A failed write refreshes the
-list and preserves the draft. The user can save a stale edit as a new view or
+list and preserves the draft. The user can save a stale edit as a new filter or
 cancel and open the current version.
 
-New views and copies start private. The editor lets creators share a view
+New filters and copies start private. Creators can share a saved filter
 with everyone using the app or make it private again. **Save a copy** creates
 an independent draft with the same filters and finding. The server must check
 visibility on reads and restrict edits, pins, and deletes to the creator.
-Use `SavedViews.byline(h, row)` for the visible badge and creator name in a
-custom list. Use `SavedViews.attribution(row)` for its accessible description.
+Use `SavedFilters.byline(h, row)` for the visible badge and creator name in a
+custom list. Use `SavedFilters.attribution(row)` for its accessible description.
 
-For a custom picker, use `SavedViews.makeSearch` for the infinite query and
-`SavedViews.makeWrites` for the draft and versioned writes. Pass both the
+For a custom picker, use `SavedFilters.makeSearch` for the infinite query and
+`SavedFilters.makeWrites` for the draft and versioned writes. Pass both the
 same instance name. Give independent workflows names such as `"Personal"`
 and `"Team"` so their layers can share a parent. The taxi picker composes
-these operations with its own recent views, shortcuts, focus and navigation.
-[Picker integration](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/features/saved-views/workflow.ts)
+these operations with its own recent filters, shortcuts, focus and navigation.
+[Picker integration](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/features/saved-filters/workflow.ts)
 
-`SavedViews.fromHttpClient` adapts a generated saved-views HTTP group to
-`SavedViews.Operations`. It closes each request scope and preserves server
+`SavedFilters.fromHttpClient` adapts a generated saved-filters HTTP group to
+`SavedFilters.Operations`. It closes each request scope and preserves server
 conflict messages. Pass `{ onError, timeout }` to map failures to application
 notices and set a request deadline.
 

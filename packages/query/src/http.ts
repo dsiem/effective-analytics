@@ -32,7 +32,7 @@ type Contract<
 /** Declare the public contract from a logical read, before providing sources. */
 export function report<const Name extends string, Read extends Q.Query>(
   name: Name,
-  read: Read,
+  read: Parameters<typeof Q.inputSchema<Read>>[0],
 ): ReturnType<
   typeof declareReport<
     Name,

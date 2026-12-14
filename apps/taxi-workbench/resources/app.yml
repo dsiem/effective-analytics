@@ -2,7 +2,7 @@ resources:
   apps:
     app:
       name: ${var.app_name}
-      description: NYC taxi analytics, Genie, and Lakebase saved views, composed with Effect.
+      description: NYC taxi analytics, Genie, and Lakebase saved filters, composed with Effect.
       source_code_path: ../../..
       config:
         env:

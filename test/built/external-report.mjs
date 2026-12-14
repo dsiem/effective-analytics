@@ -9,7 +9,7 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { dataset } from "@effective-analytics/workbench-core";
 import { bindJob } from "@effective-analytics/workbench-core/jobs";
-import * as SavedViewStore from "@effective-analytics/workbench-core/saved-views";
+import * as SavedFilterStore from "@effective-analytics/workbench-core/saved-filters";
 import * as RecordComments from "@effective-analytics/workbench-core/record-comments";
 import * as RecordPreview from "@effective-analytics/workbench-core/record-preview";
 import { h3Cells } from "@effective-analytics/workbench-core/spark";
@@ -19,7 +19,7 @@ import { workspaceFrame } from "@effective-analytics/workbench-ui/workspace-fram
 import { field } from "@effective-analytics/ui-controls";
 import { filterPanel } from "@effective-analytics/workbench-ui/filters";
 import * as RecordExplorer from "@effective-analytics/workbench-ui/record-explorer";
-import * as SavedViews from "@effective-analytics/workbench-ui/saved-views";
+import * as SavedFilters from "@effective-analytics/workbench-ui/saved-filters";
 import * as QueryPage from "@effective-analytics/workbench-ui/query-page";
 
 const sql = Statement.make(
@@ -117,7 +117,7 @@ try {
     load: () => Effect.succeed([row]),
     inspect: (item) => Effect.succeed(item),
   });
-  const views = SavedViews.makePanel({
+  const savedFiltersPanel = SavedFilters.makePanel({
     name: "Inventory",
     filters: Schema.String,
     newFilters: Effect.succeed("bulk"),
@@ -143,10 +143,8 @@ try {
       const records = yield* HtmlPlay.make(explorer, {});
       yield* records.click("Inspect bulk");
       yield* records.expect(Locator.text("20")).toExist();
-      const saved = yield* HtmlPlay.make(views, {});
-      yield* saved
-        .expect(Locator.text("No findings match this view."))
-        .toExist();
+      const saved = yield* HtmlPlay.make(savedFiltersPanel, {});
+      yield* saved.expect(Locator.text("No saved filters found.")).toExist();
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer())),
   );
   const css = await readFile(
@@ -161,7 +159,7 @@ try {
   assert.equal(typeof RecordExplorer.makeWithComments, "function");
   assert.equal(typeof QueryPage.make, "function");
   assert.equal(typeof bindJob, "function");
-  assert.equal(typeof SavedViewStore.make, "function");
+  assert.equal(typeof SavedFilterStore.make, "function");
   assert.equal(typeof RecordComments.make, "function");
   assert.equal(typeof RecordPreview.make, "function");
   assert.equal(typeof h3Cells, "function");

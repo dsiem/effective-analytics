@@ -1,5 +1,5 @@
 import { Context, Effect, Exit, Layer, Schema } from "effect";
-import type { SavedViewViewer } from "@effective-analytics/workbench-core/saved-views";
+import type { SavedFilterViewer } from "@effective-analytics/workbench-core/saved-filters";
 import { Settings } from "./settings.js";
 import { Workspace } from "./workspace.js";
 
@@ -46,9 +46,9 @@ const makeCurrentUser = Effect.gen(function* () {
   return {
     profile: (headers: Headers) =>
       Effect.map(resolve(headers), (viewer) => viewer?.author ?? null),
-    savedViewViewer: (
+    savedFilterViewer: (
       headers: Headers,
-    ): Effect.Effect<SavedViewViewer | null> =>
+    ): Effect.Effect<SavedFilterViewer | null> =>
       Effect.map(resolve(headers), (viewer) =>
         viewer?.id ? { id: viewer.id, author: viewer.author } : null,
       ),

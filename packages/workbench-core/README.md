@@ -107,7 +107,7 @@ boundary string and the number of matching cells before the limit. Ties sort
 by H3 index. Pass the statement to `sql.arrowBatches` for columnar results or
 execute it directly for inline JSON.
 
-## Store saved views and record comments
+## Store saved filters and record comments
 
 Use an Effect PostgreSQL client for these features. Give each application its own tables.
 Run the initializers during database setup. Create the stores in the service
@@ -115,13 +115,13 @@ that handles requests.
 
 ```ts
 import { Schema } from "effect";
-import * as SavedViews from "@effective-analytics/workbench-core/saved-views";
+import * as SavedFilters from "@effective-analytics/workbench-core/saved-filters";
 import * as RecordComments from "@effective-analytics/workbench-core/record-comments";
 
 const filters = Schema.Struct({ depot: Schema.String });
-const viewTable = { schema: "operations", name: "saved_views" };
-const views = SavedViews.make(sql, {
-  table: viewTable,
+const filterTable = { schema: "operations", name: "saved_filters" };
+const savedFilters = SavedFilters.make(sql, {
+  table: filterTable,
   filters,
   searchFields: ["depot"],
 });
@@ -143,19 +143,19 @@ const notes = RecordComments.make(sql, {
 });
 ```
 
-Before serving requests, run `yield* SavedViews.initializeTable(sql, viewTable)`
+Before serving requests, run `yield* SavedFilters.initializeTable(sql, filterTable)`
 and `yield* RecordComments.initializeTable(sql, noteTable)` in your setup Effect.
 
-- Give a new view a UUIDv4 and pass `null` as its expected version. To edit,
+- Give each saved filter a UUIDv4 and pass `null` as its expected version. To edit,
   pin, or delete it, pass the version the reader saw. This catches concurrent
   edits. Set `visibility` to `"private"` or `"shared"`. Pass the authenticated
   viewer as the final argument to every store operation, or supply a viewer
-  resolver to `savedViewHandlers`. Creating any view requires a stable viewer
-  ID. Only the creator can edit, pin, or delete a view. Other viewers can read
+  resolver to `savedFilterHandlers`. Saving filters requires a stable viewer
+  ID. Only the creator can edit, pin, or delete a saved filter. Other viewers can read
   shared rows and save copies under their own IDs. The optional author profile
   supplies searchable name and email labels. Without an ID, viewers can only
   read shared rows.
-  Search also uses encoded filter field names. See the [saved view example](../../apps/taxi-workbench/server/test/custom-saved-views.test.ts).
+  Search also uses encoded filter field names. See the [saved filter example](../../apps/taxi-workbench/server/test/custom-saved-filters.test.ts).
 - Give each comment a stable posting ID. A retry preserves the original
   snapshot and author. See the [order annotations example](../../apps/taxi-workbench/server/test/custom-record-comments.test.ts).
 
@@ -201,8 +201,8 @@ An earlier read fails with `JobReportPending`.
 
 Import shared schemas from `@effective-analytics/workbench-core/contracts` and tagged
 failures from `@effective-analytics/workbench-core/errors`.
-Use `savedViewsGroup`, `savedViewHandlers`, and `recordCommentsGroup` from
-`@effective-analytics/workbench-core/collaboration-http` to attach versioned findings and record
+Use `savedFiltersGroup`, `savedFilterHandlers`, and `recordCommentsGroup` from
+`@effective-analytics/workbench-core/collaboration-http` to attach versioned saved filters and record
 comments to an Effect HTTP API. The group factories accept your public paths,
 filters and record schema. [Taxi API](../../apps/taxi-workbench/contracts/src/api.ts) · [Handlers](../../apps/taxi-workbench/server/src/routes.ts)
 

@@ -13,7 +13,7 @@ import { bindRead } from "./read-binding.js";
 import type { Contract } from "./read.js";
 import type { RowOf } from "./ir.js";
 import type { Operator } from "./metric-view.js";
-import { validMetricPart } from "./sql-dialect.js";
+import { nullsLast, validMetricPart } from "./sql-dialect.js";
 
 type Selection = {
   readonly defaultLimit: number;
@@ -173,14 +173,14 @@ export function metric<
         : sql``;
       const group = dimensions.map((key) => sql`${sql(column(key))}`);
       // Spark orders measures by alias. Append the grouping keys to break ties.
+      const sort = (key: string, direction: "ASC" | "DESC") =>
+        sql`${sql(key)} ${sql.literal(nullsLast(direction))}`;
       const order = dimensions
         .filter((key) => key !== orderBy?.field)
-        .map((key) => sql`${sql(key)} ASC`);
+        .map((key) => sort(key, "ASC"));
       if (orderBy)
         order.unshift(
-          orderBy.direction === "desc"
-            ? sql`${sql(orderBy.field)} DESC`
-            : sql`${sql(orderBy.field)} ASC`,
+          sort(orderBy.field, orderBy.direction === "desc" ? "DESC" : "ASC"),
         );
       const rows =
         yield* sql`SELECT ${sql.csv(select)} FROM ${sql(from)}${where}${sql.csv(" GROUP BY", group)}${sql.csv(" ORDER BY", order)} LIMIT CAST(${limit} AS INT)`;

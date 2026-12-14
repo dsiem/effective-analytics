@@ -149,7 +149,15 @@ const dateTime = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
   timeStyle: "short",
 });
-const minutesLabel = (minutes: number) => `${minutes.toFixed(1)} min`;
+// The job measures trips in whole seconds and reports fractional minutes.
+function p90Label(minutes: number) {
+  const seconds = Math.round(minutes * 60);
+  if (minutes > 0 && !seconds) return "<1 s";
+  if (seconds < 60) return `${seconds} s`;
+  const whole = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return rest ? `${whole} min ${rest} s` : `${whole} min`;
+}
 
 const status = (h: H, state: JobRunState) =>
   h.span
@@ -276,24 +284,21 @@ function reportTable(h: H, report: typeof RouteReliabilityReport.Type) {
   }
   const metric = (minutes: number, trips: number) =>
     h.div.children(
-      h.span
-        .class("font-semibold tabular-nums")
-        .children(minutesLabel(minutes)),
+      h.span.class("font-semibold tabular-nums").children(p90Label(minutes)),
       h.span.class("analysis-detail").children(`${formatInteger(trips)} trips`),
     );
   return h.div.class("analysis-report-table").children(
     h.details.class("analysis-chart").children(
       h.summary.children("Compare weeks in a chart"),
       seriesChart(h, report.rows.slice(0, 5), {
-        title:
-          "P90 trip time in minutes for up to five routes with the largest changes",
+        title: "P90 trip time for up to five routes with the largest changes",
         kind: "bar",
         label: (row) => `${row.pickupZip} → ${row.dropoffZip}, ${row.timeBand}`,
         series: [
           { name: "Baseline week", value: (row) => row.baselineP90Minutes },
           { name: "Comparison week", value: (row) => row.comparisonP90Minutes },
         ],
-        formatValue: minutesLabel,
+        formatValue: p90Label,
       }),
     ),
     recordGrid(h, report.rows, {
@@ -301,8 +306,8 @@ function reportTable(h: H, report: typeof RouteReliabilityReport.Type) {
       scroll: "page",
       headers: [
         "Pickup → Drop-off",
-        "Baseline p90",
-        "Comparison p90",
+        "Baseline P90",
+        "Comparison P90",
         "Change",
       ],
       key: (row) => `${row.pickupZip}-${row.dropoffZip}-${row.timeBand}`,
@@ -320,7 +325,7 @@ function reportTable(h: H, report: typeof RouteReliabilityReport.Type) {
           reference: row.baselineP90Minutes,
           referenceLabel: "Baseline week",
           better: "lower",
-          formatValue: minutesLabel,
+          formatValue: p90Label,
         }),
       ],
     }),
@@ -468,7 +473,7 @@ function selectedRun(h: H, model: Model, selected: SelectedRun) {
             panelHeader(h, {
               title: "Route changes",
               description:
-                "Up to 50 routes ranked by the size of the change in p90 trip time. A p90 trip time is the time within which 90% of trips finish.",
+                "P90 is the time within which 90% of trips finish. Routes are ranked by the size of the change in P90, with up to 50 shown.",
             }),
             reportTable(h, reportData),
           ]),

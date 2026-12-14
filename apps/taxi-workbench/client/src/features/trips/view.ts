@@ -18,7 +18,7 @@ import {
   TripSort,
   type TripSummary,
 } from "@effective-analytics/taxi-contracts/trips";
-import { money, formatInteger } from "../../lib/format";
+import { money, formatInteger, formatTripCount } from "../../lib/format";
 import { icon, selectField } from "@effective-analytics/ui-controls";
 import { alert, badge, button, type Child, card } from "../../ui/primitives";
 import { type Model, previewRows, visibleRows } from "./model";
@@ -261,7 +261,7 @@ function trips(
     : "Sort all trips";
   const partial = preview._tag === "Ready" && preview.hasMoreMatches;
   const scope = refine
-    ? "Edits rerun the query"
+    ? `Rules apply before the ${limit}-trip limit. Edits rerun the query.`
     : partial
       ? "Filters and sorting use loaded trips only"
       : null;
@@ -271,9 +271,7 @@ function trips(
     : preview._tag === "Ready"
       ? preview.hasMoreMatches
         ? `${count} shown · more match`
-        : rows.length === 1
-          ? "1 trip"
-          : `${count} trips`
+        : formatTripCount(rows.length)
       : rows.length
         ? `${count} loaded`
         : null;

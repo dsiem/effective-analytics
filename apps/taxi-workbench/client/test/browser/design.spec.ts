@@ -84,7 +84,7 @@ async function capture(
 async function primaryIsDistinct(page: Page) {
   const primary = page.getByRole("button", { name: "Apply", exact: true });
   const secondary = page.getByRole("button", {
-    name: "Saved views",
+    name: "Saved filters",
     exact: true,
   });
   const zip = page.getByRole("textbox", {
@@ -135,7 +135,7 @@ test.beforeEach(async ({ page }) => {
           [3, 0, 12, 0, 1, 0, 0, 4][index],
         ]),
       ),
-      "/api/saved-views": {
+      "/api/saved-filters": {
         rows: [
           {
             id: "57b7651d-c553-4fcf-815d-104cc57fd745",
@@ -226,7 +226,7 @@ for (const { width, hasTouch } of [
         dates,
         page.getByRole("tablist", { name: "Daily chart metric" }),
         apply,
-        page.getByRole("button", { name: "Saved views", exact: true }),
+        page.getByRole("button", { name: "Saved filters", exact: true }),
       ]) {
         await expect(control).toHaveCSS("height", "36px");
       }
@@ -395,10 +395,11 @@ for (const colorScheme of ["light", "dark"] as const) {
         .click();
       await expect(
         helper.getByRole("button", {
-          name: "Summarize the visible trips and point out unusual fares or distances.",
+          name: "How many trips were there in total?",
           exact: true,
         }),
       ).toBeVisible();
+      await capture(page, info, "records-genie", false);
       await helper
         .getByRole("button", { name: "Close Genie", exact: true })
         .click();
@@ -420,25 +421,28 @@ for (const colorScheme of ["light", "dark"] as const) {
       await capture(page, info, "trip-inspector", false);
       await page.keyboard.press("Escape");
       await page
-        .getByRole("button", { name: "Saved views", exact: true })
+        .getByRole("button", { name: "Saved filters", exact: true })
         .click();
       await expectUncovered(
         page.getByRole("button", {
-          name: "Open saved view for Midtown evening pickups",
+          name: "Apply saved filters for Midtown evening pickups",
         }),
       );
-      await capture(page, info, "saved-views", false);
+      await capture(page, info, "saved-filters", false);
       await page
-        .getByRole("button", { name: "Save this view", exact: true })
+        .getByRole("button", { name: "Save current filters", exact: true })
         .click();
       const editor = page.getByRole("dialog", {
-        name: "What would you call this view?",
+        name: "Name these filters",
         exact: true,
       });
+      await expect(editor).toContainText(
+        "Copy the page link to keep table filters and sorting.",
+      );
       await editor
-        .getByRole("textbox", { name: "View name", exact: true })
+        .getByRole("textbox", { name: "Filter name", exact: true })
         .fill("January fare review");
-      await capture(page, info, "save-view", false);
+      await capture(page, info, "save-filters", false);
       await page.goto(`/hotspots${query}`);
       const map = page.locator('.map-panel[data-gps-ready="true"]');
       await map.waitFor();

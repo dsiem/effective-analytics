@@ -3,8 +3,13 @@ import { makeRadioGroup } from "effect/ui/kit";
 import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { icon } from "@effective-analytics/ui-controls";
 import { segmentedControlClasses } from "@effective-analytics/workbench-ui";
-import { AppRoute } from "../../app/route";
-import { formatCompactNumber, formatInteger, money } from "../../lib/format";
+import { tripsHref } from "../../app/route";
+import {
+  formatCompactNumber,
+  formatInteger,
+  formatTripCount,
+  money,
+} from "../../lib/format";
 import { button, card, panelHeader, type H as Html } from "../../ui/primitives";
 import {
   bands,
@@ -22,7 +27,7 @@ type Data = ReturnType<typeof breakdown>;
 const Metric = makeRadioGroup({ value: ChartMetric });
 const change = (settings: Settings) => Message.Changed({ settings });
 const describe = (group: Totals) =>
-  `${formatInteger(group.trips)} ${group.trips === 1 ? "trip" : "trips"} · ${money(group.revenue, 2)}`;
+  `${formatTripCount(group.trips)} · ${money(group.revenue, 2)}`;
 const shortValue = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumSignificantDigits: 2,
@@ -84,17 +89,7 @@ function summary(
         trips
           ? h.a
               .class("wb-btn wb-btn-primary")
-              .attr(
-                "href",
-                AppRoute.print(
-                  AppRoute.Trips({
-                    search: {
-                      ...filters,
-                      ...(active ? { refine: JSON.stringify(rules) } : {}),
-                    },
-                  }),
-                ),
-              )
+              .attr("href", tripsHref(filters, rules))
               .children("View trips", icon(h, "arrow-up-right"))
           : h.span.children("No matching trips"),
       ),

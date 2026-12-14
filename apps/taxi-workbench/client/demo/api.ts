@@ -118,7 +118,7 @@ const fixtureFetch: typeof fetch = async (input, init) => {
         ? Response.json(trip)
         : error(404, apiErrorCodes.TripNotFound, "Sample trip not found.");
     }
-    case "/api/saved-views":
+    case "/api/saved-filters":
     case "/api/trip-comments":
       return Response.json(emptyPage);
     case "/api/trip-comment-counts": {

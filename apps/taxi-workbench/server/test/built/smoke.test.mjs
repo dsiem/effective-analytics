@@ -87,9 +87,12 @@ try {
   for (const path of ["/trip-map?map=atlas", "/taxi-atlas", "/api/trip-map"]) {
     assert.equal((await request(path)).status, 404, `${path} was removed`);
   }
-  const savedViews = await request("/api/saved-views");
-  assert.equal(savedViews.status, 503);
-  assert.equal(JSON.parse(savedViews.body).error.code, "lakebase_unavailable");
+  const savedFilters = await request("/api/saved-filters");
+  assert.equal(savedFilters.status, 503);
+  assert.equal(
+    JSON.parse(savedFilters.body).error.code,
+    "lakebase_unavailable",
+  );
   assert.equal((await request("/")).status, 200);
   assert.equal((await request("/api/metadata")).status, 503);
   assert.equal((await request("/missing")).status, 404);

@@ -37,6 +37,27 @@ try {
       await page.goto(server.resolvedUrls.local[0]);
       await page.getByRole("link", { name }).click();
       await expect(content()).toBeVisible({ timeout: 15000 });
+      if (name === "NYC Taxi Workbench") {
+        // Follow the average fare in the taxi README to its two source records.
+        await page.goto(
+          new URL("#/?from=2016-01-04&to=2016-01-04&zip=10001", page.url())
+            .href,
+        );
+        await expect(
+          page.getByText("$7.50", { exact: true }).first(),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: "Saved filters", exact: true }),
+        ).toBeVisible();
+        await expect(page.getByText("1 day with recorded trips")).toBeVisible();
+        await expect(page.getByText(/· 1 trip$/)).toBeVisible();
+        await page.getByRole("link", { name: "Records", exact: true }).click();
+        const table = page.getByRole("table", { name: "Matching trips" });
+        await expect(table.getByRole("row")).toHaveCount(3);
+        for (const fare of ["$7.00", "$8.00"]) {
+          await expect(table.getByText(fare, { exact: true })).toBeVisible();
+        }
+      }
       if (name.endsWith("playground")) {
         await page.getByRole("link", { name: "Examples", exact: true }).click();
         await expect(page).toHaveURL(server.resolvedUrls.local[0]);

@@ -7,6 +7,7 @@ import {
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { pagePaths } from "@effective-analytics/taxi-contracts/page-paths";
 import {
+  type TripRefinement,
   TripRefinementText,
   TripSort,
 } from "@effective-analytics/taxi-contracts/trips";
@@ -41,6 +42,20 @@ export const AppRoute = Route.union({
   NotFound: Route.make("/*"),
 });
 export type AppRoute = typeof AppRoute.Type;
+
+/** Drill into the matching trips before the warehouse applies the preview limit. */
+export function tripsHref(filters: Filters, rules?: TripRefinement) {
+  const refine =
+    rules && (rules.filters.length || rules.sorts.length)
+      ? JSON.stringify(rules)
+      : undefined;
+  return AppRoute.print(
+    AppRoute.Trips({
+      search: refine ? { ...filters, refine } : filters,
+    }),
+  );
+}
+
 const readTable = Schema.decodeUnknownOption(
   Schema.Struct({
     refine: Schema.optionalKey(TripRefinementText),

@@ -1,7 +1,9 @@
+import { Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { OverviewResult } from "./query";
 import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import type { Overview } from "@effective-analytics/taxi-contracts/overview";
+import { Zip } from "@effective-analytics/taxi-contracts/schema";
 import {
   metricGrid,
   segmentedControlClasses,
@@ -9,8 +11,8 @@ import {
 } from "@effective-analytics/workbench-ui";
 import { recordGrid } from "@effective-analytics/table";
 import { ask } from "../../domain/analysis";
-import { AppRoute } from "../../app/route";
-import { money, formatInteger } from "../../lib/format";
+import { AppRoute, tripsHref } from "../../app/route";
+import { money, formatInteger, formatTripCount } from "../../lib/format";
 import { failure } from "../../lib/command-result";
 import { icon } from "@effective-analytics/ui-controls";
 import {
@@ -34,6 +36,29 @@ import { Message as M } from "./messages";
 
 const MetricTabs = makeTabs({ value: Series });
 type H = Html.H<M>;
+
+const isZip = Schema.is(Zip);
+
+function zoneLink(h: H, filters: Filters, zip: string) {
+  // Missing ZIPs are a Records value, never a five-digit workspace filter.
+  const missing = zip === "Unknown";
+  if (!missing && !isZip(zip)) return "—";
+  const href = missing
+    ? tripsHref(filters, {
+        match: "all",
+        filters: [{ field: "pickup_zip", op: "in", values: [zip] }],
+        sorts: [],
+      })
+    : tripsHref({ ...filters, zip });
+  return h.a
+    .attr("href", href)
+    .attr(
+      "aria-label",
+      missing ? "View trips without a pickup ZIP" : `View trips in ${zip}`,
+    )
+    .class("wb-btn wb-btn-ghost wb-btn-icon")
+    .children(icon(h, "arrow-up-right"));
+}
 
 type ViewInputs = {
   readonly overview: OverviewResult;
@@ -141,7 +166,9 @@ function overviewData(
                   .class("wb-panel-footer")
                   .children(
                     h.span.children("NYC yellow taxis"),
-                    h.span.children(`${daily.length} days with recorded trips`),
+                    h.span.children(
+                      `${daily.length} ${daily.length === 1 ? "day" : "days"} with recorded trips`,
+                    ),
                   ),
               ],
               "daily-chart",
@@ -169,7 +196,7 @@ function overviewData(
                     ? [
                         h.span.children("Peak hour"),
                         h.strong.children(
-                          `${hourlySeries.label(busiestHour)} · ${formatInteger(busiestHour.trips)} trips`,
+                          `${hourlySeries.label(busiestHour)} · ${formatTripCount(busiestHour.trips)}`,
                         ),
                       ]
                     : ["Hours as recorded in the source"],
@@ -217,18 +244,7 @@ function overviewData(
                     formatInteger(zone.trips),
                     money(zone.revenue),
                     money(zone.avg_fare, 2),
-                    h.a
-                      .attr(
-                        "href",
-                        AppRoute.print(
-                          AppRoute.Trips({
-                            search: { ...filters, zip: zone.zip },
-                          }),
-                        ),
-                      )
-                      .attr("aria-label", `View trips in ${zone.zip}`)
-                      .class("wb-btn wb-btn-ghost wb-btn-icon")
-                      .children(icon(h, "arrow-up-right")),
+                    zoneLink(h, filters, zone.zip),
                   ],
                 }),
               ],
@@ -249,7 +265,7 @@ function overviewData(
                   : []),
                 h.p.children(
                   leadingZones.length
-                    ? `${formatInteger(leadingTrips)} of ${formatInteger(summary.trips)} trips started in ${leadingZones.length === 1 ? "the leading pickup ZIP code" : `the top ${leadingZones.length} pickup ZIP codes`}.`
+                    ? `${formatInteger(leadingTrips)} of ${formatTripCount(summary.trips)} started in ${leadingZones.length === 1 ? "the leading pickup ZIP code" : `the top ${leadingZones.length} pickup ZIP codes`}.`
                     : "No ranked pickup ZIP codes for this selection.",
                 ),
                 button(h, {

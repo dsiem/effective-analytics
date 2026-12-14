@@ -1,3 +1,4 @@
+import { Array as Arr } from "effect";
 import type { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
 import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import type {
@@ -139,21 +140,14 @@ export function overview(rows: readonly Trip[]): Overview {
       );
       return { hour, trips: hourly.length, avg_fare: avgFare(hourly) };
     }),
-    zones: locations
-      .flatMap(({ zip }) => {
-        const zone = rows.filter((trip) => trip.pickup_zip === zip);
-        return zone.length
-          ? [
-              {
-                zip,
-                trips: zone.length,
-                revenue: revenue(zone),
-                avg_fare: avgFare(zone),
-              },
-            ]
-          : [];
-      })
-      .sort((a, b) => b.trips - a.trips),
+    zones: Object.entries(Arr.groupBy(rows, (trip) => trip.pickup_zip))
+      .map(([zip, zone]) => ({
+        zip,
+        trips: zone.length,
+        revenue: revenue(zone),
+        avg_fare: avgFare(zone),
+      }))
+      .sort((a, b) => b.trips - a.trips || a.zip.localeCompare(b.zip)),
   };
 }
 

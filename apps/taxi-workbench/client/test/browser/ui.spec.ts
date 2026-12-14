@@ -389,30 +389,30 @@ test.describe("touch navigation", () => {
   });
 });
 
-test("saved view dialog has labelled fields, keyboard dismissal, and restores focus @webkit", async ({
+test("saved filter dialog has labelled fields, keyboard dismissal, and restores focus @webkit", async ({
   page,
 }) => {
   await page.goto("/trips?zip=10001");
   const trigger = page.getByRole("button", {
-    name: "Save view",
+    name: "Save filters",
     exact: true,
   });
   await trigger.click();
   const dialog = page.getByRole("dialog", {
-    name: "What would you call this view?",
+    name: "Name these filters",
     exact: true,
   });
   await expect(
-    dialog.getByRole("textbox", { name: "View name", exact: true }),
+    dialog.getByRole("textbox", { name: "Filter name", exact: true }),
   ).toBeFocused();
   await expect(
-    dialog.getByRole("button", { name: "Save view", exact: true }),
+    dialog.getByRole("button", { name: "Save filters", exact: true }),
   ).toBeDisabled();
   await dialog
-    .getByRole("textbox", { name: "View name", exact: true })
+    .getByRole("textbox", { name: "Filter name", exact: true })
     .fill("Test draft");
   await expect(
-    dialog.getByRole("button", { name: "Save view", exact: true }),
+    dialog.getByRole("button", { name: "Save filters", exact: true }),
   ).toBeEnabled();
   await expect(dialog).toContainText("ZIP 10001");
   await page.keyboard.press("Escape");

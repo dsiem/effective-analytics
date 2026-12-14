@@ -14,6 +14,7 @@ import { Message as M } from "./messages";
 import {
   History,
   ResultId,
+  sharesPageContext,
   StoppingTurn,
   SubmittingTurn,
   RetrievingTurn,
@@ -82,7 +83,7 @@ export class SubmitQuestion extends Command.Service<SubmitQuestion>()(
                 content: turn.question,
                 ...(turn.mode ? { mode: turn.mode } : {}),
                 ...(turn.filters ? { filters: turn.filters } : {}),
-                ...(turn.context && turn.context.page !== "trips"
+                ...(turn.context && sharesPageContext(turn.context)
                   ? { context: turn.context }
                   : {}),
                 ...(conversation

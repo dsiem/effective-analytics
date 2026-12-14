@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { Schema } from "effect";
 import { DatasetMetadata } from "@effective-analytics/taxi-contracts/dataset";
-import { SavedViewsPage } from "@effective-analytics/taxi-contracts/saved-views";
+import { SavedFiltersPage } from "@effective-analytics/taxi-contracts/saved-filters";
 import { choose } from "../browser/table-select";
 
 const pickupDate = process.env.DATABRICKS_APP_TEST_DATE ?? "2016-01-15";
@@ -122,36 +122,36 @@ for (const mode of ["Chat", "Agent"]) {
   });
 }
 
-test("reopens a saved view after a full reload", async ({ page }) => {
+test("reopens a saved filter after a full reload", async ({ page }) => {
   await openApp(page, `/trips?${filters}`);
-  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("button", { name: "Save filters", exact: true }).click();
   const editor = page.getByRole("dialog", {
-    name: "What would you call this view?",
+    name: "Name these filters",
     exact: true,
   });
   await expect(editor.getByRole("radio", { name: "Private" })).toBeChecked();
   const title = `Browser E2E ${randomUUID()}`;
-  await editor.getByLabel("View name", { exact: true }).fill(title);
+  await editor.getByLabel("Filter name", { exact: true }).fill(title);
 
   try {
     await editor
-      .getByRole("button", { name: "Save view", exact: true })
+      .getByRole("button", { name: "Save filters", exact: true })
       .click();
     await expect(editor).toBeHidden();
     await page.goto(`/trips?${date}`, { waitUntil: "domcontentloaded" });
     await expect(page.getByLabel("Pickup ZIP code")).toHaveValue("");
     await page
-      .getByRole("button", { name: "Saved views", exact: true })
+      .getByRole("button", { name: "Saved filters", exact: true })
       .click();
     const picker = page.getByRole("dialog", {
-      name: "Saved views",
+      name: "Saved filters",
       exact: true,
     });
     await picker
-      .getByRole("searchbox", { name: "Search all saved views" })
+      .getByRole("searchbox", { name: "Search all saved filters" })
       .fill(title);
     const saved = picker.getByRole("button", {
-      name: `Open saved view for ${title}`,
+      name: `Apply saved filters for ${title}`,
       exact: true,
     });
     await expect(saved).toContainText("Private");
@@ -159,27 +159,29 @@ test("reopens a saved view after a full reload", async ({ page }) => {
     await expect(page).toHaveURL(`/trips?${filters}`);
     await expect(page.getByLabel("Pickup ZIP code")).toHaveValue(pickupZip);
   } finally {
-    await test.step("Clean up the temporary saved view", async () => {
-      const lookup = await page.request.get("/api/saved-views", {
+    await test.step("Clean up the temporary saved filter", async () => {
+      const lookup = await page.request.get("/api/saved-filters", {
         params: { q: title },
         maxRedirects: 0,
         timeout: 15_000,
       });
-      expect(lookup.status(), "Find the temporary saved view").toBe(200);
-      const { rows } = Schema.decodeUnknownSync(SavedViewsPage)(
+      expect(lookup.status(), "Find the temporary saved filter").toBe(200);
+      const { rows } = Schema.decodeUnknownSync(SavedFiltersPage)(
         await lookup.json(),
       );
       const saved = rows.find((row) => row.title === title);
       if (saved) {
         const deletion = await page.request.delete(
-          `/api/saved-views/${saved.id}`,
+          `/api/saved-filters/${saved.id}`,
           {
             params: { version: saved.version },
             maxRedirects: 0,
             timeout: 15_000,
           },
         );
-        expect(deletion.status(), "Delete the temporary saved view").toBe(200);
+        expect(deletion.status(), "Delete the temporary saved filter").toBe(
+          200,
+        );
       }
     });
   }

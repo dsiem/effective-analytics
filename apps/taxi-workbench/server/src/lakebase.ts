@@ -13,7 +13,8 @@ export const lakebaseLayer = Layer.unwrap(
       password: settings.pgPassword,
       endpoint: settings.lakebaseEndpoint,
       applicationName: "databricks-effect-app",
-      deniedMessage: "You need permission to access saved views and comments.",
+      deniedMessage:
+        "You need permission to access saved filters and comments.",
     }),
   ),
 );

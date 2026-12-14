@@ -51,6 +51,23 @@ export function checkPortableReport<
         average: 2.5,
       },
     ]);
+    const scores = Q.values({ score: Scalar.nullable(Scalar.double) }, [
+      { score: null },
+      { score: 2 },
+      { score: 5 },
+    ]);
+    const highest = Q.orderBy(scores, (row) => [Q.desc(row.score)]);
+    const lowest = Q.orderBy(scores, (row) => [Q.asc(row.score)]);
+    const missingFirst = Q.orderBy(scores, (row) => [
+      Q.desc(Q.isNull(row.score)),
+      Q.desc(row.score),
+    ]);
+    const one = Q.literal(Scalar.int4, 1);
+    assert.deepEqual(yield* compute.run(Q.take(highest, one)), [{ score: 5 }]);
+    assert.deepEqual(yield* compute.run(Q.take(lowest, one)), [{ score: 2 }]);
+    assert.deepEqual(yield* compute.run(Q.take(missingFirst, one)), [
+      { score: null },
+    ]);
     const sales = Q.values(
       {
         region: Scalar.nullable(Scalar.text),

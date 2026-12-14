@@ -1,7 +1,12 @@
 import type { Fields, JoinKind, SetOperator } from "./ir.js";
 import { fail, type Dialect, type Path } from "./planner-contracts.js";
 import type { Steps } from "./planner-traversal.js";
-import { alignDuckDBDecimal, cast, identifier } from "./sql-dialect.js";
+import {
+  alignDuckDBDecimal,
+  cast,
+  nullsLast,
+  identifier,
+} from "./sql-dialect.js";
 
 export interface Value {
   readonly sql: string;
@@ -109,11 +114,9 @@ export function statement(
   order = query.order,
   distinct = false,
 ): string {
-  const sorts = order.map(({ value, direction }) => {
-    if (query.dialect !== "postgres")
-      return `${value.sql} ${direction} NULLS ${direction === "DESC" ? "FIRST" : "LAST"}`;
-    return direction === "DESC" ? `${value.sql} DESC` : value.sql;
-  });
+  const sorts = order.map(
+    ({ value, direction }) => `${value.sql} ${nullsLast(direction)}`,
+  );
   const globalSpark =
     query.dialect === "spark" && query.aggregate?.groupBy.length === 0;
   // A projection may drop every aggregate. Keep the global group even on empty input.

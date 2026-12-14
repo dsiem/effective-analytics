@@ -3,7 +3,7 @@ import { HttpMiddleware, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import {
   collaborationResponse,
-  savedViewHandlers,
+  savedFilterHandlers,
 } from "@effective-analytics/workbench-core/collaboration-http";
 import { AppApi } from "@effective-analytics/taxi-contracts/api";
 import { AnalysisRuns } from "./analysis-runs.js";
@@ -15,7 +15,7 @@ import {
 } from "./api-boundary.js";
 import { CurrentViewer } from "./current-user.js";
 import { GenieRoutes } from "./genie/routes.js";
-import { SavedViews } from "./saved-views.js";
+import { SavedFilters } from "./saved-filters.js";
 import { Analytics } from "./taxi/analytics.js";
 import { TripComments } from "./trip-comments.js";
 import { WebRoutes } from "./web-routes.js";
@@ -80,14 +80,17 @@ const AnalysisRunRoutes = HttpApiBuilder.group(
     }),
 );
 
-const SavedViewRoutes = HttpApiBuilder.group(AppApi, "savedViews", (handlers) =>
-  Effect.gen(function* () {
-    const views = yield* SavedViews;
-    const currentUser = yield* CurrentViewer;
-    return handlers.handleAll(
-      savedViewHandlers(views, currentUser.savedViewViewer),
-    );
-  }),
+const SavedFilterRoutes = HttpApiBuilder.group(
+  AppApi,
+  "savedFilters",
+  (handlers) =>
+    Effect.gen(function* () {
+      const savedFilters = yield* SavedFilters;
+      const currentUser = yield* CurrentViewer;
+      return handlers.handleAll(
+        savedFilterHandlers(savedFilters, currentUser.savedFilterViewer),
+      );
+    }),
 );
 
 const TripCommentRoutes = HttpApiBuilder.group(
@@ -115,7 +118,7 @@ const ApiRoutes = Layer.mergeAll(
   AnalyticsRoutes,
   AnalysisRunRoutes,
   GenieRoutes,
-  SavedViewRoutes,
+  SavedFilterRoutes,
   TripCommentRoutes,
 ).pipe(
   Layer.provide([

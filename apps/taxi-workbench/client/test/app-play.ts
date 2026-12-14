@@ -44,7 +44,7 @@ function defaultResponse(pathname: string): Response {
     case "/api/trip-comment-counts":
       return Response.json({});
     case "/api/trip-comments":
-    case "/api/saved-views":
+    case "/api/saved-filters":
       return Response.json({ rows: [], nextCursor: null });
     default:
       throw new Error("Unhandled fixture request " + pathname);

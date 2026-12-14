@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Cause, ConfigProvider, Effect, Exit, Layer, Redacted } from "effect";
 import { unavailable, UpstreamError } from "../src/errors.js";
 import { lakebaseLayer, Lakebase } from "../src/lakebase.js";
-import { SavedViews } from "../src/saved-views.js";
+import { SavedFilters } from "../src/saved-filters.js";
 import { Settings } from "../src/settings.js";
 import { TripComments } from "../src/trip-comments.js";
 import { Workspace } from "../src/workspace.js";
@@ -126,7 +126,7 @@ test("denied endpoint discovery reports a Lakebase permission error", async () =
   assert.ok(
     result._tag === "Failure" && result.failure._tag === "PermissionDenied",
   );
-  assert.match(result.failure.message, /access saved views and comments/);
+  assert.match(result.failure.message, /access saved filters and comments/);
 });
 
 test("interrupted discovery leaves Lakebase retryable", async () => {
@@ -158,9 +158,9 @@ test("interrupted discovery leaves Lakebase retryable", async () => {
 
 for (const [name, operation] of [
   [
-    "saved views",
-    Effect.flatMap(SavedViews, (views) => views.list({})).pipe(
-      Effect.provide(SavedViews.layer),
+    "saved filters",
+    Effect.flatMap(SavedFilters, (savedFilters) => savedFilters.list({})).pipe(
+      Effect.provide(SavedFilters.layer),
       Effect.asVoid,
     ),
   ],

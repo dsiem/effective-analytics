@@ -115,12 +115,11 @@ databricks bundle deploy -t dev
 databricks bundle run app -t dev
 ```
 
-For the first release with private views, run
-`databricks bundle run setup-lakebase -t dev` between the two commands
-above using the setup identity. Do this before the first GitHub deployment
-of this release as well. The new `app.user_saved_views` table starts empty.
-The app leaves the previous table and trip comments untouched. Repeating
-setup preserves views created in the new table.
+If the target lacks `app.user_saved_filters`, run
+`databricks bundle run setup-lakebase -t dev` as the setup identity between
+deploying the bundle and starting the app. For a GitHub deployment, run setup
+before the first release that uses this table. Setup creates an empty table
+and grants the app access. Running setup again preserves saved filters.
 
 On each deployment or start, Databricks [checks the app](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/app-runtime#configure-a-deployment-health-check)
 by requesting `/`, as configured in [app.yaml](../../app.yaml). The app has five
@@ -176,7 +175,7 @@ file. Rejected counts include pickups outside the selected date range.
 
 ## Set up Lakebase separately
 
-Initial setup creates `app.user_saved_views` and `app.trip_comments` and grants
+Initial setup creates `app.user_saved_filters` and `app.trip_comments` and grants
 the app access. App startup leaves the schema alone. To repeat setup, use a
 workspace identity with the [required PostgreSQL permissions](#set-up-a-target).
 
@@ -275,7 +274,7 @@ file local and repeat the sign-in when it expires. If you use a different
 session file, set `DATABRICKS_APP_STORAGE_STATE` to its path.
 
 The tests cover trip filtering, scrolling, source details, and map hotspots.
-They create, reopen, and delete a temporary saved view in Lakebase. They also
+They create, apply, and delete a temporary saved filter in Lakebase. They also
 submit one question each to Genie Chat and Agent using the app identity.
 Both answers must return a single `total_trips` count that matches the full
 snapshot. These requests can incur workspace charges. If Agent mode is

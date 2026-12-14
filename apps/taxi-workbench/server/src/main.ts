@@ -11,7 +11,7 @@ import { ServerConfig } from "./config.js";
 import { Genie } from "./genie/service.js";
 import { lakebaseLayer } from "./lakebase.js";
 import { Routes } from "./routes.js";
-import { SavedViews } from "./saved-views.js";
+import { SavedFilters } from "./saved-filters.js";
 import { Settings } from "./settings.js";
 import { TripComments } from "./trip-comments.js";
 import { Warehouse } from "./warehouse.js";
@@ -43,7 +43,7 @@ const Services = Layer.mergeAll(
   Analytics.layer,
   AnalysisRuns.layer,
   Genie.layer,
-  SavedViews.layer,
+  SavedFilters.layer,
   TripComments.layer,
 ).pipe(
   Layer.provideMerge(lakebaseLayer),

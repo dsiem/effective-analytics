@@ -11,20 +11,20 @@ import type {
 import {
   InvalidRequest,
   PermissionDenied,
-  SavedViewNotFound,
+  SavedFilterNotFound,
   JobRunNotFound,
   JobReportPending,
-  SavedViewConflict,
+  SavedFilterConflict,
   UpstreamError,
   ServiceUnavailable,
 } from "@effective-analytics/workbench-core/errors";
 export {
   InvalidRequest,
   PermissionDenied,
-  SavedViewNotFound,
+  SavedFilterNotFound,
   JobRunNotFound,
   JobReportPending,
-  SavedViewConflict,
+  SavedFilterConflict,
   UpstreamError,
   ServiceUnavailable,
   isWorkspacePermissionDenied,
@@ -51,11 +51,11 @@ export class GenieFailed extends Data.TaggedError("GenieFailed")<{
 export type ServiceError =
   | InvalidRequest
   | PermissionDenied
-  | SavedViewNotFound
+  | SavedFilterNotFound
   | TripNotFound
   | JobRunNotFound
   | JobReportPending
-  | SavedViewConflict
+  | SavedFilterConflict
   | ServiceUnavailable<Exclude<UnavailableService, "analysis"> | "jobs">
   | UpstreamError<Exclude<UpstreamService, "analysis"> | "jobs">
   | OperationTimeout

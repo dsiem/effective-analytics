@@ -60,7 +60,7 @@ test("the map requests data only after the invalid ZIP is cleared", async ({
   });
   await page.goto("/hotspots?zip=invalid");
   await expect(
-    page.getByRole("heading", { name: "Invalid Explore filters" }),
+    page.getByRole("heading", { name: "Invalid pickup filters" }),
   ).toBeVisible();
   expect(requests).toHaveLength(0);
   await page.getByRole("link", { name: "Clear invalid filters" }).click();
@@ -183,7 +183,7 @@ test("date and pickup ZIP filters refresh drop-offs and clear the selection @web
   });
   await expect(selected).toBeVisible();
   const genieScope = page.getByRole("region", {
-    name: "Explore view for your next question",
+    name: "Context for your next question",
   });
   await page
     .getByRole("button", { name: "Ask Genie about trip hotspots", exact: true })
@@ -299,7 +299,7 @@ test("selected GPS area reaches Genie with the correct endpoint and coverage", a
   );
   await expect(
     page
-      .getByRole("region", { name: "Explore view for your next question" })
+      .getByRole("region", { name: "Context for your next question" })
       .getByText(/^Pickup hotspots · /),
   ).toBeVisible();
 });

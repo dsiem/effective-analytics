@@ -1,6 +1,11 @@
 import { fitsViewport } from "./layout";
 import { choose } from "./table-select";
 import { tripPreviewResponse } from "../trip-fixture";
+import { overview as demoOverview, trips } from "../../demo/fixtures";
+import {
+  decodeRefinement,
+  refineTrips,
+} from "@effective-analytics/taxi-contracts/trips";
 import { expect, type Page, test } from "@playwright/test";
 import { gpsFixture } from "../gps-fixture";
 
@@ -191,7 +196,7 @@ test("explains a selected chart in place with its actual data, filters, SQL, and
     .press("Enter");
   const helper = page.getByRole("dialog", { name: "Genie", exact: true });
   const scope = helper.getByRole("region", {
-    name: "Explore view for your next question",
+    name: "Context for your next question",
   });
   await expect(page).toHaveURL(`/?${query}`);
   await expect(chart).toBeVisible();
@@ -268,6 +273,50 @@ test("explains a selected chart in place with its actual data, filters, SQL, and
   });
 });
 
+test("a missing ZIP opens the right records without sending the table rule to Genie", async ({
+  page,
+}) => {
+  const dates = { from: "2016-01-04", to: "2016-01-04" };
+  const rows = [
+    { ...trips[0]!, pickup_zip: "Unknown" },
+    { ...trips[1]!, pickup_zip: "00123" },
+  ];
+  await page.route("**/api/overview**", (route) =>
+    route.fulfill({ json: demoOverview(rows) }),
+  );
+  await page.route("**/api/trips**", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.has("zip")).toBe(false);
+    const rules = decodeRefinement(params.get("refine")!);
+    return route.fulfill(tripPreviewResponse(refineTrips(rows, rules)));
+  });
+  const search = new URLSearchParams(dates);
+  await page.goto(`/?${search}`);
+  await expect(
+    page.getByRole("link", { name: "View trips in 00123" }),
+  ).toHaveAttribute("href", `/trips?${search}&zip=00123`);
+  await page
+    .getByRole("link", { name: "View trips without a pickup ZIP" })
+    .click();
+  const table = page.getByRole("table", { name: "Matching trips" });
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(table).toContainText("Unknown → 10019");
+  await expect(
+    page.getByText(/Rules apply before the 10,000-trip limit/),
+  ).toBeVisible();
+  const helper = await openHelper(page);
+  await expect(
+    helper.getByText("Genie uses only the pickup dates and ZIP."),
+  ).toBeVisible();
+  const question = "How many trips were there in total?";
+  const submitted = page.waitForRequest("**/api/genie");
+  await helper.getByRole("button", { name: question }).click();
+  expect((await submitted).postDataJSON()).toEqual({
+    content: question,
+    filters: dates,
+  });
+});
+
 test("a Records follow-up sends the applied filters after viewing a chart", async ({
   page,
 }) => {
@@ -330,10 +379,12 @@ test("a Records follow-up sends the applied filters after viewing a chart", asyn
   ).toBeVisible();
   await openHelper(page);
   const context = helper.getByRole("region", {
-    name: "Explore view for your next question",
+    name: "Context for your next question",
   });
   await expect(context).toContainText("Trip records");
-  await expect(context).toContainText("Applied filters included.");
+  await expect(context).toContainText(
+    "Genie uses only the pickup dates and ZIP.",
+  );
   await expect(
     helper.getByRole("cell", { name: "2184", exact: true }),
   ).toBeVisible();
@@ -493,7 +544,7 @@ test("Genie docks beside Trips and can expand without losing its draft @webkit",
   const helper = await openHelper(page);
   const composer = helper.getByRole("textbox");
   const scope = helper.getByRole("region", {
-    name: "Explore view for your next question",
+    name: "Context for your next question",
   });
   const summary = scope.locator("summary");
   await expect(summary).toContainText("Trip records");

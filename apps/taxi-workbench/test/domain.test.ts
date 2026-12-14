@@ -4,9 +4,9 @@ import { Schema } from "effect";
 import { GenieInput } from "@effective-analytics/taxi-contracts/genie";
 import { Summary } from "@effective-analytics/taxi-contracts/overview";
 import {
-  SavedView,
-  SavedViewInput,
-} from "@effective-analytics/taxi-contracts/saved-views";
+  SavedFilter,
+  SavedFilterInput,
+} from "@effective-analytics/taxi-contracts/saved-filters";
 import { Day } from "@effective-analytics/taxi-contracts/schema";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { TripSearch } from "@effective-analytics/taxi-contracts/trips";
@@ -46,8 +46,8 @@ test("rejects unsafe filters and sort values before SQL execution", () => {
     Schema.decodeUnknownSync(TripSearch)({ sort: "fare; DROP TABLE trips" }),
   );
 });
-test("bounds saved-view writes and conversational input", () => {
-  const savedView = {
+test("bounds saved-filter writes and conversational input", () => {
+  const savedFilter = {
     visibility: "private",
     id: "f9ca0a62-e2bc-4bc6-b27a-8c37cdd7d784",
     title: "A finding",
@@ -56,15 +56,15 @@ test("bounds saved-view writes and conversational input", () => {
     version: null,
   };
   assert.deepEqual(
-    Schema.decodeUnknownSync(SavedViewInput)(savedView),
-    savedView,
+    Schema.decodeUnknownSync(SavedFilterInput)(savedFilter),
+    savedFilter,
   );
   for (const title of [" ", "\t\n", "\u00a0"]) {
     assert.throws(() =>
-      Schema.decodeUnknownSync(SavedViewInput)({ ...savedView, title }),
+      Schema.decodeUnknownSync(SavedFilterInput)({ ...savedFilter, title }),
     );
     const existing = {
-      ...savedView,
+      ...savedFilter,
       title,
       version: 1,
       author: null,
@@ -73,17 +73,17 @@ test("bounds saved-view writes and conversational input", () => {
       created_at: "2026-01-01",
       updated_at: "2026-01-01",
     };
-    assert.throws(() => Schema.decodeUnknownSync(SavedView)(existing));
+    assert.throws(() => Schema.decodeUnknownSync(SavedFilter)(existing));
   }
   assert.throws(() =>
-    Schema.decodeUnknownSync(SavedViewInput)({
-      ...savedView,
+    Schema.decodeUnknownSync(SavedFilterInput)({
+      ...savedFilter,
       id: "------------------------------------",
     }),
   );
   assert.throws(() =>
-    Schema.decodeUnknownSync(SavedViewInput)({
-      ...savedView,
+    Schema.decodeUnknownSync(SavedFilterInput)({
+      ...savedFilter,
       body: "x".repeat(10001),
     }),
   );
@@ -111,8 +111,8 @@ test("accepts bounded page context and rejects oversized or unknown Genie views"
     );
   }
 });
-test("date order is shared by analytics, trips, saved views, and Genie requests", () => {
-  const savedView = {
+test("date order is shared by analytics, trips, saved filters, and Genie requests", () => {
+  const savedFilter = {
     visibility: "private",
     id: "f9ca0a62-e2bc-4bc6-b27a-8c37cdd7d784",
     title: "Finding",
@@ -129,7 +129,7 @@ test("date order is shared by analytics, trips, saved views, and Genie requests"
     assert.deepEqual(Schema.decodeUnknownSync(Filters)(filters), filters);
     assert.deepEqual(Schema.decodeUnknownSync(TripSearch)(filters), filters);
     assert.deepEqual(
-      Schema.decodeUnknownSync(SavedViewInput)({ ...savedView, filters })
+      Schema.decodeUnknownSync(SavedFilterInput)({ ...savedFilter, filters })
         .filters,
       filters,
     );
@@ -143,14 +143,14 @@ test("date order is shared by analytics, trips, saved views, and Genie requests"
   assert.throws(() => Schema.decodeUnknownSync(Filters)(reversed));
   assert.throws(() => Schema.decodeUnknownSync(TripSearch)(reversed));
   assert.throws(() =>
-    Schema.decodeUnknownSync(SavedViewInput)({
-      ...savedView,
+    Schema.decodeUnknownSync(SavedFilterInput)({
+      ...savedFilter,
       filters: reversed,
     }),
   );
   assert.throws(() =>
-    Schema.decodeUnknownSync(SavedView)({
-      ...savedView,
+    Schema.decodeUnknownSync(SavedFilter)({
+      ...savedFilter,
       version: 1,
       author: null,
       is_owner: false,

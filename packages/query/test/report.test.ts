@@ -143,7 +143,7 @@ test("metric filters bind values while ranking uses selected aliases and stable 
   assert.deepEqual(calls, [
     {
       statement:
-        "SELECT `Area` AS `region`,MEASURE(`Net Revenue`) AS `revenue` FROM `main`.`store`.`sales` WHERE (`Event Date` >= CAST(:p1 AS DATE) AND `channel` = CAST(:p2 AS INT) AND (`Area` IN (CAST(:p3 AS STRING)) OR `Area` IS NULL)) GROUP BY `Area` ORDER BY `revenue` DESC,`region` ASC LIMIT CAST(:p4 AS INT)",
+        "SELECT `Area` AS `region`,MEASURE(`Net Revenue`) AS `revenue` FROM `main`.`store`.`sales` WHERE (`Event Date` >= CAST(:p1 AS DATE) AND `channel` = CAST(:p2 AS INT) AND (`Area` IN (CAST(:p3 AS STRING)) OR `Area` IS NULL)) GROUP BY `Area` ORDER BY `revenue` DESC NULLS LAST,`region` ASC NULLS LAST LIMIT CAST(:p4 AS INT)",
       parameters: [
         { name: "p1", type: "STRING", value: "2026-01-01" },
         { name: "p2", type: "BIGINT", value: "2" },
@@ -277,7 +277,7 @@ test("projection, filter rules and physical names are fixed at declaration and b
   assert.deepEqual(rows, [{ region: "West", revenue: 23 }]);
   assert.equal(
     calls[0]?.statement,
-    "SELECT `region` AS `region`,MEASURE(`revenue`) AS `revenue` FROM `main`.`store`.`sales` WHERE `Event Date` >= CAST(:p1 AS DATE) GROUP BY `region` ORDER BY `region` ASC LIMIT CAST(:p2 AS INT)",
+    "SELECT `region` AS `region`,MEASURE(`revenue`) AS `revenue` FROM `main`.`store`.`sales` WHERE `Event Date` >= CAST(:p1 AS DATE) GROUP BY `region` ORDER BY `region` ASC NULLS LAST LIMIT CAST(:p2 AS INT)",
   );
   assert.equal(calls[0]?.parameters[0]?.value, "2026-01-01");
 });

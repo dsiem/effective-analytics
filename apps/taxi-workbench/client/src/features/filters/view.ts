@@ -35,7 +35,7 @@ export function filterFields<Message>(
       label: "Pickup ZIP code",
       value: options.draft.zip,
       error: options.errors?.zip,
-      placeholder: "All pickup areas",
+      placeholder: "All areas",
       onInput: options.onZipChange,
       control: (element) =>
         element.attr("inputmode", "numeric").attr("maxlength", "5"),

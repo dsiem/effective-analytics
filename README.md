@@ -2,7 +2,7 @@
 
 **Build the app behind the dashboard.** Write a typed query in TypeScript, turn it into a live report, and let people follow a surprising number all the way down to the rows behind it.
 
-Effective Analytics is a collection of [Effect](https://effect.website/) packages for database and analytics apps. Start with one interactive table or a single query. When you need a whole workbench, the same packages handle shared filters, saved views, warehouse reads and conversations with Genie.
+Effective Analytics is a collection of [Effect](https://effect.website/) packages for database and analytics apps. Start with one interactive table or a single query. When you need a whole workbench, the same packages handle shared filters, saved filters, warehouse reads and conversations with Genie.
 
 [Try the examples in your browser](https://dsiem.github.io/effective-analytics/) · [Choose a package](#libraries) · [Adapt the workbench](docs/integration.md)
 
@@ -63,7 +63,7 @@ The [query playground](https://dsiem.github.io/effective-analytics/query/) runs 
 | [`@effective-analytics/databricks-genie`](packages/databricks-genie/) | Add Genie conversations to a report.                          |
 | [`@effective-analytics/table`](packages/table/)                       | Filter, sort, and explore data in an Effect UI table.         |
 | [`@effective-analytics/ui-controls`](packages/ui-controls/)           | Add calendars, form controls, and icons to an Effect UI view. |
-| [`@effective-analytics/workbench-core`](packages/workbench-core/)     | Share filters across queries, save views and track jobs.      |
+| [`@effective-analytics/workbench-core`](packages/workbench-core/)     | Reuse filters across queries, save filters and track jobs.    |
 | [`@effective-analytics/workbench-ui`](packages/workbench-ui/)         | Build reports, record browsers and workspaces in Effect UI.   |
 
 ## Build a reporting workbench
@@ -72,7 +72,7 @@ A spike in revenue is interesting. The next question is usually “Which transac
 
 [![Daily fare revenue, hourly pickup counts and the busiest pickup ZIP codes in NYC Taxi Workbench](.github/assets/taxi-overview.png)](https://dsiem.github.io/effective-analytics/taxi/)
 
-The read-only demo runs in your browser with synthetic data. Deploy the app to Databricks to query live data, ask Genie questions about the current view, share findings in Lakebase and run longer analyses with Jobs. [Review viewer access](docs/integration.md#decide-who-can-see-the-data) before sharing private data.
+The read-only demo runs in your browser with synthetic data. Deploy the app to Databricks to query live data, ask Genie questions about the current view, share filters and findings in Lakebase and run longer analyses with Jobs. [Review viewer access](docs/integration.md#decide-who-can-see-the-data) before sharing private data.
 
 [Open the workbench](https://dsiem.github.io/effective-analytics/taxi/) · [Source](apps/taxi-workbench/) · [Deploy to Databricks](apps/taxi-workbench/DEPLOYMENT.md) · [Data and asset sources](apps/taxi-workbench/client/public/SOURCES.md)
 

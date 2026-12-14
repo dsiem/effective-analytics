@@ -1,9 +1,12 @@
 import { Option, Schema } from "effect";
 import { Day } from "@effective-analytics/taxi-contracts/schema";
-export {
-  formatInteger,
-  formatCompactNumber,
-} from "@effective-analytics/workbench-ui";
+import { formatInteger } from "@effective-analytics/workbench-ui";
+export { formatInteger };
+export { formatCompactNumber } from "@effective-analytics/workbench-ui";
+
+export const formatTripCount = (count: number) =>
+  count === 1 ? "1 trip" : `${formatInteger(count)} trips`;
+
 export const money = (value: number, digits = 0) =>
   new Intl.NumberFormat("en-US", {
     style: "currency",

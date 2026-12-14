@@ -10,12 +10,12 @@ test("navigation preserves invalid filters until corrected and Apply can repair 
   });
   await page.goto("/trips?zip=invalid");
   await expect(
-    page.getByRole("heading", { name: "Invalid Explore filters" }),
+    page.getByRole("heading", { name: "Invalid pickup filters" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Overview", exact: true }).click();
   await expect(page).toHaveURL("/?zip=invalid");
   await expect(
-    page.getByRole("heading", { name: "Invalid Explore filters" }),
+    page.getByRole("heading", { name: "Invalid pickup filters" }),
   ).toBeVisible();
   expect(requests).toEqual([]);
   const zip = page.getByRole("textbox", {
