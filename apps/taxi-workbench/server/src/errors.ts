@@ -1,6 +1,10 @@
-import type { OperationTimeout } from "@effective-analytics/databricks-workspace";
+import type {
+  OperationTimeout,
+  UpstreamError,
+} from "@effective-analytics/databricks-workspace";
 export {
   OperationTimeout,
+  UpstreamError,
   type WorkspaceRequestError,
 } from "@effective-analytics/databricks-workspace";
 import { Data } from "effect";
@@ -15,7 +19,6 @@ import {
   JobRunNotFound,
   JobReportPending,
   SavedFilterConflict,
-  UpstreamError,
   ServiceUnavailable,
 } from "@effective-analytics/workbench-core/errors";
 export {
@@ -25,10 +28,7 @@ export {
   JobRunNotFound,
   JobReportPending,
   SavedFilterConflict,
-  UpstreamError,
   ServiceUnavailable,
-  isWorkspacePermissionDenied,
-  mapWorkspacePermission,
   permissionDenied,
   unavailable,
 } from "@effective-analytics/workbench-core/errors";

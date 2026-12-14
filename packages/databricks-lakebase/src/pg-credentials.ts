@@ -2,7 +2,7 @@ import { Cause, Data, Effect, type Redacted } from "effect";
 import type {
   PermissionDenied,
   ServiceUnavailable,
-} from "@effective-analytics/workbench-core/errors";
+} from "@effective-analytics/service-contracts/errors";
 
 type CredentialError = ServiceUnavailable<"lakebase"> | PermissionDenied;
 

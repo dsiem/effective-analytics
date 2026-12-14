@@ -74,15 +74,19 @@ from `@effective-analytics/databricks-workspace/jobs` and supply two arguments.
    a forbidden request to `PermissionDenied` and a missing run to `JobRunNotFound`.
 2. A `JobDefinition` with the job ID, a parameter codec, and a report reader.
    Encode inputs as string parameters and reserve `requested_by` for viewer
-   attribution. The reader returns an Effect of an Option. Use
-   `sqlJsonReport(sql, table, schema)` from `@effective-analytics/workbench-core/jobs` for a table with a BIGINT `run_id` and
-   a JSON string `report_json`.
+   attribution. The reader receives a validated run ID and returns an Effect
+   of an Option. If you already use Workbench, its optional
+   [SQL report reader](../workbench-core/#read-job-reports) implements this callback.
 
 The binding calls the transport when you run an operation. Running the same
 `list` Effect again fetches fresh history. If the job ID is `null`, operations
 fail with `ServiceUnavailable` before calling the transport.
 
 Reuse the request UUID when retrying `submit`. Use `list` for history rows
-and `get` for the selected run's inputs and failure details. Their schemas
-are `JobRunSummary` and `jobRunDetails(input)`. Call `result` after success.
-An earlier read fails with `JobReportPending`.
+and `get` for the selected run's inputs and failure details. Call `result`
+after success. An earlier read fails with `JobReportPending`.
+
+Use `JobRunId` and `JobRunSummary` from
+[`@effective-analytics/service-contracts/jobs`](../service-contracts/)
+to validate external IDs and summaries. Install that package directly if
+you import its schemas. Jobs requires no Workbench packages.

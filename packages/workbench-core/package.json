@@ -64,5 +64,8 @@
   },
   "peerDependencies": {
     "effect": "~4.2.0"
+  },
+  "dependencies": {
+    "@effective-analytics/service-contracts": "workspace:*"
   }
 }

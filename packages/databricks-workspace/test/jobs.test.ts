@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
-import { JobRunId } from "@effective-analytics/workbench-core/contracts";
+import { JobRunId } from "@effective-analytics/service-contracts/jobs";
 import { bindJob } from "../src/jobs.js";
 
 test("job requests are lazy, repeatable, and gated by configuration", async () => {

@@ -4,10 +4,10 @@ import {
   InvalidRequest,
   permissionDenied,
   unavailable,
-  UpstreamError,
   type ServiceUnavailable,
-} from "@effective-analytics/workbench-core/errors";
+} from "@effective-analytics/service-contracts/errors";
 import {
+  UpstreamError,
   type WorkspaceRequestError,
   viewerRequest,
 } from "@effective-analytics/databricks-workspace";

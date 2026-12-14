@@ -135,7 +135,11 @@ For submitting and monitoring runs, see [Databricks Jobs](../databricks-workspac
 ## Expose the services over HTTP
 
 Import shared schemas from `@effective-analytics/workbench-core/contracts` and tagged
-failures from `@effective-analytics/workbench-core/errors`.
+failures from `@effective-analytics/workbench-core/errors`. Both include the
+[service contracts](../service-contracts/) used by local and remote runs.
+For Databricks upstream errors and HTTP 403 mapping, import `UpstreamError`,
+`isWorkspacePermissionDenied` and `mapWorkspacePermission` from
+`@effective-analytics/databricks-workspace`.
 Use `savedFiltersGroup`, `recordCommentsGroup` and `collaborationResponse` from
 `@effective-analytics/workbench-core/collaboration-http` to attach versioned saved filters and record
 comments to an Effect HTTP API. The group factories accept your public paths,

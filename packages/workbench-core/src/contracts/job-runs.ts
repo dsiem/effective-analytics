@@ -1,35 +1,21 @@
 import { Schema } from "effect";
+import {
+  JobRunId,
+  JobRunSummary,
+} from "@effective-analytics/service-contracts/jobs";
 import { UUIDv4 } from "./fields.js";
 
-export const JobRunId = Schema.Int.check(
-  Schema.isBetween({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
-).pipe(Schema.brand("JobRunId"));
-export type JobRunId = typeof JobRunId.Type;
+export {
+  JobRunId,
+  JobRunState,
+  JobRunSummary,
+} from "@effective-analytics/service-contracts/jobs";
 
 export const JobRunIdFromString = Schema.String.check(
   Schema.isPattern(/^[1-9]\d*$/),
 ).pipe(Schema.decodeTo(Schema.FiniteFromString), Schema.decodeTo(JobRunId));
 
 export const JobRunReference = Schema.Struct({ id: JobRunId });
-
-export const JobRunState = Schema.Literals([
-  "queued",
-  "running",
-  "succeeded",
-  "failed",
-  "canceled",
-  "unknown",
-]);
-export type JobRunState = typeof JobRunState.Type;
-
-export const JobRunSummary = Schema.Struct({
-  id: JobRunId,
-  state: JobRunState,
-  startedAt: Schema.NullOr(Schema.Int),
-  endedAt: Schema.NullOr(Schema.Int),
-  requestedBy: Schema.NullOr(Schema.NonEmptyString),
-});
-export type JobRunSummary = typeof JobRunSummary.Type;
 
 export const jobSubmission = <Input extends Schema.Top>(input: Input) =>
   Schema.Struct({ input, requestId: UUIDv4 });

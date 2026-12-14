@@ -9,27 +9,31 @@ import {
   type Scope,
 } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
-import { isSqlError } from "effect/sql/SqlError";
+import type { SqlError } from "effect/sql/SqlError";
 import type { SqlClient } from "effect/sql/SqlClient";
 import {
-  isWorkspacePermissionDenied,
   permissionDenied,
-  PermissionDenied,
+  type PermissionDenied,
   unavailable,
   type ServiceUnavailable,
-} from "@effective-analytics/workbench-core/errors";
+} from "@effective-analytics/service-contracts/errors";
 import { pgPassword, restoreCredentialFailure } from "./pg-credentials.js";
-import { Workspace } from "@effective-analytics/databricks-workspace";
+import {
+  Workspace,
+  isWorkspacePermissionDenied,
+  type WorkspaceRequestError,
+} from "@effective-analytics/databricks-workspace";
 
 const postgresFailure =
   (
     deniedMessage: string,
     unavailableMessage = "Lakebase is unavailable. Check its connection settings.",
   ) =>
-  (cause: unknown) => {
-    if (cause instanceof PermissionDenied) return cause;
+  (cause: WorkspaceRequestError | SqlError | Schema.SchemaError) => {
+    if (cause._tag === "PermissionDenied") return cause;
     if (
-      (isSqlError(cause) && cause.reason._tag === "AuthorizationError") ||
+      (cause._tag === "SqlError" &&
+        cause.reason._tag === "AuthorizationError") ||
       isWorkspacePermissionDenied(cause)
     )
       return permissionDenied(deniedMessage);

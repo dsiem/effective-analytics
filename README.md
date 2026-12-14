@@ -58,6 +58,7 @@ The [query playground](https://dsiem.github.io/effective-analytics/query/) runs 
 | Package                                                                             | Use it to                                                     |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | [`@effective-analytics/query`](packages/query/)                                     | Run typed queries and metric views, or serve them over HTTP.  |
+| [`@effective-analytics/service-contracts`](packages/service-contracts/)             | Validate job runs and handle shared service failures.         |
 | [`@effective-analytics/databricks-workspace`](packages/databricks-workspace/)       | Authenticate as the app or viewer and run Jobs.               |
 | [`@effective-analytics/databricks-lakebase`](packages/databricks-lakebase/)         | Call the viewer Data API or connect to PostgreSQL as the app. |
 | [`@effective-analytics/databricks-sql`](packages/databricks-sql/)                   | Stream Databricks results with Effect SQL.                    |

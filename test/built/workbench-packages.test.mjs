@@ -14,7 +14,11 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { build, preview } from "vite";
-import { installPacked } from "./install-packed.mjs";
+import {
+  installPacked,
+  standaloneConsumer,
+  productionGraph,
+} from "./install-packed.mjs";
 
 async function openConsumer(t, root, configFile = false) {
   const config = { root, configFile, logLevel: "error" };
@@ -122,6 +126,34 @@ test("an external application can use the packed table with Effect", async (t) =
   await expect(first.getByRole("cell", { name: "Market" })).toBeFocused();
 });
 
+test("packed Workbench core loads local runs without Databricks", async (t) => {
+  const cwd = await standaloneConsumer(
+    t,
+    ["workbench-core"],
+    ["service-contracts"],
+  );
+  assert.doesNotMatch(
+    productionGraph(cwd),
+    /"@effective-analytics\/databricks-/,
+  );
+  execFileSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+    import assert from "node:assert/strict";
+    import { Schema } from "effect";
+    import { JobRunId, JobRunIdFromString } from "@effective-analytics/workbench-core/contracts";
+    import { make } from "@effective-analytics/workbench-core/local-runs";
+    assert.equal(typeof make, "function");
+    assert.equal(Schema.decodeUnknownSync(JobRunIdFromString)("17"), JobRunId.make(17));
+  `,
+    ],
+    { cwd, stdio: "inherit" },
+  );
+});
+
 test("external applications can use the packed workbench modules", async (t) => {
   const consumer = await mkdtemp(join(tmpdir(), "workbench-consumer-"));
   t.after(() => rm(consumer, { recursive: true, force: true }));
@@ -133,6 +165,7 @@ test("external applications can use the packed workbench modules", async (t) => 
     "ui-controls",
     "table",
     "workbench-collaboration",
+    "service-contracts",
     "workbench-core",
     "databricks-workspace",
     "databricks-lakebase",
