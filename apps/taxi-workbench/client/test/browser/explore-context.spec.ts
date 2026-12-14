@@ -1,15 +1,15 @@
 import { fitsViewport } from "./layout";
 import { settledFormDialog } from "./form-dialog";
-import { savedViewAction } from "./saved-view-action";
+import { savedFilterAction } from "./saved-filter-action";
 import { expect, test } from "@playwright/test";
-import type { SavedView } from "@effective-analytics/taxi-contracts/saved-views";
+import type { SavedFilter } from "@effective-analytics/taxi-contracts/saved-filters";
 
 const filters = { from: "2016-01-10", to: "2016-01-20", zip: "10001" };
 const query = new URLSearchParams(filters).toString();
-const savedView: SavedView = {
+const savedFilter: SavedFilter = {
   id: "8aa0cc1a-6033-4fd0-9a61-908958570382",
   title: "Airport pickup patterns",
-  body: "Compare this view with the next week.",
+  body: "Compare these fares with the next week.",
   filters: { to: "2016-02-20", zip: "11430" },
   pinned: false,
   version: 1,
@@ -26,12 +26,12 @@ test.beforeEach(async ({ page }) => {
       json: { from: "2016-01-01", to: "2016-02-29", trips: 21932 },
     }),
   );
-  await page.route("**/api/saved-views", (route) =>
-    route.fulfill({ json: { rows: [savedView], nextCursor: null } }),
+  await page.route("**/api/saved-filters", (route) =>
+    route.fulfill({ json: { rows: [savedFilter], nextCursor: null } }),
   );
 });
 
-test("Explore applies changes before saving, and saved views reopen on the current page @webkit", async ({
+test("Explore applies changes before saving and applies saved filters on the current page @webkit", async ({
   page,
 }) => {
   await page.goto(`/trips?${query}`);
@@ -41,16 +41,13 @@ test("Explore applies changes before saving, and saved views reopen on the curre
     .getByRole("textbox", { name: "Pickup ZIP code", exact: true })
     .fill("10002");
   await expect(
-    filtersForm.getByRole("button", { name: "Save view", exact: true }),
+    filtersForm.getByRole("button", { name: "Save filters", exact: true }),
   ).toBeDisabled();
   await filtersForm.getByRole("button", { name: "Apply", exact: true }).click();
   await filtersForm
-    .getByRole("button", { name: "Save view", exact: true })
+    .getByRole("button", { name: "Save filters", exact: true })
     .click();
-  const dialog = await settledFormDialog(
-    page,
-    "What would you call this view?",
-  );
+  const dialog = await settledFormDialog(page, "Name these filters");
   await expect(dialog).toContainText("Jan 10, 2016 – Jan 20, 2016");
   await expect(dialog).toContainText("Pickup ZIP 10002");
   await expect(dialog).toContainText(
@@ -61,21 +58,23 @@ test("Explore applies changes before saving, and saved views reopen on the curre
     dialog.getByRole("radio", { name: "Private" }),
   ).toHaveAccessibleDescription("Only you");
   await dialog
-    .getByRole("textbox", { name: "View name", exact: true })
+    .getByRole("textbox", { name: "Filter name", exact: true })
     .fill("Weekday pickups");
   await dialog
     .getByRole("textbox", { name: "Finding (optional)", exact: true })
     .fill("Review the unusually high fares.");
   const submissions: unknown[] = [];
-  await page.route("**/api/saved-views", (route) => {
+  await page.route("**/api/saved-filters", (route) => {
     if (route.request().method() !== "PUT") return route.fallback();
     const input = route.request().postDataJSON();
     submissions.push(input);
     return route.fulfill({
-      json: { ...savedView, ...input, is_owner: true, version: 1 },
+      json: { ...savedFilter, ...input, is_owner: true, version: 1 },
     });
   });
-  await dialog.getByRole("button", { name: "Save view", exact: true }).click();
+  await dialog
+    .getByRole("button", { name: "Save filters", exact: true })
+    .click();
   await expect(dialog).toBeHidden();
   expect(submissions).toMatchObject([
     {
@@ -86,7 +85,7 @@ test("Explore applies changes before saving, and saved views reopen on the curre
     },
   ]);
   await expect(
-    filtersForm.getByRole("button", { name: "Saved views", exact: true }),
+    filtersForm.getByRole("button", { name: "Saved filters", exact: true }),
   ).toContainText("Weekday pickups");
   await expect(page).toHaveURL(
     `/trips?${new URLSearchParams({ ...filters, zip: "10002" })}`,
@@ -98,40 +97,48 @@ test("Explore applies changes before saving, and saved views reopen on the curre
     "Saved “Weekday pickups”",
   );
   await filtersForm
-    .getByRole("button", { name: "Saved views", exact: true })
+    .getByRole("button", { name: "Saved filters", exact: true })
     .click();
-  const views = page.getByRole("dialog", { name: "Saved views", exact: true });
+  const picker = page.getByRole("dialog", {
+    name: "Saved filters",
+    exact: true,
+  });
   await expect(
-    views.getByRole("button", {
-      name: `Open saved view for ${savedView.title}`,
+    picker.getByRole("button", {
+      name: `Apply saved filters for ${savedFilter.title}`,
       exact: true,
     }),
   ).toBeVisible();
-  await views
-    .getByRole("button", { name: `Open saved view for ${savedView.title}` })
+  await picker
+    .getByRole("button", {
+      name: `Apply saved filters for ${savedFilter.title}`,
+    })
     .click();
-  await expect(views).toHaveCount(0);
+  await expect(picker).toHaveCount(0);
   await expect(page).toHaveURL("/trips?to=2016-02-20&zip=11430");
 });
 
-test("editing a saved view retains its original view and the visible action restores it", async ({
+test("editing a saved filter preserves its dates and ZIP until applied", async ({
   page,
 }) => {
   await page.goto(`/trips?${query}`);
-  await page.getByRole("button", { name: "Saved views", exact: true }).click();
-  await savedViewAction(page, savedView.title, "Edit");
-  const dialog = page.getByRole("dialog", { name: "Edit saved view" });
+  await page
+    .getByRole("button", { name: "Saved filters", exact: true })
+    .click();
+  await savedFilterAction(page, savedFilter.title, "Edit");
+  const dialog = page.getByRole("dialog", { name: "Edit saved filters" });
+  await expect(dialog).toContainText("Original filters");
   await expect(dialog).toContainText("Through Feb 20, 2016");
   await expect(dialog).toContainText("Pickup ZIP 11430");
   await expect(dialog).toContainText(
-    "This saved view keeps its original filters",
+    "Editing the name, finding, or access keeps the original pickup dates and ZIP",
   );
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  const open = page.getByRole("button", {
-    name: `Open saved view for ${savedView.title}`,
+  const apply = page.getByRole("button", {
+    name: `Apply saved filters for ${savedFilter.title}`,
   });
-  await expect(open).toContainText(savedView.title);
-  await open.click();
+  await expect(apply).toContainText(savedFilter.title);
+  await apply.click();
   await expect(page).toHaveURL("/trips?to=2016-02-20&zip=11430");
 });
 
@@ -179,26 +186,26 @@ test("Genie sends the applied Records filters when a draft ZIP differs", async (
   await expect(page).toHaveURL(`/trips?${query}`);
 });
 
-test("context and saved-view actions fit a narrow mobile viewport", async ({
+test("context and saved-filter actions fit a narrow mobile viewport", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  for (const savedViews of [true, false]) {
-    await page.goto(`${savedViews ? "/trips" : "/"}?${query}`);
+  for (const savedFilters of [true, false]) {
+    await page.goto(`${savedFilters ? "/trips" : "/"}?${query}`);
     await page
       .getByRole("button", {
-        name: savedViews ? "Saved views" : "Ask Genie",
+        name: savedFilters ? "Saved filters" : "Ask Genie",
         exact: true,
       })
       .click();
-    const context = savedViews
-      ? page.getByRole("dialog", { name: "Saved views", exact: true })
+    const context = savedFilters
+      ? page.getByRole("dialog", { name: "Saved filters", exact: true })
       : page.getByRole("region", { name: /^Context for/ });
     await expect(context).toContainText(
-      savedViews ? "Pickup ZIP 11430" : "Pickup ZIP 10001",
+      savedFilters ? "Pickup ZIP 11430" : "Pickup ZIP 10001",
     );
     await expect(
-      savedViews ? context.getByRole("searchbox") : context,
+      savedFilters ? context.getByRole("searchbox") : context,
     ).toBeInViewport();
     await fitsViewport(page);
   }

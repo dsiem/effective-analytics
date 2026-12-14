@@ -3,9 +3,9 @@ import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http";
 import { HttpApiClient } from "effect/http-api";
 import { AppApi } from "@effective-analytics/taxi-contracts/api";
 import type {
-  SavedView,
-  SavedViewInput,
-} from "@effective-analytics/taxi-contracts/saved-views";
+  SavedFilter,
+  SavedFilterInput,
+} from "@effective-analytics/taxi-contracts/saved-filters";
 import type { TripComments as TripCommentPage } from "@effective-analytics/taxi-contracts/trip-comments";
 import { type Trip } from "@effective-analytics/taxi-contracts/trips";
 import { AnalysisRuns } from "../src/analysis-runs.js";
@@ -13,7 +13,7 @@ import { Analytics } from "../src/taxi/analytics.js";
 import { TripNotFound } from "../src/errors.js";
 import { Genie } from "../src/genie/service.js";
 import { Routes } from "../src/routes.js";
-import { SavedViews } from "../src/saved-views.js";
+import { SavedFilters } from "../src/saved-filters.js";
 import { Settings } from "../src/settings.js";
 import { TripComments } from "../src/trip-comments.js";
 import { Workspace } from "../src/workspace.js";
@@ -22,7 +22,7 @@ export const operation = {
   conversationId: "conversation-1",
   messageId: "message-1",
 };
-export const savedView: SavedViewInput = {
+export const savedFilter: SavedFilterInput = {
   visibility: "shared",
   id: "472a6613-2337-4af1-a416-e9b6b61064dd",
   title: "Finding",
@@ -97,7 +97,7 @@ export const fixture = (
   },
 ) => {
   const calls: Array<readonly [string, unknown]> = [];
-  let savedViews: SavedView[] = [];
+  let savedFilters: SavedFilter[] = [];
   const record = <A>(name: string, input: unknown, output: A) =>
     Effect.sync(() => {
       calls.push([name, input]);
@@ -195,7 +195,7 @@ export const fixture = (
                 { ...input, author, created_at: "2026-11-14T10:00:00Z" },
               ),
           }),
-          Layer.succeed(SavedViews, {
+          Layer.succeed(SavedFilters, {
             list: (search) =>
               Effect.sync(() => {
                 if (
@@ -203,8 +203,8 @@ export const fixture = (
                   search.q !== undefined ||
                   search.ids !== undefined
                 )
-                  calls.push(["savedViews", search]);
-                return { rows: savedViews, nextCursor: null };
+                  calls.push(["savedFilters", search]);
+                return { rows: savedFilters, nextCursor: null };
               }),
             save: (input) =>
               Effect.sync(() => {
@@ -218,7 +218,7 @@ export const fixture = (
                   created_at: "2026-11-13",
                   updated_at: "2026-11-13",
                 };
-                savedViews = [saved];
+                savedFilters = [saved];
                 return saved;
               }),
             pin: (id, input) =>
@@ -226,7 +226,7 @@ export const fixture = (
                 "pin",
                 { id, ...input },
                 {
-                  ...savedView,
+                  ...savedFilter,
                   version: input.version + 1,
                   pinned: input.pinned,
                   author: null,
@@ -238,7 +238,7 @@ export const fixture = (
             remove: (id) =>
               Effect.sync(() => {
                 calls.push(["remove", id]);
-                savedViews = savedViews.filter((entry) => entry.id !== id);
+                savedFilters = savedFilters.filter((entry) => entry.id !== id);
               }),
           }),
           Settings.layer.pipe(

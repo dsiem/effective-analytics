@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "@effective-analytics/workbench-ui/styles.css";
-@import "./ui/view-picker.css";
+@import "./ui/filter-picker.css";
 @import "./features/filters/styles.css";
 @import "./features/overview/styles.css";
 @import "./features/patterns/styles.css";

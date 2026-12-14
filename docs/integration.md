@@ -56,21 +56,22 @@ finite distance and fare values. A missing ZIP is allowed and appears as
 
 The deployed app queries Databricks as its service principal. Two viewers
 with the same filters can receive the same cached result. The app uses the viewer's
-identity for attribution on saved views, comments, and runs. Trip comments
+identity for attribution on saved filters, comments, and runs. Trip comments
 are shared across viewers.
 
-New saved views default to **Private**. Only the creator can open or change
-a private view. Everyone can open a **Shared** view and use **Save a copy**
-to start a private copy with the same filters and finding. Only the creator
-can edit, pin, delete, or change access to the original. Making a view private
-again leaves existing copies intact.
+Saved filters start **Private**. Only the creator can see or change them.
+Everyone can apply **Shared** filters or choose **Save a copy** to start a
+private copy with the same dates, ZIP, and finding. Only the creator can edit,
+pin, delete, or change access to the original. Switching back to **Private**
+leaves existing copies intact.
 
 The server checks the [Databricks proxy user ID](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/http-headers)
 on each request. Serve the app behind a trusted proxy that sets these headers.
 The creator label uses the username or, if unavailable, email. Search matches
-both. Creating a view requires a stable user ID, even when sharing it. Direct local development
+both. Saving filters requires a stable user ID, even for shared filters.
+Direct local development
 uses a separate identity from the workspace profile. Use the local proxy to
-access views saved under your hosted identity. Restrict direct Lakebase access
+access filters saved under your hosted identity. Restrict direct Lakebase access
 to trusted principals because the app enforces visibility.
 
 | Identity              | What it needs                                                                                     |
@@ -100,10 +101,10 @@ See [viewer lookup](../apps/taxi-workbench/server/src/current-user.ts) and the [
 ## Add a filter that follows the reader
 
 First decide which rows the filter should affect. Pickup dates and ZIP
-follow the reader across pages and into saved views. A chart selection
+follow the reader across pages and into saved filters. A chart selection
 belongs to **Patterns**. A [table filter](table/README.md#which-rows-are-included)
 belongs to **Records**. Both stay in the page link and reset when someone
-opens a saved view.
+applies saved filters.
 
 For a workspace filter, keep the text someone is typing in the form. Put
 the validated selection in the URL when they choose **Apply**.
@@ -118,7 +119,7 @@ the validated selection in the URL when they choose **Apply**.
   so totals and individual records agree. Include every input that changes the
   result in the query key. The [overview page](../apps/taxi-workbench/client/src/features/overview/page.ts)
   reads the result for the applied filters and invalidates that entry on retry.
-- Save and reopen a view, then try the browser's Back button. Check the chart,
+- Save and reapply the filters, then try the browser's Back button. Check the chart,
   record list, and any context sent to Genie. The [filter tests](../apps/taxi-workbench/client/test/browser/filter-validation.spec.ts)
   cover malformed links.
 
@@ -165,12 +166,12 @@ Paging still counts toward the warehouse's 25 MiB inline result limit. For
 wide rows, select fewer columns or use [Arrow](../packages/databricks-sql/README.md#choose-a-result-format),
 as the [map query](../apps/taxi-workbench/server/src/taxi/hotspots.ts) does.
 
-For comments and saved views, decide what should survive navigation. The
+For comments and saved filters, decide what should survive navigation. The
 [workspace](../apps/taxi-workbench/client/src/app/component.ts) keeps drafts and pending writes
 while the page owns reads. That lets someone leave a trip while a comment
 posts. Reuse the posting ID on retry and check access before showing cached
 comments. See the [comment editor](../apps/taxi-workbench/client/src/features/trips/comment-editor.ts)
-and [saved views](../apps/taxi-workbench/client/src/features/saved-views/update.ts).
+and [saved filters](../apps/taxi-workbench/client/src/features/saved-filters/update.ts).
 
 ## Run an analysis that takes longer than a request
 

@@ -1,4 +1,4 @@
-import type * as SavedViews from "./saved-views.js";
+import type * as SavedFilters from "./saved-filters.js";
 import { Effect, Schema } from "effect";
 import type { HttpServerRequest } from "effect/http";
 import {
@@ -10,23 +10,23 @@ import {
 import { CommentCounts, commentSchemas } from "./contracts/record-comments.js";
 import { UUIDv4, Version } from "./contracts/fields.js";
 import {
-  SavedViewPin,
-  SavedViewSearch,
-  savedViewSchemas,
-} from "./contracts/saved-view-store.js";
+  SavedFilterPin,
+  SavedFilterSearch,
+  savedFilterSchemas,
+} from "./contracts/saved-filter-store.js";
 import type {
   InvalidRequest,
   PermissionDenied,
-  SavedViewConflict,
-  SavedViewNotFound,
+  SavedFilterConflict,
+  SavedFilterNotFound,
   ServiceUnavailable,
 } from "./errors.js";
 
 export const collaborationCodes = {
   InvalidRequest: "invalid_request",
   PermissionDenied: "permission_denied",
-  SavedViewConflict: "saved_view_conflict",
-  SavedViewNotFound: "saved_view_not_found",
+  SavedFilterConflict: "saved_filter_conflict",
+  SavedFilterNotFound: "saved_filter_not_found",
   ServiceUnavailable: "lakebase_unavailable",
 } as const;
 
@@ -43,8 +43,8 @@ const errorBody = <C extends keyof typeof collaborationCodes>(
 export const collaborationErrors = {
   InvalidRequest: errorBody("InvalidRequest", 400),
   PermissionDenied: errorBody("PermissionDenied", 403),
-  SavedViewNotFound: errorBody("SavedViewNotFound", 404),
-  SavedViewConflict: errorBody("SavedViewConflict", 409),
+  SavedFilterNotFound: errorBody("SavedFilterNotFound", 404),
+  SavedFilterConflict: errorBody("SavedFilterConflict", 409),
   ServiceUnavailable: errorBody("ServiceUnavailable", 503),
 };
 const storageErrors = [
@@ -53,14 +53,14 @@ const storageErrors = [
 ] as const;
 const saveErrors = [
   ...storageErrors,
-  collaborationErrors.SavedViewNotFound,
-  collaborationErrors.SavedViewConflict,
+  collaborationErrors.SavedFilterNotFound,
+  collaborationErrors.SavedFilterConflict,
 ] as const;
 type StorageFailure =
   | InvalidRequest
   | PermissionDenied
-  | SavedViewConflict
-  | SavedViewNotFound
+  | SavedFilterConflict
+  | SavedFilterNotFound
   | ServiceUnavailable<"lakebase">;
 type Body<E extends StorageFailure> = E extends StorageFailure
   ? { error: { code: (typeof collaborationCodes)[E["_tag"]]; message: string } }
@@ -89,23 +89,23 @@ export const collaborationResponse = <A, E extends StorageFailure, R>(
   );
 
 /** Hand a repository's versioned write and cursor semantics to HttpApiBuilder.handleAll. */
-export function savedViewHandlers<
+export function savedFilterHandlers<
   Filters,
   Encoded extends Readonly<Record<string, Schema.Json>>,
 >(
-  store: ReturnType<typeof SavedViews.make<Filters, Encoded>>,
+  store: ReturnType<typeof SavedFilters.make<Filters, Encoded>>,
   resolveViewer: (
     headers: HttpServerRequest.HttpServerRequest["headers"],
-  ) => Effect.Effect<SavedViews.SavedViewViewer | null>,
+  ) => Effect.Effect<SavedFilters.SavedFilterViewer | null>,
 ) {
   type Request = { request: HttpServerRequest.HttpServerRequest };
   const withViewer = <A, E extends StorageFailure>(
     request: HttpServerRequest.HttpServerRequest,
-    run: (viewer: SavedViews.SavedViewViewer | null) => Effect.Effect<A, E>,
+    run: (viewer: SavedFilters.SavedFilterViewer | null) => Effect.Effect<A, E>,
   ) =>
     collaborationResponse(Effect.flatMap(resolveViewer(request.headers), run));
   return {
-    list: ({ request, query }: Request & { query: SavedViewSearch }) =>
+    list: ({ request, query }: Request & { query: SavedFilterSearch }) =>
       withViewer(request, (viewer) => store.list(query, viewer)),
     save: ({
       request,
@@ -118,7 +118,7 @@ export function savedViewHandlers<
       payload,
     }: Request & {
       params: { id: string };
-      payload: SavedViewPin;
+      payload: SavedFilterPin;
     }) =>
       withViewer(request, (viewer) => store.pin(params.id, payload, viewer)),
     remove: ({
@@ -135,28 +135,28 @@ export function savedViewHandlers<
   };
 }
 
-export function savedViewsGroup<
+export function savedFiltersGroup<
   const Name extends string,
   const Path extends `/${string}`,
   Filters extends Schema.Top,
 >(name: Name, path: Path, filters: Filters) {
-  const { SavedView, SavedViewsPage, SavedViewInput } =
-    savedViewSchemas(filters);
+  const { SavedFilter, SavedFiltersPage, SavedFilterInput } =
+    savedFilterSchemas(filters);
   return HttpApiGroup.make(name).add(
     HttpApiEndpoint.get("list", path, {
-      query: SavedViewSearch,
-      success: SavedViewsPage,
+      query: SavedFilterSearch,
+      success: SavedFiltersPage,
       error: storageErrors,
     }),
     HttpApiEndpoint.put("save", path, {
-      payload: SavedViewInput,
-      success: SavedView,
+      payload: SavedFilterInput,
+      success: SavedFilter,
       error: saveErrors,
     }),
     HttpApiEndpoint.patch("pin", `${path}/:id/pin`, {
       params: { id: UUIDv4 },
-      payload: SavedViewPin,
-      success: SavedView,
+      payload: SavedFilterPin,
+      success: SavedFilter,
       error: saveErrors,
     }),
     HttpApiEndpoint.delete("remove", `${path}/:id`, {

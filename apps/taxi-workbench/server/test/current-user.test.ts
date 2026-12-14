@@ -44,9 +44,9 @@ const resolver = (
     return { ...viewer, paths };
   });
 
-test("saved views use a stable local ID and keep proxy names separate from ownership", () =>
+test("saved filters use a stable local ID and keep proxy names separate from ownership", () =>
   Effect.gen(function* () {
-    const { savedViewViewer: resolve, paths } = yield* resolver(
+    const { savedFilterViewer: resolve, paths } = yield* resolver(
       { DATABRICKS_HOST: "https://workspace.example" },
       {
         id: "42",

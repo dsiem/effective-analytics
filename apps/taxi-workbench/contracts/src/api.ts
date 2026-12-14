@@ -3,7 +3,7 @@ import {
   collaborationCodes,
   collaborationErrors,
   recordCommentsGroup,
-  savedViewsGroup,
+  savedFiltersGroup,
 } from "@effective-analytics/workbench-core/collaboration-http";
 import {
   HttpApi,
@@ -52,11 +52,11 @@ import {
 export const apiErrorCodes = {
   InvalidRequest: collaborationCodes.InvalidRequest,
   PermissionDenied: collaborationCodes.PermissionDenied,
-  SavedViewNotFound: collaborationCodes.SavedViewNotFound,
+  SavedFilterNotFound: collaborationCodes.SavedFilterNotFound,
   TripNotFound: "trip_not_found",
   JobRunNotFound: "analysis_run_not_found",
   JobReportPending: "analysis_report_pending",
-  SavedViewConflict: collaborationCodes.SavedViewConflict,
+  SavedFilterConflict: collaborationCodes.SavedFilterConflict,
   GenieFailed: "genie_message_unavailable",
   GenieAgentModeUnavailable: "genie_agent_mode_unavailable",
 } as const;
@@ -164,11 +164,11 @@ const timeoutBody = <
 const errors = [
   collaborationErrors.InvalidRequest,
   collaborationErrors.PermissionDenied,
-  collaborationErrors.SavedViewNotFound,
+  collaborationErrors.SavedFilterNotFound,
   TripNotFoundBody,
   JobRunNotFoundBody,
   JobReportPendingBody,
-  collaborationErrors.SavedViewConflict,
+  collaborationErrors.SavedFilterConflict,
   GenieFailedBody,
   AgentModeUnavailableBody,
   collaborationErrors.ServiceUnavailable,
@@ -387,7 +387,7 @@ export const AppApi = HttpApi.make("taxi")
       )
       .middleware(RequestValidationErrors)
       .annotate(HttpApi.RedactedNames, { headers: ["x-genie-access"] }),
-    savedViewsGroup("savedViews", "/api/saved-views", Filters).middleware(
+    savedFiltersGroup("savedFilters", "/api/saved-filters", Filters).middleware(
       RequestValidationErrors,
     ),
     recordCommentsGroup("tripComments", {

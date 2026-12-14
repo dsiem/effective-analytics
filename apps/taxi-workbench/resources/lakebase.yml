@@ -3,7 +3,7 @@ resources:
     # These resource keys are deployed bundle-state identities; keep them stable.
     notebook_project:
       project_id: ${var.data_name}
-      display_name: ${var.data_name} saved views
+      display_name: ${var.data_name} saved filters
       pg_version: 17
       default_endpoint_settings:
         autoscaling_limit_min_cu: 1

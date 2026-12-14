@@ -1,9 +1,9 @@
-import { savedViewAction } from "./saved-view-action";
+import { savedFilterAction } from "./saved-filter-action";
 import { expectUncovered, fitsViewport } from "./layout";
 import { pickupDateTrigger } from "./pickup-dates";
 import { tripPreviewResponse } from "../trip-fixture";
 import { expect, test } from "@playwright/test";
-import { airportView } from "../saved-view-fixture";
+import { airportFilter } from "../saved-filter-fixture";
 
 for (const width of [360, 768, 1440]) {
   test(`the filter controls fit a ${width}px viewport @webkit`, async ({
@@ -30,12 +30,12 @@ test.beforeEach(async ({ page }) => {
       json: { from: "2016-01-01", to: "2016-02-29", trips: 100 },
     }),
   );
-  await page.route("**/api/saved-views**", (route) =>
-    route.fulfill({ json: { rows: [airportView], nextCursor: null } }),
+  await page.route("**/api/saved-filters**", (route) =>
+    route.fulfill({ json: { rows: [airportFilter], nextCursor: null } }),
   );
 });
 
-test("browser history closes the Saved Views picker when it leaves Explore @webkit", async ({
+test("browser history closes the Saved filters picker when it leaves Explore @webkit", async ({
   page,
 }) => {
   await page.route("**/api/analysis-runs", (route) =>
@@ -44,10 +44,13 @@ test("browser history closes the Saved Views picker when it leaves Explore @webk
   await page.goto("/analysis");
   await page.getByRole("link", { name: "Records", exact: true }).click();
   const trigger = page.getByRole("button", {
-    name: "Saved views",
+    name: "Saved filters",
     exact: true,
   });
-  const picker = page.getByRole("dialog", { name: "Saved views", exact: true });
+  const picker = page.getByRole("dialog", {
+    name: "Saved filters",
+    exact: true,
+  });
   await trigger.click();
   await expect(picker.getByRole("searchbox")).toBeVisible();
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
@@ -65,18 +68,21 @@ test("browser history closes the Saved Views picker when it leaves Explore @webk
   await expect(picker).toHaveCount(0);
 });
 
-test("opening a saved view applies its filters in place and identifies the active view", async ({
+test("applying saved filters stays on the page and identifies the active filter", async ({
   page,
 }) => {
   await page.goto("/trips?zip=10001");
   const trigger = page.getByRole("button", {
-    name: "Saved views",
+    name: "Saved filters",
     exact: true,
   });
   await trigger.click();
-  const picker = page.getByRole("dialog", { name: "Saved views", exact: true });
+  const picker = page.getByRole("dialog", {
+    name: "Saved filters",
+    exact: true,
+  });
   const option = picker.getByRole("button", {
-    name: "Open saved view for Airport pickups",
+    name: "Apply saved filters for Airport pickups",
     exact: true,
   });
   await expect(option).toBeVisible();
@@ -98,7 +104,7 @@ test("opening a saved view applies its filters in place and identifies the activ
   await expect(trigger).toContainText("All trips");
 });
 
-test("reopening the applied saved view clears unapplied edits at the same URL", async ({
+test("reapplying the current saved filter clears unapplied edits at the same URL", async ({
   page,
 }) => {
   const href = "/trips?from=2016-01-10&to=2016-01-20&zip=11430";
@@ -108,87 +114,99 @@ test("reopening the applied saved view clears unapplied edits at the same URL", 
   const pending = form.getByText("Unapplied changes", { exact: true });
   await zip.fill("10002");
   await expect(pending).toBeVisible();
-  await form.getByRole("button", { name: "Saved views", exact: true }).click();
+  await form
+    .getByRole("button", { name: "Saved filters", exact: true })
+    .click();
   await page
-    .getByRole("dialog", { name: "Saved views" })
-    .getByRole("button", { name: "Open saved view for Airport pickups" })
+    .getByRole("dialog", { name: "Saved filters" })
+    .getByRole("button", { name: "Apply saved filters for Airport pickups" })
     .click();
   await expect(zip).toHaveValue("11430");
   await expect(pending).toBeHidden();
-  await expect(form.getByRole("button", { name: "Save view" })).toBeEnabled();
+  await expect(
+    form.getByRole("button", { name: "Save filters" }),
+  ).toBeEnabled();
   await expect(page).toHaveURL(href);
 });
 
-test("view chooser supports keyboard dismissal and returns focus to its trigger", async ({
+test("filter picker supports keyboard dismissal and returns focus to its trigger", async ({
   page,
 }) => {
   await page.goto("/trips");
   const trigger = page.getByRole("button", {
-    name: "Saved views",
+    name: "Saved filters",
     exact: true,
   });
   await trigger.focus();
   await page.keyboard.press("Enter");
-  const picker = page.getByRole("dialog", { name: "Saved views", exact: true });
+  const picker = page.getByRole("dialog", {
+    name: "Saved filters",
+    exact: true,
+  });
   await expect(picker.getByRole("searchbox")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(picker).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
 
-test("saved view management returns to the chooser after editing and deletion", async ({
+test("saved filter management returns to the chooser after editing and deletion", async ({
   page,
 }) => {
-  const ownedView = { ...airportView, is_owner: true };
-  let views = [ownedView];
+  const ownedFilter = { ...airportFilter, is_owner: true };
+  let savedFilters = [ownedFilter];
   let releaseDelete = () => {};
   const pendingDelete = new Promise<void>((resolve) => {
     releaseDelete = resolve;
   });
-  await page.route("**/api/saved-views**", async (route) => {
+  await page.route("**/api/saved-filters**", async (route) => {
     const request = route.request();
     if (request.method() === "PUT") {
-      const saved = { ...ownedView, ...request.postDataJSON(), version: 2 };
-      views = [saved];
+      const saved = { ...ownedFilter, ...request.postDataJSON(), version: 2 };
+      savedFilters = [saved];
       return route.fulfill({ json: saved });
     }
     if (request.method() === "DELETE") {
       await pendingDelete;
-      views = [];
+      savedFilters = [];
       return route.fulfill({ json: { deleted: true } });
     }
-    return route.fulfill({ json: { rows: views, nextCursor: null } });
+    return route.fulfill({ json: { rows: savedFilters, nextCursor: null } });
   });
   await page.goto("/trips?from=2016-01-10&to=2016-01-20&zip=11430");
   const trigger = page.getByRole("button", {
-    name: "Saved views",
+    name: "Saved filters",
     exact: true,
   });
   await trigger.click();
-  const picker = page.getByRole("dialog", { name: "Saved views", exact: true });
-  await savedViewAction(page, "Airport pickups", "Edit");
+  const picker = page.getByRole("dialog", {
+    name: "Saved filters",
+    exact: true,
+  });
+  await savedFilterAction(page, "Airport pickups", "Edit");
   const editor = page.getByRole("dialog", {
-    name: "Edit saved view",
+    name: "Edit saved filters",
     exact: true,
   });
   await expect(editor.getByRole("radio", { name: "Shared" })).toBeChecked();
   await editor
-    .getByLabel("View name", { exact: true })
+    .getByLabel("Filter name", { exact: true })
     .fill("Airport fare review");
-  await editor.getByRole("button", { name: "Save view", exact: true }).click();
+  await editor
+    .getByRole("button", { name: "Save filters", exact: true })
+    .click();
   await expect(editor).toHaveCount(0);
   await expect(picker.getByRole("searchbox")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(trigger).toContainText("Airport fare review");
   await trigger.click();
-  await savedViewAction(page, "Airport fare review", "Delete");
+  await savedFilterAction(page, "Airport fare review", "Delete");
   const deletion = page.getByRole("dialog", {
-    name: "Delete this saved view?",
+    name: "Delete these saved filters?",
     exact: true,
   });
   await expect(deletion.getByRole("button", { name: "Cancel" })).toBeFocused();
   await deletion
-    .getByRole("button", { name: "Delete view", exact: true })
+    .getByRole("button", { name: "Delete filters", exact: true })
     .click();
   try {
     await expect(deletion).toBeVisible();
@@ -206,18 +224,18 @@ test("saved view management returns to the chooser after editing and deletion", 
   }
   await expect(deletion).toHaveCount(0);
   await expect(
-    picker.getByRole("heading", { name: "No saved views", exact: true }),
+    picker.getByRole("heading", { name: "No saved filters", exact: true }),
   ).toBeVisible();
   await expect(
-    picker.getByRole("searchbox", { name: "Search all saved views" }),
+    picker.getByRole("searchbox", { name: "Search all saved filters" }),
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(picker).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  await expect(trigger).toContainText("Custom view");
+  await expect(trigger).toContainText("Custom filters");
 });
 
-test("loading more views preserves keyboard focus and returns it to the chooser at the end @webkit", async ({
+test("loading more filters preserves keyboard focus and returns it to the chooser at the end @webkit", async ({
   page,
 }) => {
   let release = () => {};
@@ -225,20 +243,20 @@ test("loading more views preserves keyboard focus and returns it to the chooser 
     release = resolve;
   });
   const second = {
-    ...airportView,
+    ...airportFilter,
     id: "57b7651d-c553-4fcf-815d-104cc57fd745",
     title: "City pickups",
   };
-  await page.route("**/api/saved-views**", async (route) => {
+  await page.route("**/api/saved-filters**", async (route) => {
     if (new URL(route.request().url()).searchParams.has("cursor")) {
       await pending;
       return route.fulfill({ json: { rows: [second], nextCursor: null } });
     }
     return route.fulfill({
       json: {
-        rows: [airportView],
+        rows: [airportFilter],
         nextCursor: {
-          id: airportView.id,
+          id: airportFilter.id,
           pinned: true,
           updatedAt: "2026-11-14T10:00:00.000000Z",
         },
@@ -246,18 +264,23 @@ test("loading more views preserves keyboard focus and returns it to the chooser 
     });
   });
   await page.goto("/trips");
-  await page.getByRole("button", { name: "Saved views", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "Saved views", exact: true });
+  await page
+    .getByRole("button", { name: "Saved filters", exact: true })
+    .click();
+  const picker = page.getByRole("dialog", {
+    name: "Saved filters",
+    exact: true,
+  });
   const more = picker.getByRole("button", {
-    name: "Load more views",
+    name: "Load more filters",
     exact: true,
   });
   const search = picker.getByRole("searchbox", {
-    name: "Search all saved views",
+    name: "Search all saved filters",
   });
   await expect(search).toBeFocused();
   await picker
-    .getByRole("button", { name: "Browse all views", exact: true })
+    .getByRole("button", { name: "Browse all filters", exact: true })
     .press("Enter");
   await expect(search).toBeFocused();
   await expect(more).toBeVisible();
@@ -265,7 +288,7 @@ test("loading more views preserves keyboard focus and returns it to the chooser 
   await expect(more).toBeFocused();
   await page.keyboard.press("Enter");
   const loading = picker.getByRole("button", {
-    name: "Loading views…",
+    name: "Loading filters…",
     exact: true,
   });
   try {
@@ -276,7 +299,7 @@ test("loading more views preserves keyboard focus and returns it to the chooser 
   }
   await expect(
     picker.getByRole("button", {
-      name: "Open saved view for City pickups",
+      name: "Apply saved filters for City pickups",
       exact: true,
     }),
   ).toBeVisible();

@@ -15,7 +15,7 @@ import { Analytics } from "../src/taxi/analytics.js";
 import { unavailable } from "../src/errors.js";
 import { Genie } from "../src/genie/service.js";
 import { lakebaseLayer } from "../src/lakebase.js";
-import { SavedViews } from "../src/saved-views.js";
+import { SavedFilters } from "../src/saved-filters.js";
 import { Settings } from "../src/settings.js";
 import { TripComments } from "../src/trip-comments.js";
 import { Warehouse } from "../src/warehouse.js";
@@ -95,7 +95,7 @@ test("Lakebase discovery failures leave other services running and can be retrie
   const services = Layer.mergeAll(
     Analytics.layer.pipe(Layer.provide(Warehouse.layer)),
     Genie.layer,
-    SavedViews.layer,
+    SavedFilters.layer,
     TripComments.layer,
   ).pipe(
     Layer.provideMerge(lakebaseLayer),
@@ -120,14 +120,14 @@ test("Lakebase discovery failures leave other services running and can be retrie
   await Effect.runPromise(
     Effect.gen(function* () {
       const analytics = yield* Analytics;
-      const savedViews = yield* SavedViews;
+      const savedFilters = yield* SavedFilters;
       assert.equal(
         discoveries,
         0,
         "constructing all services must not call Lakebase",
       );
       for (let attempt = 1; attempt <= 2; attempt++) {
-        const exit = yield* Effect.exit(savedViews.list({}));
+        const exit = yield* Effect.exit(savedFilters.list({}));
         assert.ok(Exit.isFailure(exit));
         const error = Cause.findErrorOption(exit.cause);
         assert.ok(

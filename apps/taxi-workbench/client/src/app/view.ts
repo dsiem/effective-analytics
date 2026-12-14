@@ -252,9 +252,9 @@ export function view(
                     route,
                     visit: model.filterVisit,
                     metadata,
-                    saved: model.savedViews,
+                    saved: model.savedFilters,
                   },
-                  onEmit: (action) => Message.SavedViewAction({ action }),
+                  onEmit: (action) => Message.SavedFilterAction({ action }),
                 }),
               ]
             : []),

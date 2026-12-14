@@ -1,16 +1,22 @@
 import { Schema } from "effect";
-import { Message as Saved } from "../saved-views/messages";
+import { Message as Saved } from "../saved-filters/messages";
 import { Message as Edit } from "./messages";
-export const LoadMoreViews = Schema.TaggedStruct("LoadMoreViews", {});
-export const RefreshViewList = Schema.TaggedStruct("RefreshViewList", {});
-export const FindingsChanged = Schema.TaggedStruct("FindingsChanged", {});
+export const LoadMoreFilters = Schema.TaggedStruct("LoadMoreFilters", {});
+export const RefreshSavedFilters = Schema.TaggedStruct(
+  "RefreshSavedFilters",
+  {},
+);
+export const SavedFiltersChanged = Schema.TaggedStruct(
+  "SavedFiltersChanged",
+  {},
+);
 export const LeftLoadMore = Schema.TaggedStruct("LeftLoadMore", {});
 export const ToolbarMessage = Schema.Union([
   Saved,
   Edit,
-  LoadMoreViews,
-  RefreshViewList,
-  FindingsChanged,
+  LoadMoreFilters,
+  RefreshSavedFilters,
+  SavedFiltersChanged,
   LeftLoadMore,
 ]);
 export type ToolbarMessage = typeof ToolbarMessage.Type;

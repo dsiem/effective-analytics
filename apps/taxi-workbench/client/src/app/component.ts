@@ -14,10 +14,13 @@ import { conversationCommands } from "../features/genie/conversation";
 import { Message } from "./message";
 import { Model } from "./model";
 import { Metadata, Viewer } from "./queries";
-import { LoadSavedViewShortcuts } from "../features/saved-views/commands";
-import * as SavedViews from "../features/saved-views/model";
-import { leaveExplore, updateSavedViews } from "../features/saved-views/update";
-import { writes } from "../features/saved-views/workflow";
+import { LoadSavedFilterShortcuts } from "../features/saved-filters/commands";
+import * as SavedFilters from "../features/saved-filters/model";
+import {
+  leaveExplore,
+  updateSavedFilters,
+} from "../features/saved-filters/update";
+import { writes } from "../features/saved-filters/workflow";
 import {
   appliedFilters,
   AppRoute,
@@ -51,7 +54,7 @@ export const Workbench = Html.component({
     init: ($) => {
       const theme = Theme.restore(Theme.init(), $.props.themePreference);
       return $.set({
-        savedViews: SavedViews.init(),
+        savedFilters: SavedFilters.init(),
         route: $.props.route,
         filterVisit: 0,
         runAccessVisit: 0,
@@ -81,22 +84,22 @@ export const Workbench = Html.component({
           });
           return showsExplore(model.route) && !showsExplore(message.route)
             ? step
-                .evolve({ savedViews: leaveExplore(model.savedViews) })
-                .run(Command.interrupt(LoadSavedViewShortcuts))
+                .evolve({ savedFilters: leaveExplore(model.savedFilters) })
+                .run(Command.interrupt(LoadSavedFilterShortcuts))
             : step;
         }
-        case "SavedViewAction": {
-          const next = updateSavedViews(model.savedViews, message.action, {
+        case "SavedFilterAction": {
+          const next = updateSavedFilters(model.savedFilters, message.action, {
             filters: showsExplore(model.route)
               ? Option.getOrNull(appliedFilters(model.route))
               : null,
           });
-          return $.evolve({ savedViews: next.model }).run(
+          return $.evolve({ savedFilters: next.model }).run(
             ...(next.commands ?? []).map((command) =>
               Command.map(command, (action) =>
                 Component.isNoop(action)
                   ? action
-                  : Message.SavedViewAction({ action }),
+                  : Message.SavedFilterAction({ action }),
               ),
             ),
           );
@@ -137,7 +140,7 @@ export const Workbench = Html.component({
         conversationCommands,
         SubmitAnalysisRun.layer,
         tripComments.editor.layer,
-        LoadSavedViewShortcuts.layer,
+        LoadSavedFilterShortcuts.layer,
         writes.layer,
       ),
     ),

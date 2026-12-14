@@ -35,7 +35,7 @@ const questions = {
     "Compare the busiest areas shown here.",
     "Which areas have the highest average fare?",
   ],
-  "saved-views": [
+  "saved-filters": [
     "Summarize trip activity for the current filters.",
     "Compare weekday and weekend fares.",
   ],

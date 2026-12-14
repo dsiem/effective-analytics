@@ -40,29 +40,29 @@
         border-top: 0;
         border-left: 1px solid var(--wb-border);
       }
-      .filter-view-label {
+      .saved-filter-control-label {
         display: none;
       }
-      .filter-view .view-picker-trigger {
+      .saved-filter-control .filter-picker-trigger {
         max-width: 10rem;
         padding-inline: 0.625rem;
       }
     }
     @container taxi-inline (34rem <= width < 47rem) {
       .wb-filter-actions .wb-btn,
-      .filter-view .view-picker-trigger,
-      .save-view {
+      .saved-filter-control .filter-picker-trigger,
+      .save-filters {
         padding-inline: 0.5rem;
       }
       .wb-filter-controls {
         gap: 0.5rem;
       }
-      .save-view .wb-icon {
+      .save-filters .wb-icon {
         display: none;
       }
     }
     @container taxi-inline (34rem <= width < 42rem) {
-      .filter-view .view-picker-trigger .truncate {
+      .saved-filter-control .filter-picker-trigger .truncate {
         display: none;
       }
     }

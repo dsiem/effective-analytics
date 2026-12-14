@@ -14,9 +14,9 @@ import * as Reactivity from "effect/reactivity/Reactivity";
 import { lakebaseFixture } from "./lakebase-fixture.js";
 import { OpenApi } from "effect/http-api";
 import {
-  SavedView,
-  SavedViewsPage,
-} from "@effective-analytics/taxi-contracts/saved-views";
+  SavedFilter,
+  SavedFiltersPage,
+} from "@effective-analytics/taxi-contracts/saved-filters";
 import { ApiError, AppApi } from "@effective-analytics/taxi-contracts/api";
 import { GenieOperation } from "@effective-analytics/taxi-contracts/genie";
 import { AnalysisRuns } from "../src/analysis-runs.js";
@@ -27,14 +27,14 @@ import {
   InvalidRequest,
   OperationTimeout,
   PermissionDenied,
-  SavedViewConflict,
-  SavedViewNotFound,
+  SavedFilterConflict,
+  SavedFilterNotFound,
   unavailable,
   UpstreamError,
 } from "../src/errors.js";
 import { Genie, type GenieViewer } from "../src/genie/service.js";
 import { Routes } from "../src/routes.js";
-import { SavedViews } from "../src/saved-views.js";
+import { SavedFilters } from "../src/saved-filters.js";
 import { Settings } from "../src/settings.js";
 import { TripComments } from "../src/trip-comments.js";
 import { Workspace } from "../src/workspace.js";
@@ -44,7 +44,7 @@ type Services = {
   workspace?: Partial<typeof Workspace.Service>;
   analytics?: Partial<typeof Analytics.Service>;
   tripComments?: Partial<typeof TripComments.Service>;
-  savedViews?: Partial<typeof SavedViews.Service>;
+  savedFilters?: Partial<typeof SavedFilters.Service>;
 };
 const appFor = (
   overrides: Services = {},
@@ -73,7 +73,7 @@ const appFor = (
                   }),
               }),
           Layer.mock(TripComments, overrides.tripComments ?? {}),
-          Layer.mock(SavedViews, overrides.savedViews ?? {}),
+          Layer.mock(SavedFilters, overrides.savedFilters ?? {}),
         ).pipe(
           Layer.provideMerge(
             Layer.mock(Workspace, {
@@ -170,12 +170,12 @@ test("trip page responses negotiate gzip and return typed rows with a cursor", a
   );
 });
 
-test("saved view HTTP requests use the proxy identity for every read and write", async () => {
+test("saved filter HTTP requests use the proxy identity for every read and write", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
-      const { savedViews } = yield* lakebaseFixture;
-      const app = appFor({ savedViews });
-      const url = "http://localhost/api/saved-views";
+      const { savedFilters } = yield* lakebaseFixture;
+      const app = appFor({ savedFilters });
+      const url = "http://localhost/api/saved-filters";
       const draft = {
         id: "00000000-0000-4000-8000-000000000001",
         version: null,
@@ -207,7 +207,7 @@ test("saved view HTTP requests use the proxy identity for every read and write",
           const created = await request("alice", "PUT", "", draft);
           assert.equal(created.status, 200);
           const json = await created.json();
-          const row = Schema.decodeUnknownSync(SavedView)(json);
+          const row = Schema.decodeUnknownSync(SavedFilter)(json);
           assert.deepEqual(json, row);
           assert.deepEqual(row.author, {
             name: "Same name",
@@ -236,13 +236,16 @@ test("saved view HTTP requests use the proxy identity for every read and write",
             ).status,
             200,
           );
-          const found = Schema.decodeUnknownSync(SavedViewsPage)(
+          const found = Schema.decodeUnknownSync(SavedFiltersPage)(
             await (
               await request("bob", "GET", "?q=alice%40example.com")
             ).json(),
           );
           assert.deepEqual(
-            found.rows.map((view) => [view.title, view.is_owner]),
+            found.rows.map((savedFilter) => [
+              savedFilter.title,
+              savedFilter.is_owner,
+            ]),
             [["Draft", false]],
           );
           assert.equal(
@@ -276,7 +279,9 @@ test("saved view HTTP requests use the proxy identity for every read and write",
             title: "Bob's copy",
           });
           assert.equal(copy.status, 200);
-          const copied = Schema.decodeUnknownSync(SavedView)(await copy.json());
+          const copied = Schema.decodeUnknownSync(SavedFilter)(
+            await copy.json(),
+          );
           assert.equal(copied.is_owner, true);
           assert.equal(copied.author?.email, "bob@example.com");
           assert.equal(copied.visibility, "private");
@@ -303,18 +308,21 @@ test("saved view HTTP requests use the proxy identity for every read and write",
   );
 });
 
-const removeView = new Request(
-  "http://localhost/api/saved-views/00000000-0000-4000-8000-000000000001?version=1",
+const removeFilter = new Request(
+  "http://localhost/api/saved-filters/00000000-0000-4000-8000-000000000001?version=1",
   { method: "DELETE" },
 );
 const getGenieResult = new Request(
   "http://localhost/api/genie/conversation/messages/message/result",
 );
-const conflict = new SavedViewConflict({
+const conflict = new SavedFilterConflict({
   id: "id",
-  message: "Reload the latest saved view",
+  message: "Reload the latest saved filter",
 });
-const missing = new SavedViewNotFound({ id: "id", message: "Already removed" });
+const missing = new SavedFilterNotFound({
+  id: "id",
+  message: "Already removed",
+});
 const outage = unavailable(
   "lakebase",
   "Lakebase unavailable",
@@ -352,20 +360,20 @@ const upstreamNotModified = new UpstreamError({
 
 for (const { request, services, status, error } of [
   {
-    request: removeView,
-    services: { savedViews: { remove: () => Effect.fail(conflict) } },
+    request: removeFilter,
+    services: { savedFilters: { remove: () => Effect.fail(conflict) } },
     status: 409,
-    error: { code: "saved_view_conflict", message: conflict.message },
+    error: { code: "saved_filter_conflict", message: conflict.message },
   },
   {
-    request: removeView,
-    services: { savedViews: { remove: () => Effect.fail(missing) } },
+    request: removeFilter,
+    services: { savedFilters: { remove: () => Effect.fail(missing) } },
     status: 404,
-    error: { code: "saved_view_not_found", message: missing.message },
+    error: { code: "saved_filter_not_found", message: missing.message },
   },
   {
-    request: new Request("http://localhost/api/saved-views"),
-    services: { savedViews: { list: () => Effect.fail(outage) } },
+    request: new Request("http://localhost/api/saved-filters"),
+    services: { savedFilters: { list: () => Effect.fail(outage) } },
     status: 503,
     error: { code: "lakebase_unavailable", message: outage.message },
   },
@@ -451,11 +459,11 @@ test("endpoints advertise their applicable failures", () => {
     "504",
   ]);
   assert.deepEqual(
-    Object.keys(paths["/api/saved-views"]?.get?.responses ?? {}),
+    Object.keys(paths["/api/saved-filters"]?.get?.responses ?? {}),
     ["200", "400", "403", "503"],
   );
   assert.deepEqual(
-    Object.keys(paths["/api/saved-views"]?.put?.responses ?? {}),
+    Object.keys(paths["/api/saved-filters"]?.put?.responses ?? {}),
     ["200", "400", "403", "404", "409", "503"],
   );
   for (const path of ["/api/me", "/api/metadata", "/api/analysis-runs"]) {
@@ -467,10 +475,14 @@ test("endpoints advertise their applicable failures", () => {
       `${path} has no validation response`,
     );
   }
-  const { analytics, analysisRuns, genie, savedViews } = AppApi.groups;
+  const { analytics, analysisRuns, genie, savedFilters } = AppApi.groups;
   for (const [endpoint, allowed, unrelated] of [
     [analytics.endpoints.metadata, "warehouse_timeout", "genie_csv_timeout"],
-    [savedViews.endpoints.list, "lakebase_unavailable", "analysis_unavailable"],
+    [
+      savedFilters.endpoints.list,
+      "lakebase_unavailable",
+      "analysis_unavailable",
+    ],
     [
       analysisRuns.endpoints.list,
       "analysis_request_failed",
@@ -536,13 +548,13 @@ test("Genie recovery endpoints validate operation IDs before calling the service
 
 test("unexpected defects are HTTP 500 instead of dependency failures", async () => {
   const app = appFor({
-    savedViews: {
+    savedFilters: {
       list: () => Effect.die(new Error("private programming error")),
     },
   });
   try {
     const response = await app.handler(
-      new Request("http://localhost/api/saved-views"),
+      new Request("http://localhost/api/saved-filters"),
     );
     assert.equal(response.status, 500);
     assert.doesNotMatch(

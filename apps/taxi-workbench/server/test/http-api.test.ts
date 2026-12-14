@@ -6,7 +6,7 @@ import { HttpApiClient } from "effect/http-api";
 import { ApiError, AppApi } from "@effective-analytics/taxi-contracts/api";
 import {
   operation,
-  savedView,
+  savedFilter,
   metadata,
   filters,
   sort,
@@ -98,9 +98,9 @@ test("generated client round-trips typed JSON endpoints through the real HTTP co
           queries: [],
         },
       );
-      const saved = yield* client.savedViews.save({ payload: savedView });
+      const saved = yield* client.savedFilters.save({ payload: savedFilter });
       assert.deepEqual(saved, {
-        ...savedView,
+        ...savedFilter,
         version: 1,
         pinned: false,
         author: null,
@@ -108,26 +108,26 @@ test("generated client round-trips typed JSON endpoints through the real HTTP co
         created_at: "2026-11-13",
         updated_at: "2026-11-13",
       });
-      assert.deepEqual(yield* client.savedViews.list({ query: {} }), {
+      assert.deepEqual(yield* client.savedFilters.list({ query: {} }), {
         rows: [saved],
         nextCursor: null,
       });
-      const pinned = yield* client.savedViews.pin({
-        params: { id: savedView.id },
+      const pinned = yield* client.savedFilters.pin({
+        params: { id: savedFilter.id },
         payload: { version: saved.version, pinned: true },
       });
       assert.equal(pinned.pinned, true);
       assert.equal(pinned.version, 2);
       assert.deepEqual(
-        yield* client.savedViews.remove({
-          params: { id: savedView.id },
+        yield* client.savedFilters.remove({
+          params: { id: savedFilter.id },
           query: { version: pinned.version },
         }),
         {
           deleted: true,
         },
       );
-      assert.deepEqual(yield* client.savedViews.list({ query: {} }), {
+      assert.deepEqual(yield* client.savedFilters.list({ query: {} }), {
         rows: [],
         nextCursor: null,
       });
@@ -150,9 +150,9 @@ test("generated client round-trips typed JSON endpoints through the real HTTP co
       },
     ],
     ["result", operation],
-    ["save", savedView],
-    ["pin", { id: savedView.id, version: 1, pinned: true }],
-    ["remove", savedView.id],
+    ["save", savedFilter],
+    ["pin", { id: savedFilter.id, version: 1, pinned: true }],
+    ["remove", savedFilter.id],
   ]);
 });
 
@@ -201,8 +201,8 @@ for (const { status, error } of [
   {
     status: 409,
     error: {
-      code: "saved_view_conflict",
-      message: "Reload the latest saved view",
+      code: "saved_filter_conflict",
+      message: "Reload the latest saved filter",
     },
   },
   {
@@ -235,9 +235,9 @@ for (const { status, error } of [
       ),
     );
     const failure =
-      error.code === "saved_view_conflict"
+      error.code === "saved_filter_conflict"
         ? await Effect.runPromise(
-            Effect.flip(client.savedViews.save({ payload: savedView })),
+            Effect.flip(client.savedFilters.save({ payload: savedFilter })),
           )
         : await Effect.runPromise(
             Effect.flip(

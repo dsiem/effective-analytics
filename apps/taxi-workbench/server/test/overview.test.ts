@@ -11,7 +11,7 @@ import { Analytics } from "../src/taxi/analytics.js";
 import { Genie } from "../src/genie/service.js";
 import { lakebaseLayer } from "../src/lakebase.js";
 import { Routes } from "../src/routes.js";
-import { SavedViews } from "../src/saved-views.js";
+import { SavedFilters } from "../src/saved-filters.js";
 import { Settings } from "../src/settings.js";
 import { TripComments } from "../src/trip-comments.js";
 import { Warehouse } from "../src/warehouse.js";
@@ -27,7 +27,7 @@ const analyticsApp = (
     Analytics.layer,
     AnalysisRuns.layer,
     Genie.layer,
-    SavedViews.layer,
+    SavedFilters.layer,
     TripComments.layer,
   ).pipe(
     Layer.provideMerge(lakebaseLayer),

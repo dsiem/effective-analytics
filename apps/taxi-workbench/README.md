@@ -26,7 +26,8 @@ then choose **View trips** to inspect the matching rows in **Records**.
 Switch between **Trips** and **Revenue** to see how the same journeys
 contribute to volume and fares. Each range includes its lower bound and
 excludes its upper bound. Copy the page URL to share the chart selection.
-Saved views keep the pickup dates and ZIP.
+**Save filters** keeps only the pickup dates and ZIP. Applying saved filters
+updates the current page and clears its chart selection or table rules.
 
 ## Run the demo locally
 
@@ -58,8 +59,8 @@ You can then [develop locally](DEPLOYMENT.md#develop-locally) against the same r
   [Table filters and sorting](../../docs/table/README.md) work locally by default. You can rerun them across all matching trips.
 - Genie can use the chart selection on **Patterns**. In **Records**, it receives
   only the applied pickup dates and ZIP. Check the SQL behind each answer.
-- Lakebase stores private and shared views, their findings, and shared trip comments.
-  New views start private. Search saved views by creator name or email.
+- Lakebase stores private and shared filters, their findings, and shared trip comments.
+  Saved filters start private. Search saved filters by creator name or email.
 - Databricks Jobs runs analyses you can reopen by URL. In **Analysis runs**,
   select **New run**, choose two weeks and a minimum trip count, then select
   **Run analysis**. The report compares 90th-percentile journey times by

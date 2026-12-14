@@ -61,7 +61,7 @@ Open **Explore → Columns** to show, hide, move or pin columns. Pins stay on th
 | **Apply filters to all trips** | The action reads **Sort all trips** or **Filter and sort all trips** when a custom sort is active. It applies the rules within the workspace scope **before** the 10,000-row limit. Subsequent changes in this mode request a full query. The result can still be capped. **Use loaded trips** reloads the base rows and keeps the rules local. |
 | Genie result tables            | Operate independently on each returned result. Downloading the original query result does not apply local rules.                                                                                                                                                                                                                                |
 
-Trip rules travel in the page URL and browser history. Saved workspace views keep their existing date and ZIP scope. Share a trip link only if its filter values are suitable to share. Table rules do not change charts, maps or Genie prompts.
+Trip rules travel in the page URL and browser history. Saved filters keep the pickup dates and ZIP. Share a trip link only if its filter values are suitable to share. Table rules do not change charts, maps or Genie prompts.
 
 Trip dates filter by calendar day and sort by timestamp. Numeric comparisons use raw values even when the cell rounds them. ZIP codes remain text. Genie uses the SQL column type for filtering, sorting and selection statistics. It treats columns with missing or unsupported types as text. Empty values sort last.
 

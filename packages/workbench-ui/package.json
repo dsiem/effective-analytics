@@ -24,10 +24,10 @@
       "analytics-source": "./src/query-page.ts",
       "import": "./dist/query-page.js"
     },
-    "./saved-views": {
-      "types": "./dist/saved-views.d.ts",
-      "analytics-source": "./src/saved-views.ts",
-      "import": "./dist/saved-views.js"
+    "./saved-filters": {
+      "types": "./dist/saved-filters.d.ts",
+      "analytics-source": "./src/saved-filters.ts",
+      "import": "./dist/saved-filters.js"
     },
     "./structure.css": {
       "style": "./structure.css",

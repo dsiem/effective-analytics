@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
-import { savedView, trip, tripSummary, fixture } from "./http-fixture.js";
+import { savedFilter, trip, tripSummary, fixture } from "./http-fixture.js";
 
 test("comments posted before trip details load round-trip through the HTTP reader", async (t) => {
   const history = {
@@ -53,29 +53,29 @@ test("non-finite comment measures are rejected before storage", async (t) => {
   assert.deepEqual(calls, []);
 });
 
-test("generated client round-trips a microsecond saved-view cursor through the HTTP boundary", async (t) => {
+test("generated client round-trips a microsecond saved-filter cursor through the HTTP boundary", async (t) => {
   const { app, client, calls } = fixture();
   t.after(app.dispose);
   const cursor = {
-    id: savedView.id,
+    id: savedFilter.id,
     pinned: true,
     updatedAt: "2026-11-13T10:00:00.000123Z",
   };
   assert.deepEqual(
-    await Effect.runPromise(client.savedViews.list({ query: { cursor } })),
+    await Effect.runPromise(client.savedFilters.list({ query: { cursor } })),
     {
       rows: [],
       nextCursor: null,
     },
   );
-  assert.deepEqual(calls, [["savedViews", { cursor }]]);
+  assert.deepEqual(calls, [["savedFilters", { cursor }]]);
 });
 
-test("saved-view query round-trips bounded global search and recent IDs through the HTTP boundary", async (t) => {
+test("saved-filter query round-trips bounded global search and recent IDs through the HTTP boundary", async (t) => {
   const { app, client, calls } = fixture();
   t.after(app.dispose);
   const cursor = {
-    id: savedView.id,
+    id: savedFilter.id,
     pinned: false,
     updatedAt: "2026-11-13T10:00:00.000123Z",
   };
@@ -92,7 +92,7 @@ test("saved-view query round-trips bounded global search and recent IDs through 
   ];
   for (const query of queries) {
     assert.deepEqual(
-      await Effect.runPromise(client.savedViews.list({ query })),
+      await Effect.runPromise(client.savedFilters.list({ query })),
       {
         rows: [],
         nextCursor: null,
@@ -101,20 +101,20 @@ test("saved-view query round-trips bounded global search and recent IDs through 
   }
   assert.deepEqual(
     calls,
-    queries.map((query) => ["savedViews", query]),
+    queries.map((query) => ["savedFilters", query]),
   );
 });
 
-test("generated saved-view client rejects search or IDs outside their bounds before sending", async (t) => {
+test("generated saved-filter client rejects search or IDs outside their bounds before sending", async (t) => {
   const { app, client, calls } = fixture();
   t.after(app.dispose);
   for (const query of [
     { q: "x".repeat(201) },
-    { ids: Array(6).fill(savedView.id) },
+    { ids: Array(6).fill(savedFilter.id) },
     { ids: ["bad-id"] },
   ]) {
     const result = await Effect.runPromise(
-      Effect.result(client.savedViews.list({ query })),
+      Effect.result(client.savedFilters.list({ query })),
     );
     assert.ok(
       result._tag === "Failure" && Schema.isSchemaError(result.failure),
@@ -136,7 +136,10 @@ test("trip comment contract round-trips snapshots and attributes the request vie
     fare: 18.5,
     duration: 14,
   };
-  const cursor = { id: savedView.id, createdAt: "2026-11-14T10:00:00.123456Z" };
+  const cursor = {
+    id: savedFilter.id,
+    createdAt: "2026-11-14T10:00:00.123456Z",
+  };
   assert.deepEqual(
     await Effect.runPromise(
       client.tripComments.list({ query: { tripId: trip.trip_id, cursor } }),
@@ -156,7 +159,7 @@ test("trip comment contract round-trips snapshots and attributes the request vie
   );
   assert.equal(oldClient.status, 400);
   assert.equal(calls.filter(([name]) => name === "tripComments").length, 1);
-  const input = { id: savedView.id, trip, body: "Check the fare" };
+  const input = { id: savedFilter.id, trip, body: "Check the fare" };
   const response = await app.handler(
     new Request("http://localhost/api/trip-comments", {
       method: "POST",

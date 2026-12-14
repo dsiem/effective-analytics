@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { savedView, trip, bytes, fixture } from "./http-fixture.js";
+import { savedFilter, trip, bytes, fixture } from "./http-fixture.js";
 
 test("invalid query, path and JSON inputs never reach services", async (t) => {
   const { app, calls } = fixture();
@@ -13,12 +13,12 @@ test("invalid query, path and JSON inputs never reach services", async (t) => {
     ["/api/hotspots?from=2016-02-01&to=2016-01-01", undefined],
     ["/api/hotspots?endpoint=coordinates", undefined],
     [
-      "/api/saved-views",
+      "/api/saved-filters",
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...savedView,
+          ...savedFilter,
           filters: { from: "2016-02-01", to: "2016-01-01" },
         }),
       },
@@ -59,55 +59,55 @@ test("invalid query, path and JSON inputs never reach services", async (t) => {
           undefined,
         ] as const,
     ),
-    ["/api/saved-views?cursor=not-json", undefined],
+    ["/api/saved-filters?cursor=not-json", undefined],
     [
-      `/api/saved-views?${new URLSearchParams({ q: "x".repeat(201) }).toString()}`,
+      `/api/saved-filters?${new URLSearchParams({ q: "x".repeat(201) }).toString()}`,
       undefined,
     ],
-    ["/api/saved-views?ids=not-json", undefined],
+    ["/api/saved-filters?ids=not-json", undefined],
     ...[
       null,
       {},
-      savedView.id,
+      savedFilter.id,
       [null],
       [1],
       ["bad-id"],
       ["472a6613-2337-1af1-a416-e9b6b61064dd"],
-      Array(6).fill(savedView.id),
+      Array(6).fill(savedFilter.id),
     ].map(
       (ids) =>
         [
-          `/api/saved-views?${new URLSearchParams({ ids: JSON.stringify(ids) }).toString()}`,
+          `/api/saved-filters?${new URLSearchParams({ ids: JSON.stringify(ids) }).toString()}`,
           undefined,
         ] as const,
     ),
     ...[
       {},
       {
-        id: savedView.id,
+        id: savedFilter.id,
         pinned: "true",
         updatedAt: "2026-11-13T00:00:00.000000Z",
       },
       { id: "bad-id", pinned: false, updatedAt: "2026-11-13T00:00:00.000000Z" },
       {
-        id: savedView.id,
+        id: savedFilter.id,
         pinned: false,
         updatedAt: "2026-02-30T00:00:00.000000Z",
       },
-      { id: savedView.id, pinned: false, updatedAt: "2026-11-13T00:00:00Z" },
+      { id: savedFilter.id, pinned: false, updatedAt: "2026-11-13T00:00:00Z" },
     ].map(
       (cursor) =>
         [
-          `/api/saved-views?${new URLSearchParams({ cursor: JSON.stringify(cursor) }).toString()}`,
+          `/api/saved-filters?${new URLSearchParams({ cursor: JSON.stringify(cursor) }).toString()}`,
           undefined,
         ] as const,
     ),
     ["/api/genie/bad%20id/messages/message", undefined],
-    ["/api/saved-views/bad-id", { method: "DELETE" }],
-    [`/api/saved-views/${savedView.id}`, { method: "DELETE" }],
-    [`/api/saved-views/${savedView.id}?version=0`, { method: "DELETE" }],
+    ["/api/saved-filters/bad-id", { method: "DELETE" }],
+    [`/api/saved-filters/${savedFilter.id}`, { method: "DELETE" }],
+    [`/api/saved-filters/${savedFilter.id}?version=0`, { method: "DELETE" }],
     [
-      `/api/saved-views/${savedView.id}/pin`,
+      `/api/saved-filters/${savedFilter.id}/pin`,
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -131,11 +131,11 @@ test("invalid query, path and JSON inputs never reach services", async (t) => {
       },
     ],
     [
-      "/api/saved-views",
+      "/api/saved-filters",
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...savedView, version: 0 }),
+        body: JSON.stringify({ ...savedFilter, version: 0 }),
       },
     ],
   ] as const) {
@@ -157,14 +157,14 @@ test("invalid query, path and JSON inputs never reach services", async (t) => {
 test("API writes reject foreign browser requests before dispatch", async (t) => {
   const { app, calls } = fixture();
   t.after(app.dispose);
-  const id = savedView.id;
+  const id = savedFilter.id;
   for (const [method, path, payload] of [
     ["POST", "/genie", { content: "Count trips" }],
     ["POST", "/analysis-runs", {}],
     ["POST", "/trip-comments", { id, trip, body: "Note" }],
-    ["PUT", "/saved-views", savedView],
-    ["PATCH", "/saved-views/" + id + "/pin", { pinned: true, version: 1 }],
-    ["DELETE", "/saved-views/" + id + "?version=1", undefined],
+    ["PUT", "/saved-filters", savedFilter],
+    ["PATCH", "/saved-filters/" + id + "/pin", { pinned: true, version: 1 }],
+    ["DELETE", "/saved-filters/" + id + "?version=1", undefined],
     ["POST", "/genie/c/responses/m/cancel", undefined],
     ["POST", "/genie/c/messages/m/attachments/a/csv", undefined],
   ] as const) {

@@ -10,7 +10,9 @@ export class PermissionDenied extends Data.TaggedError("PermissionDenied")<{
   readonly message: string;
 }> {}
 
-export class SavedViewNotFound extends Data.TaggedError("SavedViewNotFound")<{
+export class SavedFilterNotFound extends Data.TaggedError(
+  "SavedFilterNotFound",
+)<{
   readonly id: string;
   readonly message: string;
 }> {}
@@ -23,7 +25,9 @@ export class JobReportPending extends Data.TaggedError("JobReportPending")<{
   readonly message: string;
 }> {}
 
-export class SavedViewConflict extends Data.TaggedError("SavedViewConflict")<{
+export class SavedFilterConflict extends Data.TaggedError(
+  "SavedFilterConflict",
+)<{
   readonly id: string;
   readonly message: string;
 }> {}

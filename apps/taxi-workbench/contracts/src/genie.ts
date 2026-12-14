@@ -17,7 +17,7 @@ export const GenieContext = Schema.Struct({
     "patterns",
     "trips",
     "map",
-    "saved-views",
+    "saved-filters",
     "genie",
   ]),
   title: boundedText(160),

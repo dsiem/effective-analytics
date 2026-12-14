@@ -1,4 +1,4 @@
-import { savedViewAction } from "./saved-view-action";
+import { savedFilterAction } from "./saved-filter-action";
 import { expectUncovered } from "./layout";
 import { choose } from "./table-select";
 import { settledFormDialog } from "./form-dialog";
@@ -562,18 +562,20 @@ for (const { name, width, height, count, fontSize } of [
   });
 }
 
-test("saved view chooser creates, edits, reloads, and deletes views with their filters", async ({
+test("the saved filters picker supports creation, editing, reloading and deletion", async ({
   page,
 }) => {
-  const stored: import("@effective-analytics/taxi-contracts/saved-views").SavedView[] =
+  const stored: import("@effective-analytics/taxi-contracts/saved-filters").SavedFilter[] =
     [];
-  await page.route("**/api/saved-views**", (route) => {
+  await page.route("**/api/saved-filters**", (route) => {
     const request = route.request();
     if (request.method() === "PUT") {
       const input =
-        request.postDataJSON() as import("@effective-analytics/taxi-contracts/saved-views").SavedViewInput;
+        request.postDataJSON() as import("@effective-analytics/taxi-contracts/saved-filters").SavedFilterInput;
       expect(input.filters).toEqual({ zip: "10001" });
-      const previous = stored.find((savedView) => savedView.id === input.id);
+      const previous = stored.find(
+        (savedFilter) => savedFilter.id === input.id,
+      );
       expect(input.version).toBe(previous?.version ?? null);
       const saved = {
         ...input,
@@ -595,39 +597,42 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
     return route.fulfill({ json: { rows: stored, nextCursor: null } });
   });
   await page.goto("/trips?zip=10001");
-  await page.getByRole("button", { name: "Saved views", exact: true }).click();
-  const newSavedView = page.getByRole("button", {
-    name: "Save this view",
+  await page
+    .getByRole("button", { name: "Saved filters", exact: true })
+    .click();
+  const newSavedFilter = page.getByRole("button", {
+    name: "Save current filters",
     exact: true,
   });
-  await newSavedView.click();
-  const creator = await settledFormDialog(
-    page,
-    "What would you call this view?",
-  );
+  await newSavedFilter.click();
+  const creator = await settledFormDialog(page, "Name these filters");
   await expect(creator.getByRole("radio", { name: "Private" })).toBeChecked();
   await expect(
     creator.getByRole("radio", { name: "Shared" }),
   ).toHaveAccessibleDescription(/Only you can edit, pin, or delete/);
   await creator
-    .getByRole("textbox", { name: "View name", exact: true })
+    .getByRole("textbox", { name: "Filter name", exact: true })
     .fill("Fare review");
   await creator
     .getByRole("textbox", { name: "Finding (optional)", exact: true })
     .fill("Initial finding");
-  await creator.getByRole("button", { name: "Save view", exact: true }).click();
+  await creator
+    .getByRole("button", { name: "Save filters", exact: true })
+    .click();
   await expect(
     page.getByRole("button", {
-      name: "Open saved view for Fare review",
+      name: "Apply saved filters for Fare review",
       exact: true,
     }),
   ).toBeVisible();
   await expect(page.getByText("Private", { exact: true })).toBeVisible();
   await expect(page.getByText("by Alex Kim (you)")).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Saved views", exact: true }).click();
-  await savedViewAction(page, "Fare review", "Edit");
-  const editor = await settledFormDialog(page, "Edit saved view");
+  await page
+    .getByRole("button", { name: "Saved filters", exact: true })
+    .click();
+  await savedFilterAction(page, "Fare review", "Edit");
+  const editor = await settledFormDialog(page, "Edit saved filters");
   await editor.getByRole("radio", { name: "Private" }).press("ArrowRight");
   await expect(editor.getByRole("radio", { name: "Shared" })).toBeChecked();
   await expect(
@@ -637,23 +642,30 @@ test("saved view chooser creates, edits, reloads, and deletes views with their f
   await editor
     .getByRole("textbox", { name: "Finding (optional)", exact: true })
     .fill("Updated finding");
-  await editor.getByRole("button", { name: "Save view", exact: true }).click();
+  await editor
+    .getByRole("button", { name: "Save filters", exact: true })
+    .click();
   await expect(
     page.getByText("Updated finding", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Shared", { exact: true })).toBeVisible();
   await expect(page.getByText("by Alex Kim (you)")).toBeVisible();
-  await savedViewAction(page, "Fare review", "Delete");
-  await page.getByRole("button", { name: "Delete view", exact: true }).click();
+  await savedFilterAction(page, "Fare review", "Delete");
+  await page
+    .getByRole("button", { name: "Delete filters", exact: true })
+    .click();
   await expect(
-    page.getByRole("dialog", { name: "Delete this saved view?", exact: true }),
+    page.getByRole("dialog", {
+      name: "Delete these saved filters?",
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: "No saved views", exact: true }),
+    page.getByRole("heading", { name: "No saved filters", exact: true }),
   ).toBeVisible();
   await expect(
     page
-      .getByRole("dialog", { name: "Saved views", exact: true })
+      .getByRole("dialog", { name: "Saved filters", exact: true })
       .getByRole("searchbox"),
   ).toBeVisible();
 });
@@ -664,17 +676,17 @@ test("modal backdrop dismissal restores the opener and page scrolling @webkit", 
   const row = await openRecords(page);
   await expect(row("10000")).toBeInViewport();
   const trigger = page.getByRole("button", {
-    name: "Save view",
+    name: "Save filters",
     exact: true,
   });
 
   await trigger.click();
   const dialog = page.getByRole("dialog", {
-    name: "What would you call this view?",
+    name: "Name these filters",
     exact: true,
   });
   await expect(
-    dialog.getByRole("textbox", { name: "View name" }),
+    dialog.getByRole("textbox", { name: "Filter name" }),
   ).toBeFocused();
   await page.mouse.move(4, 4);
   await page.mouse.wheel(0, 900);
