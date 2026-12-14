@@ -123,8 +123,11 @@ test("generated saved-filter client rejects search or IDs outside their bounds b
   assert.deepEqual(calls, []);
 });
 
-test("trip comment contract round-trips snapshots and attributes the request viewer", async (t) => {
-  const { app, client, calls } = fixture();
+test("comments preserve snapshots and the database author despite forged headers", async (t) => {
+  const { app, client, calls } = fixture(undefined, {
+    email: "avery@example.test",
+    name: "Avery Morgan",
+  });
   t.after(app.dispose);
   const trip = {
     trip_id: "7b2c6ab2-6f7d-4f8a-a05f-d07e4eb84a19",
@@ -165,8 +168,8 @@ test("trip comment contract round-trips snapshots and attributes the request vie
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Forwarded-Preferred-Username": "Avery Morgan",
-        "X-Forwarded-Email": "avery@example.test",
+        "X-Forwarded-Preferred-Username": "Spoofed viewer",
+        "X-Forwarded-Email": "spoof@example.test",
       },
       body: JSON.stringify({
         ...input,
@@ -182,7 +185,7 @@ test("trip comment contract round-trips snapshots and attributes the request vie
     author,
     created_at: "2026-11-14T10:00:00Z",
   });
-  assert.deepEqual(calls.at(-1), ["addTripComment", { input, author }]);
+  assert.deepEqual(calls.at(-1), ["addTripComment", { input }]);
   const count = calls.length;
   for (const body of ["", " \t\n", "x".repeat(4001)]) {
     const invalid = await app.handler(

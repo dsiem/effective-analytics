@@ -185,17 +185,68 @@ values on both command completion and query change. Retry with the same
 payload when still unconfirmed. After a reload, check Reviews before
 starting a new request.
 
-### Before enabling hosted writes
+### Host reviews in Lakebase
 
-The SQLite example accepts synthetic data on local loopback in demo mode.
-Both endpoints return 403 in viewer mode and with the generated hosted binding.
-The reviewer is a label. For a real workflow authenticate the actor on the
-server, authorize each read and transition, verify the target record and
-recompute business limits from trusted data. Keep writes separate from
-the read-only report. Use a durable transactional store with a unique
-operation ID and a version check for edits. For shared Postgres state see
-the Lakebase section in `node_modules/@effective-analytics/lakehouse/README.md`.
-Test permissions with distinct identities before deployment.
+Generate with both `--table` and `--workflow`. Local development uses SQLite
+on loopback. Hosted reviews stay disabled until you set `REVIEW_DATA_API_URL`.
+The app sends the viewer's forwarded OAuth token to the Lakebase Data API.
+PostgreSQL uses `current_user` to identify the requester and assigned reviewer.
+
+1. Follow [deployment](#deploy-the-generated-project). In the Databricks App's
+   [user authorization settings](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth)
+   request both `sql` for the warehouse and `postgres` for reviews. Serve the
+   app behind the authenticated Apps proxy. Viewers must consent to the scopes.
+2. Use a dedicated Lakebase database with a separate project owner. The owner
+   cannot be a Data API viewer. Enable the [Data API](https://docs.databricks.com/aws/en/oltp/projects/data-api/)
+   and expose only `public`. As the database operator, run
+   `src/workflow/setup.sql` in the SQL editor. It installs two RPCs and keeps
+   the tables in `ea_reviews`. Repeating setup preserves existing requests.
+3. Provision each requester and reviewer using SQL. Replace the example
+   addresses with Databricks usernames. Create each role once using
+   `databricks_create_role`. Roles created in the Add role UI cannot be
+   granted to `authenticator`. Keep viewers free of elevated privileges.
+
+   ```sql
+   CREATE EXTENSION IF NOT EXISTS databricks_auth;
+   SELECT databricks_create_role('alex@example.com', 'USER');
+   SELECT databricks_create_role('ava@example.com', 'USER');
+   GRANT "alex@example.com", "ava@example.com" TO authenticator;
+   GRANT ea_review_user TO "alex@example.com", "ava@example.com";
+   INSERT INTO ea_reviews.reviewers (label, role_name)
+   VALUES ('Ava', 'ava@example.com');
+   ```
+
+4. Copy the database's Data API URL from the API tab. Add this entry under
+   `env` in `app.yaml`, replacing the example URL. Leave off the schema and
+   function path. Stage and deploy again.
+
+   ```yaml
+   - name: REVIEW_DATA_API_URL
+     value: "https://ep-example.database.us-east-2.cloud.databricks.com/api/2.0/workspace/123/rest/databricks_postgres"
+   ```
+
+5. Sign in as Alex and submit a request to Ava. Alex should see the request
+   without decision controls. As Ava, approve it and reload. A third
+   provisioned viewer should see neither the request nor its decision.
+   Delete Ava's directory entry to revoke reviewer access. Restoring the
+   same role name restores access to prior assignments. Review assignments
+   and history before reusing or renaming an identity.
+
+The group link shares its label with the reviewer. Use public group keys.
+Following a link queries the warehouse with the reader's own permissions.
+A decision only updates the request. Before changing an underlying business
+record, verify its ID, permissions and business limits against trusted data.
+
+To add another operation, follow `src/workflow/hosted.ts`. Declare a function
+once with `db.rpc("function_name", { input, output })`. Use Effect schemas for
+the named arguments and result. Omit `input` for zero arguments. Call it in an
+Effect HTTP handler with `yield* saveReview({ change })` or `yield* listReviews()`.
+The current request supplies the credential.
+
+Treat every Data API caller as able to call the RPCs directly. Keep authorization
+and data invariants in PostgreSQL. The server validates responses and maps
+denied and conflicting changes to HTTP 403 and 409. It never falls back to
+an app credential or SQLite for a hosted request.
 
 ## Open a record
 

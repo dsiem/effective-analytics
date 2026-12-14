@@ -1,5 +1,5 @@
 import { observeRead } from "@effective-analytics/lakehouse";
-import { Effect, Layer, Option, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
 import {
@@ -11,6 +11,7 @@ import {
   serviceErrorSuffixes,
   UpstreamFailureStatus,
 } from "@effective-analytics/taxi-contracts/api";
+import { allowsWrite } from "@effective-analytics/workbench-core/collaboration-http";
 import type { ServiceError } from "./errors.js";
 
 const isUpstreamFailureStatus = Schema.is(UpstreamFailureStatus);
@@ -100,19 +101,6 @@ export const ApiNoStoreLive = Layer.succeed(
       );
     }),
 );
-
-function allowsWrite(request: HttpServerRequest.HttpServerRequest) {
-  const { origin, referer, "sec-fetch-site": site } = request.headers;
-  // Browsers compute this before a hosting proxy can rewrite the public URL.
-  if (origin === "null") return false;
-  if (site !== undefined) return site === "same-origin";
-  if (origin === undefined && referer === undefined) return true;
-  const target =
-    URL.parse(request.originalUrl) ??
-    Option.getOrUndefined(HttpServerRequest.toURL(request));
-  const source = origin ?? URL.parse(referer ?? "")?.origin;
-  return target !== undefined && source === target.origin;
-}
 
 export const ApiWritePolicyLive = Layer.succeed(
   ApiWritePolicy,

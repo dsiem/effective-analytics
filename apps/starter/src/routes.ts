@@ -71,9 +71,7 @@ const reports = HttpApiBuilder.group(api, "reports", (group) =>
     const host = yield* Config.String("APP_BIND_HOST").pipe(
       Config.withDefault("127.0.0.1"),
     );
-    const workflow = yield* reviewHandlers(
-      mode === "demo" && host === "127.0.0.1",
-    );
+    const workflow = yield* reviewHandlers(mode, host);
     // @end
     return group.handleAll({
       warehouseStatus: ({ request }) =>

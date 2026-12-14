@@ -12,8 +12,7 @@ const env = {
   DATABRICKS_TOKEN: "fixture-token",
   DATABRICKS_WAREHOUSE_ID: "",
   GENIE_SPACE_ID: "fixture-space",
-  PGHOST: "",
-  LAKEBASE_ENDPOINT: "projects/offline/branches/main/endpoints/primary",
+  TAXI_DATA_API_URL: "",
 };
 for (const [key, value] of [
   ["DATABRICKS_HOST", ""],

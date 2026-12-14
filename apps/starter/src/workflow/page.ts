@@ -20,12 +20,21 @@ import { readView } from "../read-view.js";
 import { ApiClient } from "../client.js";
 import { AppRoute } from "../navigation.js";
 import { api } from "../report.js";
-import { Change, decision, matches, reviewer, subject, Ticket } from "./api.js";
+import {
+  Change,
+  decision,
+  matches,
+  ownsChange,
+  ReviewQueue,
+  reviewer,
+  subject,
+  Ticket,
+} from "./api.js";
 import "./style.css";
 
 const endpoint = { api, client: ApiClient, group: "reports" } as const;
 class Queue extends Query.StreamService<Queue>()("Queue", {
-  success: Schema.Array(Ticket),
+  success: ReviewQueue,
   error: Schema.Union([Schema.String, HttpApiError.Forbidden, Cancelled]),
   idleTimeToLive: 0,
 }) {
@@ -76,6 +85,7 @@ const SaveState = UiSchema.TaggedEnum({
   Saved: { ticket: Ticket },
   Unconfirmed: { change: Change },
   Conflict: {},
+  Denied: {},
 });
 const M = UiSchema.TaggedEnum({
   Edit: {
@@ -98,9 +108,11 @@ const save = (payload: Change) =>
         M.Finished({
           change: payload,
           result:
-            error._tag === "Conflict"
-              ? SaveState.Conflict()
-              : SaveState.Unconfirmed({ change: payload }),
+            error._tag === "Forbidden"
+              ? SaveState.Denied()
+              : error._tag === "Conflict"
+                ? SaveState.Conflict()
+                : SaveState.Unconfirmed({ change: payload }),
         }),
     }),
   );
@@ -109,15 +121,16 @@ const save = (payload: Change) =>
 function reconcile(
   draft: typeof Draft.State.Type,
   state: typeof SaveState.Type,
-  queue: AsyncResult.AsyncResult<readonly Ticket[], unknown>,
+  queue: AsyncResult.AsyncResult<typeof ReviewQueue.Type, unknown>,
 ) {
   if (state._tag !== "Unconfirmed" || !AsyncResult.isSuccess(queue))
     return { draft, state };
   const { change } = state;
-  const ticket = queue.value.find((row) => row.id === change.id);
+  const ticket = queue.value.tickets.find((row) => row.id === change.id);
   if (!ticket || (change._tag === "Decide" && ticket.status === "Open"))
     return { draft, state };
-  if (!matches(ticket, change)) return { draft, state: SaveState.Conflict() };
+  if (!ownsChange(ticket, change) || !matches(ticket, change))
+    return { draft, state: SaveState.Conflict() };
   return {
     draft: change._tag === "Submit" ? empty : draft,
     state: SaveState.Saved({ ticket }),
@@ -148,6 +161,12 @@ function notice(
             .disabled(waiting)
             .on("click", M.Retry())
             .children("Retry save"),
+        );
+    case "Denied":
+      return h.p
+        .attr("role", "alert")
+        .children(
+          "You cannot make this change. Check the reviewer and refresh.",
         );
     case "Conflict":
       return h.p
@@ -240,7 +259,7 @@ export const Workflow = Html.component({
       return readView(h, h.queries.queue, {
         label: "Requests",
         retry: M.Refresh(),
-        forbidden: "Reviews are available only in the local demo.",
+        forbidden: "Reviews are unavailable for this account or deployment.",
         loading: () =>
           h.section
             .class("workflow wb-card")
@@ -253,7 +272,7 @@ export const Workflow = Html.component({
                 ),
               ),
             ),
-        show: (rows, waiting, cancelled) => {
+        show: ({ tickets: rows, reviewers }, waiting, cancelled) => {
           const { fields } = Draft.validate(draft);
           const input = (name: keyof typeof fields, label: string) => {
             const field = fields[name];
@@ -265,10 +284,27 @@ export const Workflow = Html.component({
               view: (f) =>
                 f.root(h.div.class("wb-field")).children(
                   f.label(h.label.class("wb-field-label")).children(label),
-                  f
-                    .control(h.input.class("wb-input"))
-                    .value(field.value)
-                    .on("input", ({ value }) => M.Edit({ name, value })),
+                  name === "reviewer" && reviewers
+                    ? f
+                        .control(h.select.class("wb-input"))
+                        .value(field.value)
+                        .on("change", ({ value }) => M.Edit({ name, value }))
+                        .children(
+                          h.option
+                            .attr("value", "")
+                            .children(
+                              reviewers.length
+                                ? "Choose a reviewer"
+                                : "No reviewers available",
+                            ),
+                          reviewers.map((label) =>
+                            h.option.attr("value", label).children(label),
+                          ),
+                        )
+                    : f
+                        .control(h.input.class("wb-input"))
+                        .value(field.value)
+                        .on("input", ({ value }) => M.Edit({ name, value })),
                   f.error(h.p.class("wb-field-error"))?.children(error),
                 ),
             });
@@ -298,11 +334,25 @@ export const Workflow = Html.component({
               h.div.children(
                 h.h3.children(ticket.subject),
                 linkedRows(h, ticket.groupKey),
+                ticket.audit
+                  ? h.p
+                      .class("wb-muted")
+                      .children(
+                        "Requested by ",
+                        ticket.audit.requester,
+                        " · ",
+                        new Date(ticket.audit.submittedAt).toLocaleString(),
+                        ticket.audit.decidedAt
+                          ? " · Decided " +
+                              new Date(ticket.audit.decidedAt).toLocaleString()
+                          : "",
+                      )
+                  : null,
                 h.p
                   .class("wb-muted")
                   .children(ticket.reviewer, " · ", ticket.status),
               ),
-              ticket.status === "Open"
+              (ticket.audit?.assignedToMe ?? true) && ticket.status === "Open"
                 ? h.div.children(
                     decision.literals.map((status) =>
                       h.button
@@ -321,7 +371,13 @@ export const Workflow = Html.component({
           return h.section
             .class("workflow wb-card")
             .children(
-              h.p.class("wb-muted").children("Local demo · SQLite"),
+              h.p
+                .class("wb-muted")
+                .children(
+                  reviewers
+                    ? "Lakebase · Your requests and assignments"
+                    : "Local demo · SQLite",
+                ),
               h.h2.children(title),
               cancelled && !waiting
                 ? h.p

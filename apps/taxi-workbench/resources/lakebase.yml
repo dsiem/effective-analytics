@@ -23,3 +23,7 @@ resources:
       replace_existing: true
       autoscaling_limit_min_cu: 1
       autoscaling_limit_max_cu: 1
+  postgres_data_apis:
+    collaboration:
+      parent: ${resources.postgres_branches.notebook_branch.name}/databases/databricks-postgres
+      db_schemas: [public]

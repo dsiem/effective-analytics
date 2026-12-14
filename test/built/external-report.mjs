@@ -9,8 +9,11 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { dataset } from "@effective-analytics/workbench-core";
 import { bindJob } from "@effective-analytics/workbench-core/jobs";
-import * as SavedFilterStore from "@effective-analytics/workbench-core/saved-filters";
-import * as RecordComments from "@effective-analytics/workbench-core/record-comments";
+import {
+  SavedFilters as SavedFilterStore,
+  RecordComments,
+} from "@effective-analytics/lakehouse/lakebase/collaboration";
+import { installCollaboration } from "@effective-analytics/lakehouse/lakebase/collaboration-setup";
 import * as RecordPreview from "@effective-analytics/workbench-core/record-preview";
 import { h3Cells } from "@effective-analytics/workbench-core/spark";
 import * as Layout from "@effective-analytics/workbench-ui/frame-layout";
@@ -159,6 +162,7 @@ try {
   assert.equal(typeof RecordExplorer.makeWithComments, "function");
   assert.equal(typeof QueryPage.make, "function");
   assert.equal(typeof bindJob, "function");
+  assert.equal(typeof installCollaboration, "function");
   assert.equal(typeof SavedFilterStore.make, "function");
   assert.equal(typeof RecordComments.make, "function");
   assert.equal(typeof RecordPreview.make, "function");

@@ -10,13 +10,8 @@ import {
   Stream,
 } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
-import * as Reactivity from "effect/reactivity/Reactivity";
-import { lakebaseFixture } from "./lakebase-fixture.js";
+import { Collaboration, type Stores } from "../src/collaboration.js";
 import { OpenApi } from "effect/http-api";
-import {
-  SavedFilter,
-  SavedFiltersPage,
-} from "@effective-analytics/taxi-contracts/saved-filters";
 import { ApiError, AppApi } from "@effective-analytics/taxi-contracts/api";
 import { GenieOperation } from "@effective-analytics/taxi-contracts/genie";
 import { AnalysisRuns } from "../src/analysis-runs.js";
@@ -34,17 +29,15 @@ import {
 } from "../src/errors.js";
 import { Genie, type GenieViewer } from "../src/genie/service.js";
 import { Routes } from "../src/routes.js";
-import { SavedFilters } from "../src/saved-filters.js";
 import { Settings } from "../src/settings.js";
-import { TripComments } from "../src/trip-comments.js";
 import { Workspace } from "../src/workspace.js";
 
 type Services = {
   genie?: Partial<GenieViewer> | "live";
   workspace?: Partial<typeof Workspace.Service>;
   analytics?: Partial<typeof Analytics.Service>;
-  tripComments?: Partial<typeof TripComments.Service>;
-  savedFilters?: Partial<typeof SavedFilters.Service>;
+  tripComments?: Partial<Stores["comments"]>;
+  savedFilters?: Partial<Stores["filters"]>;
 };
 const appFor = (
   overrides: Services = {},
@@ -72,8 +65,24 @@ const appFor = (
                       : {}),
                   }),
               }),
-          Layer.mock(TripComments, overrides.tripComments ?? {}),
-          Layer.mock(SavedFilters, overrides.savedFilters ?? {}),
+          Layer.succeed(
+            Collaboration,
+            Effect.succeed<Stores>({
+              comments: {
+                add: () => unexpected,
+                counts: () => unexpected,
+                list: () => unexpected,
+                ...overrides.tripComments,
+              },
+              filters: {
+                save: () => unexpected,
+                list: () => unexpected,
+                pin: () => unexpected,
+                remove: () => unexpected,
+                ...overrides.savedFilters,
+              },
+            }),
+          ),
         ).pipe(
           Layer.provideMerge(
             Layer.mock(Workspace, {
@@ -167,144 +176,6 @@ test("trip page responses negotiate gzip and return typed rows with a cursor", a
     (await Schema.decodeUnknownPromise(ApiError)(await invalid.json())).error
       .code,
     "invalid_request",
-  );
-});
-
-test("saved filter HTTP requests use the proxy identity for every read and write", async () => {
-  await Effect.runPromise(
-    Effect.gen(function* () {
-      const { savedFilters } = yield* lakebaseFixture;
-      const app = appFor({ savedFilters });
-      const url = "http://localhost/api/saved-filters";
-      const draft = {
-        id: "00000000-0000-4000-8000-000000000001",
-        version: null,
-        title: "Draft",
-        body: "",
-        filters: {},
-        visibility: "private",
-      };
-      const request = (
-        user: string,
-        method = "GET",
-        path = "",
-        body?: unknown,
-      ) =>
-        app.handler(
-          new Request(url + path, {
-            method,
-            headers: {
-              "Content-Type": "application/json",
-              "x-forwarded-user": user,
-              "x-forwarded-preferred-username": "Same name",
-              "x-forwarded-email": user + "@example.com",
-            },
-            ...(body ? { body: JSON.stringify(body) } : {}),
-          }),
-        );
-      try {
-        yield* Effect.promise(async () => {
-          const created = await request("alice", "PUT", "", draft);
-          assert.equal(created.status, 200);
-          const json = await created.json();
-          const row = Schema.decodeUnknownSync(SavedFilter)(json);
-          assert.deepEqual(json, row);
-          assert.deepEqual(row.author, {
-            name: "Same name",
-            email: "alice@example.com",
-          });
-          assert.equal(row.is_owner, true);
-          assert.deepEqual(await (await request("bob")).json(), {
-            rows: [],
-            nextCursor: null,
-          });
-          const pin = "/" + draft.id + "/pin";
-          const remove = "/" + draft.id + "?version=1";
-          assert.equal(
-            (await request("bob", "PATCH", pin, { version: 1, pinned: true }))
-              .status,
-            404,
-          );
-          assert.equal((await request("bob", "DELETE", remove)).status, 404);
-          assert.equal(
-            (
-              await request("alice", "PUT", "", {
-                ...draft,
-                version: 1,
-                visibility: "shared",
-              })
-            ).status,
-            200,
-          );
-          const found = Schema.decodeUnknownSync(SavedFiltersPage)(
-            await (
-              await request("bob", "GET", "?q=alice%40example.com")
-            ).json(),
-          );
-          assert.deepEqual(
-            found.rows.map((savedFilter) => [
-              savedFilter.title,
-              savedFilter.is_owner,
-            ]),
-            [["Draft", false]],
-          );
-          assert.equal(
-            (await request("bob", "PUT", "", { ...draft, version: 2 })).status,
-            403,
-          );
-          assert.equal(
-            (
-              await request("bob", "PUT", "", {
-                ...draft,
-                version: 2,
-                visibility: "shared",
-                title: "Changed by Bob",
-              })
-            ).status,
-            403,
-          );
-          assert.equal(
-            (await request("bob", "PATCH", pin, { version: 2, pinned: true }))
-              .status,
-            403,
-          );
-          assert.equal(
-            (await request("bob", "DELETE", "/" + draft.id + "?version=2"))
-              .status,
-            403,
-          );
-          const copy = await request("bob", "PUT", "", {
-            ...draft,
-            id: "00000000-0000-4000-8000-000000000002",
-            title: "Bob's copy",
-          });
-          assert.equal(copy.status, 200);
-          const copied = Schema.decodeUnknownSync(SavedFilter)(
-            await copy.json(),
-          );
-          assert.equal(copied.is_owner, true);
-          assert.equal(copied.author?.email, "bob@example.com");
-          assert.equal(copied.visibility, "private");
-          assert.equal(
-            (await request("alice", "PUT", "", { ...draft, version: 2 }))
-              .status,
-            200,
-          );
-          assert.equal(
-            (await request("alice", "PATCH", pin, { version: 3, pinned: true }))
-              .status,
-            200,
-          );
-          assert.equal(
-            (await request("alice", "DELETE", "/" + draft.id + "?version=4"))
-              .status,
-            200,
-          );
-        });
-      } finally {
-        yield* Effect.promise(app.dispose);
-      }
-    }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
   );
 });
 

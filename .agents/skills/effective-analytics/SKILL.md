@@ -79,9 +79,11 @@ sibling example from the checkout when available. Preserve existing edits.
   Test invalid input, lost responses both before and after commit, a two-tab
   conflict, draft navigation and persistence across restart.
 - SQLite is local demo state. Never enable the demo store on a hosted route.
-  A reviewer label grants no rights. For hosted writes require authenticated
-  server-side authorization and a durable store such as Lakebase. Verify
-  denied reads and writes independently.
+  For hosted reviews follow “Host reviews in Lakebase” in the starter README.
+  Use the Data API with the viewer’s forwarded OAuth token and postgres
+  scope. Let PostgreSQL enforce policies using current_user. Only the
+  operator grants roles and assigns reviewers. Verify denied reads and
+  writes independently. A group link never grants access to the source rows.
 
 ## Make the smallest edit that solves the task
 

@@ -1,6 +1,5 @@
-import type * as SavedFilters from "./saved-filters.js";
-import { Effect, Schema } from "effect";
-import type { HttpServerRequest } from "effect/http";
+import { Effect, Option, Schema } from "effect";
+import { HttpServerRequest } from "effect/http";
 import {
   HttpApi,
   HttpApiEndpoint,
@@ -88,53 +87,6 @@ export const collaborationResponse = <A, E extends StorageFailure, R>(
     Effect.mapError(response<E>),
   );
 
-/** Hand a repository's versioned write and cursor semantics to HttpApiBuilder.handleAll. */
-export function savedFilterHandlers<
-  Filters,
-  Encoded extends Readonly<Record<string, Schema.Json>>,
->(
-  store: ReturnType<typeof SavedFilters.make<Filters, Encoded>>,
-  resolveViewer: (
-    headers: HttpServerRequest.HttpServerRequest["headers"],
-  ) => Effect.Effect<SavedFilters.SavedFilterViewer | null>,
-) {
-  type Request = { request: HttpServerRequest.HttpServerRequest };
-  const withViewer = <A, E extends StorageFailure>(
-    request: HttpServerRequest.HttpServerRequest,
-    run: (viewer: SavedFilters.SavedFilterViewer | null) => Effect.Effect<A, E>,
-  ) =>
-    collaborationResponse(Effect.flatMap(resolveViewer(request.headers), run));
-  return {
-    list: ({ request, query }: Request & { query: SavedFilterSearch }) =>
-      withViewer(request, (viewer) => store.list(query, viewer)),
-    save: ({
-      request,
-      payload,
-    }: Request & { payload: Parameters<typeof store.save>[0] }) =>
-      withViewer(request, (viewer) => store.save(payload, viewer)),
-    pin: ({
-      request,
-      params,
-      payload,
-    }: Request & {
-      params: { id: string };
-      payload: SavedFilterPin;
-    }) =>
-      withViewer(request, (viewer) => store.pin(params.id, payload, viewer)),
-    remove: ({
-      request,
-      params,
-      query,
-    }: Request & {
-      params: { id: string };
-      query: { version: number };
-    }) =>
-      withViewer(request, (viewer) =>
-        store.remove(params.id, query.version, viewer),
-      ).pipe(Effect.as({ deleted: true as const })),
-  };
-}
-
 export function savedFiltersGroup<
   const Name extends string,
   const Path extends `/${string}`,
@@ -203,4 +155,17 @@ export function recordCommentsGroup<
       error: [...storageErrors, collaborationErrors.InvalidRequest],
     }),
   );
+}
+
+export function allowsWrite(request: HttpServerRequest.HttpServerRequest) {
+  const { origin, referer, "sec-fetch-site": site } = request.headers;
+  // Browsers compute this before a hosting proxy can rewrite the public URL.
+  if (origin === "null") return false;
+  if (site !== undefined) return site === "same-origin";
+  if (origin === undefined && referer === undefined) return true;
+  const target =
+    URL.parse(request.originalUrl) ??
+    Option.getOrUndefined(HttpServerRequest.toURL(request));
+  const source = origin ?? URL.parse(referer ?? "")?.origin;
+  return target !== undefined && source === target.origin;
 }

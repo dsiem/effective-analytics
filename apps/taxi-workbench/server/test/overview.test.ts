@@ -9,11 +9,9 @@ import { Overview } from "@effective-analytics/taxi-contracts/overview";
 import { AnalysisRuns } from "../src/analysis-runs.js";
 import { Analytics } from "../src/taxi/analytics.js";
 import { Genie } from "../src/genie/service.js";
-import { lakebaseLayer } from "../src/lakebase.js";
+import { Collaboration } from "../src/collaboration.js";
 import { Routes } from "../src/routes.js";
-import { SavedFilters } from "../src/saved-filters.js";
 import { Settings } from "../src/settings.js";
-import { TripComments } from "../src/trip-comments.js";
 import { Warehouse } from "../src/warehouse.js";
 import { workspaceLayer } from "../src/workspace.js";
 import { makeSparkSession } from "../../../../packages/query/test/spark-session.js";
@@ -27,10 +25,8 @@ const analyticsApp = (
     Analytics.layer,
     AnalysisRuns.layer,
     Genie.layer,
-    SavedFilters.layer,
-    TripComments.layer,
+    Collaboration.layer(),
   ).pipe(
-    Layer.provideMerge(lakebaseLayer),
     Layer.provideMerge(Warehouse.layer),
     Layer.provideMerge(workspaceLayer),
     Layer.provideMerge(Settings.layer),

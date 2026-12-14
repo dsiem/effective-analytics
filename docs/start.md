@@ -41,7 +41,7 @@ commands above. Select a group, open **New request**, submit a request and
 choose **Reviews**. Approve it, reload and follow the link back to its rows.
 The [writeback walkthrough](../apps/starter/README.md#forms-and-writebacks)
 covers form validation, retries, conflicts and the path to a shared store.
-The example writes only to local SQLite. The default scaffold is read-only.
+Use SQLite locally or [enable hosted reviews](../apps/starter/README.md#host-reviews-in-lakebase) with a table and the Lakebase Data API. The default scaffold is read-only.
 
 ## Use your own columns
 

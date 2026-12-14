@@ -4,7 +4,7 @@ import { Settings } from "./settings.js";
 
 export { Workspace } from "@effective-analytics/lakehouse";
 
-// Taxi's snapshot, cached reports and shared annotations use app permissions.
+// Taxi's snapshot and cached reports use app permissions.
 export const workspaceLayer = Layer.unwrap(
   Effect.map(Settings, ({ host, token, clientId, clientSecret, profile }) =>
     workspace(host).asApp(

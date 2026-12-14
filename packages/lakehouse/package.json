@@ -15,6 +15,21 @@
       "analytics-source": "./src/index.ts",
       "import": "./dist/index.js"
     },
+    "./lakebase/data-api": {
+      "types": "./dist/data-api.d.ts",
+      "analytics-source": "./src/data-api.ts",
+      "import": "./dist/data-api.js"
+    },
+    "./lakebase/collaboration": {
+      "types": "./dist/collaboration.d.ts",
+      "analytics-source": "./src/collaboration.ts",
+      "import": "./dist/collaboration.js"
+    },
+    "./lakebase/collaboration-setup": {
+      "types": "./dist/collaboration-setup.d.ts",
+      "analytics-source": "./src/collaboration-setup.ts",
+      "import": "./dist/collaboration-setup.js"
+    },
     "./lakebase": {
       "types": "./dist/lakebase.d.ts",
       "analytics-source": "./src/lakebase.ts",

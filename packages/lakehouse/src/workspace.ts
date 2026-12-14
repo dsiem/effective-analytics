@@ -40,7 +40,7 @@ const tokenFor = (instance: symbol, principal: Principal): AccessToken =>
       : Effect.fail(permissionDenied("Workspace identity changed."));
   });
 
-const fromProxy = (instance: symbol, headers: ProxyHeaders) => {
+export const forwardedUser = (headers: ProxyHeaders) => {
   const id = headers["x-forwarded-user"];
   const token = headers["x-forwarded-access-token"];
   if (
@@ -53,8 +53,7 @@ const fromProxy = (instance: symbol, headers: ProxyHeaders) => {
     return Effect.fail(
       permissionDenied("A proxy user ID and access token are required."),
     );
-  return Effect.succeed<Session>({
-    instance,
+  return Effect.succeed<Omit<Session, "instance">>({
     principal: `user:${id}`,
     token: Effect.succeed(Redacted.make(token)),
   });
@@ -113,11 +112,11 @@ export const workspace = (host: string) => {
       ),
     /** Only use headers overwritten by a trusted Databricks Apps proxy. */
     asUser: (headers: ProxyHeaders) => {
-      const session = fromProxy(instance, headers);
+      const session = forwardedUser(headers);
       return layer(
         Effect.gen(function* () {
           if (!origin) return yield* invalid;
-          return yield* connect(yield* session);
+          return yield* connect({ instance, ...(yield* session) });
         }),
       );
     },

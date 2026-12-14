@@ -160,6 +160,9 @@ test("external applications can use the packed workbench modules", async (t) => 
     "ui-controls",
     "table",
     "workbench-core",
+    "databricks-sql",
+    "databricks-genie",
+    "lakehouse",
     "workbench-ui",
   ]);
   await t.test("runs the packed report in Node", async () => {

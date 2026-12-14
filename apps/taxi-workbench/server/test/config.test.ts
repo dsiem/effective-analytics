@@ -77,10 +77,17 @@ test("accepts a platform workspace hostname as well as a full URL", async () => 
   }
 });
 
+test("only database setup parses the PostgreSQL port", async () => {
+  const { setupConfig } = await import("../../scripts/lakebase.js");
+  for (const PGPORT of ["-1", "65536", "invalid"])
+    await assert.rejects(
+      Effect.runPromise(
+        setupConfig.parse(ConfigProvider.fromEnvRecord({ PGPORT })),
+      ),
+    );
+});
+
 for (const [key, value] of [
-  ["PGPORT", "-1"],
-  ["PGPORT", "65536"],
-  ["PGPORT", "invalid"],
   ["WAREHOUSE_MAX_CONCURRENCY", "0"],
   ["WAREHOUSE_MAX_CONCURRENCY", "-1"],
   ["WAREHOUSE_MAX_CONCURRENCY", "1.5"],

@@ -36,6 +36,7 @@
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@effect/tsgo": "0.76.2",
+    "@electric-sql/pglite": "0.6.3",
     "@playwright/test": "1.65.2",
     "apache-arrow": "21.2.0",
     "oxfmt": "0.82.0",

@@ -81,7 +81,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
     });
   }
   let logs = "";
-  async function serve(mode, directory = cwd) {
+  async function serve(mode, directory = cwd, reviewsUrl) {
     const preload =
       mode === "viewer"
         ? ["--import", new URL("./starter-warehouse.mjs", import.meta.url).href]
@@ -93,6 +93,8 @@ test("a standalone table app works offline and requires a viewer when hosted", a
         APP_BIND_HOST: "127.0.0.1",
         DATABRICKS_APP_PORT: "0",
         REPORT_SOURCE: mode,
+        DATABRICKS_APP_NAME: mode === "viewer" ? "orders" : undefined,
+        REVIEW_DATA_API_URL: reviewsUrl,
         DATABRICKS_HOST: "https://workspace.invalid",
         DATABRICKS_WAREHOUSE_ID: "test",
         WAREHOUSE_MAX_CONCURRENCY: "1",
@@ -149,6 +151,19 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   assert.equal((await write(viewer, sample)).status, 403);
   const demo = await serve("demo");
   assert.equal((await write(demo, { ...sample, subject: " " })).status, 400);
+  const crossSite = await fetch(demo + "/api/reviews", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "sec-fetch-site": "cross-site",
+    },
+    body: JSON.stringify(sample),
+  });
+  assert.equal(crossSite.status, 403);
+  assert.equal(
+    (await fetch(demo + "/api/reviews")).headers.get("cache-control"),
+    "no-store",
+  );
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const plain = await browser.newPage();
@@ -570,6 +585,30 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   ).toContainText("Kai · Returned");
   await page.goto(viewer + "/reviews");
   await expect(
-    page.getByText("Reviews are available only in the local demo."),
+    page.getByText("Reviews are unavailable for this account or deployment."),
   ).toBeVisible();
+
+  const reviewApp = await serve(
+    "viewer",
+    cwd,
+    "https://ep-test.database.us-east-2.cloud.databricks.com/api/2.0/workspace/123/rest/databricks_postgres",
+  );
+  const hosted = await browser.newPage();
+  const signIn = (token) =>
+    hosted.setExtraHTTPHeaders({
+      "x-forwarded-user": token,
+      "x-forwarded-access-token": token,
+    });
+  await signIn("requester");
+  await hosted.goto(reviewApp + "/request");
+  await hosted.getByRole("textbox", { name: "Request" }).fill("Check amount");
+  await hosted.getByRole("combobox", { name: "Reviewer" }).selectOption("Ava");
+  await hosted.getByRole("button", { name: "Send for review" }).click();
+  await expect(hosted.getByText("Saved · Check amount")).toBeVisible();
+  await hosted.goto(reviewApp + "/reviews");
+  await expect(hosted.getByText("Ava · Open")).toBeVisible();
+  await expect(hosted.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  await signIn("reviewer");
+  await hosted.reload();
+  await expect(hosted.getByRole("button", { name: "Approve" })).toBeVisible();
 });

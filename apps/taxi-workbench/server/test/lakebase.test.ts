@@ -2,10 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Cause, ConfigProvider, Effect, Exit, Layer, Redacted } from "effect";
 import { unavailable, UpstreamError } from "../src/errors.js";
-import { lakebaseLayer, Lakebase } from "../src/lakebase.js";
-import { SavedFilters } from "../src/saved-filters.js";
+import { lakebaseLayer, Lakebase } from "../../scripts/lakebase.js";
 import { Settings } from "../src/settings.js";
-import { TripComments } from "../src/trip-comments.js";
 import { Workspace } from "../src/workspace.js";
 
 const endpoint = { status: { hosts: { host: "unused.invalid" } } };
@@ -155,39 +153,6 @@ test("interrupted discovery leaves Lakebase retryable", async () => {
     ),
   );
 });
-
-for (const [name, operation] of [
-  [
-    "saved filters",
-    Effect.flatMap(SavedFilters, (savedFilters) => savedFilters.list({})).pipe(
-      Effect.provide(SavedFilters.layer),
-      Effect.asVoid,
-    ),
-  ],
-  [
-    "trip comments",
-    Effect.flatMap(TripComments, (comments) =>
-      comments.list({ tripId: "test-trip" }),
-    ).pipe(Effect.provide(TripComments.layer), Effect.asVoid),
-  ],
-] as const) {
-  test(`${name} can be constructed independently with unconfigured Lakebase`, async () => {
-    const result = await Effect.runPromise(
-      Effect.exit(operation).pipe(
-        Effect.provide(
-          databaseLayer(() => Effect.die("Unexpected discovery"), {}),
-        ),
-        Effect.scoped,
-      ),
-    );
-    assert.ok(Exit.isFailure(result));
-    const error = Cause.findErrorOption(result.cause);
-    assert.ok(
-      error._tag === "Some" && error.value._tag === "ServiceUnavailable",
-    );
-    assert.equal(error.value.service, "lakebase");
-  });
-}
 
 for (const [name, operation] of [
   ["ordinary defects", Effect.die(new Error("Unexpected operation defect"))],

@@ -1,10 +1,6 @@
 import { Effect, Layer } from "effect";
 import { HttpMiddleware, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
-import {
-  collaborationResponse,
-  savedFilterHandlers,
-} from "@effective-analytics/workbench-core/collaboration-http";
 import { AppApi } from "@effective-analytics/taxi-contracts/api";
 import { AnalysisRuns } from "./analysis-runs.js";
 import {
@@ -13,11 +9,10 @@ import {
   RequestValidationErrorsLive,
   withApiErrors,
 } from "./api-boundary.js";
+import { CollaborationRoutes } from "./collaboration.js";
 import { CurrentViewer } from "./current-user.js";
 import { GenieRoutes } from "./genie/routes.js";
-import { SavedFilters } from "./saved-filters.js";
 import { Analytics } from "./taxi/analytics.js";
-import { TripComments } from "./trip-comments.js";
 import { WebRoutes } from "./web-routes.js";
 
 const ViewerRoutes = HttpApiBuilder.group(AppApi, "viewer", (handlers) =>
@@ -80,46 +75,12 @@ const AnalysisRunRoutes = HttpApiBuilder.group(
     }),
 );
 
-const SavedFilterRoutes = HttpApiBuilder.group(
-  AppApi,
-  "savedFilters",
-  (handlers) =>
-    Effect.gen(function* () {
-      const savedFilters = yield* SavedFilters;
-      const currentUser = yield* CurrentViewer;
-      return handlers.handleAll(
-        savedFilterHandlers(savedFilters, currentUser.savedFilterViewer),
-      );
-    }),
-);
-
-const TripCommentRoutes = HttpApiBuilder.group(
-  AppApi,
-  "tripComments",
-  (handlers) =>
-    Effect.gen(function* () {
-      const comments = yield* TripComments;
-      const currentUser = yield* CurrentViewer;
-      return handlers.handleAll({
-        list: ({ query }) => collaborationResponse(comments.list(query)),
-        counts: ({ query }) => collaborationResponse(comments.counts(query)),
-        add: ({ payload, request }) =>
-          collaborationResponse(
-            currentUser
-              .profile(request.headers)
-              .pipe(Effect.flatMap((author) => comments.add(payload, author))),
-          ),
-      });
-    }),
-);
-
 const ApiRoutes = Layer.mergeAll(
   ViewerRoutes,
   AnalyticsRoutes,
   AnalysisRunRoutes,
   GenieRoutes,
-  SavedFilterRoutes,
-  TripCommentRoutes,
+  CollaborationRoutes,
 ).pipe(
   Layer.provide([
     ApiNoStoreLive,

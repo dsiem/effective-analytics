@@ -129,7 +129,7 @@ const generate = Command.make(
     workflow: Flag.Boolean("workflow").pipe(
       Flag.withDefault(false),
       Flag.withDescription(
-        "Include a local SQLite request form and review queue",
+        "Include request reviews with local SQLite and optional hosted Lakebase",
       ),
     ),
     table: flag(
@@ -152,7 +152,7 @@ const generate = Command.make(
       catch: asProblem,
     });
     yield* Console.log(
-      `\n  ✓  Created ${args.directory}\n\n  Local     DuckDB · synthetic rows${args.workflow ? "\n  Workflow  /request → /reviews · local SQLite only" : ""}\n  Hosted    ${source ? "Databricks SQL · viewer permissions" : "DuckDB · synthetic rows"}\n\n  cd '${args.directory.replaceAll("'", "'\\''")}'\n  pnpm install\n  pnpm dev\n\n  Open the URL Vite prints. Edit src/report.ts and src/chart.ts.\n`,
+      `\n  ✓  Created ${args.directory}\n\n  Local     DuckDB · synthetic rows${args.workflow ? "\n  Workflow  /request → /reviews · local SQLite, optional hosted Lakebase" : ""}\n  Hosted    ${source ? "Databricks SQL · viewer permissions" : "DuckDB · synthetic rows"}\n\n  cd '${args.directory.replaceAll("'", "'\\''")}'\n  pnpm install\n  pnpm dev\n\n  Open the URL Vite prints. Edit src/report.ts and src/chart.ts.\n`,
     );
   }),
 ).pipe(

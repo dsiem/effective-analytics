@@ -54,10 +54,11 @@ finite distance and fare values. A missing ZIP is allowed and appears as
 
 ## Decide who can see the data
 
-The deployed app queries Databricks as its service principal. Two viewers
-with the same filters can receive the same cached result. The app uses the viewer's
-identity for attribution on saved filters, comments, and runs. Trip comments
-are shared across viewers.
+Taxi uses its service principal for the warehouse, Genie and Jobs. Two viewers
+with the same filters can receive the same cached analytics result. Runs
+include the viewer's display name for attribution. Hosted comments and saved
+filters use the viewer's forwarded OAuth token through the Lakebase Data API.
+Trip comments are shared across provisioned viewers.
 
 Saved filters start **Private**. Only the creator can see or change them.
 Everyone can apply **Shared** filters or choose **Save a copy** to start a
@@ -65,25 +66,24 @@ private copy with the same dates, ZIP, and finding. Only the creator can edit,
 pin, delete, or change access to the original. Switching back to **Private**
 leaves existing copies intact.
 
-The server checks the [Databricks proxy user ID](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/http-headers)
-on each request. Serve the app behind a trusted proxy that sets these headers.
-The creator label uses the username or, if unavailable, email. Search matches
-both. Saving filters requires a stable user ID, even for shared filters.
-Direct local development
-uses a separate identity from the workspace profile. Use the local proxy to
-access filters saved under your hosted identity. Restrict direct Lakebase access
-to trusted principals because the app enforces visibility.
+PostgreSQL row policies check the signed-in role against a protected
+[viewer directory](../apps/taxi-workbench/DEPLOYMENT.md#provision-viewers).
+The author label comes from the directory and the role name. Search matches
+both. Direct loopback development uses the selected CLI user's OAuth token.
+The local proxy uses the forwarded token. Both use the same Data API functions
+and database roles as the hosted app.
+Serve the hosted app only behind the trusted Databricks Apps proxy.
 
-| Identity              | What it needs                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------- |
-| Setup identity        | Create bundle resources, seed data, grant access, and initialize Lakebase.                        |
-| Release identity      | Deploy the bundle and start the app.                                                              |
-| App service principal | Use the warehouse, Genie space, Lakebase tables, and analysis job.                                |
-| Analysis job identity | Read the SQL file and input table, use the warehouse, and write reports.                          |
-| Viewer                | Open the app. The proxy supplies the identity used for attribution and Genie conversation access. |
+| Identity              | What it needs                                                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| Setup identity        | Create bundle resources, seed data, grant access, and initialize Lakebase.                         |
+| Release identity      | Deploy the bundle and start the app.                                                               |
+| App service principal | Use the warehouse, Genie space and analysis job.                                                   |
+| Analysis job identity | Read the SQL file and input table, use the warehouse, and write reports.                           |
+| Viewer                | Open the app, consent to the postgres scope and use a provisioned Lakebase role for collaboration. |
 
 Check the [app resource grants](../apps/taxi-workbench/resources/app.yml), [table grants](../apps/taxi-workbench/jobs/grant-trip-access.sql),
-and [Lakebase setup](../apps/taxi-workbench/server/src/lakebase-schema.ts) together. For production,
+and [Lakebase setup](../apps/taxi-workbench/scripts/lakebase-schema.ts) together. For production,
 set `run_as.service_principal_name` on the [analysis job](../apps/taxi-workbench/resources/jobs.yml)
 to the execution principal's application ID. By default, the job runs as its creator.
 
@@ -222,8 +222,7 @@ One overview request can run several SQL queries. The [warehouse service](../app
 shares a concurrency limit across queries in each app process. Genie has a
 separate limit for submissions. Include time spent waiting for a slot in the
 [request deadline](../packages/lakehouse/src/admission.ts), so an expired request cannot
-start fresh work. Keep the [Lakebase pool](../apps/taxi-workbench/server/src/lakebase.ts) open
-for the server's lifetime so requests can reuse connections.
+start fresh work. Collaboration uses one Data API request per operation.
 
 Before sharing the app, [run the hosted browser tests](../apps/taxi-workbench/DEPLOYMENT.md#run-hosted-browser-tests).
 The deployment health check confirms that the app serves its home page.
