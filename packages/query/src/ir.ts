@@ -40,6 +40,7 @@ export function sameStorage(
 }
 
 export interface Column extends ColumnStorage {
+  readonly sparkDecimal?: string;
   readonly pureEncoder: boolean;
   readonly schema: Schema.Codec<unknown, unknown, unknown, unknown>;
 }
@@ -93,6 +94,7 @@ export type ScalarCall =
         | "eq"
         | "timestampDiffSeconds"
         | "coalesce"
+        | "when"
         | "ne"
         | "lt"
         | "lte"

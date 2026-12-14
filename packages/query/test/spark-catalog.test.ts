@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import type { SourceAssumption } from "../src/planner-contracts.js";
 import * as Scalar from "../src/scalar.js";
 import { describeTable, validateSparkCatalog } from "../src/spark-catalog.js";
@@ -130,4 +130,51 @@ test("malformed Spark table metadata fails planning with the source path", () =>
     assert.deepEqual(error.path, source.path);
     assert.match(error.message, /metadata/);
   }
+});
+
+test("explicit monetary precision survives nullable declarations and is checked on physical reads", () => {
+  const amount = Scalar.nullable(Scalar.sparkDecimal(12, 2));
+  const read = { ...source, fields: { amount } };
+  const describe = (scale: number) => () =>
+    Effect.succeed(
+      table([
+        {
+          name: "amount",
+          nullable: true,
+          type: { name: "decimal", precision: 12, scale },
+        },
+      ]),
+    );
+  Effect.runSync(validateSparkCatalog(describe(2), [read]));
+  const mismatch = Effect.runSync(
+    Effect.flip(validateSparkCatalog(describe(3), [read])),
+  );
+  assert.match(mismatch.message, /DECIMAL\(12,2\)/);
+  assert.match(
+    Effect.runSync(
+      Effect.flip(
+        validateSparkCatalog(describe(2), [{ ...read, access: "write" }]),
+      ),
+    ).message,
+    /read-only/,
+  );
+  assert.throws(() => Scalar.sparkDecimal(12, 13), RangeError);
+});
+
+test("declared decimal precision survives every digit without rounding or exponent expansion", () => {
+  const decode = Schema.decodeSync(Scalar.sparkDecimal(38, 2).schema);
+  const exact = "9".repeat(36) + ".99";
+  assert.equal(decode(exact), exact);
+  assert.throws(() => decode("1" + exact));
+  assert.throws(() => decode("1e999999999"));
+  assert.throws(() => decode("0.001"));
+  assert.equal(decode("0"), "0.00");
+  assert.equal(
+    Schema.decodeSync(Scalar.sparkDecimal(2, 2).schema)("-0.5"),
+    "-0.50",
+  );
+  assert.equal(
+    Schema.decodeSync(Scalar.sparkDecimal(5, 0).schema)("120e1"),
+    "1200",
+  );
 });

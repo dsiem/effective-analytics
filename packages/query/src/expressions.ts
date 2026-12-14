@@ -350,6 +350,18 @@ export function timestampDiffSeconds<
   return scalarCall("timestampDiffSeconds", [start, end]);
 }
 
+/** Keep the value only for true predicates. False and unknown yield SQL NULL. */
+export function when<P extends Predicate, V extends Canonical<IR.SqlType>>(
+  condition: P,
+  value: V,
+): Expr<
+  Operators.WhenResult<V["column"]>,
+  ExprInput<P> & ExprInput<V>,
+  ExprServices<P> | ExprServices<V>
+> {
+  return scalarCall("when", [condition, value]);
+}
+
 type BuiltinOf<A extends Expr> =
   (typeof Scalar.builtins)[A["column"]["sqlType"]];
 export function coalesce<
@@ -440,6 +452,9 @@ export function aggregateRows<F extends IR.Fields>(fields: F, scope: symbol) {
       ...(select !== undefined && { argument: argument(select).argument }),
     });
   }
+  function countIf<P extends Predicate>(test: AggregateSelector<F, P>) {
+    return count((row) => when(test(row), literal(Scalar.int4, 1)));
+  }
   function measure<const M extends Record<Operators.Measure, IR.Column>>(
     name: "sum" | "avg",
     outputs: M,
@@ -476,6 +491,7 @@ export function aggregateRows<F extends IR.Fields>(fields: F, scope: symbol) {
   }
   return Object.freeze({
     count,
+    countIf,
     sum,
     avg,
     min: extremum("min"),
