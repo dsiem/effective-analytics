@@ -1,0 +1,18 @@
+import { Q, Scalar } from "@effective-analytics/query";
+import { report } from "@effective-analytics/query/http";
+import { HttpApi, HttpApiGroup } from "effect/http-api";
+import { Records } from "./fields.js";
+
+export const title = "Studio dispatches";
+export const limit = 250;
+const source = Q.from(Records);
+export type SourceRow = Q.Row<typeof source>;
+export const preview = source.pipe(Q.take(Q.literal(Scalar.int4, limit)));
+export type Input = Q.Input<typeof preview>;
+export const initial: Input = {};
+export type Row = Q.Row<typeof preview>;
+
+export const records = report("records", preview);
+export const api = HttpApi.make("app").add(
+  HttpApiGroup.make("reports").add(records.endpoint).prefix("/api"),
+);
