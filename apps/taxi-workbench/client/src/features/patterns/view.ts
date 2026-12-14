@@ -3,7 +3,7 @@ import { makeRadioGroup } from "effect/ui/kit";
 import type { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { icon } from "@effective-analytics/ui-controls";
 import { segmentedControlClasses } from "@effective-analytics/workbench-ui";
-import { AppRoute } from "../../app/route";
+import { tripsHref } from "../../app/route";
 import { formatCompactNumber, formatInteger, money } from "../../lib/format";
 import { button, card, panelHeader, type H as Html } from "../../ui/primitives";
 import {
@@ -84,17 +84,7 @@ function summary(
         trips
           ? h.a
               .class("wb-btn wb-btn-primary")
-              .attr(
-                "href",
-                AppRoute.print(
-                  AppRoute.Trips({
-                    search: {
-                      ...filters,
-                      ...(active ? { refine: JSON.stringify(rules) } : {}),
-                    },
-                  }),
-                ),
-              )
+              .attr("href", tripsHref(filters, rules))
               .children("View trips", icon(h, "arrow-up-right"))
           : h.span.children("No matching trips"),
       ),

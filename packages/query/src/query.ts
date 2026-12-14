@@ -128,9 +128,17 @@ type Expand<T> = { readonly [K in keyof T]: T[K] };
 export type Input<Q extends Statement> = Expand<
   RequiredInput<Meta<Q>["input"]>
 >;
+
+// Compute accepts all possible parameters. A strict schema only sees the
+// active branch, so each branch must supply the entire inferred input.
+type BranchInput<Q extends Query> = Q extends unknown ? Input<Q> : never;
+type FixedInput<Q extends Query> = [BranchInput<Q>] extends [Input<Q>]
+  ? unknown
+  : never;
+
 /** Domain values for the public parameters of a read, before providing sources. */
 export function inputSchema<Q extends Query>(
-  read: Q,
+  read: Q & FixedInput<Q>,
 ): Schema.Codec<
   keyof Input<Q> extends never ? Readonly<Record<string, never>> : Input<Q>
 >;

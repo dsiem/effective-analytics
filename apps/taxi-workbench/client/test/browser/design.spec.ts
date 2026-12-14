@@ -395,10 +395,11 @@ for (const colorScheme of ["light", "dark"] as const) {
         .click();
       await expect(
         helper.getByRole("button", {
-          name: "Summarize the visible trips and point out unusual fares or distances.",
+          name: "How many trips were there in total?",
           exact: true,
         }),
       ).toBeVisible();
+      await capture(page, info, "records-genie", false);
       await helper
         .getByRole("button", { name: "Close Genie", exact: true })
         .click();
@@ -435,6 +436,9 @@ for (const colorScheme of ["light", "dark"] as const) {
         name: "What would you call this view?",
         exact: true,
       });
+      await expect(editor).toContainText(
+        "Copy the page link to keep table filters and sorting.",
+      );
       await editor
         .getByRole("textbox", { name: "View name", exact: true })
         .fill("January fare review");

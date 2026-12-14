@@ -254,7 +254,7 @@ for (const [path, search] of [
       function* (page) {
         yield* page
           .expect(
-            HtmlLocator.role("heading", { name: "Invalid Explore filters" }),
+            HtmlLocator.role("heading", { name: "Invalid pickup filters" }),
           )
           .toExist();
         yield* page

@@ -9,7 +9,7 @@ shared workspace, start by changing one measure.
 The [demo walkthrough](../apps/taxi-workbench/README.md) gives you two fares you can average by
 hand. In the demo, [the fixtures](../apps/taxi-workbench/client/demo/fixtures.ts) calculate that
 average in the browser. In a deployed app, the warehouse does the calculation
-over the full selection, even if the explorer shows only a preview.
+over the full selection, even if **Records** shows only a preview.
 
 For a first change, try adding **Highest fare** beside **Average fare**.
 Follow `avg_fare` through the app.
@@ -46,7 +46,11 @@ Point it at your relation and bind filter values as SQL parameters. The
 [seed job](../apps/taxi-workbench/jobs/seed-trip-snapshot.sql) prepares taxi-specific columns and
 ZIP labels. If you already have a suitable table, grant the app access to it
 and update the [app configuration](../apps/taxi-workbench/resources/app.yml) and any jobs that
-refer to the snapshot.
+refer to the snapshot. Match the seed job’s data checks so **Overview**,
+**Patterns** and **Records** agree. Each trip needs a pickup and drop-off
+time, a duration greater than zero and at most one day, and positive,
+finite distance and fare values. A missing ZIP is allowed and appears as
+`Unknown`.
 
 ## Decide who can see the data
 
@@ -95,15 +99,23 @@ See [viewer lookup](../apps/taxi-workbench/server/src/current-user.ts) and the [
 
 ## Add a filter that follows the reader
 
-Keep the text someone is typing in the form. Put the validated selection in
-the URL so a colleague can open the same view.
+First decide which rows the filter should affect. Pickup dates and ZIP
+follow the reader across pages and into saved views. A chart selection
+belongs to **Patterns**. A [table filter](table/README.md#which-rows-are-included)
+belongs to **Records**. Both stay in the page link and reset when someone
+opens a saved view.
+
+For a workspace filter, keep the text someone is typing in the form. Put
+the validated selection in the URL when they choose **Apply**.
 
 - Define the field and cross-field checks in [Filters](../apps/taxi-workbench/contracts/src/filters.ts).
   Update the [route](../apps/taxi-workbench/client/src/app/route.ts) and form together. Try an
   invalid link, such as a reversed date range. The reader should be able to
   correct it before the page requests filtered data.
-- Apply the predicate in the [dataset](../apps/taxi-workbench/server/src/taxi/snapshot.ts) so
-  totals and individual records agree. Include every input that changes the
+- Add the predicate to the [shared selection](../apps/taxi-workbench/server/src/taxi/selection.ts).
+  Check both the [typed reports](../apps/taxi-workbench/server/src/taxi/reports.ts)
+  and the [SQL dataset](../apps/taxi-workbench/server/src/taxi/snapshot.ts)
+  so totals and individual records agree. Include every input that changes the
   result in the query key. The [overview page](../apps/taxi-workbench/client/src/features/overview/page.ts)
   reads the result for the applied filters and invalidates that entry on retry.
 - Save and reopen a view, then try the browser's Back button. Check the chart,
@@ -125,10 +137,15 @@ default is 10,000. Two fields answer different questions.
 | `nextCursor`     | More rows are available **within** the limit. Fetch `/api/trips/pages/:cursor` until the cursor is `null`. |
 | `hasMoreMatches` | More rows matched **beyond** the limit. Narrow the filters or request a larger preview.                    |
 
-Trip explorer keeps local rules in the browser URL as `preview`. Only an
-explicit full query sends rules to the API in `refine`, a URL-encoded JSON
-string. The warehouse combines them with workspace filters before ordering
-and limiting the result. For example, pass the following object through
+**Records** keeps local rules in the browser URL as `preview`. A full query
+sends rules to the API in `refine`, a URL-encoded JSON string. The warehouse
+combines them with workspace filters before ordering and limiting the result.
+Use [`tripsHref`](../apps/taxi-workbench/client/src/app/route.ts) to link a
+chart to the exact records behind it. Pass a five-digit pickup ZIP in the
+workspace filters. For a missing ZIP, match `Unknown` with a `pickup_zip`
+table rule.
+
+For example, pass the following object through
 `JSON.stringify` and `URLSearchParams` to find the shortest trips costing at
 least $20.
 
@@ -181,8 +198,13 @@ Configure the [space](../apps/taxi-workbench/resources/genie.yml) for your table
 The full app needs `DATABRICKS_HOST` and `GENIE_SPACE_ID` at startup. Both
 Chat and Agent use that space and keep separate conversations.
 
-Capture the filters and visible evidence when the reader sends the question.
-They may switch charts before the answer arrives. The
+Capture the filters and relevant evidence when the reader sends the question.
+In **Patterns**, Genie receives the selected ranges and aggregate totals.
+**View trips** turns those ranges into table rules. In **Records**, Genie
+receives only the applied pickup dates and ZIP. Rows and table rules stay
+out of the prompt.
+
+The reader may switch charts before the answer arrives. The
 [conversation provider](../apps/taxi-workbench/client/src/features/genie/conversation.ts) keeps
 the turn alive across pages. The [turn handler](../apps/taxi-workbench/client/src/features/genie/update.ts)
 keeps the operation IDs so the tab can resume polling after a reload. If the

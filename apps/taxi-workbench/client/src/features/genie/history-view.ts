@@ -26,8 +26,8 @@ const questions = {
     "Which routes account for the most revenue in this selection?",
   ],
   trips: [
-    "Summarize the visible trips and point out unusual fares or distances.",
-    "Find unusually high fares in the filtered dataset.",
+    "How many trips were there in total?",
+    "Which trips had unusually high fares?",
     "Compare average fare by trip distance.",
   ],
   map: [
@@ -88,7 +88,9 @@ function suggestions(h: H, page: GenieContext["page"]) {
     h.p
       .class("wb-muted text-sm leading-6 mt-2 mb-5")
       .children(
-        "Explain what you’re seeing or ask Genie to run another analysis.",
+        page === "trips"
+          ? "Ask about all matching trips, including those outside the table preview."
+          : "Explain what you’re seeing or ask Genie to run another analysis.",
       ),
     h.div.class("space-y-2 mb-5").children(
       questions[page].map((question) =>

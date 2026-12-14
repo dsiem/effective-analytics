@@ -10,11 +10,11 @@ test("Genie uses applied scope while a different ZIP is still a draft", () => {
     yield* p
       .expect(
         HtmlLocator.role("region", {
-          name: "Explore view for your next question",
+          name: "Context for your next question",
         }),
       )
       .toHaveText(
-        /Jan 10, 2016 – Jan 20, 2016.*Pickup ZIP 10001.*Applied filters included/s,
+        /Jan 10, 2016 – Jan 20, 2016.*Pickup ZIP 10001.*Genie uses only the pickup dates and ZIP/s,
       );
   });
 });

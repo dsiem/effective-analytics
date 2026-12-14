@@ -133,6 +133,27 @@ const readById = source.pipe(
   Q.where((row) => Q.eq(row.id, Q.param("id", Scalar.int8))),
 );
 const events = report("events", readById);
+const after = source.pipe(
+  Q.where((row) => Q.gt(row.id, Q.param("after", Scalar.int8))),
+);
+const before = source.pipe(
+  Q.where((row) => Q.lt(row.id, Q.param("before", Scalar.int8))),
+);
+const chosen = flag ? after : before;
+// @ts-expect-error a single endpoint cannot require parameters from an inactive branch
+report("range", chosen);
+// @ts-expect-error narrow the query before deriving its input schema
+Q.inputSchema(chosen);
+// A query with both predicates really does require both inputs.
+const range = report(
+  "range",
+  after.pipe(Q.where((row) => Q.lt(row.id, Q.param("before", Scalar.int8)))),
+);
+export const bounds: typeof range.contract.input.Type = {
+  after: 1n,
+  before: 3n,
+};
+report("sameInput", flag ? after : Q.orderBy(after, (row) => [Q.asc(row.id)]));
 const eventRows = Effect.succeed([{ id: 1n }]);
 const preparedEvents = handler(events, ({ id }) => Effect.succeed([{ id }]));
 export const decoded: Effect.Effect<

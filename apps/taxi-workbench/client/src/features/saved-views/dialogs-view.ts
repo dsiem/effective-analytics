@@ -9,7 +9,7 @@ import { Message as M, savedViewWrite } from "./messages";
 import { rowDialogId } from "./picker";
 import { writes } from "./workflow";
 
-function editor(h: H, model: Model) {
+export function editorView(h: H, model: Model, saveHint: string) {
   const panel = model.writes.panel;
   if (panel._tag !== "Editor") return null;
   const { editor } = panel;
@@ -58,8 +58,10 @@ function editor(h: H, model: Model) {
                 .class("wb-muted text-xs leading-5 mt-3")
                 .children(
                   draft.version !== null
-                    ? "This saved view keeps its original filters, even when your Explore view changes."
-                    : "Saved views store global pickup dates and ZIP. Reopening a view resets trip sorting to latest pickup.",
+                    ? "This saved view keeps its original filters, even when you change the pickup dates or ZIP."
+                    : editor.sourceId
+                      ? "The copy keeps the original pickup dates and ZIP."
+                      : saveHint,
                 ),
             ),
           ...(editor.error ? [alert(h, editor.error)] : []),
@@ -114,7 +116,5 @@ function deleteDialog(h: H, model: Model) {
     ],
   });
 }
-
-export const editorView = (h: H, model: Model) => editor(h, model);
 
 export const deleteDialogView = (h: H, model: Model) => deleteDialog(h, model);

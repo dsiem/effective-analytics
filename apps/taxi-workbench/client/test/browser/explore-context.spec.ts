@@ -53,6 +53,9 @@ test("Explore applies changes before saving, and saved views reopen on the curre
   );
   await expect(dialog).toContainText("Jan 10, 2016 – Jan 20, 2016");
   await expect(dialog).toContainText("Pickup ZIP 10002");
+  await expect(dialog).toContainText(
+    "Copy the page link to keep table filters and sorting.",
+  );
   await expect(dialog.getByRole("radio", { name: "Private" })).toBeChecked();
   await expect(
     dialog.getByRole("radio", { name: "Private" }),
@@ -190,7 +193,7 @@ test("context and saved-view actions fit a narrow mobile viewport", async ({
       .click();
     const context = savedViews
       ? page.getByRole("dialog", { name: "Saved views", exact: true })
-      : page.getByRole("region", { name: /^Explore view for/ });
+      : page.getByRole("region", { name: /^Context for/ });
     await expect(context).toContainText(
       savedViews ? "Pickup ZIP 11430" : "Pickup ZIP 10001",
     );

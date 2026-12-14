@@ -261,7 +261,7 @@ function trips(
     : "Sort all trips";
   const partial = preview._tag === "Ready" && preview.hasMoreMatches;
   const scope = refine
-    ? "Edits rerun the query"
+    ? `Rules apply before the ${limit}-trip limit. Edits rerun the query.`
     : partial
       ? "Filters and sorting use loaded trips only"
       : null;

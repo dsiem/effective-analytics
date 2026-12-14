@@ -10,7 +10,12 @@ import { icon, selectField } from "@effective-analytics/ui-controls";
 import { compactDateLabel, dateLabel } from "../../lib/format";
 import { alert, button, type Child } from "../../ui/primitives";
 import { history, turnProgress } from "./history-view";
-import { activeTurn, type Model, stoppableOperation } from "./model";
+import {
+  activeTurn,
+  type Model,
+  sharesPageContext,
+  stoppableOperation,
+} from "./model";
 import type { Html } from "effect/ui/html";
 import { type Action, Message as M } from "./messages";
 type H = Html.H<Action>;
@@ -77,7 +82,7 @@ function scope(
         .join(" · ")
     : "";
   return h.section
-    .attr("aria-label", "Explore view for your next question")
+    .attr("aria-label", "Context for your next question")
     .class("genie-context")
     .children(
       filters
@@ -101,9 +106,11 @@ function scope(
                     : "All pickup areas",
                 ),
                 h.p.children(
-                  context.data
-                    ? "Displayed data and applied filters included."
-                    : "Applied filters included.",
+                  !sharesPageContext(context)
+                    ? "The table’s rows, filters and sorting stay in Records."
+                    : context.data
+                      ? "Displayed data and applied filters included."
+                      : "Applied filters included.",
                   " Earlier answers keep their original view.",
                 ),
                 h.p.children(
@@ -112,6 +119,11 @@ function scope(
               ),
           )
         : alert(h, "Correct the page filters before asking Genie."),
+      filters &&
+        !sharesPageContext(context) &&
+        h.p
+          .class("genie-scope-note")
+          .children("Genie uses only the pickup dates and ZIP."),
       Option.isSome(model.genieSelection) &&
         button(h, {
           label: icon(h, "x"),
@@ -159,7 +171,7 @@ function composer(
           .id("genie-composer")
           .attrs({
             "aria-label": "Ask a question about taxi data",
-            placeholder: "Ask about this view…",
+            placeholder: "Ask about taxi trips…",
             maxlength: "3500",
             rows: "1",
           })

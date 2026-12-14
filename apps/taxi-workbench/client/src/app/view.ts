@@ -97,7 +97,7 @@ export function view(
         [
           h.h1
             .class("text-lg font-semibold")
-            .children("Invalid Explore filters"),
+            .children("Invalid pickup filters"),
           h.p.class("wb-muted text-sm mt-3 mb-5").children(filterError),
           h.a
             .class("wb-btn")

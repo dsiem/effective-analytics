@@ -43,8 +43,8 @@ Build up from a parameterized read to providers, joins, reusable plans, and writ
 From the package directory, start the playground and open the local URL printed by Vite.
 
 ```sh
-pnpm run build
-pnpm --filter @effective-analytics/query-playground dev
+pnpm --filter '@effective-analytics/query-playground^...' run build
+pnpm --filter @effective-analytics/query-playground run dev
 ```
 
 Open **Inspect plan** to see SQL, parameters and source bindings. PostgreSQL runs in a browser worker. Spark SQL is a plan preview only.
@@ -517,12 +517,13 @@ const namesById = Q.from(Users).pipe(
 ```
 
 - `Q.select`, `Q.where`, `Q.innerJoin`, `Q.groupCount`, `Q.orderBy` and `Q.take` construct inspectable syntax. Each callback runs once against symbolic columns. The join's projection names the result fields.
+- `Q.asc` and `Q.desc` put nulls last on every engine. If a descending query relied on nulls coming first, use `Q.orderBy(row => [Q.desc(Q.isNull(row.score)), Q.desc(row.score)])`. The first key brings missing scores to the top, then the second ranks the known scores.
 - Use `Provider.bind` and `Provider.merge` to build providers, then apply them with `Q.provide`.
 - `Q.groupCount` builds an `Aggregate` node and requires the `aggregate` capability. Choose a single literal name for the count field. If a computed group key has the same name, `Q.groupCount` throws a `TypeError` when you build the query. An empty grouping key produces a global count, including zero on empty input.
 - `Scalar.int4`, `Scalar.int8`, `Scalar.numeric`, `Scalar.text` and `Scalar.bool` describe SQL values alongside `Scalar.date`, `Scalar.timestamp` and `Scalar.double`. `Scalar.numeric` reads and writes exact decimal strings. `Scalar.nullable` admits SQL null. `Q.isNull` tests for null. Both `Q.isNull` and `Q.eq` produce `ScalarCall` nodes with operators `isNull` and `eq`, respectively.
 - `Scalar.make(sqlType, schema)` adds an application codec. For `int8` the wire representation is decimal text, preserving the full signed 64-bit range. Parameter encoders and result decoders run in the caller's Effect context. Keep object-valued literals immutable when using custom codecs.
 - A custom scalar has its own storage representation. Reuse its declaration for provider fields, SQL equality and insert targets. Two codecs can explicitly declare the same representation with the third argument to `Scalar.make`. For example, a string refinement that preserves PostgreSQL text can pass `Scalar.text.representation`. Sharing a representation asserts that equal application values have compatible stored meanings. Use a provider projection to convert values that use a different encoding. To deliberately read the existing SQL value in a different representation, project `Q.reinterpret(row.field, destination)`. The SQL type must match and the destination must admit any source nulls. The expression leaves the stored value intact. Nullable descriptors retain their column's representation. They handle SQL null before invoking the wrapped codec, so a custom fallback cannot turn a missing outer-join value into an application value.
-- `Q.Input<typeof query>`, `Q.Row<typeof query>` and `Q.Needs<typeof query>` expose inferred contracts. Reuse a parameter declaration wherever its value is shared. The planner reports independent declarations with the same parameter name. If the query is chosen at runtime, supply the inputs and codec services needed by every possible branch.
+- `Q.Input<typeof query>`, `Q.Row<typeof query>` and `Q.Needs<typeof query>` expose inferred contracts. Reuse a parameter declaration wherever its value is shared. The planner reports independent declarations with the same parameter name. When passing a runtime choice of queries to a compute, supply the inputs and codec services needed by every possible branch.
 - Export a logical relation declaration and import that same value in its consumers and providers. For a dynamic display name, or when two modules use the same display name, give each declaration its own named `const id = Symbol("Users")` as the fourth argument to `Q.relation("Users", fields, keys, id)`. TypeScript requires a literal name or a unique symbol at declaration. If a caller later widens those types or chooses a provider at runtime, its input contract conservatively includes every possible binding.
 - Only reachable provider implementations introduce execution parameters, features and SQL.
 - Field declarations and projections use their own enumerable string keys as SQL column names. A property declared as `0` has the SQL name `"0"` in keys, projections, and set operations. The query ignores symbol-keyed metadata when inferring and decoding rows.
@@ -589,9 +590,14 @@ export const top = ranked.all({
 ```
 
 The warehouse groups by the selected dimensions and evaluates each selected
-measure with `MEASURE`. Use `dimensions: []` for a grand total. Ranking uses
-selected columns, with dimensions breaking ties. One call computes all
-selected measures in one grouped statement. `maxRows` caps the requested
+measure with `MEASURE`. Use `dimensions: []` for a grand total. One call
+computes all selected measures in one grouped statement.
+
+Rank by a selected column. The remaining dimensions break ties in ascending
+order. As with `Q.orderBy`, nulls sort last in both directions. A missing
+revenue therefore never displaces a known value in a top or bottom ranking.
+
+`maxRows` caps the requested
 limit from 1 to 1,000 and defaults to 1,000. Omitting `limit` returns at most
 100 rows or the lower cap. A row limit alone cannot bound the data scanned.
 
@@ -664,6 +670,15 @@ applying providers. The contract uses `Q.inputSchema` and `Q.rowSchema` in
 application types. Reuse the same parameter declaration wherever its name
 appears. Supply `{ payload: {} }` for a parameterless read. Input discovery
 rejects provided reads because providers can add private policy parameters.
+
+Give each endpoint one input shape. If one query takes `{ after }` and
+another takes `{ before }`, declare `report("after", byStart)` and
+`report("before", byEnd)` separately. Choose between the client calls at
+runtime. Deriving an input schema from the union would require both keys
+even though the endpoint rejects the extra one. TypeScript can lose this
+distinction when one query's inputs are a subset of the other's. Narrow
+the choice before deriving the schema. To serve both cases at one URL,
+declare an explicit input schema and map it in the handler.
 
 Pass the same declaration to the report and its implementation. For a
 prepared read, provide sources to the original logical query. Registration

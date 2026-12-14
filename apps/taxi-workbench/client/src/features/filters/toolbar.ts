@@ -37,6 +37,15 @@ const currentDraft = (
   { route, visit }: { route: AppRoute; visit: number },
 ) => (edit?.visit === visit ? edit.draft : Draft.init(scopeSearch(route)));
 
+function savedViewHint(page: AppRoute["_tag"]) {
+  const summary = "Saved views keep the pickup dates and ZIP.";
+  if (page === "Trips")
+    return `${summary} Copy the page link to keep table filters and sorting.`;
+  if (page === "Patterns")
+    return `${summary} Copy the page link to keep the chart selection.`;
+  return summary;
+}
+
 export const FilterToolbar = Html.component({
   name: "FilterToolbar",
   props: Schema.Struct({
@@ -142,6 +151,7 @@ export const FilterToolbar = Html.component({
         !filters ||
         !Draft.sameDraft(draft.filterDraft, Draft.init(filters).filterDraft);
       const canSave = !!filters && !dirty;
+      const saveHint = savedViewHint(route._tag);
       const errors =
         draft.submitted || !filters
           ? Option.getOrNull(
@@ -180,13 +190,7 @@ export const FilterToolbar = Html.component({
                   saved.writes.panel._tag === "Pinning",
               }).attr(
                 "title",
-                dirty
-                  ? "Apply your changes before saving a view"
-                  : route._tag === "Trips"
-                    ? "Save the date range and pickup ZIP. Copy the page link to keep table filters and sorting."
-                    : route._tag === "Patterns"
-                      ? "Save the date range and pickup ZIP. Copy the page link to keep the chart selection."
-                      : "Save the applied filters",
+                dirty ? "Apply your changes before saving a view" : saveHint,
               ),
               props: {
                 popupId: "saved-view-dialog",
@@ -205,7 +209,7 @@ export const FilterToolbar = Html.component({
           ...(draft.submitted && errors ? { error: errors.summary } : {}),
           notice: saved.notice,
         }),
-        editorView(h, saved),
+        editorView(h, saved, saveHint),
         deleteDialogView(h, saved),
       );
     },

@@ -4,7 +4,7 @@ Click a heading to sort, use its filter icon to narrow the results, or right-cli
 
 ![Five selected fares, their statistics and the optional Explore panel](active.png)
 
-## Try it in Trip explorer
+## Try it in Records
 
 1. Open **Filter**, choose **Fare**, and pick a bar or enter a range. The count updates before you apply. Both ends of a range are included.
 2. Add **Drop-off ZIP**. Search the loaded values, choose several, or enter a code missing from the preview. **Match all** requires every rule. **Match any** accepts any one rule. Multiple values within one inclusion rule are alternatives.

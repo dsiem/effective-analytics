@@ -5,17 +5,21 @@ for read-only reports that fit in inline JSON. Start with `warehouse.run(query, 
 for a single read. When a service reuses a set of reports, prepare them together.
 
 ```ts
-const warehouse = Databricks.make(sql, {
-  catalogs: { taxi: location.catalog },
-});
-const { summary, breakdowns } =
-  yield * warehouse.prepare(snapshotReports(location));
-const input = tripInput(filters);
-const [total, groups] =
-  yield *
-  Effect.all([run(summary.exactlyOne(input)), run(breakdowns.all(input))], {
-    concurrency: 2,
+const prepareOverview = Effect.gen(function* () {
+  const warehouse = Databricks.make(sql, {
+    catalogs: { taxi: location.catalog },
   });
+  const { summary, breakdowns } = yield* run(
+    warehouse.prepare(snapshotReports(location)),
+  );
+  return (filters: Filters) => {
+    const input = tripInput(filters);
+    return Effect.all(
+      [run(summary.exactlyOne(input)), run(breakdowns.all(input))],
+      { concurrency: 2 },
+    );
+  };
+});
 ```
 
 Here `run` is the [app's warehouse admission and timeout policy](../apps/taxi-workbench/server/src/warehouse.ts).
@@ -68,9 +72,11 @@ row for the grouping sets, which can increase shuffle work. Each group
 also computes all three shared measures, even when the response uses only
 two. Statement counts alone cannot predict latency or spend.
 
-[Coffee Shop](../apps/coffee-shop/src/report.ts) prepares the sales query at
-startup in shared and demo modes. [Viewer mode](../apps/coffee-shop/#run-as-the-viewer) prepares and runs it per request. DuckDB and Databricks
-SQL both read the same synthetic rows supplied through `Q.values`.
+[Coffee Shop](../apps/coffee-shop/src/report.ts) prepares a week of sales once
+in DuckDB. On Databricks, `compute.run` plans and runs a query containing
+only the requested day's sample rows. The app identity caches successful
+results by day for one minute. [Viewer mode](../apps/coffee-shop/#run-as-the-viewer)
+skips the shared cache and uses the viewer's credentials for each request.
 
 ## Measuring the overview
 

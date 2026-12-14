@@ -345,17 +345,19 @@ test("analysis retries safely and a run link resumes monitoring @webkit", async 
   ).toBeVisible();
   run.complete();
   await page.clock.fastForward(3_000);
-  await expect(page.getByRole("cell", { name: "+3.5 min" })).toBeVisible({
+  await expect(page.getByRole("cell", { name: "+3 min 30 s" })).toBeVisible({
     timeout: 10_000,
   });
-  await expect(page.getByRole("cell", { name: "+3.5 min" })).toBeInViewport();
+  await expect(
+    page.getByRole("cell", { name: "+3 min 30 s" }),
+  ).toBeInViewport();
   await page.getByText("Compare weeks in a chart", { exact: true }).click();
   const inspection = page.getByRole("slider", {
     name: /Inspect P90 trip time/,
   });
   await inspection.focus();
   await expect(page.getByRole("tooltip")).toContainText(
-    "Baseline week: 11.5 min, Comparison week: 15.0 min",
+    "Baseline week: 11 min 30 s, Comparison week: 15 min",
   );
   await expect(runsBreadcrumb(page)).toHaveAttribute("href", "/analysis");
   await expect(
@@ -374,7 +376,7 @@ test("a completed run lets users reuse its inputs or start fresh @webkit", async
   const { input } = run;
   run.complete();
   await page.goto("/analysis?run=123");
-  await expect(page.getByRole("cell", { name: "+3.5 min" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "+3 min 30 s" })).toBeVisible();
   const reuse = page.getByRole("button", { name: "Reuse these inputs" });
   const tooltip = page.getByRole("tooltip", {
     name: "Same question, different week?",
@@ -499,7 +501,8 @@ test("a phone can return from the end of a long report and reopen it from histor
           baselineCount: 35,
           comparisonCount: 41,
           baselineP90Minutes: 12,
-          comparisonP90Minutes: 14,
+          // The last three routes change by +1, 0 and −1 second.
+          comparisonP90Minutes: i < 47 ? 14 : 12 + (48 - i) / 60,
         })),
       },
     }),
@@ -513,6 +516,14 @@ test("a phone can return from the end of a long report and reopen it from histor
   const history = runsBreadcrumb(page);
   const last = page.getByRole("cell", { name: /10050.*10010/ });
   await last.scrollIntoViewIfNeeded();
+  await expect(
+    page.getByRole("cell", { name: "+1 s Unfavorable" }),
+  ).toBeVisible();
+  await expect(page.getByRole("cell", { name: "0 s Equal" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "11 min 59 s" })).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "−1 s Favorable" }),
+  ).toBeVisible();
   await expectUncovered(last);
   await expectUncovered(history);
   await expectUncovered(

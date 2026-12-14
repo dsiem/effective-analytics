@@ -32,6 +32,10 @@ export function validIdentifier(dialect: Dialect, name: string) {
 export const validMetricPart = (name: string) =>
   validIdentifier("spark", name) && !!name.trim() && !name.includes(".");
 
+// A missing value must never displace a known value in a top or bottom ranking.
+export const nullsLast = (direction: "ASC" | "DESC") =>
+  direction === "DESC" ? "DESC NULLS LAST" : "ASC NULLS LAST";
+
 export function identifier(dialect: Dialect, name: string, path: Path): string {
   if (!validIdentifier(dialect, name)) {
     fail(
