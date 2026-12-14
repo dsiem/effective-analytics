@@ -4,7 +4,7 @@ import {
   Table,
   util,
 } from "apache-arrow";
-import { Effect, Option, Schema, Stream } from "effect";
+import { Context, Effect, Option, Schema, Stream } from "effect";
 import type { Connection } from "effect/sql/SqlConnection";
 import type { SqlError } from "effect/sql/SqlError";
 import { withRead } from "../ResultPage.js";
@@ -37,6 +37,12 @@ const decode = <A>(schema: Schema.Decoder<A>, input: unknown) =>
 
 const isRunning = ({ status }: StatementHandle) =>
   status.state === "PENDING" || status.state === "RUNNING";
+
+/** Request-local observer, called once per accepted statement, including catalog reads. */
+export const StatementObserver = Context.Reference<(id: string) => void>(
+  "@effective-analytics/databricks-sql/StatementObserver",
+  { defaultValue: () => () => {} },
+);
 
 export const makeExecution = (options: DatabricksClientConfig) =>
   Effect.gen(function* () {
@@ -123,6 +129,8 @@ export const makeExecution = (options: DatabricksClientConfig) =>
             const id = query.current.statement_id;
             statementId = id;
             yield* Effect.annotateCurrentSpan("databricks.statement.id", id);
+            const observe = yield* StatementObserver;
+            observe(id);
             const path = `/api/2.0/sql/statements/${encodeURIComponent(id)}`;
             let response = query.response;
             let current = yield* decode(schema, response);

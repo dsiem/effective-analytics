@@ -516,6 +516,97 @@ Update the preview label and test to use the page size. Test Next, Back
 and a filter change mid-page. Next should fetch only details. Changing
 region should fetch new totals and details, leaving the picker active.
 
+## Operate warehouse reports
+
+Viewer mode runs up to four reports at once per server process. Set
+`WAREHOUSE_MAX_CONCURRENCY` to a positive integer to change that limit.
+Each read has 90 seconds for queueing, planning and execution. Requests
+share this limit. Each viewer uses their own credentials and results.
+
+After 1.5 seconds the page checks warehouse status under the viewer's
+identity. A confirmed `STARTING` shows a snackbar with a spinner and
+**Cancel**. If the check fails, the report keeps loading and the slow
+query timer still works.
+
+### Name each query and set its slow threshold
+
+The preview uses `withProgress("records")` in [src/client.ts](src/client.ts).
+By default the snackbar shows **Loading records…** after five seconds. Set
+`message` to change the text or `slowAfter` to change the delay. Both are
+optional. The server deadline stays at 90 seconds and confirmed startup
+can appear earlier.
+
+```ts
+withProgress("recent orders", {
+  message: "Loading the latest orders…",
+  slowAfter: "8 seconds",
+});
+```
+
+When several reads pass their thresholds, the snackbar says **Some queries
+are taking longer than expected**. Confirmed warehouse startup takes
+precedence over that heading. The rows share one spinner. Each row has its own
+message, elapsed time in minutes and seconds, and **Cancel** button.
+Time starts when the read begins, so the first five seconds count even
+when the snackbar appears later. Each retry starts its own timer.
+Use distinct labels for the accessible names of the timer and button.
+Keep the messages specific enough to tell the rows apart.
+
+For another read, wrap the request Effect in its loader before
+`Stream.fromEffect`. Give each query a short label that viewers recognize.
+
+```ts
+reports.totals({ payload }).pipe(
+  withProgress("order totals", {
+    message: "Calculating order totals…",
+    slowAfter: "2 seconds",
+  }),
+  Stream.fromEffect,
+);
+```
+
+Import `withProgress` and `Cancelled` from [src/progress.ts](src/progress.ts).
+Include `Cancelled` in the query error schema and handle it separately from
+request failures, as the preview does. Each Cancel button stops just that
+read. Cancelling an initial load offers **Try again**. Cancelling a refresh
+keeps the previous results visible.
+
+Changing a server filter or leaving the report aborts a pending read or
+refresh when its last subscriber leaves. Local selections reuse the preview.
+Warehouse cancellation is best effort. The server needs to receive the
+disconnect and have a statement ID to cancel.
+
+### Trace a slow report
+
+1. In the browser's Network panel, copy the `x-report-id` response header
+   from the report request, such as `POST /api/records`.
+2. Find that `requestId` in the server's `Warehouse report` log. Check
+   `outcome`, `durationMs`, `statementCount` and `statementIds`. A single
+   preview can issue both a catalog lookup and the data query.
+3. Use those statement IDs in Databricks Query History. The log omits SQL,
+   filter values, rows and credentials. Interrupted requests may have no
+   response in the browser. Look for `Interrupted` in the server log.
+
+### Benchmark a table preview
+
+Projects generated with `--table` include a local, read-only benchmark.
+Use the workspace URL from the chosen Databricks CLI profile and a
+warehouse in that workspace. This can start the warehouse and incur charges.
+
+```sh
+export DATABRICKS_CONFIG_PROFILE=DEFAULT
+export DATABRICKS_HOST=https://your-workspace-host
+export DATABRICKS_WAREHOUSE_ID=your-warehouse-id
+pnpm run benchmark
+```
+
+The command runs the initial preview twice. Match each `Benchmark sample`
+to its `Warehouse report` by `requestId`. Compare the row count, latency and
+statement count. The timer excludes the warehouse status check and browser
+rendering. A cold start requires `warehouseBefore` to be `STOPPED`. If both
+samples say `RUNNING`, both measured an active warehouse. The benchmark
+never stops a warehouse or clears caches.
+
 ## Deploy the generated project
 
 Run `pnpm run stage` in the generated folder. Use the contents of the printed

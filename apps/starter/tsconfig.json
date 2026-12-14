@@ -11,5 +11,5 @@
     "rootDir": ".",
     "outDir": "dist"
   },
-  "include": ["src", "test", "tools", "dev.ts"]
+  "include": ["src", "test", "tools", "dev.ts", "benchmark.ts"]
 }

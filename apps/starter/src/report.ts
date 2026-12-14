@@ -1,6 +1,12 @@
 import { Q, Scalar } from "@effective-analytics/query";
 import { report } from "@effective-analytics/query/http";
-import { HttpApi, HttpApiGroup } from "effect/http-api";
+import { Schema } from "effect";
+import {
+  HttpApi,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiError,
+} from "effect/http-api";
 import { Records } from "./fields.js";
 
 // @workflow
@@ -16,9 +22,18 @@ export const initial: Input = {};
 export type Row = Q.Row<typeof preview>;
 
 export const records = report("records", preview);
+const warehouseStatus = HttpApiEndpoint.get(
+  "warehouseStatus",
+  "/warehouse-status",
+  {
+    success: Schema.Literals(["waiting", "starting", "done"]),
+    error: HttpApiError.Forbidden,
+  },
+);
 export const api = HttpApi.make("app").add(
   HttpApiGroup.make("reports")
     .add(records.endpoint)
+    .add(warehouseStatus)
     // @workflow
     .add(reviews, write)
     // @end

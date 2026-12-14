@@ -52,6 +52,7 @@ export async function create(
   }
   pkg.scripts.test = "node --import tsx --test test/*.test.ts";
   pkg.scripts.stage = "pnpm run build && node stage.mjs";
+  if (model) pkg.scripts.benchmark = "node --import tsx benchmark.ts";
   pkg.scripts.check = "pnpm run typecheck && pnpm test && pnpm run build";
   const overrides: Record<string, string> = {};
   for (const id of [
@@ -100,6 +101,7 @@ export async function create(
     "test/report.test.ts",
     ...(workflow ? ["test/workflow.test.ts"] : []),
     "test/drilldown.test.ts",
+    ...(model ? ["benchmark.ts"] : []),
     "tsconfig.json",
     "index.html",
     "dev.ts",
