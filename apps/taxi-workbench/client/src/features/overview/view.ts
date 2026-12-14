@@ -12,7 +12,7 @@ import {
 import { recordGrid } from "@effective-analytics/table";
 import { ask } from "../../domain/analysis";
 import { AppRoute, tripsHref } from "../../app/route";
-import { money, formatInteger } from "../../lib/format";
+import { money, formatInteger, formatTripCount } from "../../lib/format";
 import { failure } from "../../lib/command-result";
 import { icon } from "@effective-analytics/ui-controls";
 import {
@@ -166,7 +166,9 @@ function overviewData(
                   .class("wb-panel-footer")
                   .children(
                     h.span.children("NYC yellow taxis"),
-                    h.span.children(`${daily.length} days with recorded trips`),
+                    h.span.children(
+                      `${daily.length} ${daily.length === 1 ? "day" : "days"} with recorded trips`,
+                    ),
                   ),
               ],
               "daily-chart",
@@ -194,7 +196,7 @@ function overviewData(
                     ? [
                         h.span.children("Peak hour"),
                         h.strong.children(
-                          `${hourlySeries.label(busiestHour)} · ${formatInteger(busiestHour.trips)} trips`,
+                          `${hourlySeries.label(busiestHour)} · ${formatTripCount(busiestHour.trips)}`,
                         ),
                       ]
                     : ["Hours as recorded in the source"],
@@ -263,7 +265,7 @@ function overviewData(
                   : []),
                 h.p.children(
                   leadingZones.length
-                    ? `${formatInteger(leadingTrips)} of ${formatInteger(summary.trips)} trips started in ${leadingZones.length === 1 ? "the leading pickup ZIP code" : `the top ${leadingZones.length} pickup ZIP codes`}.`
+                    ? `${formatInteger(leadingTrips)} of ${formatTripCount(summary.trips)} started in ${leadingZones.length === 1 ? "the leading pickup ZIP code" : `the top ${leadingZones.length} pickup ZIP codes`}.`
                     : "No ranked pickup ZIP codes for this selection.",
                 ),
                 button(h, {

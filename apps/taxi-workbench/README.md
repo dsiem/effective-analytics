@@ -14,7 +14,7 @@ pickup dates to `2016-01-04`, enter ZIP code `10001`, and select **Apply**.
 The average fare is **$7.50**. Open **Records** and you'll find the two
 trips behind that number. Their fares were **$7** and **$8**.
 
-![The taxi demo shows daily fare revenue, trips sorted by distance, a trip detail, and a route reliability report.](../../.github/assets/nyc-taxi-demo.webp)
+![Filtering January 4 by pickup ZIP 10001 shows a $7.50 average fare. Records shows the $7 and $8 trips and details for the $8 trip.](../../.github/assets/nyc-taxi-demo.webp)
 
 ## Explore trip patterns
 
