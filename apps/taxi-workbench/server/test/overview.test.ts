@@ -70,8 +70,8 @@ test("the overview API returns numeric aggregates and preserves ZIP strings from
     { day: "2016-01-02", trips: 2, revenue: 40 },
   ];
   const hourly = [
-    { hour: 9, trips: 2, avg_fare: 12.5 },
-    { hour: 10, trips: 2, avg_fare: 22.5 },
+    { hour: 9, revenue: 25, trips: 2, avg_fare: 12.5 },
+    { hour: 10, revenue: 45, trips: 2, avg_fare: 22.5 },
   ];
   const zones = [{ zip: "01234", trips: 4, revenue: 70, avg_fare: 17.5 }];
   let descriptions = 0;
@@ -102,7 +102,6 @@ test("the overview API returns numeric aggregates and preserves ZIP strings from
         ...hourly.map((r) => ({
           ...blank,
           dimension: "hour",
-          revenue: r.avg_fare * r.trips,
           ...r,
         })),
         ...zones.map((r) => ({ ...blank, dimension: "zip", ...r })),
@@ -115,6 +114,7 @@ test("the overview API returns numeric aggregates and preserves ZIP strings from
   await Effect.runPromise(
     Effect.gen(function* () {
       const context = yield* Effect.context();
+      const reportIds = new Set<string>();
       const load = Effect.promise(async () => {
         const response = await app.handler(
           new Request(
@@ -123,6 +123,10 @@ test("the overview API returns numeric aggregates and preserves ZIP strings from
           context,
         );
         assert.equal(response.status, 200);
+        const id = response.headers.get("x-report-id");
+        assert.ok(id);
+        assert.equal(reportIds.has(id), false);
+        reportIds.add(id);
         return Schema.decodeUnknownSync(Overview)(await response.json());
       });
 
@@ -273,8 +277,11 @@ test("Spark overview and SQL patterns count the same trips across filter boundar
         [7, 20, 9],
       );
       assert.deepEqual(
-        overview.hourly.map((r) => r.hour),
-        [0, 23],
+        overview.hourly.map((r) => [r.hour, r.revenue]),
+        [
+          [0, 17],
+          [23, 19],
+        ],
       );
     }
   }

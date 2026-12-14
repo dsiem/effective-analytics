@@ -1,3 +1,4 @@
+import { observeRead } from "@effective-analytics/lakehouse";
 import { Effect, Layer, Option, Schema } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";
@@ -80,12 +81,24 @@ export const RequestValidationErrorsLive =
         : Effect.fail(invalidRequestBody()),
   );
 
-export const ApiNoStoreLive = Layer.succeed(ApiNoStore, (effect) =>
-  HttpEffect.withPreResponseHandler(effect, (_request, response) =>
-    Effect.succeed(
-      HttpServerResponse.setHeader(response, "Cache-Control", "no-store"),
-    ),
-  ),
+export const ApiNoStoreLive = Layer.succeed(
+  ApiNoStore,
+  (effect, { group, endpoint }) =>
+    Effect.suspend(() => {
+      const requestId =
+        group.identifier === "analytics" ? crypto.randomUUID() : undefined;
+      const read = requestId
+        ? observeRead(effect, { report: endpoint.identifier, requestId })
+        : effect;
+      return HttpEffect.withPreResponseHandler(read, (_request, response) =>
+        Effect.succeed(
+          HttpServerResponse.setHeaders(response, {
+            "Cache-Control": "no-store",
+            ...(requestId ? { "x-report-id": requestId } : {}),
+          }),
+        ),
+      );
+    }),
 );
 
 function allowsWrite(request: HttpServerRequest.HttpServerRequest) {

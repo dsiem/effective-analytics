@@ -1,7 +1,10 @@
 import { Component } from "effect/ui";
 import { Html } from "effect/ui/html";
 import { Schema } from "effect";
-import { Filters } from "@effective-analytics/taxi-contracts/filters";
+import {
+  Filters,
+  sameFilters,
+} from "@effective-analytics/taxi-contracts/filters";
 import { Conversation, ReportContext } from "../genie/conversation";
 import { Actions } from "../genie/messages";
 import { overviewContext } from "./context";
@@ -21,20 +24,31 @@ export const OverviewPage = Html.component({
   queries: {
     overview: {
       query: TripOverview,
-      args: ({ props }) => ({ query: props.filters }),
+      args: ({ props, model }) =>
+        model.cancelled ? undefined : { query: props.filters },
       dropPrevious: true,
       restore: false,
     },
   },
 })
   .make({
+    onPropsChange: ({ filters }, previous) =>
+      sameFilters(filters, previous.filters)
+        ? undefined
+        : Message.FiltersChanged(),
     init,
     update: {
+      FiltersChanged: ($) => $.evolve({ cancelled: false, day: null }),
+      Cancel: ($) => $.evolve({ cancelled: true }),
+      SelectedDay: ($, { day }) =>
+        $.evolve({ day: $.model.day === day ? null : day }),
       SelectedMetric: ($, { series }) => $.evolve({ series }),
       RequestedAnalysis: ($, request) =>
         $.send(Conversation, Actions.OpenGenie(request)),
       ClickedRetry: ($) =>
-        $.run(RefreshOverview.make({ filters: $.props.filters })),
+        $.model.cancelled
+          ? $.evolve({ cancelled: false })
+          : $.run(RefreshOverview.make({ filters: $.props.filters })),
     },
     view: (h, model) =>
       ReportContext(h, {

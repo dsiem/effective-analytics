@@ -25,8 +25,8 @@ const overview = {
     { day: "2016-01-02", trips: 30, revenue: 400 },
   ],
   hourly: [
-    { hour: 8, trips: 20, avg_fare: 10 },
-    { hour: 18, trips: 30, avg_fare: 13.33 },
+    { hour: 8, revenue: 200, trips: 20, avg_fare: 10 },
+    { hour: 18, revenue: 400, trips: 30, avg_fare: 13.33 },
   ],
   zones: [{ zip: "10001", trips: 50, revenue: 600, avg_fare: 12 }],
   queriedAt: "2026-11-14T10:00:00Z",
@@ -43,19 +43,31 @@ test("overview charts and browser history work through the runtime @webkit", asy
   await page.goto("/?zip=10001");
   await expect(page.getByText("$600", { exact: true }).first()).toBeVisible();
   await expect(
-    page.getByRole("img", { name: "Trips by pickup date" }),
+    page.getByRole("group", { name: "Trips by pickup date" }),
   ).toBeVisible();
+  const day = page
+    .getByRole("group", { name: "Trips by pickup date" })
+    .getByRole("button", { name: /2016-01-02/ });
+  await day.press("Enter");
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("link", { name: /View 30 trips/ }),
+  ).toHaveAttribute("href", "/trips?from=2016-01-02&to=2016-01-02&zip=10001");
   await page.getByRole("tab", { name: "Trips", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(
     page.getByRole("tab", { name: "Revenue", exact: true }),
   ).toBeFocused();
   await expect(
-    page.getByRole("img", { name: "Fare revenue by pickup date" }),
+    page.getByRole("group", { name: "Fare revenue by pickup date" }),
   ).toBeVisible();
   await expect(
+    page.getByRole("img", { name: "Fare revenue by pickup hour" }),
+  ).toBeVisible();
+  await expect(page.getByText("6 pm · $400.00")).toBeVisible();
+  await expect(
     page
-      .getByRole("img", { name: "Fare revenue by pickup date" })
+      .getByRole("group", { name: "Fare revenue by pickup date" })
       .locator("circle")
       .first(),
   ).toHaveAttribute("aria-label", "Jan 1: $200.00");
@@ -74,6 +86,42 @@ test("overview charts and browser history work through the runtime @webkit", asy
   ).toBeVisible();
 });
 
+test("Revenue reranks all ZIP codes and peak hours without a new read @webkit", async ({
+  page,
+}) => {
+  let reads = 0;
+  const zones = Array.from({ length: 6 }, (_, index) => ({
+    zip: String(10001 + index),
+    trips: 6 - index,
+    revenue: 10 * (index + 1),
+    avg_fare: (10 * (index + 1)) / (6 - index),
+  }));
+  await page.route("**/api/overview**", (route) => {
+    reads++;
+    return route.fulfill({
+      json: {
+        ...overview,
+        summary: { ...overview.summary, trips: 21, revenue: 210 },
+        zones,
+        hourly: [
+          { hour: 8, trips: 15, revenue: 60, avg_fare: 4 },
+          { hour: 18, trips: 6, revenue: 150, avg_fare: 25 },
+        ],
+      },
+    });
+  });
+  await page.goto("/");
+  const table = page.getByRole("table", { name: "Top pickup ZIP codes" });
+  await expect(table.getByRole("row").nth(1)).toContainText("10001");
+  await expect(page.getByText("8 am · 15 trips")).toBeVisible();
+  await page.getByRole("tab", { name: "Revenue" }).click();
+  await expect(table.getByRole("row").nth(1)).toContainText("10006");
+  await expect(table.getByText("10001")).toHaveCount(0);
+  await expect(page.getByText("6 pm · $150.00")).toBeVisible();
+  await expect(page.getByText("95.2%")).toBeVisible();
+  expect(reads).toBe(1);
+});
+
 test("chart inspection shows precise values across the plot @webkit", async ({
   page,
 }) => {
@@ -87,7 +135,10 @@ test("chart inspection shows precise values across the plot @webkit", async ({
           trips: 1200 + index,
           revenue: 2300.25 + index,
         })),
-        hourly: [{ hour: 0, trips: 0, avg_fare: 0 }, ...overview.hourly],
+        hourly: [
+          { hour: 0, revenue: 0, trips: 0, avg_fare: 0 },
+          ...overview.hourly,
+        ],
       },
     }),
   );
@@ -141,6 +192,7 @@ test("chart inspection shows precise values across the plot @webkit", async ({
   await expect(dailyTooltip).toBeHidden();
 
   await revenueTab.focus();
+  await page.getByRole("tab", { name: "Trips", exact: true }).click();
   const hourly = page.locator(".wb-chart-frame").filter({
     has: page.getByRole("img", { name: "Trips by pickup hour" }),
   });
@@ -201,6 +253,36 @@ test.describe("touch chart inspection", () => {
     await expect(legend).toBeHidden();
   });
 });
+
+for (const report of ["overview", "patterns"]) {
+  test(`${report} stops a pending read and retries the same filters @webkit`, async ({
+    page,
+  }) => {
+    const requests: string[] = [];
+    const failed = page.waitForEvent("requestfailed", (request) =>
+      request.url().includes("/api/" + report),
+    );
+    await page.route(`**/api/${report}**`, (route) => {
+      requests.push(new URL(route.request().url()).search);
+      if (requests.length > 1)
+        return route.fulfill({ json: report === "overview" ? overview : [] });
+    });
+    await page.goto((report === "overview" ? "/" : "/patterns") + "?zip=10001");
+    await expect(page.getByRole("timer")).toHaveText("0:01");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.getByText("Loading cancelled.")).toBeVisible();
+    await failed;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(
+      page
+        .getByText(report === "overview" ? "Total trips" : "No pickups here.", {
+          exact: false,
+        })
+        .first(),
+    ).toBeVisible();
+    expect(requests).toEqual(["?zip=10001", "?zip=10001"]);
+  });
+}
 
 test("Overview cancels pending requests when filters change or the route closes", async ({
   page,

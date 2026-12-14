@@ -1,4 +1,4 @@
-import { Effect, Layer, Schema } from "effect";
+import { Clock, Effect, Exit, Layer, Schema } from "effect";
 import * as SqlSchema from "effect/sql/SqlSchema";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import {
@@ -100,3 +100,30 @@ export const makeQueries = (concurrency: number) => {
 
   return queries;
 };
+
+export function observeRead<A, E, R>(
+  read: Effect.Effect<A, E, R>,
+  context: { report: string; requestId: string },
+) {
+  return Effect.gen(function* () {
+    const start = yield* Clock.currentTimeNanos;
+    const statementIds: string[] = [];
+    return yield* read.pipe(
+      Effect.provideService(DatabricksClient.StatementObserver, (id) =>
+        statementIds.push(id),
+      ),
+      Effect.onExit((exit) =>
+        Effect.gen(function* () {
+          const elapsed = (yield* Clock.currentTimeNanos) - start;
+          yield* Effect.logInfo("Warehouse report", {
+            ...context,
+            outcome: Exit.hasInterrupts(exit) ? "Interrupted" : exit._tag,
+            durationMs: Number(elapsed / 1_000_000n),
+            statementCount: statementIds.length,
+            statementIds,
+          });
+        }),
+      ),
+    );
+  }).pipe(Effect.withSpan("warehouse.report", { attributes: context }));
+}

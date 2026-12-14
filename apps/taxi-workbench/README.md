@@ -16,6 +16,18 @@ trips behind that number. Their fares were **$7** and **$8**.
 
 ![Filtering January 4 by pickup ZIP 10001 shows a $7.50 average fare. Records shows the $7 and $8 trips and details for the $8 trip.](../../.github/assets/nyc-taxi-demo.webp)
 
+Select a day on the **Overview** chart, then follow the link below it to
+open that day's records with the same pickup ZIP. Select the day again to
+clear it. **Revenue** switches both charts, the peak hour, the top five ZIP
+codes and their share to fare revenue without another warehouse request.
+Genie receives the selected metric and the highlighted day with the chart.
+
+**Overview** and **Patterns** show elapsed time while loading. **Cancel**
+stops the browser request. **Try again** keeps the filters. Shared warehouse
+work may continue for other readers. To trace a slow analytics request,
+match its `x-report-id` response header with `requestId` in the server's
+`Warehouse report` log. It includes duration, outcome and statement IDs.
+
 ## Explore trip patterns
 
 Open **Patterns** with all dates and pickup ZIP codes. In the demo,

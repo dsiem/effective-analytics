@@ -6,7 +6,7 @@ import {
   type GenieContext,
 } from "@effective-analytics/taxi-contracts/genie";
 import type { Overview } from "@effective-analytics/taxi-contracts/overview";
-import type { Model } from "./model";
+import { topZones, type Model } from "./model";
 
 function snapshot(
   title: string,
@@ -32,16 +32,18 @@ function dailySnapshot(
   overview: Overview,
   metric: Model["series"],
   source: "chart" | "page",
+  day: Model["day"],
 ): GenieContext {
   const rows = overview.daily;
   const details = {
+    selectedDay: rows.find((row) => row.day === day) ?? null,
     ...(source === "chart"
       ? { metric }
       : {
           summary: overview.summary,
-          dailyMetric: metric,
+          metric,
           hourly: overview.hourly,
-          topPickupZIPs: overview.zones.slice(0, 5),
+          topPickupZIPs: topZones(overview.zones, metric),
         }),
     queriedAt: overview.queriedAt,
     dailyCoverage: {
@@ -67,22 +69,35 @@ export const dailyChartContext = (
   title: string,
   overview: Overview,
   metric: Model["series"],
-) => dailySnapshot(title, overview, metric, "chart");
+  day: Model["day"] = null,
+) => dailySnapshot(title, overview, metric, "chart", day);
 
-export const hourlyChartContext = (overview: Overview) =>
+export const hourlyChartContext = (
+  overview: Overview,
+  metric: Model["series"],
+) =>
   snapshot(
-    "Trips by pickup hour",
+    metric === "trips" ? "Trips by pickup hour" : "Fare revenue by pickup hour",
     overview,
-    JSON.stringify({ hourly: overview.hourly, queriedAt: overview.queriedAt }),
+    JSON.stringify({
+      metric,
+      hourly: overview.hourly,
+      queriedAt: overview.queriedAt,
+    }),
   );
 
-export const zonesChartContext = (overview: Overview) =>
+export const zonesChartContext = (
+  overview: Overview,
+  metric: Model["series"],
+) =>
   snapshot(
     "Top pickup ZIP codes",
     overview,
     JSON.stringify({
+      metric,
+      totalRevenue: overview.summary.revenue,
       totalTrips: overview.summary.trips,
-      topPickupZIPs: overview.zones.slice(0, 5),
+      topPickupZIPs: topZones(overview.zones, metric),
       queriedAt: overview.queriedAt,
     }),
   );
@@ -92,6 +107,12 @@ export function overviewContext(
   overview: OverviewResult,
 ): GenieContext {
   return AsyncResult.isSuccess(overview) && !overview.waiting
-    ? dailySnapshot("Trip overview", overview.value, model.series, "page")
+    ? dailySnapshot(
+        "Trip overview",
+        overview.value,
+        model.series,
+        "page",
+        model.day,
+      )
     : { page: "overview", title: "Trip overview" };
 }
