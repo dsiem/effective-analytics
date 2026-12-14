@@ -105,6 +105,49 @@ importers:
         specifier: 8.4.2
         version: 8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
 
+  apps/starter:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(redis@6.3.1)
+      '@effective-analytics/databricks-sql':
+        specifier: workspace:*
+        version: link:../../packages/databricks-sql
+      '@effective-analytics/lakehouse':
+        specifier: workspace:*
+        version: link:../../packages/lakehouse
+      '@effective-analytics/query':
+        specifier: workspace:*
+        version: link:../../packages/query
+      '@effective-analytics/table':
+        specifier: workspace:*
+        version: link:../../packages/table
+      '@effective-analytics/workbench-core':
+        specifier: workspace:*
+        version: link:../../packages/workbench-core
+      '@effective-analytics/workbench-ui':
+        specifier: workspace:*
+        version: link:../../packages/workbench-ui
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+    devDependencies:
+      '@duckdb/node-api':
+        specifier: 2.0.1-r.1
+        version: 2.0.1-r.1
+      '@types/node':
+        specifier: 22.20.7
+        version: 22.20.7
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.2
+        version: 8.4.2(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)
+
   apps/table-playground:
     dependencies:
       '@effective-analytics/table':

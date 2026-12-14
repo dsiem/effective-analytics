@@ -196,7 +196,8 @@ and `formatTick` to supply unit-specific readings and axis labels.
 
 Both `seriesChart` and `chart` accept an optional `action`. Each observation
 can emit an Effect UI message, link to a page or stay passive by returning
-`undefined`.
+`undefined`. This example takes the route and messages from the
+[starter report](../../apps/starter/src/navigation.ts).
 
 ```ts
 seriesChart(h, groups, {

@@ -1,0 +1,29 @@
+{
+  "name": "@effective-analytics/starter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --import tsx dev.ts",
+    "start": "node dist/src/server.js",
+    "build": "tsc && vite build --outDir dist/web",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.2.1",
+    "@effective-analytics/databricks-sql": "workspace:*",
+    "@effective-analytics/lakehouse": "workspace:*",
+    "@effective-analytics/query": "workspace:*",
+    "@effective-analytics/workbench-core": "workspace:*",
+    "@effective-analytics/workbench-ui": "workspace:*",
+    "@effective-analytics/table": "workspace:*",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@duckdb/node-api": "2.0.1-r.1",
+    "@types/node": "22.20.7",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}

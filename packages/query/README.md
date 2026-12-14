@@ -84,7 +84,11 @@ The policy filters `Users` with the same parameter. The report can now group ord
 
 ## Run the leaderboard
 
-From the package directory, run the example on embedded PostgreSQL. It prints both rankings so you can see which order changed the winner. [Leaderboard test](test/leaderboard.test.ts)
+In a source checkout, run the embedded PostgreSQL test from `packages/query`.
+It prints both rankings so you can see which order changed the winner.
+Installed packages include [the queries](examples/leaderboard.ts). The test
+suite lives in the checkout. For an executable example inside a generated app,
+run `pnpm test` and open `test/drilldown.test.ts` in the app.
 
 ```sh
 pnpm run build
@@ -713,7 +717,7 @@ mapping of every public input. See the [DuckDB round trip](test/prepared-http.te
 When a handler already has the authenticated request and decoded payload,
 `respond(report, readEffect, policy)` from `@effective-analytics/query/http/server`
 encodes the resulting rows and maps errors. The caller supplies the input
-and execution scope.
+and execution scope. See the [starter handlers](../../apps/starter/src/routes.ts).
 
 ### Choose the execution identity
 
