@@ -69,9 +69,6 @@ main a:not(.wb-chart-action, .wb-segment, .wb-btn) {
   font-weight: 600;
   color: var(--wb-accent);
 }
-.overview .wb-chart-frame:has(.wb-chart-action:focus) {
-  outline: none;
-}
 .overview .wb-chart-values button {
   color: var(--wb-accent);
   white-space: normal;

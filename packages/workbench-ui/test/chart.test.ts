@@ -108,7 +108,9 @@ test("empty and fractional charts have finite geometry and scale small values", 
           assert.ok(Number.isFinite(Number(value)), `${name} must be finite`);
       }
     }
-    const points = scene.all(Locator.tag("circle"));
+    const points = scene.all(
+      Locator.and(Locator.tag("circle"), Locator.attr("aria-label")),
+    );
     assert.equal(points.length, values.length);
     if (values.length === 2)
       assert.ok(
@@ -205,7 +207,9 @@ test("the public report chart compares two measures across a sparse timeline", (
     }),
   );
   const nodes = Locator.elements(scene.root);
-  const points = nodes.filter((node) => node.tag === "circle");
+  const points = nodes.filter(
+    (node) => node.tag === "circle" && node.attrs?.["aria-label"],
+  );
   const targets = points.filter((node) =>
     node.attrs?.["aria-label"]?.includes("Target"),
   );
@@ -268,7 +272,7 @@ test("a missing observation interrupts an area and keeps the measured zero", () 
   assert.equal(areas.length, 2);
   assert.deepEqual(
     nodes
-      .filter((node) => node.tag === "circle")
+      .filter((node) => node.tag === "circle" && node.attrs?.["aria-label"])
       .map((node) => node.attrs?.["aria-label"]),
     ["0: 0.05", "1: 0.1", "3: 0", "4: 0.05"],
   );
