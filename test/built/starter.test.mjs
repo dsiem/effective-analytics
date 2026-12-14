@@ -1,0 +1,384 @@
+import assert from "node:assert/strict";
+import { promisify } from "node:util";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { chromium, expect } from "@playwright/test";
+
+test("a standalone table app works offline and requires a viewer when hosted", async (t) => {
+  const temp = await mkdtemp(join(tmpdir(), "starter-"));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const cwd = join(temp, "orders");
+  const cli = [
+    "--conditions=analytics-source",
+    "--import",
+    "tsx",
+    "apps/starter/tools/cli.ts",
+  ];
+  const ea = (...args) =>
+    execFileSync(process.execPath, [...cli, ...args], {
+      encoding: "utf8",
+      stdio: "pipe",
+    });
+  const table = "main.sales.orders";
+  const schema = ["--schema", "apps/starter/test/orders.json"];
+  const create = (...args) =>
+    promisify(execFile)(process.execPath, [...cli, "create", ...args]);
+  const studio = join(temp, "studio");
+  await Promise.all([
+    create(cwd, "--table", table, ...schema, "--workflow"),
+    create(studio),
+  ]);
+  await assert.rejects(readFile(join(studio, "src/workflow/api.ts")), {
+    code: "ENOENT",
+  });
+  assert.doesNotMatch(
+    await readFile(join(studio, "src/report.ts"), "utf8"),
+    /workflow|reviews/,
+  );
+  for (const args of [["install"], ["typecheck"], ["test"]]) {
+    execFileSync("pnpm", args, {
+      cwd: studio,
+      stdio: "inherit",
+      env: { ...process.env, NODE_TEST_CONTEXT: undefined },
+    });
+  }
+  assert.throws(() => ea("create", cwd), /never replaced/);
+  const lookup = join(cwd, "src/regions.ts");
+  const options = [...schema, "--columns", "region", "--relation", "Regions"];
+  ea("inspect", table, ...options, "--out", lookup);
+  ea("inspect", table, ...options, "--check", lookup);
+  assert.match(
+    await readFile(lookup, "utf8"),
+    /const Regions = Q.relation\("Regions"/,
+  );
+  const fields = join(cwd, "src/fields.ts");
+  ea("inspect", table, ...schema, "--check", fields);
+  assert.throws(
+    () =>
+      ea("inspect", table, ...schema, "--columns", "region", "--check", fields),
+    /declaration changed/,
+  );
+  assert.throws(
+    () => ea("inspect", table, ...schema, "--out", fields),
+    /writable file/,
+  );
+  assert.equal(await readFile(fields, "utf8"), ea("inspect", table, ...schema));
+  assert.match(
+    await readFile(
+      join(cwd, ".agents/skills/effective-analytics/SKILL.md"),
+      "utf8",
+    ),
+    /pnpm ea create/,
+  );
+  for (const args of [["install"], ["test"], ["run", "stage"]]) {
+    execFileSync("pnpm", args, {
+      cwd,
+      stdio: "inherit",
+      env: { ...process.env, NODE_TEST_CONTEXT: undefined },
+    });
+  }
+  async function serve(mode) {
+    const child = spawn(process.execPath, ["dist/src/server.js"], {
+      cwd,
+      env: {
+        ...process.env,
+        APP_BIND_HOST: "127.0.0.1",
+        DATABRICKS_APP_PORT: "0",
+        REPORT_SOURCE: mode,
+        DATABRICKS_HOST: "https://workspace.invalid",
+        DATABRICKS_WAREHOUSE_ID: "test",
+      },
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    t.after(() => {
+      child.kill();
+    });
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error("Starter did not listen")),
+        15000,
+      );
+      child.once("exit", () => {
+        clearTimeout(timer);
+        reject(new Error("Starter exited"));
+      });
+      child.stdout.on("data", (chunk) => {
+        const url = chunk.toString().match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+        if (url) {
+          clearTimeout(timer);
+          resolve(url);
+        }
+      });
+    });
+  }
+  const viewer = await serve("viewer");
+  const denied = await fetch(viewer + "/api/records", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  assert.equal(denied.status, 403);
+  const write = (base, payload) =>
+    fetch(base + "/api/reviews", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  const sample = {
+    _tag: "Submit",
+    id: crypto.randomUUID(),
+    subject: "Check",
+    groupKey: null,
+    reviewer: "Ava",
+  };
+  assert.equal((await fetch(viewer + "/api/reviews")).status, 403);
+  assert.equal((await write(viewer, sample)).status, 403);
+  const demo = await serve("demo");
+  assert.equal((await write(demo, { ...sample, subject: " " })).status, 400);
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const filtered = demo + "/?region=West#sales";
+  let reads = 0;
+  let documents = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/records")) reads++;
+    if (request.resourceType() === "document") documents++;
+  });
+  await page.route(
+    "**/api/records",
+    (route) =>
+      route.fulfill({
+        status: 502,
+        json: { _tag: "QueryFailed" },
+      }),
+    { times: 1 },
+  );
+  await page.goto(filtered);
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(page.getByRole("alert")).toContainText("Could not load");
+  const response = page.waitForResponse((r) =>
+    r.url().endsWith("/api/records"),
+  );
+  await retry.click();
+  const rows = await (await response).json();
+  assert.equal(rows.find((r) => String(r.order_id) === "1001").net_usd, "3.02");
+  assert.equal(
+    new Set(rows.filter((r) => r.region === "West").map((r) => r.channel)).size,
+    3,
+  );
+  await expect(page).toHaveURL(filtered);
+  const all = page.getByText("48 returned rows");
+  const part = page.getByText("12 returned rows");
+  await expect(all).toBeVisible();
+  const north = page.getByRole("button", { name: "North: 12" });
+  const accent = async (color) => {
+    await expect(north).toHaveCSS("color", color);
+    await expect(page.locator(".mast rect")).toHaveCSS("fill", color);
+    await expect(page.locator("nav [aria-current]")).toHaveCSS("color", color);
+  };
+  await page.emulateMedia({ colorScheme: "light" });
+  await accent("rgb(59, 84, 105)");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await accent("rgb(157, 187, 204)");
+  await expect(page.locator(".overview")).toHaveCSS(
+    "background-color",
+    "rgb(35, 35, 35)",
+  );
+  const brand = await page.addStyleTag({
+    content:
+      "html[data-analytics-ui] { --wb-accent: light-dark(#4338ca, #a5b4fc); }",
+  });
+  await accent("rgb(165, 180, 252)");
+  await page.emulateMedia({ colorScheme: "light" });
+  await accent("rgb(67, 56, 202)");
+  await brand.evaluate((el) => el.remove());
+  await accent("rgb(59, 84, 105)");
+  await north.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("North: 12");
+  await expect(page).toHaveURL(filtered);
+  await north.press("Space");
+  await expect(north).toBeFocused();
+  await expect(north).toHaveAttribute("aria-pressed", "true");
+  await expect(part).toBeVisible();
+  const selected = page.url();
+  const url = new URL(selected);
+  assert.equal(url.searchParams.get("region"), "West");
+  assert.equal(url.searchParams.get("group"), "North");
+  assert.equal(url.hash, "#sales");
+  await page.getByRole("link", { name: "Table", exact: true }).click();
+  const tableUrl = demo + "/rows?group=North";
+  await expect(page).toHaveURL(tableUrl);
+  await expect(north).toHaveCount(0);
+  await expect(part).toBeVisible();
+  await page.goBack();
+  await expect(north).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
+  await expect(all).toBeVisible();
+  await page.goForward();
+  await expect(part).toBeVisible();
+  await expect(page).toHaveURL(selected);
+  assert.equal(documents, 1);
+  assert.equal(reads, 2, "retry is the only additional read");
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith("/api/records")),
+    page.getByRole("button", { name: /Refresh/ }).click(),
+  ]);
+  await expect(part).toBeVisible();
+  await expect(page).toHaveURL(selected);
+  await north.click();
+  await expect(all).toBeVisible();
+  await expect(page).toHaveURL(filtered);
+  await page.goto(tableUrl);
+  await expect(part).toBeVisible();
+  await page.getByRole("link", { name: "Overview" }).click();
+  await expect(north).toHaveAttribute("aria-pressed", "true");
+  await page.getByText("View chart data").click();
+  await page
+    .locator("details")
+    .getByRole("button", { name: "North: 12" })
+    .click();
+  await expect(all).toBeVisible();
+  await page.getByText("View chart data").click();
+  const beforeGroups = reads;
+  await page.getByRole("link", { name: "Groups" }).click();
+  await expect(page).toHaveTitle("Groups · Orders");
+  await expect(page.getByText("4 returned rows")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Sort by Group", exact: true })
+    .click();
+  const first = page.locator("tbody tr").first();
+  await expect(first).toContainText("East");
+  const drill = first.getByRole("link", { name: "View East" });
+  await expect(drill).toHaveAttribute("href", "/rows?group=East");
+  await drill.press("Enter");
+  await expect(page).toHaveURL(demo + "/rows?group=East");
+  await expect(part).toBeVisible();
+  await expect(page.locator("tbody tr").first()).toContainText("East");
+  await page.goBack();
+  await expect(page).toHaveURL(demo + "/groups");
+  assert.equal(reads, beforeGroups);
+  await page.reload();
+  await expect(page.getByRole("link", { name: "View East" })).toBeVisible();
+
+  await page.goto(demo + "/?group=Missing");
+  await expect(page.getByRole("alert")).toContainText("unavailable");
+  await expect(all).toHaveCount(0);
+  await page.getByRole("button", { name: "All rows" }).click();
+  await expect(all).toBeVisible();
+  const beforeInvalid = reads;
+  for (const path of ["/?group=", "/groups?group=West&group=North"]) {
+    await page.goto(demo + path);
+    await expect(page.getByRole("alert")).toContainText("Invalid filters");
+    assert.equal(reads, beforeInvalid);
+  }
+  await page.getByRole("link", { name: "Reset filters" }).click();
+  await expect(all).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: /South/ }).click();
+  await expect(part).toBeVisible();
+  await expect(page).toHaveURL(demo + "/?group=South");
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+
+  await page.getByRole("link", { name: "New request" }).click();
+  await expect(page).toHaveURL(demo + "/request?group=South");
+  const count = reads;
+  const submit = page.getByRole("button", { name: "Send for review" });
+  await submit.click();
+  const subject = page.getByRole("textbox", { name: "Request" });
+  await expect(subject).toBeFocused();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(subject).toHaveCSS("background-color", "rgb(35, 35, 35)");
+  await expect(submit).toHaveCSS("background-color", "rgb(227, 227, 227)");
+  await expect(subject).toHaveCSS("border-top-color", "rgb(255, 156, 166)");
+  await subject.fill("Correct order 1002");
+  await page.getByRole("link", { name: "Reviews", exact: true }).click();
+  await expect(page.getByText("No requests yet.")).toBeVisible();
+  await page.goBack();
+  await expect(subject).toHaveValue("Correct order 1002");
+  const reviewer = page.getByRole("textbox", { name: "Reviewer" });
+  await reviewer.fill("Ava");
+  const payloads = [];
+  const firstWrite = Promise.withResolvers();
+  await page.route("**/api/reviews", async (route) => {
+    const req = route.request();
+    if (req.method() !== "POST") return route.continue();
+    payloads.push(req.postDataJSON());
+    if (payloads.length === 1) await firstWrite.promise;
+    if (payloads.length === 2) await route.fetch();
+    return route.abort();
+  });
+  await reviewer.press("Enter");
+  try {
+    await expect(page.getByRole("status")).toHaveText("Saving…");
+    await expect(submit).toBeDisabled();
+    await expect(subject).toBeDisabled();
+  } finally {
+    firstWrite.resolve();
+  }
+  await expect(page.getByRole("alert")).toContainText("Save unconfirmed");
+  await expect(subject).toHaveValue("Correct order 1002");
+  await page.getByRole("button", { name: "Retry save" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Saved · Correct order 1002",
+  );
+  await expect(subject).toHaveValue("");
+  await expect(page.getByRole("status")).toHaveCSS(
+    "color",
+    "rgb(157, 187, 204)",
+  );
+  await page.emulateMedia({ colorScheme: "light" });
+  assert.equal(payloads.length, 2);
+  assert.deepEqual(payloads[0], payloads[1]);
+  await page.unroute("**/api/reviews");
+  await page.getByRole("link", { name: "View reviews" }).click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  assert.equal(reads, count);
+  const decision = { _tag: "Decide", id: payloads[0].id, status: "Approved" };
+  assert.equal((await write(demo, decision)).status, 200);
+  const duplicate = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith("/api/reviews"),
+  );
+  await page.getByRole("button", { name: "Return", exact: true }).click();
+  assert.equal((await duplicate).status(), 409);
+  await expect(page.getByRole("alert")).toContainText("saved first");
+  await expect(page.getByRole("article")).toContainText("Approved");
+  await page.reload();
+  await expect(page.getByRole("article")).toContainText("Ava · Approved");
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.getByRole("link", { name: "View rows · South" }).click();
+  await expect(page).toHaveURL(demo + "/rows?group=South");
+  await expect(part).toBeVisible();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.getByRole("link", { name: "New request" }).click();
+  await subject.fill("Review the shipping address");
+  await reviewer.fill("Kai");
+  await submit.click();
+  await expect(page.getByRole("status")).toContainText(
+    "Saved · Review the shipping address",
+  );
+  await page.getByRole("link", { name: "View reviews" }).click();
+  await page.getByRole("button", { name: "Return", exact: true }).click();
+  await expect(
+    page.getByRole("article").filter({ hasText: "Kai" }),
+  ).toContainText("Kai · Returned");
+  await page.goto(viewer + "/reviews");
+  await expect(
+    page.getByText("Reviews are available only in the local demo."),
+  ).toBeVisible();
+});

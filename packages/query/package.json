@@ -6,6 +6,7 @@
   "type": "module",
   "files": [
     "dist",
+    "src",
     "README.md",
     "LICENSE",
     "examples"
@@ -13,22 +14,27 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "analytics-source": "./src/index.ts",
       "import": "./dist/index.js"
     },
     "./duckdb": {
       "types": "./dist/duckdb.d.ts",
+      "analytics-source": "./src/duckdb.ts",
       "import": "./dist/duckdb.js"
     },
     "./databricks": {
       "types": "./dist/databricks.d.ts",
+      "analytics-source": "./src/databricks.ts",
       "import": "./dist/databricks.js"
     },
     "./http": {
       "types": "./dist/http.d.ts",
+      "analytics-source": "./src/http.ts",
       "import": "./dist/http.js"
     },
     "./http/server": {
       "types": "./dist/http-server.d.ts",
+      "analytics-source": "./src/http-server.ts",
       "import": "./dist/http-server.js"
     }
   },

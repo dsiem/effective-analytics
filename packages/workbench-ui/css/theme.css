@@ -1,5 +1,6 @@
 @layer theme {
   :where([data-analytics-ui]:not([data-analytics-ui] *)) {
+    --wb-accent-slate: light-dark(#3b5469, #9dbbcc);
     --wb-chart-color: var(--wb-accent);
     --wb-workspace-highlight: var(--wb-accent);
   }

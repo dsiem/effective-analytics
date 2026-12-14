@@ -593,3 +593,27 @@ test("decimal coalesce rejects rounding only on the selected branch", async () =
     ),
   );
 });
+
+test("Spark decimal fixtures keep their declared scale across DuckDB and reject rounding", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { compute } = yield* setup;
+        const fields = { amount: Scalar.nullable(Scalar.sparkDecimal(16, 2)) };
+        const values = Q.values(fields, [
+          { amount: "2.10" },
+          { amount: "-1.2e1" },
+          { amount: null },
+        ]);
+        assert.deepEqual(yield* compute.run(values), [
+          { amount: "2.10" },
+          { amount: "-12.00" },
+          { amount: null },
+        ]);
+        const invalid = yield* Effect.flip(
+          compute.run(Q.values(fields, [{ amount: "1.239" }])),
+        );
+        assert.equal(invalid._tag, "ExecutionError");
+      }),
+    ),
+  ));

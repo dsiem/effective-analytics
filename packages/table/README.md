@@ -34,6 +34,28 @@ when you replace the result and want to reset the controls.
 The [solar readings playground](../../apps/table-playground/) shows a complete
 browser mount.
 
+## Link typed rows to a detail page
+
+Pass the original rows with a `cells` function and an optional `link`. The
+table keeps each anchor with its source row through sorting and filtering.
+Return `null` to omit the link on a particular row.
+
+```ts
+localTable(h, {
+  caption: "Orders",
+  columns: [{ name: "Region", kind: "text" }],
+  rows: orders,
+  cells: (row) => [row.region],
+  link: (row) => ({
+    label: "Order " + row.id,
+    href: AppRoute.Order.href({ search: { ...filters, id: String(row.id) } }),
+  }),
+});
+```
+
+Use a trusted destination such as an Effect Route constructor. Keep the
+identifier independent of display order.
+
 ## Connect your own queries
 
 Use `interactiveTable` for typed rows, streamed previews, or server queries.

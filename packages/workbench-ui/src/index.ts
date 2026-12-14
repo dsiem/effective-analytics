@@ -13,7 +13,7 @@ export {
   type Child,
   type H,
 } from "./primitives.js";
-export { chart } from "./chart.js";
+export { chart, type ChartAction } from "./chart.js";
 export { metricChange, type MetricComparison } from "./metric-change.js";
 export { formatInteger, formatCompactNumber } from "./format.js";
 export { segmentedControlClasses } from "./segmented-control.js";

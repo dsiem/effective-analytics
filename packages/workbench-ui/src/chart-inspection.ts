@@ -20,6 +20,9 @@ export const ChartHover = Mount.make(
       const tooltip = frame.querySelector<HTMLDivElement>(".wb-chart-tooltip");
       if (!plot || !guide || !control || !tooltip) return Component.noop;
 
+      // The hit rectangle and optional HTML controls share the plot geometry.
+      const surface = frame.querySelector<SVGGElement>(".wb-chart-interaction");
+      if (!surface) return Component.noop;
       let readings = initial.readings;
       let pointerIndex: number | undefined;
       let activeIndex: number | undefined;
@@ -82,7 +85,7 @@ export const ChartHover = Mount.make(
         if (left !== activeIndex) show(left);
       };
       let touchStart: { id: number; x: number; y: number } | undefined;
-      plot.addEventListener(
+      surface.addEventListener(
         "pointerdown",
         (event) => {
           if (event.pointerType === "touch")
@@ -92,7 +95,7 @@ export const ChartHover = Mount.make(
         },
         options,
       );
-      plot.addEventListener(
+      surface.addEventListener(
         "pointermove",
         (event) => {
           if (event.pointerType !== "touch") inspectPoint(event);
@@ -107,7 +110,7 @@ export const ChartHover = Mount.make(
         },
         options,
       );
-      plot.addEventListener(
+      surface.addEventListener(
         "pointerup",
         (event) => {
           if (

@@ -1,6 +1,6 @@
-import { Schema } from "effect";
+import { Schema, SchemaTransformation } from "effect";
 import type { Column, Representation, SqlType, Wire } from "./ir.js";
-import { numericPattern } from "./numeric.js";
+import { atScale, numericPattern } from "./numeric.js";
 
 const descriptorType: unique symbol = Symbol("Scalar");
 const descriptors = new WeakSet<object>();
@@ -35,6 +35,7 @@ function descriptor<
   representation: Rep,
   pureEncoder: boolean,
   baseSchema: Schema.Top = schema,
+  sparkDecimal?: string,
 ): Scalar<T, S, N, Rep> {
   const column = Object.freeze({
     sqlType,
@@ -42,6 +43,7 @@ function descriptor<
     pureEncoder,
     schema,
     baseSchema,
+    ...(sparkDecimal === undefined ? {} : { sparkDecimal }),
     nullable,
     [descriptorType]: true as const,
   });
@@ -101,6 +103,7 @@ export function nullable(column: Scalar<SqlType, Schema.Top, boolean>) {
     column.representation,
     column.pureEncoder,
     column.baseSchema,
+    column.sparkDecimal,
   );
 }
 
@@ -131,6 +134,39 @@ export const numeric = builtin(
   "numeric",
   Schema.String.check(Schema.isPattern(numericPattern)),
 );
+
+/** An exact Spark source declaration. Numeric values still travel as decimal strings. */
+export function sparkDecimal(precision: number, scale: number) {
+  if (
+    !Number.isInteger(precision) ||
+    precision < 1 ||
+    precision > 38 ||
+    !Number.isInteger(scale) ||
+    scale < 0 ||
+    scale > precision
+  ) {
+    throw new RangeError(
+      "Expected Spark DECIMAL precision 1–38 and scale 0–precision",
+    );
+  }
+  const sql = `DECIMAL(${precision},${scale})`;
+  const format = (value: string) => atScale(value, precision, scale);
+  const decimal = Schema.String.check(
+    Schema.makeFilter(
+      (value) => format(value) !== undefined || "Expected an exact " + sql,
+    ),
+  );
+  const schema = decimal.pipe(
+    Schema.decodeTo(
+      decimal,
+      SchemaTransformation.transform({
+        decode: (value) => format(value)!,
+        encode: (value) => value,
+      }),
+    ),
+  );
+  return descriptor("numeric", schema, false, "numeric", true, schema, sql);
+}
 
 export const double = builtin("double", Schema.Finite);
 

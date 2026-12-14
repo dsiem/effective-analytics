@@ -80,6 +80,25 @@ export function checkPortableReport<
         { region: "west", day: 2, amount: 6 },
       ],
     );
+    const region = Q.param("region", Scalar.text);
+    const conditional = Q.aggregate(
+      sales,
+      () => ({}),
+      ({ rows }) => ({
+        matches: rows.countIf((r) => Q.eq(r.region, region)),
+        amount: rows.sum((r) => Q.when(Q.eq(r.region, region), r.amount)),
+        other: Q.coalesce(
+          rows.sum((r) => Q.when(Q.ne(r.region, region), r.day)),
+          0n,
+        ),
+      }),
+    );
+    assert.deepEqual(yield* compute.run(conditional, { region: "west" }), [
+      { matches: 2n, amount: 10, other: 0n },
+    ]);
+    assert.deepEqual(yield* compute.run(conditional, { region: "east" }), [
+      { matches: 0n, amount: null, other: 3n },
+    ]);
     const byDimension = sales.pipe(
       Q.breakdowns(
         ({ region, day }) => ({ region, day }),

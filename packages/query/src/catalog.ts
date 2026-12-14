@@ -1,5 +1,5 @@
 import { Data } from "effect";
-import type { Fields, SqlType } from "./ir.js";
+import type { Column, Fields } from "./ir.js";
 
 export class CatalogError extends Data.TaggedError("CatalogError")<{
   readonly source: string;
@@ -17,11 +17,11 @@ export function fieldMismatch(
   fields: Fields,
   columns: ReadonlyMap<string, CatalogField>,
   textCollation: string,
-  typeName: (type: SqlType) => string = (type) => type,
+  typeName: (field: Column) => string = (field) => field.sqlType,
 ): string | undefined {
   for (const [name, field] of Object.entries(fields)) {
     const column = columns.get(name);
-    const type = typeName(field.sqlType);
+    const type = typeName(field);
     if (column?.type !== type || (!field.nullable && !column.required)) {
       return `Column ${name} must be ${type}${field.nullable ? "" : " NOT NULL"}`;
     }

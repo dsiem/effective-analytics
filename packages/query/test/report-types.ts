@@ -11,7 +11,7 @@ import { Effect, type Schema } from "effect";
 import type { HttpServerResponse } from "effect/http";
 import type { HttpApiClient } from "effect/http-api";
 import type { SqlClient } from "effect/sql/SqlClient";
-import { handler } from "@effective-analytics/query/http/server";
+import { handler, respond } from "@effective-analytics/query/http/server";
 import {
   api,
   item,
@@ -155,6 +155,9 @@ export const bounds: typeof range.contract.input.Type = {
 };
 report("sameInput", flag ? after : Q.orderBy(after, (row) => [Q.asc(row.id)]));
 const eventRows = Effect.succeed([{ id: 1n }]);
+export const scopedResponse = respond(events, eventRows);
+// @ts-expect-error a request-scoped response must match the declared row type
+export const invalidResponse = respond(events, Effect.succeed([{ id: "1" }]));
 const preparedEvents = handler(events, ({ id }) => Effect.succeed([{ id }]));
 export const decoded: Effect.Effect<
   HttpServerResponse.HttpServerResponse,
