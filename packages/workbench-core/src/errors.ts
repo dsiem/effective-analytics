@@ -1,4 +1,3 @@
-import { isSqlError } from "effect/sql/SqlError";
 import { Data } from "effect";
 
 export class InvalidRequest extends Data.TaggedError("InvalidRequest")<{
@@ -66,18 +65,3 @@ export const mapWorkspacePermission =
   (message: string) =>
   <E>(error: E) =>
     isWorkspacePermissionDenied(error) ? permissionDenied(message) : error;
-
-export const postgresFailure =
-  (
-    deniedMessage: string,
-    unavailableMessage = "Lakebase is unavailable. Check its connection settings.",
-  ) =>
-  (cause: unknown) => {
-    if (cause instanceof PermissionDenied) return cause;
-    if (
-      (isSqlError(cause) && cause.reason._tag === "AuthorizationError") ||
-      isWorkspacePermissionDenied(cause)
-    )
-      return permissionDenied(deniedMessage);
-    return unavailable("lakebase", unavailableMessage, cause);
-  };

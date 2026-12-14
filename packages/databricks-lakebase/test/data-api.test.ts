@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Effect, Redacted, Schema } from "effect";
 import { FetchHttpClient, HttpServerRequest } from "effect/http";
 import * as DataApi from "../src/data-api.js";
-import { workspace } from "../src/workspace.js";
+import { workspace } from "@effective-analytics/databricks-workspace";
 
 const endpoint =
   "https://ep-test.database.us-east-2.cloud.databricks.com/api/2.0/workspace/123/rest/databricks_postgres";

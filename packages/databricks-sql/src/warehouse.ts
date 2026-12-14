@@ -1,16 +1,20 @@
 import { Clock, Effect, Exit, Layer, Schema } from "effect";
 import * as SqlSchema from "effect/sql/SqlSchema";
-import { DatabricksClient } from "@effective-analytics/databricks-sql";
+import { DatabricksClient } from "./index.js";
 import {
   permissionDenied,
   type ServiceUnavailable,
 } from "@effective-analytics/workbench-core/errors";
-import { makeAdmission } from "./admission.js";
-import { OperationTimeout } from "./errors.js";
 import { AuthenticationError, isSqlError, SqlError } from "effect/sql/SqlError";
 import { FetchHttpClient } from "effect/http";
-import { Workspace, workspace, type ProxyHeaders } from "./workspace.js";
-import type { AppCredentials } from "./credentials.js";
+import {
+  Workspace,
+  workspace,
+  type ProxyHeaders,
+  type AppCredentials,
+  makeAdmission,
+  OperationTimeout,
+} from "@effective-analytics/databricks-workspace";
 
 type WarehouseOptions = Omit<
   DatabricksClient.DatabricksClientConfig,
@@ -44,7 +48,7 @@ export const warehouse = (options: WarehouseOptions) =>
     }),
   );
 
-export const lakehouse = ({
+export const warehouseSession = ({
   host,
   ...options
 }: WarehouseOptions & { readonly host: string }) => {

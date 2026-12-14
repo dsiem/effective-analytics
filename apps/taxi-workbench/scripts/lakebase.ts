@@ -1,5 +1,5 @@
 import { Config, Effect, Layer, Redacted } from "effect";
-import { Lakebase } from "@effective-analytics/lakehouse/lakebase";
+import { Lakebase } from "@effective-analytics/databricks-lakebase/postgres";
 import { Settings } from "../server/src/settings.js";
 
 const text = (name: string, fallback = "") =>

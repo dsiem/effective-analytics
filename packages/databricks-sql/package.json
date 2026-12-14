@@ -1,7 +1,7 @@
 {
   "name": "@effective-analytics/databricks-sql",
   "version": "0.1.0",
-  "description": "Independent Effect 4 adapter for Databricks SQL warehouses with inline JSON and Apache Arrow results",
+  "description": "Effect 4 adapter for Databricks SQL warehouses with inline JSON and Apache Arrow results",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -11,6 +11,7 @@
   "type": "module",
   "files": [
     "dist",
+    "src",
     "README.md"
   ],
   "exports": {
@@ -18,6 +19,11 @@
       "types": "./dist/index.d.ts",
       "analytics-source": "./src/index.ts",
       "import": "./dist/index.js"
+    },
+    "./warehouse": {
+      "types": "./dist/warehouse.d.ts",
+      "analytics-source": "./src/warehouse.ts",
+      "import": "./dist/warehouse.js"
     }
   },
   "engines": {
@@ -28,12 +34,18 @@
     "typecheck": "effect-tsgo tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
     "smoke:live": "pnpm run build && node --env-file-if-exists=../../.env scripts/live.mjs",
-    "prepack": "pnpm run build"
+    "prepack": "pnpm run build",
+    "smoke:permissions": "pnpm run build && node scripts/permissions.mjs"
   },
   "peerDependencies": {
     "effect": "~4.2.0"
   },
   "dependencies": {
-    "apache-arrow": "21.2.0"
+    "apache-arrow": "21.2.0",
+    "@effective-analytics/databricks-workspace": "workspace:*",
+    "@effective-analytics/workbench-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
   }
 }

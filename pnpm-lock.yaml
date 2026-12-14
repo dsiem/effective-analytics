@@ -60,9 +60,9 @@ importers:
       '@effective-analytics/databricks-sql':
         specifier: workspace:*
         version: link:../../packages/databricks-sql
-      '@effective-analytics/lakehouse':
+      '@effective-analytics/databricks-workspace':
         specifier: workspace:*
-        version: link:../../packages/lakehouse
+        version: link:../../packages/databricks-workspace
       '@effective-analytics/query':
         specifier: workspace:*
         version: link:../../packages/query
@@ -113,12 +113,15 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)(redis@6.3.1)
+      '@effective-analytics/databricks-lakebase':
+        specifier: workspace:*
+        version: link:../../packages/databricks-lakebase
       '@effective-analytics/databricks-sql':
         specifier: workspace:*
         version: link:../../packages/databricks-sql
-      '@effective-analytics/lakehouse':
+      '@effective-analytics/databricks-workspace':
         specifier: workspace:*
-        version: link:../../packages/lakehouse
+        version: link:../../packages/databricks-workspace
       '@effective-analytics/query':
         specifier: workspace:*
         version: link:../../packages/query
@@ -193,12 +196,15 @@ importers:
       '@effective-analytics/databricks-genie':
         specifier: workspace:*
         version: link:../../packages/databricks-genie
+      '@effective-analytics/databricks-lakebase':
+        specifier: workspace:*
+        version: link:../../packages/databricks-lakebase
       '@effective-analytics/databricks-sql':
         specifier: workspace:*
         version: link:../../packages/databricks-sql
-      '@effective-analytics/lakehouse':
+      '@effective-analytics/databricks-workspace':
         specifier: workspace:*
-        version: link:../../packages/lakehouse
+        version: link:../../packages/databricks-workspace
       '@effective-analytics/query':
         specifier: workspace:*
         version: link:../../packages/query
@@ -275,27 +281,21 @@ importers:
 
   packages/databricks-genie:
     dependencies:
+      '@effective-analytics/databricks-workspace':
+        specifier: workspace:*
+        version: link:../databricks-workspace
+      '@effective-analytics/workbench-core':
+        specifier: workspace:*
+        version: link:../workbench-core
       effect:
         specifier: ~4.2.0
         version: 4.2.1
 
-  packages/databricks-sql:
+  packages/databricks-lakebase:
     dependencies:
-      apache-arrow:
-        specifier: 21.2.0
-        version: 21.2.0
-      effect:
-        specifier: ~4.2.0
-        version: 4.2.1
-
-  packages/lakehouse:
-    dependencies:
-      '@effective-analytics/databricks-genie':
+      '@effective-analytics/databricks-workspace':
         specifier: workspace:*
-        version: link:../databricks-genie
-      '@effective-analytics/databricks-sql':
-        specifier: workspace:*
-        version: link:../databricks-sql
+        version: link:../databricks-workspace
       '@effective-analytics/workbench-core':
         specifier: workspace:*
         version: link:../workbench-core
@@ -306,9 +306,34 @@ importers:
       '@effect/sql-pg':
         specifier: 4.2.1
         version: 4.2.1(effect@4.2.1)
+
+  packages/databricks-sql:
+    dependencies:
+      '@effective-analytics/databricks-workspace':
+        specifier: workspace:*
+        version: link:../databricks-workspace
+      '@effective-analytics/workbench-core':
+        specifier: workspace:*
+        version: link:../workbench-core
+      apache-arrow:
+        specifier: 21.2.0
+        version: 21.2.0
+      effect:
+        specifier: ~4.2.0
+        version: 4.2.1
+    devDependencies:
       '@electric-sql/pglite':
         specifier: 0.6.3
         version: 0.6.3
+
+  packages/databricks-workspace:
+    dependencies:
+      '@effective-analytics/workbench-core':
+        specifier: workspace:*
+        version: link:../workbench-core
+      effect:
+        specifier: ~4.2.0
+        version: 4.2.1
 
   packages/query:
     devDependencies:

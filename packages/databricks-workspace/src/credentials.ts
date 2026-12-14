@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Effect, Exit, Redacted, Schema } from "effect";
 import type { SqlError } from "effect/sql/SqlError";
-import { Credentials } from "@effective-analytics/databricks-sql";
+import { clientCredentials } from "./oauth.js";
 import {
   type PermissionDenied,
   type ServiceUnavailable,
@@ -45,7 +45,7 @@ export const appToken = (
     );
   if ("clientId" in auth)
     return Effect.succeed(
-      Credentials.clientCredentials({
+      clientCredentials({
         host,
         clientId: auth.clientId,
         clientSecret: auth.clientSecret,

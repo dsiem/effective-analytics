@@ -11,7 +11,8 @@ import {
   Struct,
 } from "effect";
 import { isSqlError } from "effect/sql/SqlError";
-import { lakehouse, type ProxyHeaders } from "@effective-analytics/lakehouse";
+import { warehouseSession } from "@effective-analytics/databricks-sql/warehouse";
+import type { ProxyHeaders } from "@effective-analytics/databricks-workspace";
 import {
   Compute,
   Provider,
@@ -148,7 +149,7 @@ export const isViewerDenial = (
 
 export const liveReport = (mode: LiveMode) =>
   Effect.gen(function* () {
-    const lake = lakehouse({
+    const session = warehouseSession({
       host: yield* Config.NonEmptyString("DATABRICKS_HOST"),
       warehouseId: yield* Config.NonEmptyString("DATABRICKS_WAREHOUSE_ID"),
     });
@@ -156,7 +157,7 @@ export const liveReport = (mode: LiveMode) =>
       // Both planning and execution belong to this request.
       return (headers: ProxyHeaders) => ({
         all: ({ day }: Q.Input<typeof report>) =>
-          loadDay(day).pipe(Effect.provide(lake.asUser(headers))),
+          loadDay(day).pipe(Effect.provide(session.asUser(headers))),
       });
     }
     const token = yield* Config.option(Config.Redacted("DATABRICKS_TOKEN"));
@@ -167,7 +168,7 @@ export const liveReport = (mode: LiveMode) =>
             clientId: yield* Config.NonEmptyString("DATABRICKS_CLIENT_ID"),
             clientSecret: yield* Config.Redacted("DATABRICKS_CLIENT_SECRET"),
           };
-    const app = yield* Layer.build(lake.asApp(credentials));
+    const app = yield* Layer.build(session.asApp(credentials));
     const cache = yield* Cache.makeWith(
       (day: Day) => loadDay(day).pipe(Effect.provide(app)),
       {

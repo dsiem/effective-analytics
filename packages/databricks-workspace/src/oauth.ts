@@ -1,14 +1,22 @@
 import { Clock, Effect, Redacted, Schema, SynchronizedRef } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { ConnectionError, SqlError } from "effect/sql/SqlError";
-import { withTransport } from "./internal/http.js";
+import { ConnectionError, SqlError, UnknownError } from "effect/sql/SqlError";
 import {
-  failure,
+  withTransport,
   httpFailure,
   WorkspaceOrigin,
   Identifier,
   timeout,
-} from "./internal/protocol.js";
+} from "./http.js";
+
+const invalid = (message: string) =>
+  new SqlError({
+    reason: new UnknownError({
+      cause: undefined,
+      message,
+      operation: "authenticate",
+    }),
+  });
 
 export interface ClientCredentialsConfig {
   readonly host: string;
@@ -40,9 +48,7 @@ const requestToken = (options: ClientCredentialsConfig) =>
     const { host, clientId } = yield* Schema.decodeEffect(OAuthIdentity)(
       options,
     ).pipe(
-      Effect.mapError(() =>
-        failure("Invalid Databricks OAuth configuration", "authenticate"),
-      ),
+      Effect.mapError(() => invalid("Invalid Databricks OAuth configuration")),
     );
     const request = HttpClientRequest.post(
       new URL("/oidc/v1/token", host),
@@ -67,7 +73,7 @@ const requestToken = (options: ClientCredentialsConfig) =>
     ).pipe(
       Effect.mapError((error) => {
         if (error._tag === "SchemaError" || error.reason._tag === "DecodeError")
-          return failure("Invalid Databricks OAuth response", "authenticate");
+          return invalid("Invalid Databricks OAuth response");
         if (error.reason._tag === "StatusCodeError")
           return httpFailure(error.reason.response.status, "authenticate");
         return new SqlError({

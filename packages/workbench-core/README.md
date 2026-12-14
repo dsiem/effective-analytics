@@ -109,7 +109,7 @@ execute it directly for inline JSON.
 
 ## Store saved filters and record comments
 
-Use the [Lakebase Data API capabilities](../lakehouse/README.md#add-comments-and-saved-filters)
+Use the [Lakebase Data API capabilities](../databricks-lakebase/README.md#add-comments-and-saved-filters)
 for storage. This package supplies the HTTP contracts, pagination and errors.
 
 ## Submit a local SQL analysis
@@ -126,29 +126,11 @@ The store exposes `submit`, `list`, `get`, and `result`. The list returns the
 ten most recently completed runs. Each run link can reopen its stored result
 after it leaves the list. [Transaction and retry test](../../apps/taxi-workbench/server/test/local-report-runs.test.ts)
 
-## Bind a Databricks job
+## Read job reports
 
-Use `bindJob` from `@effective-analytics/workbench-core/jobs` for work that runs in
-Databricks. The [taxi binding](../../apps/taxi-workbench/server/src/analysis-runs.ts) supplies
-two arguments.
-
-1. A transport with an authenticated `request` and `statusOf(error)`. Return
-   the HTTP status when available and `undefined` otherwise. The binding maps
-   a forbidden request to `PermissionDenied` and a missing run to `JobRunNotFound`.
-2. A `JobDefinition` with the job ID, a parameter codec, and a report reader.
-   Encode inputs as string parameters and reserve `requested_by` for viewer
-   attribution. The reader returns an Effect of an Option. Use
-   `sqlJsonReport(sql, table, schema)` for a table with a BIGINT `run_id` and
-   a JSON string `report_json`.
-
-The binding calls the transport when you run an operation. Running the same
-`list` Effect again fetches fresh history. If the job ID is `null`, operations
-fail with `ServiceUnavailable` before calling the transport.
-
-Reuse the request UUID when retrying `submit`. Use `list` for history rows
-and `get` for the selected run's inputs and failure details. Their schemas
-are `JobRunSummary` and `jobRunDetails(input)`. Call `result` after success.
-An earlier read fails with `JobReportPending`.
+Use `sqlJsonReport(sql, table, schema)` from `@effective-analytics/workbench-core/jobs`
+for a report table with a BIGINT `run_id` and a JSON string `report_json`.
+For submitting and monitoring runs, see [Databricks Jobs](../databricks-workspace/#bind-a-databricks-job).
 
 ## Expose the services over HTTP
 

@@ -8,7 +8,6 @@ export {
   permissionDenied,
   unavailable,
   UpstreamError,
-  type ServiceUnavailable,
 } from "@effective-analytics/workbench-core/errors";
 type TimeoutService = "workspace" | "warehouse" | "genie" | "genie_csv";
 

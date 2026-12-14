@@ -1,8 +1,8 @@
-import type { OperationTimeout } from "@effective-analytics/lakehouse";
+import type { OperationTimeout } from "@effective-analytics/databricks-workspace";
 export {
   OperationTimeout,
   type WorkspaceRequestError,
-} from "@effective-analytics/lakehouse";
+} from "@effective-analytics/databricks-workspace";
 import { Data } from "effect";
 import type {
   UnavailableService,

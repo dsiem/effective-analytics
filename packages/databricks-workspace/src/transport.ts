@@ -5,7 +5,7 @@ import {
   HttpClientRequest,
   type HttpClientResponse,
 } from "effect/http";
-import { scopedFetchBody } from "@effective-analytics/databricks-genie";
+import { scopedFetchBody } from "./fetch-body.js";
 import {
   OperationTimeout,
   type WorkspaceRequestError,

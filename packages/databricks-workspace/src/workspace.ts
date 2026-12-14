@@ -1,9 +1,10 @@
 import { Context, Effect, Layer, Option, Redacted } from "effect";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpServerRequest } from "effect/http";
 import {
   type AccessToken,
   type AppCredentials,
   appToken,
+  cliToken,
 } from "./credentials.js";
 import { permissionDenied, unavailable } from "./errors.js";
 import { transport } from "./transport.js";
@@ -28,7 +29,7 @@ export class Workspace extends Context.Service<
     readonly principal: Principal;
     readonly accessToken: AccessToken;
   }
->()("@effective-analytics/lakehouse/Workspace") {}
+>()("@effective-analytics/databricks-workspace/Workspace") {}
 
 // A client or SQL page can outlive a request. Capture only the owner and
 // resolve the current request's credential on every authenticated operation.
@@ -40,7 +41,7 @@ const tokenFor = (instance: symbol, principal: Principal): AccessToken =>
       : Effect.fail(permissionDenied("Workspace identity changed."));
   });
 
-export const forwardedUser = (headers: ProxyHeaders) => {
+const forwardedUser = (headers: ProxyHeaders) => {
   const id = headers["x-forwarded-user"];
   const token = headers["x-forwarded-access-token"];
   if (
@@ -71,6 +72,32 @@ export const workspaceOrigin = (value: string) => {
     ? url.origin
     : undefined;
 };
+
+/** Bind a trusted service origin once. Resolve the viewer on every request. */
+export const viewerRequest = Effect.fn(function* (
+  origin: string,
+  localProfile?: string,
+) {
+  const host = workspaceOrigin(origin);
+  if (!host)
+    return yield* unavailable("workspace", "Expected an HTTPS service origin.");
+  const developer =
+    localProfile === undefined ? undefined : yield* cliToken(localProfile);
+  return Effect.fn(function* (
+    path: string,
+    method: "GET" | "POST",
+    body?: unknown,
+  ) {
+    const token =
+      developer ??
+      (yield* forwardedUser(
+        (yield* HttpServerRequest.HttpServerRequest).headers,
+      )).token;
+    return yield* Effect.flatMap(HttpClient.HttpClient, (client) =>
+      transport(host, token, client).request(path, method, body),
+    ).pipe(Effect.provide(FetchHttpClient.layer));
+  });
+});
 
 /** Construct once per workspace. Supply a fresh user layer for each request. */
 export const workspace = (host: string) => {

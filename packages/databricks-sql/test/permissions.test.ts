@@ -4,7 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { SqlClient } from "effect/sql/SqlClient";
-import { lakehouse } from "../src/index.js";
+import { warehouseSession } from "../src/warehouse.js";
 
 test("identical concurrent queries respect row policies and SELECT grants", async (t) => {
   const db = await PGlite.create();
@@ -78,14 +78,14 @@ test("identical concurrent queries respect row policies and SELECT grants", asyn
     const payroll = yield* Effect.result(sql`SELECT amount FROM payroll`);
     return { orders, payroll };
   });
-  const lake = lakehouse({
+  const session = warehouseSession({
     host: "https://workspace.example",
     warehouseId: "test",
   });
   const asUser = (id: string, token: string) =>
     report.pipe(
       Effect.provide(
-        lake.asUser({
+        session.asUser({
           "x-forwarded-user": id,
           "x-forwarded-access-token": token,
         }),

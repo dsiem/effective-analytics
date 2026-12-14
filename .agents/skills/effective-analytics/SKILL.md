@@ -117,7 +117,7 @@ sibling example from the checkout when available. Preserve existing edits.
 - Project `...key` in grouped results. Use `rows.countIf` to count true
   predicates and `rows.sum(r => Q.when(r.Late, r.Variance))` for late minutes.
   In src/routes.ts use Q.provide with the supplied provider. Keep planning, execution and
-  subsequent reads inside the viewer's lake.asUser(headers) scope behind the
+  subsequent reads inside the viewer's session.asUser(headers) scope behind the
   trusted Apps proxy. Never fall back to app credentials or reuse results
   between viewers. For a shared service identity make that policy explicit.
 - For interactive reports read “Connect charts, filters and links” in the
@@ -159,8 +159,9 @@ sibling example from the checkout when available. Preserve existing edits.
   sort key. Render and export only the visible page. Test page boundaries,
   empty matches, retry and reset on desktop and phone. For derived measures
   add an independent fixture calculation to test/report.test.ts.
-- For Genie, Lakebase or Jobs read packages/lakehouse/README.md in the checkout
-  and follow its service examples. Use packages/query/README.md for Metric Views.
+- For Genie, Lakebase or Jobs, follow the examples in the corresponding README
+  under packages/databricks-genie, packages/databricks-lakebase or
+  packages/databricks-workspace. Use packages/query/README.md for Metric Views.
   In generated projects look under node_modules/@effective-analytics/ for
   those packages and their README files. Preserve fixture mode.
 

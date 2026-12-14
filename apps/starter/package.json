@@ -11,8 +11,9 @@
   },
   "dependencies": {
     "@effect/platform-node": "4.2.1",
+    "@effective-analytics/databricks-lakebase": "workspace:*",
     "@effective-analytics/databricks-sql": "workspace:*",
-    "@effective-analytics/lakehouse": "workspace:*",
+    "@effective-analytics/databricks-workspace": "workspace:*",
     "@effective-analytics/query": "workspace:*",
     "@effective-analytics/workbench-core": "workspace:*",
     "@effective-analytics/workbench-ui": "workspace:*",

@@ -1,0 +1,49 @@
+{
+  "name": "@effective-analytics/databricks-workspace",
+  "version": "0.1.0",
+  "description": "Databricks workspace authentication, HTTP transport and Jobs for Effect",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "analytics-source": "./src/index.ts",
+      "import": "./dist/index.js"
+    },
+    "./oauth": {
+      "types": "./dist/oauth.d.ts",
+      "analytics-source": "./src/oauth.ts",
+      "import": "./dist/oauth.js"
+    },
+    "./http": {
+      "types": "./dist/http.d.ts",
+      "analytics-source": "./src/http.ts",
+      "import": "./dist/http.js"
+    },
+    "./jobs": {
+      "types": "./dist/jobs.d.ts",
+      "analytics-source": "./src/jobs.ts",
+      "import": "./dist/jobs.js"
+    }
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "effect-tsgo tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "prepack": "pnpm run build"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.0"
+  },
+  "dependencies": {
+    "@effective-analytics/workbench-core": "workspace:*"
+  }
+}

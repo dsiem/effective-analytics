@@ -9,16 +9,32 @@ import {
   type Scope,
 } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
+import { isSqlError } from "effect/sql/SqlError";
 import type { SqlClient } from "effect/sql/SqlClient";
 import {
-  postgresFailure,
+  isWorkspacePermissionDenied,
   permissionDenied,
-  type PermissionDenied,
+  PermissionDenied,
   unavailable,
   type ServiceUnavailable,
 } from "@effective-analytics/workbench-core/errors";
 import { pgPassword, restoreCredentialFailure } from "./pg-credentials.js";
-import { Workspace } from "./workspace.js";
+import { Workspace } from "@effective-analytics/databricks-workspace";
+
+const postgresFailure =
+  (
+    deniedMessage: string,
+    unavailableMessage = "Lakebase is unavailable. Check its connection settings.",
+  ) =>
+  (cause: unknown) => {
+    if (cause instanceof PermissionDenied) return cause;
+    if (
+      (isSqlError(cause) && cause.reason._tag === "AuthorizationError") ||
+      isWorkspacePermissionDenied(cause)
+    )
+      return permissionDenied(deniedMessage);
+    return unavailable("lakebase", unavailableMessage, cause);
+  };
 
 const Credential = Schema.Struct({ token: Schema.NonEmptyString });
 const Endpoint = Schema.Struct({
@@ -123,7 +139,7 @@ export class Lakebase extends Context.Service<
       R
     >;
   }
->()("@effective-analytics/lakehouse/Lakebase") {
+>()("@effective-analytics/databricks-lakebase/Lakebase") {
   static readonly layer = (options: LakebaseOptions) =>
     Layer.effect(
       Lakebase,

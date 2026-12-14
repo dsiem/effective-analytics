@@ -1,4 +1,8 @@
 import {
+  httpFailure,
+  timeout,
+} from "@effective-analytics/databricks-workspace/http";
+import {
   RecordBatchReader,
   type Schema as ArrowSchema,
   Table,
@@ -13,13 +17,11 @@ import {
   afterSubmission,
   ArrowStatementResponse,
   failure,
-  httpFailure,
   parameter,
   ResultChunk,
   StatementHandle,
   StatementResponse,
   statementFailure,
-  timeout,
 } from "./protocol.js";
 import {
   InlineStatementResponse,

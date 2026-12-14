@@ -52,7 +52,7 @@ with the `sql` scope. Grant each reader **CAN USE** on the warehouse.
 Only expose the server through the trusted Databricks Apps proxy. Each request
 plans and runs the query with the forwarded user token. Viewer mode bypasses
 the shared cache. Missing credentials
-or denied access return HTTP 403. See the [permission tests](../../packages/lakehouse/#verify-two-users).
+or denied access return HTTP 403. See the [permission tests](../../packages/databricks-sql/#verify-two-users).
 
 ## Deploy as a separate Databricks App
 

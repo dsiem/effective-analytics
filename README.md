@@ -55,16 +55,17 @@ The [query playground](https://dsiem.github.io/effective-analytics/query/) runs 
 
 ## Libraries
 
-| Package                                                               | Use it to                                                     |
-| --------------------------------------------------------------------- | ------------------------------------------------------------- |
-| [`@effective-analytics/query`](packages/query/)                       | Run typed queries and metric views, or serve them over HTTP.  |
-| [`@effective-analytics/lakehouse`](packages/lakehouse/)               | Run Databricks requests as the viewer or the app.             |
-| [`@effective-analytics/databricks-sql`](packages/databricks-sql/)     | Stream Databricks results with Effect SQL.                    |
-| [`@effective-analytics/databricks-genie`](packages/databricks-genie/) | Add Genie conversations to a report.                          |
-| [`@effective-analytics/table`](packages/table/)                       | Filter, sort, and explore data in an Effect UI table.         |
-| [`@effective-analytics/ui-controls`](packages/ui-controls/)           | Add calendars, form controls, and icons to an Effect UI view. |
-| [`@effective-analytics/workbench-core`](packages/workbench-core/)     | Reuse filters across queries, save filters and track jobs.    |
-| [`@effective-analytics/workbench-ui`](packages/workbench-ui/)         | Build reports, record browsers and workspaces in Effect UI.   |
+| Package                                                                       | Use it to                                                     |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| [`@effective-analytics/query`](packages/query/)                               | Run typed queries and metric views, or serve them over HTTP.  |
+| [`@effective-analytics/databricks-workspace`](packages/databricks-workspace/) | Authenticate as the app or viewer and run Jobs.               |
+| [`@effective-analytics/databricks-lakebase`](packages/databricks-lakebase/)   | Call the viewer Data API or connect to PostgreSQL as the app. |
+| [`@effective-analytics/databricks-sql`](packages/databricks-sql/)             | Stream Databricks results with Effect SQL.                    |
+| [`@effective-analytics/databricks-genie`](packages/databricks-genie/)         | Add Genie conversations to a report.                          |
+| [`@effective-analytics/table`](packages/table/)                               | Filter, sort, and explore data in an Effect UI table.         |
+| [`@effective-analytics/ui-controls`](packages/ui-controls/)                   | Add calendars, form controls, and icons to an Effect UI view. |
+| [`@effective-analytics/workbench-core`](packages/workbench-core/)             | Reuse filters across queries, save filters and track jobs.    |
+| [`@effective-analytics/workbench-ui`](packages/workbench-ui/)                 | Build reports, record browsers and workspaces in Effect UI.   |
 
 ## Build a reporting workbench
 
@@ -112,9 +113,9 @@ With the [quickstart compute instance](packages/query/test/quickstart.ts), `comp
 
 ## Add Databricks SQL and Genie
 
-[Effective Lakehouse](packages/lakehouse/) supplies the same Effect program with either the viewer’s identity or the app’s credentials. See how [Coffee Shop](apps/coffee-shop/#run-as-the-viewer) keeps query planning and SQL execution under the same viewer.
+[Databricks workspace](packages/databricks-workspace/) supplies the same Effect program with either the viewer’s identity or the app’s credentials. See how [Coffee Shop](apps/coffee-shop/#run-as-the-viewer) keeps query planning and SQL execution under the same viewer.
 
-The [SQL](packages/databricks-sql/) and [Genie](packages/databricks-genie/) clients work independently on a Node server. The examples below use your workspace URL (`host`) and a server-side access token (`token`).
+Choose the [SQL](packages/databricks-sql/) or [Genie](packages/databricks-genie/) client independently. See [Databricks package boundaries](docs/databricks-package-boundaries.md) for entry points and dependencies. The examples below use your workspace URL (`host`) and a server-side access token (`token`).
 
 ### Query a SQL warehouse
 

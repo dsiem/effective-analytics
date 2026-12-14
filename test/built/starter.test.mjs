@@ -31,6 +31,22 @@ test("a standalone table app works offline and requires a viewer when hosted", a
     create(cwd, "--table", table, ...schema, "--workflow"),
     create(studio),
   ]);
+  for (const [dir, workflow] of [
+    [studio, false],
+    [cwd, true],
+  ]) {
+    const { dependencies } = JSON.parse(
+      await readFile(join(dir, "package.json"), "utf8"),
+    );
+    assert.equal(
+      "@effective-analytics/databricks-lakebase" in dependencies,
+      workflow,
+    );
+    assert.equal(
+      "@effective-analytics/databricks-genie" in dependencies,
+      false,
+    );
+  }
   await assert.rejects(readFile(join(studio, "src/workflow/api.ts")), {
     code: "ENOENT",
   });

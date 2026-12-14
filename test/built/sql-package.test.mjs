@@ -1,33 +1,37 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { tableFromArrays, tableToIPC } from "apache-arrow";
-import { Config, ConfigProvider, Effect, Stream } from "effect";
 
-// Import and execute the actual distribution, outside the source tree. This
-// catches missing runtime files and bad package exports without a registry.
+import { installPacked } from "./install-packed.mjs";
+
 const directory = mkdtempSync(join(tmpdir(), "databricks-sql-package-"));
 try {
-  const tarball = join(directory, "databricks-sql.tgz");
-  execFileSync("pnpm", [
-    "--filter",
-    "@effective-analytics/databricks-sql",
-    "pack",
-    "--ignore-scripts",
-    "--out",
-    tarball,
+  writeFileSync(
+    join(directory, "package.json"),
+    JSON.stringify({
+      private: true,
+      type: "module",
+      dependencies: {
+        "@effective-analytics/databricks-sql": "file:./databricks-sql.tgz",
+        effect: "4.2.1",
+      },
+    }),
+  );
+  await installPacked(directory, [
+    "workbench-core",
+    "databricks-workspace",
+    "databricks-sql",
   ]);
-  execFileSync("tar", ["-xzf", tarball, "-C", directory]);
-  symlinkSync(resolve("node_modules"), join(directory, "node_modules"), "dir");
-  const consumer = join(directory, "package/consumer.mjs");
+  const consumer = join(directory, "consumer.mjs");
   writeFileSync(
     consumer,
-    'export * from "@effective-analytics/databricks-sql";\n',
+    'export * from "@effective-analytics/databricks-sql";\nexport { Config, ConfigProvider, Effect, Stream } from "effect";\n',
   );
   const exports = await import(pathToFileURL(consumer));
+  const { Config, ConfigProvider, Effect, Stream } = exports;
   assert.equal("makeCompiler" in exports.DatabricksClient, false);
   const ipc = tableToIPC(
     tableFromArrays({ id: BigInt64Array.of(9007199254740993n) }),

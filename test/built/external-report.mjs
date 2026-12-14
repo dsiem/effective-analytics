@@ -8,12 +8,12 @@ import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { dataset } from "@effective-analytics/workbench-core";
-import { bindJob } from "@effective-analytics/workbench-core/jobs";
+import { bindJob } from "@effective-analytics/databricks-workspace/jobs";
 import {
   savedFilters,
   recordComments,
-} from "@effective-analytics/lakehouse/lakebase/collaboration";
-import { installCollaboration } from "@effective-analytics/lakehouse/lakebase/collaboration-setup";
+} from "@effective-analytics/databricks-lakebase/collaboration";
+import { installCollaboration } from "@effective-analytics/databricks-lakebase/collaboration-setup";
 import * as RecordPreview from "@effective-analytics/workbench-core/record-preview";
 import { h3Cells } from "@effective-analytics/workbench-core/spark";
 import * as Layout from "@effective-analytics/workbench-ui/frame-layout";

@@ -1,11 +1,11 @@
 import { Config, Effect, Schema } from "effect";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
+import { warehouseSession } from "@effective-analytics/databricks-sql/warehouse";
 import {
-  lakehouse,
   makeAdmission,
   type ProxyHeaders,
   Workspace,
-} from "@effective-analytics/lakehouse";
+} from "@effective-analytics/databricks-workspace";
 import {
   Compute,
   duckdbCapabilities,
@@ -54,7 +54,7 @@ export const makeWarehouse = Effect.fn(function* (
     Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]+$/)),
     "DATABRICKS_WAREHOUSE_ID",
   );
-  const lake = lakehouse({
+  const session = warehouseSession({
     host: yield* Config.NonEmptyString("DATABRICKS_HOST"),
     warehouseId,
   });
@@ -83,7 +83,7 @@ export const makeWarehouse = Effect.fn(function* (
       });
       return query({ run: compute.run, provider });
     }).pipe(admission.effect);
-  return { lake, state, run };
+  return { session, state, run };
 });
 
 export const reportSource = Config.String("REPORT_SOURCE").pipe(
@@ -107,7 +107,7 @@ export const makeReader = Effect.gen(function* () {
         "Viewer mode requires a table. Use REPORT_SOURCE=demo for fixtures.",
       ),
     );
-  const { lake, run, state } = yield* makeWarehouse(table);
+  const { session, run, state } = yield* makeWarehouse(table);
   return {
     mode,
     startup: (headers: ProxyHeaders) =>
@@ -123,9 +123,9 @@ export const makeReader = Effect.gen(function* () {
               return "done";
           }
         }),
-        Effect.provide(lake.asUser(headers)),
+        Effect.provide(session.asUser(headers)),
       ),
     read: <A, E, R>(headers: ProxyHeaders, query: Query<A, E, R>) =>
-      run(query).pipe(Effect.provide(lake.asUser(headers))),
+      run(query).pipe(Effect.provide(session.asUser(headers))),
   };
 });

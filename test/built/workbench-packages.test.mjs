@@ -14,6 +14,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { build, preview } from "vite";
+import { installPacked } from "./install-packed.mjs";
 
 async function openConsumer(t, root, configFile = false) {
   const config = { root, configFile, logLevel: "error" };
@@ -30,34 +31,6 @@ async function openConsumer(t, root, configFile = false) {
   const url = server.resolvedUrls.local[0];
   await page.goto(url);
   return { page, url };
-}
-
-async function installPacked(consumer, names) {
-  // Use the completed build while the server smoke test reads the same files.
-  for (const name of names) {
-    execFileSync("pnpm", [
-      "--filter",
-      "@effective-analytics/" + name,
-      "pack",
-      "--ignore-scripts",
-      "--out",
-      join(consumer, name + ".tgz"),
-    ]);
-  }
-  await writeFile(
-    join(consumer, "pnpm-workspace.yaml"),
-    [
-      "overrides:",
-      ...names.map(
-        (name) => `  "@effective-analytics/${name}": file:./${name}.tgz`,
-      ),
-      "",
-    ].join("\n"),
-  );
-  execFileSync("pnpm", ["install", "--strict-peer-dependencies"], {
-    cwd: consumer,
-    stdio: "inherit",
-  });
 }
 
 test("an external application can use the packed table with Effect", async (t) => {
@@ -160,9 +133,8 @@ test("external applications can use the packed workbench modules", async (t) => 
     "ui-controls",
     "table",
     "workbench-core",
-    "databricks-sql",
-    "databricks-genie",
-    "lakehouse",
+    "databricks-workspace",
+    "databricks-lakebase",
     "workbench-ui",
   ]);
   await t.test("runs the packed report in Node", async () => {

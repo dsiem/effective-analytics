@@ -1,7 +1,7 @@
 # Viewer-scoped writebacks
 
 For shared comments and private or shared saved filters, use the
-[Lakebase capabilities](../packages/lakehouse/README.md#add-comments-and-saved-filters).
+[Lakebase capabilities](../packages/databricks-lakebase/README.md#add-comments-and-saved-filters).
 [Taxi](../apps/taxi-workbench/server/src/collaboration.ts) supplies its trip
 and filter schemas. Its [database policies](../apps/taxi-workbench/scripts/collaboration-policy.ts)
 validate those shapes. PostgreSQL determines the author from the viewer role.
@@ -20,7 +20,7 @@ stored ID and author.
 
 ```ts
 import { Effect, Schema } from "effect";
-import * as DataApi from "@effective-analytics/lakehouse/lakebase/data-api";
+import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
 
 const addComment = DataApi.rpc("add_comment", {
   parameter: "draft",
@@ -76,7 +76,7 @@ result and bind the control to that intent. Keep the operation ID stable
 until the [model](../apps/starter/src/workflow/model.ts) confirms the result.
 The [view](../apps/starter/src/workflow/views.ts) can then change independently.
 
-- [The client](../packages/lakehouse/src/data-api.ts) authenticates with the
+- [The client](../packages/databricks-lakebase/src/data-api.ts) authenticates with the
   forwarded OAuth token. The [Data API](https://docs.databricks.com/aws/en/oltp/projects/data-api/)
   assumes the viewer's PostgreSQL role. No identity field travels in the payload.
 - [The database](../apps/starter/src/workflow/setup.sql) enforces participant
@@ -100,6 +100,6 @@ identity through a session setting on a shared connection.
 
 Each viewer needs a role that the Data API can assume. Keep the project
 owner separate and review role names when accounts change. For app-owned
-state, use the [direct PostgreSQL pool](../packages/lakehouse/src/lakebase.ts). For workflows with repeated edits, add a version
+state, use the [direct PostgreSQL pool](../packages/databricks-lakebase/src/postgres.ts). For workflows with repeated edits, add a version
 predicate and a unique operation ID per edit. The two-step review stores
 only its submission and terminal decision.

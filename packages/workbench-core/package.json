@@ -1,7 +1,7 @@
 {
   "name": "@effective-analytics/workbench-core",
   "version": "0.1.0",
-  "description": "Composable Effect SQL analytics, Databricks jobs, and PostgreSQL collaboration features",
+  "description": "Effect SQL analytics, report runs and collaboration contracts",
   "license": "MIT",
   "type": "module",
   "files": [

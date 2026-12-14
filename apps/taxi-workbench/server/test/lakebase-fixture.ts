@@ -3,11 +3,11 @@ import * as Reactivity from "effect/reactivity/Reactivity";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient, HttpServerRequest } from "effect/http";
 import type { SqlClient } from "effect/sql/SqlClient";
-import * as DataApi from "@effective-analytics/lakehouse/lakebase/data-api";
+import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
 import {
   recordComments,
   savedFilters,
-} from "@effective-analytics/lakehouse/lakebase/collaboration";
+} from "@effective-analytics/databricks-lakebase/collaboration";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { TripSnapshot } from "@effective-analytics/taxi-contracts/trips";
 import { embeddedPostgres } from "./embedded-postgres.js";

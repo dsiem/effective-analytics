@@ -10,7 +10,7 @@ import {
   Stream,
 } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
-import { scopedFetchBody } from "./fetch-body.js";
+import { scopedFetchBody } from "@effective-analytics/databricks-workspace/http";
 import { chatPaths, GenieId, type GenieQueryReference } from "./protocol.js";
 
 export type { GenieQueryReference as Reference } from "./protocol.js";

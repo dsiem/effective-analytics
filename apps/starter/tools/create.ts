@@ -45,6 +45,8 @@ export async function create(
   pkg.packageManager = JSON.parse(
     await readFile(join(root, "package.json"), "utf8"),
   ).packageManager;
+  if (!workflow)
+    delete pkg.dependencies["@effective-analytics/databricks-lakebase"];
   if (!model) {
     pkg.dependencies["@duckdb/node-api"] =
       pkg.devDependencies["@duckdb/node-api"];
@@ -58,8 +60,8 @@ export async function create(
   for (const id of [
     "query",
     "databricks-sql",
-    "databricks-genie",
-    "lakehouse",
+    "databricks-workspace",
+    ...(workflow ? ["databricks-lakebase"] : []),
     "workbench-core",
     "workbench-ui",
     "table",

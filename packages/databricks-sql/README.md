@@ -6,15 +6,60 @@ runs on Node.js 22.19+ with Effect `~4.2.0`.
 
 ## Install from this workspace
 
-From the repository root, pack the adapter.
+From the repository root, build and pack the adapter and its local dependencies.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @effective-analytics/databricks-sql pack --out "$PWD/databricks-sql.tgz"
+pnpm --filter @effective-analytics/databricks-sql... run build
+for pkg in workbench-core databricks-workspace databricks-sql; do
+  pnpm --filter "@effective-analytics/$pkg" pack --ignore-scripts --out "$PWD/$pkg.tgz"
+done
 ```
 
-Copy the archive into your application and run
-`npm install ./databricks-sql.tgz effect@4.2.1`.
+Copy the three archives into your application and run
+`npm install ./workbench-core.tgz ./databricks-workspace.tgz ./databricks-sql.tgz effect@4.2.1`.
+
+## Run a warehouse query as the viewer or app
+
+Run the same Effect SQL program as a Databricks Apps viewer or as an app service
+principal. Choose the identity where the request enters the server. The report
+only needs `SqlClient`.
+
+```ts
+import { Effect, Redacted } from "effect";
+import { SqlClient } from "effect/sql/SqlClient";
+import { warehouseSession } from "@effective-analytics/databricks-sql/warehouse";
+import type { ProxyHeaders } from "@effective-analytics/databricks-workspace";
+
+const session = warehouseSession({ host, warehouseId });
+const report = SqlClient.use((sql) => sql`SELECT current_user() AS viewer`);
+
+const onRequest = (headers: ProxyHeaders) =>
+  report.pipe(Effect.provide(session.asUser(headers)));
+
+const scheduled = report.pipe(
+  Effect.provide(
+    session.asApp({ clientId, clientSecret: Redacted.make(secret) }),
+  ),
+);
+```
+
+Create `session` once with the workspace hostname and SQL warehouse ID from server
+configuration. Pass the Node request's `headers` to `onRequest`. See the
+[Coffee Shop report](../../apps/coffee-shop/src/report.ts) for an example
+that plans and runs a typed query in one request.
+
+See [workspace identity](../databricks-workspace/) for proxy trust, scopes and token refresh.
+
+Both layers provide `Workspace`, `DatabricksClient` and `SqlClient`. For a server
+without SQL, use `workspace(host)` from `@effective-analytics/databricks-workspace` with the same `asUser` and `asApp` methods.
+
+The lower-level `warehouse({ warehouseId }).pipe(Layer.provide(identity))`
+also exposes the workspace alongside the SQL client. If a custom service
+returns a client for later use, keep its workspace in scope with
+`Layer.provideMerge`. App-owned pages require the original app workspace at
+execution. [Coffee Shop](../../apps/coffee-shop/src/report.ts) builds that
+context once and provides it for both preparation and execution.
 
 ## Count rows in a table
 
@@ -161,3 +206,32 @@ On `error.reason.cause`, look for `reason: "StatementTimeoutError"` and a
 `statementId` when available.
 
 Effective Analytics is independently maintained and is not affiliated with or endorsed by Databricks, Inc.
+
+## Verify two users
+
+From the repository root, build the dependencies and run the local tests.
+
+```sh
+pnpm --filter @effective-analytics/databricks-sql... run build
+pnpm --filter @effective-analytics/databricks-sql test
+```
+
+The [permission test](test/permissions.test.ts) simulates the Databricks HTTP
+endpoint. PostgreSQL in PGlite enforces the grants and row policy. Alice sees
+pens and can read payroll. Bob sees paper and receives an authorization error
+on the same payroll query.
+
+For a read-only check on a real warehouse, set `DATABRICKS_HOST`,
+`DATABRICKS_WAREHOUSE_ID` and `DATABRICKS_SQL_TEST_TABLE` (catalog.schema.table).
+Supply `DATABRICKS_SQL_READER_TOKEN` and `DATABRICKS_SQL_RESTRICTED_TOKEN` through your
+secret manager. Both users must be able to query the warehouse. Give both
+access to the catalog and schema and grant only the reader SELECT on the table.
+
+```sh
+pnpm --filter @effective-analytics/databricks-sql run smoke:permissions
+```
+
+The check compares `current_user()` for two concurrent sessions, then requires
+one successful read and one authorization denial. It supplies the two tokens
+directly to the layer, so verifying proxy forwarding and consent still requires
+opening the deployed app as each viewer.

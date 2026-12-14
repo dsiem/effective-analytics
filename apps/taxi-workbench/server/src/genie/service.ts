@@ -19,7 +19,8 @@ import {
   type GenieReply,
   genieResultTimeoutMs,
 } from "@effective-analytics/taxi-contracts/genie";
-import { genie, makeAdmission } from "@effective-analytics/lakehouse";
+import { genie } from "@effective-analytics/databricks-genie/workspace";
+import { makeAdmission } from "@effective-analytics/databricks-workspace";
 import {
   GenieAgentModeUnavailable,
   GenieFailed,

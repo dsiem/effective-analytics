@@ -1,8 +1,8 @@
 import { Effect, Layer, Redacted } from "effect";
-import { workspace } from "@effective-analytics/lakehouse";
+import { workspace } from "@effective-analytics/databricks-workspace";
 import { Settings } from "./settings.js";
 
-export { Workspace } from "@effective-analytics/lakehouse";
+export { Workspace } from "@effective-analytics/databricks-workspace";
 
 // Taxi's snapshot and cached reports use app permissions.
 export const workspaceLayer = Layer.unwrap(

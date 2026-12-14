@@ -12,9 +12,9 @@ import {
 } from "effect/http";
 import { endpoint, wire } from "./lakebase-fixture.js";
 import { Collaboration as TaxiCollaboration } from "../src/collaboration.js";
-import * as DataApi from "@effective-analytics/lakehouse/lakebase/data-api";
-import * as Collaboration from "@effective-analytics/lakehouse/lakebase/collaboration";
-import { installCollaboration } from "@effective-analytics/lakehouse/lakebase/collaboration-setup";
+import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
+import * as Collaboration from "@effective-analytics/databricks-lakebase/collaboration";
+import { installCollaboration } from "@effective-analytics/databricks-lakebase/collaboration-setup";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import {
   SavedFilter,
