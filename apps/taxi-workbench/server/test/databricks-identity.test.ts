@@ -10,6 +10,7 @@ import {
   workspace,
   unavailable,
 } from "@effective-analytics/databricks-workspace";
+import { OAuthError } from "@effective-analytics/databricks-workspace/oauth";
 import { genie } from "@effective-analytics/databricks-genie/workspace";
 import {
   warehouseSession,
@@ -254,20 +255,25 @@ test("OAuth failures stay distinct from warehouse denials and statement timeouts
       Effect.gen(function* () {
         const sql = yield* SqlClient;
         const workspace = yield* Workspace;
-        const failures = [
-          yield* Effect.flip(queries.run(sql`SELECT 1`)),
-          yield* Effect.flip(workspace.request("/me")),
-        ];
-        for (const error of failures) {
-          assert.equal(error._tag, "ServiceUnavailable");
-          assert.ok(isSqlError(error.cause));
-          assert.equal(error.cause.reason.operation, "authenticate");
-          assert.equal(error.cause.reason._tag, tag);
-          assert.doesNotMatch(
-            JSON.stringify(error),
-            /private response|client-secret/,
-          );
-        }
+        const warehouseError = yield* Effect.flip(queries.run(sql`SELECT 1`));
+        assert.equal(warehouseError._tag, "ServiceUnavailable");
+        assert.equal(warehouseError.service, "warehouse");
+        assert.ok(isSqlError(warehouseError.cause));
+        assert.equal(warehouseError.cause.reason.operation, "authenticate");
+        assert.equal(warehouseError.cause.reason._tag, tag);
+
+        const workspaceError = yield* Effect.flip(workspace.request("/me"));
+        assert.equal(workspaceError._tag, "ServiceUnavailable");
+        assert.equal(workspaceError.service, "auth");
+        assert.ok(workspaceError.cause instanceof OAuthError);
+        assert.deepEqual(workspaceError.cause.reason, {
+          kind: "http",
+          status: code,
+        });
+        assert.doesNotMatch(
+          JSON.stringify([warehouseError, workspaceError]),
+          /private response|client-secret/,
+        );
       }).pipe(
         Effect.provide(
           session.asApp({
