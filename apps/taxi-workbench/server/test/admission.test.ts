@@ -12,7 +12,7 @@ import {
 } from "effect";
 import { FetchHttpClient } from "effect/http";
 import * as TestClock from "effect/testing/TestClock";
-import { makeAdmission } from "@effective-analytics/lakehouse";
+import { makeAdmission } from "@effective-analytics/databricks-workspace";
 import { Analytics } from "../src/taxi/analytics.js";
 import { OperationTimeout, unavailable } from "../src/errors.js";
 import { Genie } from "../src/genie/service.js";

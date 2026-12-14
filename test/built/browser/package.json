@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@effective-analytics/lakehouse": "file:./lakehouse.tgz",
+    "@effective-analytics/databricks-lakebase": "file:./databricks-lakebase.tgz",
+    "@effective-analytics/databricks-workspace": "file:./databricks-workspace.tgz",
     "@effective-analytics/query": "file:./query.tgz",
     "@effective-analytics/table": "file:./table.tgz",
     "@effective-analytics/ui-controls": "file:./ui-controls.tgz",

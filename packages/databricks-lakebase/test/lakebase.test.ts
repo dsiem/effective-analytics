@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Cause, Effect, Exit, Layer, Redacted } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { unavailable } from "@effective-analytics/workbench-core/errors";
 import { pgPassword, restoreCredentialFailure } from "../src/pg-credentials.js";
-import { Lakebase, type LakebaseOptions } from "../src/lakebase.js";
-import { Workspace } from "../src/workspace.js";
+import { Lakebase, type LakebaseOptions } from "../src/postgres.js";
+import {
+  Workspace,
+  workspace,
+} from "@effective-analytics/databricks-workspace";
 
 test("Lakebase restores credential failures and preserves mixed causes", async () => {
   const credentialError = unavailable("lakebase", "Credential refresh failed");
@@ -154,4 +158,29 @@ test("a blank host uses the configured endpoint for discovery", async () => {
   assert.deepEqual(requests, [
     "/api/2.0/postgres/projects/test/branches/main/endpoints/primary",
   ]);
+});
+
+test("the shared Lakebase pool rejects viewer credentials", async () => {
+  const calls: string[] = [];
+  const error = await Effect.runPromise(
+    Lakebase.use((db) => db.use(() => Effect.void)).pipe(
+      Effect.provide(
+        Lakebase.layer({ username: "svc", endpoint: "test" }).pipe(
+          Layer.provide(
+            workspace("https://workspace.example").asUser({
+              "x-forwarded-user": "a",
+              "x-forwarded-access-token": "alice",
+            }),
+          ),
+        ),
+      ),
+      Effect.provideService(FetchHttpClient.Fetch, async (input) => {
+        calls.push(new Request(input).url);
+        return new Response();
+      }),
+      Effect.flip,
+    ),
+  );
+  assert.equal(error._tag, "PermissionDenied");
+  assert.deepEqual(calls, []);
 });

@@ -14,4 +14,4 @@ export {
   GeniePermissionDenied,
   GenieResponseError,
 } from "./protocol.js";
-export { scopedFetchBody } from "./fetch-body.js";
+export { scopedFetchBody } from "@effective-analytics/databricks-workspace/http";

@@ -1,17 +1,19 @@
+import {
+  httpFailure,
+  timeout,
+  WorkspaceOrigin,
+  Identifier,
+  withTransport,
+} from "@effective-analytics/databricks-workspace/http";
 import { Duration, Effect, Option, Schedule, Schema, Stream } from "effect";
 import { HttpClient, HttpClientError, HttpClientRequest } from "effect/http";
 import { ConnectionError, SqlError } from "effect/sql/SqlError";
 import type { DatabricksClientConfig } from "../DatabricksClient.js";
-import { withTransport } from "./http.js";
 import {
   type ExternalLink,
   afterSubmission,
   failure,
-  httpFailure,
   decodeStorageUrl,
-  WorkspaceOrigin,
-  Identifier,
-  timeout,
 } from "./protocol.js";
 
 const WarehouseConfig = Schema.Struct({

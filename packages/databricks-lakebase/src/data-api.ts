@@ -1,16 +1,16 @@
 import { Context, Effect, Layer, Schema } from "effect";
-import { FetchHttpClient, HttpClient, HttpServerRequest } from "effect/http";
-import { InvalidRequest } from "@effective-analytics/workbench-core/errors";
+import type { HttpServerRequest } from "effect/http";
 import {
+  InvalidRequest,
   permissionDenied,
   unavailable,
   UpstreamError,
   type ServiceUnavailable,
+} from "@effective-analytics/workbench-core/errors";
+import {
   type WorkspaceRequestError,
-} from "./errors.js";
-import { forwardedUser } from "./workspace.js";
-import { cliToken } from "./credentials.js";
-import { transport } from "./transport.js";
+  viewerRequest,
+} from "@effective-analytics/databricks-workspace";
 
 export type RpcError = WorkspaceRequestError | InvalidRequest;
 
@@ -48,23 +48,10 @@ const connect = Effect.fn(function* (
     !/^\/api\/2\.0\/workspace\/\d+\/rest\/[\w-]+\/?$/.test(url.pathname)
   )
     return yield* unavailable("workspace", "Expected a Lakebase Data API URL.");
-  const developer =
-    localProfile === undefined ? undefined : yield* cliToken(localProfile);
+  const request = yield* viewerRequest(url.origin, localProfile);
   const base = url.pathname.replace(/\/$/, "");
-  return Effect.fn(function* (name: string, args: Schema.JsonObject) {
-    const token =
-      developer ??
-      (yield* forwardedUser(
-        (yield* HttpServerRequest.HttpServerRequest).headers,
-      )).token;
-    return yield* Effect.flatMap(HttpClient.HttpClient, (client) =>
-      transport(url.origin, token, client).request(
-        `${base}/${schema}/rpc/${name}`,
-        "POST",
-        args,
-      ),
-    ).pipe(
-      Effect.provide(FetchHttpClient.layer),
+  return (name: string, args: Schema.JsonObject) =>
+    request(`${base}/${schema}/rpc/${name}`, "POST", args).pipe(
       Effect.mapError((error) =>
         error._tag === "UpstreamError" &&
         (error.upstreamStatus === 401 || error.upstreamStatus === 403)
@@ -72,13 +59,12 @@ const connect = Effect.fn(function* (
           : error,
       ),
     );
-  });
 });
 
 class Database extends Context.Service<
   Database,
   Effect.Success<ReturnType<typeof connect>>
->()("@effective-analytics/lakehouse/DataApi") {}
+>()("@effective-analytics/databricks-lakebase/DataApi") {}
 
 export type { Database };
 

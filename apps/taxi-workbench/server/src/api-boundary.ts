@@ -1,4 +1,4 @@
-import { observeRead } from "@effective-analytics/lakehouse";
+import { observeRead } from "@effective-analytics/databricks-sql/warehouse";
 import { Effect, Layer, Schema } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiMiddleware } from "effect/http-api";

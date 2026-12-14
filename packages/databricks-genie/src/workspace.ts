@@ -5,13 +5,13 @@ import {
   GenieAgent,
   GenieDownload,
   GenieResponseError,
-} from "@effective-analytics/databricks-genie";
+} from "./index.js";
 import {
   mapWorkspacePermission,
   ServiceUnavailable,
   unavailable,
 } from "@effective-analytics/workbench-core/errors";
-import { Workspace } from "./workspace.js";
+import { Workspace } from "@effective-analytics/databricks-workspace";
 
 const permissionCopy = {
   submit: "Even Genie needs permission to send this question.",

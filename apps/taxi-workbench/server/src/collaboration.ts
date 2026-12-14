@@ -1,10 +1,10 @@
 import { Context, Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
-import * as DataApi from "@effective-analytics/lakehouse/lakebase/data-api";
+import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
 import {
   recordComments,
   savedFilters,
-} from "@effective-analytics/lakehouse/lakebase/collaboration";
+} from "@effective-analytics/databricks-lakebase/collaboration";
 import {
   collaborationResponse,
   type CollaborationFailure,

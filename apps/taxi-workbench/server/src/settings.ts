@@ -1,4 +1,4 @@
-import { workspaceOrigin } from "@effective-analytics/lakehouse";
+import { workspaceOrigin } from "@effective-analytics/databricks-workspace";
 import { Config, Context, Layer, Redacted, Schema } from "effect";
 
 const text = (name: string, fallback = "") =>

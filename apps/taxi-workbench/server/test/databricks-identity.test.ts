@@ -7,14 +7,15 @@ import { SqlClient } from "effect/sql/SqlClient";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import {
   Workspace,
-  genie,
-  lakehouse,
+  workspace,
+} from "@effective-analytics/databricks-workspace";
+import { genie } from "@effective-analytics/databricks-genie/workspace";
+import {
+  warehouseSession,
   makeQueries,
   warehouse,
-  workspace,
-} from "../src/index.js";
+} from "@effective-analytics/databricks-sql/warehouse";
 import { unavailable } from "@effective-analytics/workbench-core/errors";
-import { Lakebase } from "../src/lakebase.js";
 
 const host = "https://workspace.example";
 const headers = (id: string, token: string) => ({
@@ -24,7 +25,7 @@ const headers = (id: string, token: string) => ({
 const app = { token: Redacted.make("service") };
 const fixture = () => {
   const calls: string[] = [];
-  const lake = lakehouse({ host, warehouseId: "test" });
+  const session = warehouseSession({ host, warehouseId: "test" });
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const req = new Request(input, init);
     const auth = req.headers.get("authorization");
@@ -60,7 +61,7 @@ const fixture = () => {
     });
   };
   return {
-    lake,
+    session,
     calls,
     run: <A, E>(effect: Effect.Effect<A, E>) =>
       Effect.runPromise(
@@ -93,13 +94,13 @@ const program = Effect.gen(function* () {
 });
 
 test("one concurrent program sends each credential to Workspace, Genie Chat, Agent and SQL", async () => {
-  const { lake, run } = fixture();
+  const { session, run } = fixture();
   const results = await run(
     Effect.all(
       [
-        program.pipe(Effect.provide(lake.asUser(headers("a", "alice")))),
-        program.pipe(Effect.provide(lake.asUser(headers("b", "bob")))),
-        program.pipe(Effect.provide(lake.asApp(app))),
+        program.pipe(Effect.provide(session.asUser(headers("a", "alice")))),
+        program.pipe(Effect.provide(session.asUser(headers("b", "bob")))),
+        program.pipe(Effect.provide(session.asApp(app))),
       ],
       { concurrency: "unbounded" },
     ),
@@ -118,16 +119,16 @@ test("one concurrent program sends each credential to Workspace, Genie Chat, Age
 });
 
 test("a later page requires the original viewer and uses their renewed token", async () => {
-  const { lake, run, calls } = fixture();
+  const { session, run, calls } = fixture();
   const { page } = await run(
-    program.pipe(Effect.provide(lake.asUser(headers("a", "first")))),
+    program.pipe(Effect.provide(session.asUser(headers("a", "first")))),
   );
   assert.ok(page.next);
   const count = calls.length;
   for (const denied of [
-    lake.asUser(headers("b", "bob")),
-    lake.asApp(app),
-    fixture().lake.asUser(headers("a", "alice")),
+    session.asUser(headers("b", "bob")),
+    session.asApp(app),
+    fixture().session.asUser(headers("a", "alice")),
   ]) {
     const error: SqlError = await run(
       page.next.pipe(Effect.flip, Effect.provide(denied)),
@@ -140,14 +141,14 @@ test("a later page requires the original viewer and uses their renewed token", a
   );
   assert.equal(calls.length, count);
   const next = await run(
-    page.next.pipe(Effect.provide(lake.asUser(headers("a", "renewed")))),
+    page.next.pipe(Effect.provide(session.asUser(headers("a", "renewed")))),
   );
   assert.deepEqual(next.rows, [{ who: "renewed" }]);
   assert.equal(calls.at(-1), "renewed");
 });
 
 test("malformed proxy credentials cannot fall back to app credentials", async () => {
-  const { lake, run, calls } = fixture();
+  const { session, run, calls } = fixture();
   for (const invalid of [
     {},
     headers(" ", "sensitive"),
@@ -158,9 +159,9 @@ test("malformed proxy credentials cannot fall back to app credentials", async ()
   ]) {
     const failure = await run(
       program.pipe(
-        Effect.provide(lake.asUser(invalid)),
+        Effect.provide(session.asUser(invalid)),
         Effect.flip,
-        Effect.provide(lake.asApp(app)),
+        Effect.provide(session.asApp(app)),
       ),
     );
     assert.equal(failure._tag, "PermissionDenied");
@@ -169,51 +170,15 @@ test("malformed proxy credentials cannot fall back to app credentials", async ()
   assert.deepEqual(calls, []);
 });
 
-test("workspace requests reject invalid origins and paths before transport", async () => {
-  const { run, calls } = fixture();
-  for (const [origin, path] of [
-    ["http://workspace.example", "/me"],
-    ["https://user@workspace.example", "/me"],
-    [host, "//other.example"],
-    [host, "https://other.example"],
-  ] as const) {
-    const failure = await run(
-      Workspace.use((w) => w.request(path)).pipe(
-        Effect.provide(workspace(origin).asUser(headers("a", "sensitive"))),
-        Effect.flip,
-      ),
-    );
-    assert.equal(failure._tag, "ServiceUnavailable");
-    assert.doesNotMatch(JSON.stringify(failure), /sensitive/);
-  }
-  assert.deepEqual(calls, []);
-});
-
-test("the shared Lakebase pool rejects viewer credentials", async () => {
-  const { run, calls, lake } = fixture();
-  const error = await run(
-    Lakebase.use((db) => db.use(() => Effect.void)).pipe(
-      Effect.provide(
-        Lakebase.layer({ username: "svc", endpoint: "test" }).pipe(
-          Layer.provide(lake.asUser(headers("a", "alice"))),
-        ),
-      ),
-      Effect.flip,
-    ),
-  );
-  assert.equal(error._tag, "PermissionDenied");
-  assert.deepEqual(calls, []);
-});
-
 test("an app page cannot run inside a viewer request", async () => {
-  const { lake, run, calls } = fixture();
-  const { page } = await run(program.pipe(Effect.provide(lake.asApp(app))));
+  const { session, run, calls } = fixture();
+  const { page } = await run(program.pipe(Effect.provide(session.asApp(app))));
   assert.ok(page.next);
   const count = calls.length;
   const error = await run(
     page.next.pipe(
       Effect.flip,
-      Effect.provide(lake.asUser(headers("a", "alice"))),
+      Effect.provide(session.asUser(headers("a", "alice"))),
     ),
   );
   assert.equal(error.reason._tag, "AuthenticationError");
@@ -239,9 +204,9 @@ test("warehouse retains the viewer through Layer.provide and refreshes page cred
 });
 
 test("app pages require a matching active workspace even with a composed warehouse", async () => {
-  const { lake, run, calls } = fixture();
+  const { session, run, calls } = fixture();
   const [{ page }, owner] = await run(
-    Effect.all([program, Workspace]).pipe(Effect.provide(lake.asApp(app))),
+    Effect.all([program, Workspace]).pipe(Effect.provide(session.asApp(app))),
   );
   assert.ok(page.next);
   const count = calls.length;
@@ -251,7 +216,7 @@ test("app pages require a matching active workspace even with a composed warehou
   for (const attempt of [
     page.next.pipe(Effect.provide(viewer)),
     page.next,
-    page.next.pipe(Effect.provide(lake.asApp(app))),
+    page.next.pipe(Effect.provide(session.asApp(app))),
   ]) {
     const failure = await run(Effect.flip(attempt));
     assert.equal(failure._tag, "SqlError");
@@ -275,7 +240,7 @@ test("OAuth failures stay distinct from warehouse denials and statement timeouts
       return new Response("private response", { status });
     },
   );
-  const lake = lakehouse({ host, warehouseId: "test" });
+  const session = warehouseSession({ host, warehouseId: "test" });
   const queries = makeQueries(1)({
     deniedMessage: "No table access.",
     unavailable: (cause) => unavailable("warehouse", "Unavailable", cause),
@@ -305,7 +270,7 @@ test("OAuth failures stay distinct from warehouse denials and statement timeouts
         }
       }).pipe(
         Effect.provide(
-          lake.asApp({
+          session.asApp({
             clientId: "test",
             clientSecret: Redacted.make("client-secret"),
           }),

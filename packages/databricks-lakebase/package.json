@@ -1,7 +1,7 @@
 {
-  "name": "@effective-analytics/lakehouse",
+  "name": "@effective-analytics/databricks-lakebase",
   "version": "0.1.0",
-  "description": "Databricks app and viewer layers for Effect",
+  "description": "Lakebase Data API, PostgreSQL connections and collaboration for Effect",
   "type": "module",
   "license": "MIT",
   "files": [
@@ -15,25 +15,25 @@
       "analytics-source": "./src/index.ts",
       "import": "./dist/index.js"
     },
-    "./lakebase/data-api": {
+    "./data-api": {
       "types": "./dist/data-api.d.ts",
       "analytics-source": "./src/data-api.ts",
       "import": "./dist/data-api.js"
     },
-    "./lakebase/collaboration": {
+    "./postgres": {
+      "types": "./dist/postgres.d.ts",
+      "analytics-source": "./src/postgres.ts",
+      "import": "./dist/postgres.js"
+    },
+    "./collaboration": {
       "types": "./dist/collaboration.d.ts",
       "analytics-source": "./src/collaboration.ts",
       "import": "./dist/collaboration.js"
     },
-    "./lakebase/collaboration-setup": {
+    "./collaboration-setup": {
       "types": "./dist/collaboration-setup.d.ts",
       "analytics-source": "./src/collaboration-setup.ts",
       "import": "./dist/collaboration-setup.js"
-    },
-    "./lakebase": {
-      "types": "./dist/lakebase.d.ts",
-      "analytics-source": "./src/lakebase.ts",
-      "import": "./dist/lakebase.js"
     }
   },
   "engines": {
@@ -43,7 +43,6 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "effect-tsgo tsc --noEmit",
     "test": "node --import tsx --test test/*.test.ts",
-    "smoke:live": "pnpm run build && node scripts/live.mjs",
     "prepack": "pnpm run build"
   },
   "peerDependencies": {
@@ -56,12 +55,10 @@
     }
   },
   "dependencies": {
-    "@effective-analytics/databricks-sql": "workspace:*",
-    "@effective-analytics/databricks-genie": "workspace:*",
+    "@effective-analytics/databricks-workspace": "workspace:*",
     "@effective-analytics/workbench-core": "workspace:*"
   },
   "devDependencies": {
-    "@effect/sql-pg": "4.2.1",
-    "@electric-sql/pglite": "0.6.3"
+    "@effect/sql-pg": "4.2.1"
   }
 }

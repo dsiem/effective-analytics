@@ -1,6 +1,9 @@
 import { Context, Effect, Layer, Option } from "effect";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
-import { makeQueries, warehouse } from "@effective-analytics/lakehouse";
+import {
+  makeQueries,
+  warehouse,
+} from "@effective-analytics/databricks-sql/warehouse";
 import { unavailable } from "./errors.js";
 import { Settings } from "./settings.js";
 

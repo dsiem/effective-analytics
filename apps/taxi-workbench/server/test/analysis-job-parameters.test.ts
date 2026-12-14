@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Effect, Option, Schema } from "effect";
 import { JobRunId } from "@effective-analytics/workbench-core/contracts";
-import { bindJob } from "@effective-analytics/workbench-core/jobs";
+import { bindJob } from "@effective-analytics/databricks-workspace/jobs";
 
 test("dictionary job inputs exclude viewer attribution and unresolved historical parameters", async () => {
   const id = Schema.decodeUnknownSync(JobRunId)(17);

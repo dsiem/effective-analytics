@@ -142,7 +142,7 @@ the viewer can cancel the totals and keep loading the other two results.
 project to prepare a deployment directory. For a table-backed application,
 attach the warehouse and enable viewer authorization before deploying.
 [Deployment steps](../apps/starter/README.md#deploy-the-generated-project) ·
-[How identity scopes work](../packages/lakehouse/README.md)
+[How identity scopes work](../packages/databricks-workspace/README.md)
 
 ## Work with an agent
 

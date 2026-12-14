@@ -16,9 +16,8 @@ copyFileSync("app.yaml", target + "/app.yaml");
 const runtime = { effect: dependencies.effect };
 for (const pkg of [
   "databricks-sql",
-  "databricks-genie",
   "workbench-core",
-  "lakehouse",
+  "databricks-workspace",
   "query",
 ]) {
   const file = pkg + ".tgz";

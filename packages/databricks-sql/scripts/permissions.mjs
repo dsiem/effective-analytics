@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { Config, Effect, Redacted } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
-import { lakehouse } from "../dist/index.js";
+import { warehouseSession } from "../dist/warehouse.js";
 
 // Read only. Both identities must be allowed to use the same warehouse.
 // Only the first may SELECT the configured table.
 const verify = Effect.gen(function* () {
   const host = yield* Config.String("DATABRICKS_HOST");
   const warehouseId = yield* Config.String("DATABRICKS_WAREHOUSE_ID");
-  const table = yield* Config.String("LAKEHOUSE_TEST_TABLE");
-  const allowed = yield* Config.Redacted("LAKEHOUSE_READER_TOKEN");
-  const restricted = yield* Config.Redacted("LAKEHOUSE_RESTRICTED_TOKEN");
-  const lake = lakehouse({ host, warehouseId });
+  const table = yield* Config.String("DATABRICKS_SQL_TEST_TABLE");
+  const allowed = yield* Config.Redacted("DATABRICKS_SQL_READER_TOKEN");
+  const restricted = yield* Config.Redacted("DATABRICKS_SQL_RESTRICTED_TOKEN");
+  const session = warehouseSession({ host, warehouseId });
   const read = Effect.gen(function* () {
     const sql = yield* SqlClient;
     const [row] = yield* sql`SELECT current_user() AS viewer`;
@@ -23,7 +23,7 @@ const verify = Effect.gen(function* () {
   const run = (id, token) =>
     read.pipe(
       Effect.provide(
-        lake.asUser({
+        session.asUser({
           "x-forwarded-user": id,
           "x-forwarded-access-token": Redacted.value(token),
         }),

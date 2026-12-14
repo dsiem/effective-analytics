@@ -1,9 +1,9 @@
 import { Effect, Schema } from "effect";
+import { endpoint } from "@effective-analytics/databricks-workspace/http";
 import * as Statement from "effect/sql/Statement";
 import {
   AuthenticationError,
   AuthorizationError,
-  ConnectionError,
   isSqlError,
   SqlError,
   SqlErrorReason,
@@ -149,35 +149,6 @@ export const afterSubmission = (
   });
 };
 
-export const timeout = (operation: string) =>
-  new SqlError({
-    reason: new StatementTimeoutError({
-      cause: undefined,
-      message: `Databricks ${operation} timed out`,
-      operation,
-    }),
-  });
-
-export const httpFailure = (status: number, operation: string) => {
-  const props = {
-    cause: undefined,
-    message: `Databricks ${operation} returned HTTP ${status}`,
-    operation,
-  };
-  return new SqlError({
-    reason:
-      status === 401
-        ? new AuthenticationError(props)
-        : status === 403
-          ? new AuthorizationError(props)
-          : status === 408 || status === 504
-            ? new StatementTimeoutError(props)
-            : status === 429 || status >= 500
-              ? new ConnectionError(props)
-              : new UnknownError(props),
-  });
-};
-
 export const statementFailure = (status: StatementResponse["status"]) => {
   const props = {
     cause: undefined,
@@ -199,30 +170,8 @@ export const statementFailure = (status: StatementResponse["status"]) => {
   });
 };
 
-/** Permit HTTP only for local development and the opt-in managed storage proxy. */
-const endpoint = (allowStorageProxy: boolean) =>
-  Schema.URLFromString.check(
-    Schema.makeFilter((url) => {
-      if (url.username || url.password || url.hash) return false;
-      if (url.protocol === "https:") return true;
-      if (url.protocol !== "http:") return false;
-      return (
-        ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
-        (allowStorageProxy &&
-          url.hostname === "storage-proxy.databricks.com" &&
-          !url.port)
-      );
-    }),
-  );
-
 const secureEndpoint = endpoint(false);
 const proxyEndpoint = endpoint(true);
-
-export const Identifier = Schema.String.check(Schema.isPattern(/\S/));
-
-export const WorkspaceOrigin = secureEndpoint.check(
-  Schema.makeFilter((url) => url.pathname === "/" && !url.search),
-);
 
 export const decodeStorageUrl = (value: string, allowStorageProxy = false) =>
   Schema.decodeEffect(allowStorageProxy ? proxyEndpoint : secureEndpoint)(

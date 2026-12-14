@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { HttpApiError } from "effect/http-api";
-import * as DataApi from "@effective-analytics/lakehouse/lakebase/data-api";
+import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
 import { Change, matches, ownsChange, reviewer, Ticket } from "./api.js";
 
 const hostedTicket = Ticket.check(

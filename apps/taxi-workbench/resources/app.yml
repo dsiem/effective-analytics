@@ -10,7 +10,7 @@ resources:
           - name: APP_BIND_HOST
             value: "0.0.0.0"
           - name: DATABRICKS_WAREHOUSE_ID
-            value_from: lakehouse
+            value_from: warehouse
           - name: TRIP_SNAPSHOT_TABLE
             value: ${resources.schemas.data.catalog_name}.${resources.schemas.data.name}.trips
           - name: ANALYSIS_JOB_ID
@@ -22,7 +22,7 @@ resources:
           - name: TAXI_DATA_API_URL
             value: ${resources.postgres_data_apis.collaboration.status.url}
       resources:
-        - name: lakehouse
+        - name: warehouse
           sql_warehouse:
             id: ${resources.sql_warehouses.analytics.id}
             permission: CAN_USE

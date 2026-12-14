@@ -1,7 +1,7 @@
 import { Config, Data, Effect, Option, Schema } from "effect";
 import { readFile } from "node:fs/promises";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
-import { lakehouse } from "@effective-analytics/lakehouse";
+import { warehouseSession } from "@effective-analytics/databricks-sql/warehouse";
 import { Spark } from "@effective-analytics/query";
 import {
   columnType,
@@ -62,7 +62,9 @@ export const loadMetadata = (table: Table, file?: string) =>
     return yield* DatabricksClient.DatabricksClient.use((client) =>
       describe(client, table),
     ).pipe(
-      Effect.provide(lakehouse({ host, warehouseId }).asApp(credentials)),
+      Effect.provide(
+        warehouseSession({ host, warehouseId }).asApp(credentials),
+      ),
       Effect.mapError(() =>
         problem(
           "Could not describe this table. Check the workspace, CLI profile, warehouse access and table grants.",

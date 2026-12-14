@@ -3,11 +3,19 @@
 Use `@effective-analytics/databricks-genie` on the server with Node.js 22.19+ and Effect
 `~4.2.0`. The client supports Chat and Agent mode.
 From the repository root, run `pnpm install --frozen-lockfile` and
-`pnpm --filter @effective-analytics/databricks-genie run build`.
+`pnpm --filter @effective-analytics/databricks-genie... run build`.
 
 For a single-user report, start with the helper below. If you already have
 an authenticated HTTP client or need to manage conversations for several
 viewers, go to [Chat](#chat-mode) or [Agent](#agent-mode).
+
+## Use a workspace identity
+
+Import `genie` from `@effective-analytics/databricks-genie/workspace`.
+Inside an Effect, `const { chat, agent, downloads } = yield* genie(spaceId)`
+binds all three clients to the [current workspace](../databricks-workspace/).
+Provide a fresh viewer layer for each request or use the app identity for
+shared data. See [Taxi](../../apps/taxi-workbench/server/src/genie/service.ts).
 
 ## Ask a question about a report
 

@@ -7,7 +7,7 @@ Inside this workspace, add `"@effective-analytics/query": "workspace:*"` to your
 
 ## Development
 
-Run `pnpm install --frozen-lockfile` and `pnpm --filter @effective-analytics/databricks-sql run build` at the repository root. Run the commands
+Run `pnpm install --frozen-lockfile` and `pnpm --filter @effective-analytics/databricks-sql... run build` at the repository root. Run the commands
 in this guide from `packages/query`. The library exports ESM and TypeScript
 declarations as `@effective-analytics/query`. Use `pnpm typecheck` for Effect diagnostics.
 
@@ -742,7 +742,7 @@ after preparation leaves that identity unchanged.
 
 For viewer credentials, pass the Effect that prepares the read to
 `Read.scoped` from `@effective-analytics/query`. Each execution of
-`Read.scoped(prepareSales).all(input).pipe(Effect.provide(lake.asUser(headers)))`
+`Read.scoped(prepareSales).all(input).pipe(Effect.provide(session.asUser(headers)))`
 prepares and runs under the same viewer and releases resources on scope exit.
 For a shared app identity, reusable reads can be prepared in the app scope.
 See the [Coffee Shop implementation](../../apps/coffee-shop/src/report.ts)

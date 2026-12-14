@@ -3,7 +3,7 @@ import {
   RouteReliabilityInput,
   RouteReliabilityReport,
 } from "@effective-analytics/taxi-contracts/route-reliability";
-import { job } from "@effective-analytics/lakehouse";
+import { job } from "@effective-analytics/databricks-workspace/jobs";
 import { warehouseJsonReport } from "./jobs/sql-json-report.js";
 import { Settings } from "./settings.js";
 import { Warehouse } from "./warehouse.js";

@@ -91,7 +91,7 @@ If viewers need different Unity Catalog permissions, configure
 [Databricks user authorization](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth).
 Taxi uses shared app permissions. For a working example of per-viewer SQL, see
 [Coffee Shop](../apps/coffee-shop/#run-as-the-viewer). Provide
-[`lake.asUser(request.headers)`](../packages/lakehouse/) around both query
+[`session.asUser(request.headers)`](../packages/databricks-sql/#run-a-warehouse-query-as-the-viewer-or-app) around both query
 planning and execution on each affected route.
 Disable shared caching there or include the authorization context in the
 cache key. Check record details, saved snapshots, reports, and exports too.
@@ -221,7 +221,7 @@ report, the [Genie client](../packages/databricks-genie/README.md) has a smaller
 One overview request can run several SQL queries. The [warehouse service](../apps/taxi-workbench/server/src/warehouse.ts)
 shares a concurrency limit across queries in each app process. Genie has a
 separate limit for submissions. Include time spent waiting for a slot in the
-[request deadline](../packages/lakehouse/src/admission.ts), so an expired request cannot
+[request deadline](../packages/databricks-workspace/src/admission.ts), so an expired request cannot
 start fresh work. Collaboration uses one Data API request per operation.
 
 Before sharing the app, [run the hosted browser tests](../apps/taxi-workbench/DEPLOYMENT.md#run-hosted-browser-tests).
