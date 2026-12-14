@@ -46,6 +46,10 @@ test("a standalone table app works offline and requires a viewer when hosted", a
       "@effective-analytics/databricks-genie" in dependencies,
       false,
     );
+    assert.equal(
+      "@effective-analytics/workbench-collaboration" in dependencies,
+      false,
+    );
   }
   await assert.rejects(readFile(join(studio, "src/workflow/api.ts")), {
     code: "ENOENT",

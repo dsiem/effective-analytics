@@ -132,6 +132,7 @@ test("external applications can use the packed workbench modules", async (t) => 
     "query",
     "ui-controls",
     "table",
+    "workbench-collaboration",
     "workbench-core",
     "databricks-workspace",
     "databricks-lakebase",

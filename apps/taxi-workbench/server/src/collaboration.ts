@@ -4,7 +4,7 @@ import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
 import {
   recordComments,
   savedFilters,
-} from "@effective-analytics/databricks-lakebase/collaboration";
+} from "@effective-analytics/workbench-collaboration";
 import {
   collaborationResponse,
   type CollaborationFailure,

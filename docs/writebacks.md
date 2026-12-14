@@ -1,7 +1,7 @@
 # Viewer-scoped writebacks
 
-For shared comments and private or shared saved filters, use the
-[Lakebase capabilities](../packages/databricks-lakebase/README.md#add-comments-and-saved-filters).
+For shared comments and private or shared saved filters, use
+[workbench-collaboration](../packages/workbench-collaboration/).
 [Taxi](../apps/taxi-workbench/server/src/collaboration.ts) supplies its trip
 and filter schemas. Its [database policies](../apps/taxi-workbench/scripts/collaboration-policy.ts)
 validate those shapes. PostgreSQL determines the author from the viewer role.

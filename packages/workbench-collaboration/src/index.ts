@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect";
+import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
 import {
   CommentCounts,
   CommentCursor,
@@ -16,8 +17,7 @@ import {
   permissionDenied,
   unavailable,
 } from "@effective-analytics/workbench-core/errors";
-import { commentPage, filterPage } from "./collaboration-pages.js";
-import * as DataApi from "./data-api.js";
+import { commentPage, filterPage } from "./pages.js";
 
 const failure = (error: DataApi.RpcError) =>
   error._tag === "PermissionDenied" || error._tag === "InvalidRequest"

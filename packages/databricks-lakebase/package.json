@@ -1,7 +1,7 @@
 {
   "name": "@effective-analytics/databricks-lakebase",
   "version": "0.1.0",
-  "description": "Lakebase Data API, PostgreSQL connections and collaboration for Effect",
+  "description": "Lakebase Data API and PostgreSQL connections for Effect",
   "type": "module",
   "license": "MIT",
   "files": [
@@ -24,16 +24,6 @@
       "types": "./dist/postgres.d.ts",
       "analytics-source": "./src/postgres.ts",
       "import": "./dist/postgres.js"
-    },
-    "./collaboration": {
-      "types": "./dist/collaboration.d.ts",
-      "analytics-source": "./src/collaboration.ts",
-      "import": "./dist/collaboration.js"
-    },
-    "./collaboration-setup": {
-      "types": "./dist/collaboration-setup.d.ts",
-      "analytics-source": "./src/collaboration-setup.ts",
-      "import": "./dist/collaboration-setup.js"
     }
   },
   "engines": {

@@ -8,6 +8,7 @@
     "@effective-analytics/query": "file:./query.tgz",
     "@effective-analytics/table": "file:./table.tgz",
     "@effective-analytics/ui-controls": "file:./ui-controls.tgz",
+    "@effective-analytics/workbench-collaboration": "file:./workbench-collaboration.tgz",
     "@effective-analytics/workbench-core": "file:./workbench-core.tgz",
     "@effective-analytics/workbench-ui": "file:./workbench-ui.tgz",
     "effect": "4.2.1"

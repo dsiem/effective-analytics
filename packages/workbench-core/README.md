@@ -109,7 +109,7 @@ execute it directly for inline JSON.
 
 ## Store saved filters and record comments
 
-Use the [Lakebase Data API capabilities](../databricks-lakebase/README.md#add-comments-and-saved-filters)
+Use the [workbench-collaboration](../workbench-collaboration/)
 for storage. This package supplies the HTTP contracts, pagination and errors.
 
 ## Submit a local SQL analysis

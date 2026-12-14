@@ -7,7 +7,7 @@ import * as DataApi from "@effective-analytics/databricks-lakebase/data-api";
 import {
   recordComments,
   savedFilters,
-} from "@effective-analytics/databricks-lakebase/collaboration";
+} from "@effective-analytics/workbench-collaboration";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { TripSnapshot } from "@effective-analytics/taxi-contracts/trips";
 import { embeddedPostgres } from "./embedded-postgres.js";

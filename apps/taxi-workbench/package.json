@@ -27,6 +27,7 @@
     "@effective-analytics/table": "workspace:*",
     "@effective-analytics/taxi-contracts": "workspace:*",
     "@effective-analytics/ui-controls": "workspace:*",
+    "@effective-analytics/workbench-collaboration": "workspace:*",
     "@effective-analytics/workbench-core": "workspace:*",
     "@effective-analytics/workbench-ui": "workspace:*",
     "@effect/platform-browser": "4.2.1",
