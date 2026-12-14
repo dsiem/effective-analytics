@@ -14,52 +14,41 @@ reviewer to decide.
 
 Configure [Databricks Apps user authorization](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth)
 with the `postgres` scope and [provision viewer roles](../apps/starter/README.md#host-reviews-in-lakebase).
-In an Effect HTTP handler, call an operation with ordinary application values.
-
-```ts
-const saved =
-  yield * addComment({ id, recordId: "trip-123", body: "Check fare" });
-```
-
-For example, suppose your database exposes
-`public.add_comment(comment_id uuid, target text, message text)` and returns a
-JSON object with `id` and `author`. Declare the operation on the server when
-building the handlers. Use an Effect schema to translate field names once.
+For a custom workflow, start with the argument your dashboard needs to pass.
+Suppose `public.add_comment(draft jsonb)` accepts a draft and returns the
+stored ID and author.
 
 ```ts
 import { Effect, Schema } from "effect";
 import * as DataApi from "@effective-analytics/lakehouse/lakebase/data-api";
 
-const NewComment = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID(4)),
-  recordId: Schema.NonEmptyString,
-  body: Schema.NonEmptyString,
+const addComment = DataApi.rpc("add_comment", {
+  parameter: "draft",
+  input: Schema.Struct({
+    id: Schema.String.check(Schema.isUUID(4)),
+    recordId: Schema.NonEmptyString,
+    body: Schema.NonEmptyString,
+  }),
+  output: Schema.Struct({ id: Schema.String, author: Schema.String }),
 });
 
-const comments = Effect.fn(function* (url: string) {
-  const db = yield* DataApi.connect(url);
-  return db.rpc("add_comment", {
-    input: NewComment.pipe(
-      Schema.encodeKeys({
-        id: "comment_id",
-        recordId: "target",
-        body: "message",
-      }),
-    ),
-    output: Schema.Struct({ id: Schema.String, author: Schema.String }),
-  });
-});
+const comments = Effect.all({ add: addComment }).pipe(
+  Effect.provide(DataApi.layer(url)),
+);
 ```
 
-At startup, bind `const addComment = yield* comments(url)`. If the SQL argument
-names already match, pass `input: NewComment` directly. For a function without
-arguments, omit `input` and call it with `()`.
+At startup, `const { add } = yield* comments` binds the method. Inside the
+handler, call `yield* add({ id, recordId: "trip-123", body: "Check fare" })`.
+The method wraps the value in the SQL argument named `draft`. For several
+named SQL arguments, omit `parameter` and provide an object codec. Use
+`Schema.encodeKeys` when the argument names differ. For a function without
+arguments, declare just its output and call the method with `()`.
 
-The operator supplies the URL. Keep schema and function names in server code.
-Each call reads the current Effect HTTP request behind the trusted Apps proxy.
-The operation encodes its input and decodes the response. A missing token or
-denied role fails with `PermissionDenied`. Invalid arguments fail with
-`InvalidRequest`, and an unexpected result shape fails with `UpstreamError`.
+The layer validates the configured Lakebase URL. Binding validates names.
+Each method call encodes the input, resolves the current request's viewer
+and decodes the result. A missing token or denied role fails with
+`PermissionDenied`, invalid arguments fail with `InvalidRequest`, and an
+unexpected result shape fails with `UpstreamError`.
 
 Each invocation runs in its own database transaction. To make appends safe
 to retry, generate the ID once per intent and reuse it on retry. Enforce
@@ -68,7 +57,24 @@ before acknowledging a replay. The client never retries a write automatically.
 The comments example illustrates an application-defined function. The
 starter ships the complete [review functions](../apps/starter/src/workflow/setup.sql).
 
-## How reviews work
+## From a method to the dashboard
+
+The generated review workflow has two methods. Follow the same names
+through the [HTTP contract](../apps/starter/src/workflow/api.ts),
+[handlers](../apps/starter/src/workflow/store.ts) and
+[dashboard](../apps/starter/src/workflow/page.ts).
+
+| Action           | Dashboard                                       | HTTP                | Lakebase                 |
+| ---------------- | ----------------------------------------------- | ------------------- | ------------------------ |
+| Load the queue   | `reviews.list()`                                | `GET /api/reviews`  | `ea_review_queue()`      |
+| Submit or decide | `Save.make({ payload })` targets `reviews.save` | `POST /api/reviews` | `ea_review_save(change)` |
+
+Use the same `Change` schema for the HTTP payload and the RPC input.
+When adding an action, specify the allowed transition in SQL first.
+Add the intent to `Change`, teach `matches` how to recognize its committed
+result and bind the control to that intent. Keep the operation ID stable
+until the [model](../apps/starter/src/workflow/model.ts) confirms the result.
+The [view](../apps/starter/src/workflow/views.ts) can then change independently.
 
 - [The client](../packages/lakehouse/src/data-api.ts) authenticates with the
   forwarded OAuth token. The [Data API](https://docs.databricks.com/aws/en/oltp/projects/data-api/)

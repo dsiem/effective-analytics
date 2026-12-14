@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiError } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from "effect/http-api";
 
 const id = Schema.String.check(Schema.isUUID(4));
 export const subject = Schema.Trimmed.check(
@@ -64,12 +64,16 @@ const errors = [
   HttpApiError.Forbidden,
   HttpApiError.ServiceUnavailable,
 ] as const;
-export const reviews = HttpApiEndpoint.get("reviews", "/reviews", {
-  success: ReviewQueue,
-  error: errors,
-});
-export const write = HttpApiEndpoint.post("write", "/reviews", {
-  payload: Change,
-  success: Ticket,
-  error: [...errors, HttpApiError.Conflict],
-});
+export const reviews = HttpApiGroup.make("reviews")
+  .add(
+    HttpApiEndpoint.get("list", "/reviews", {
+      success: ReviewQueue,
+      error: errors,
+    }),
+    HttpApiEndpoint.post("save", "/reviews", {
+      payload: Change,
+      success: Ticket,
+      error: [...errors, HttpApiError.Conflict],
+    }),
+  )
+  .prefix("/api");

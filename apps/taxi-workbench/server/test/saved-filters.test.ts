@@ -18,6 +18,25 @@ const input = {
   version: null,
   visibility: "shared" as const,
 };
+
+test("invalid saved filter commands fail before changing stored filters", async () => {
+  await withLakebase(({ savedFilters }) =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        savedFilters.save({ ...input, title: " " }),
+      );
+      assert.equal(error._tag, "InvalidRequest");
+      assert.deepEqual((yield* savedFilters.list({})).rows, []);
+      const created = yield* savedFilters.save(input);
+      const invalid = yield* Effect.flip(
+        savedFilters.pin({ id: created.id, version: 0, pinned: true }),
+      );
+      assert.equal(invalid._tag, "InvalidRequest");
+      assert.deepEqual((yield* savedFilters.list({})).rows, [created]);
+    }),
+  );
+});
+
 test("saved filters support retries, reject stale writes and stay deleted", async () => {
   await withLakebase(({ savedFilters, sql }) =>
     Effect.gen(function* () {
@@ -63,13 +82,14 @@ test("saved filters support retries, reject stale writes and stay deleted", asyn
       );
 
       const stalePin = yield* Effect.result(
-        savedFilters.pin(created.id, { version: 1, pinned: true }),
+        savedFilters.pin({ id: created.id, version: 1, pinned: true }),
       );
       assert.ok(
         stalePin._tag === "Failure" &&
           stalePin.failure._tag === "SavedFilterConflict",
       );
-      const pinned = yield* savedFilters.pin(current.id, {
+      const pinned = yield* savedFilters.pin({
+        id: current.id,
         version: current.version,
         pinned: true,
       });
@@ -79,7 +99,8 @@ test("saved filters support retries, reject stale writes and stay deleted", asyn
       assert.equal(pinned.pinned, true);
       assert.equal(pinned.version, 3);
       assert.deepEqual(
-        yield* savedFilters.pin(current.id, {
+        yield* savedFilters.pin({
+          id: current.id,
           version: current.version,
           pinned: true,
         }),
@@ -100,9 +121,7 @@ test("saved filters support retries, reject stale writes and stay deleted", asyn
         staleEdit._tag === "Failure" &&
           staleEdit.failure._tag === "SavedFilterConflict",
       );
-      const staleDelete = yield* Effect.result(
-        savedFilters.remove(current.id, current.version),
-      );
+      const staleDelete = yield* Effect.result(savedFilters.remove(current));
       assert.ok(
         staleDelete._tag === "Failure" &&
           staleDelete.failure._tag === "SavedFilterConflict",
@@ -112,16 +131,17 @@ test("saved filters support retries, reject stale writes and stay deleted", asyn
         body: "Latest draft",
       });
       assert.equal(updated.pinned, true);
-      yield* savedFilters.remove(updated.id, updated.version);
-      yield* savedFilters.remove(updated.id, updated.version);
+      yield* savedFilters.remove(updated);
+      yield* savedFilters.remove(updated);
       for (const operation of [
         savedFilters.save(input),
         savedFilters.save({ ...updated, body: "Deleted draft" }),
-        savedFilters.pin(updated.id, {
+        savedFilters.pin({
+          id: updated.id,
           version: updated.version,
           pinned: false,
         }),
-        savedFilters.remove(updated.id, current.version),
+        savedFilters.remove({ id: updated.id, version: current.version }),
       ]) {
         const result = yield* Effect.result(operation);
         assert.ok(
@@ -152,7 +172,7 @@ test("paging through more than 200 saved filters preserves pins, timestamp preci
       yield* Effect.forEach(inputs, (savedFilter) =>
         savedFilters.save(savedFilter),
       );
-      yield* sql`UPDATE app.user_saved_filters SET pinned = title::int < 26,
+      yield* sql`UPDATE ea_collaboration.saved_filters SET pinned = title::int < 26,
         updated_at = '2026-11-13T10:00:00Z'::timestamptz +
           (title::int % 3) * INTERVAL '1 microsecond'`;
       const expected = [...inputs].sort(
@@ -196,20 +216,20 @@ test("continuation survives deletion of the boundary saved filter and ignores ne
           title: String(index),
         });
       }
-      yield* sql`UPDATE app.user_saved_filters SET updated_at = '2026-11-13T10:00:00Z'::timestamptz
+      yield* sql`UPDATE ea_collaboration.saved_filters SET updated_at = '2026-11-13T10:00:00Z'::timestamptz
         + title::int * INTERVAL '1 second'`;
       const first = yield* savedFilters.list({});
       assert.ok(first.nextCursor);
       const boundary = first.rows.at(-1);
       assert.ok(boundary);
-      yield* savedFilters.remove(boundary.id, boundary.version);
+      yield* savedFilters.remove(boundary);
       assert.equal((yield* savedFilters.list({})).nextCursor, null);
       const arrival = yield* savedFilters.save({
         ...input,
         id: randomUUID(),
         title: "New arrival",
       });
-      yield* sql`UPDATE app.user_saved_filters SET updated_at = '2026-11-14T00:00:00Z'::timestamptz WHERE id = ${arrival.id}::uuid`;
+      yield* sql`UPDATE ea_collaboration.saved_filters SET updated_at = '2026-11-14T00:00:00Z'::timestamptz WHERE id = ${arrival.id}::uuid`;
       const last = yield* savedFilters.list({ cursor: first.nextCursor });
       assert.deepEqual(
         last.rows.map((savedFilter) => savedFilter.title),
@@ -233,7 +253,7 @@ test("saved-filter search finds older filters across title, notes, dates and ZIP
         body: "Amber findings",
         filters: { from: "2016-01-03", to: "2016-02-27", zip: "10001" },
       });
-      yield* sql`UPDATE app.user_saved_filters SET updated_at = '2026-01-01T00:00:00Z'::timestamptz`;
+      yield* sql`UPDATE ea_collaboration.saved_filters SET updated_at = '2026-01-01T00:00:00Z'::timestamptz`;
       for (let index = 0; index < 30; index++) {
         yield* savedFilters.save({
           ...input,
@@ -312,7 +332,7 @@ test("saved-filter search paginates only matching rows while preserving pins and
       yield* Effect.forEach(inputs, (savedFilter) =>
         savedFilters.save(savedFilter),
       );
-      yield* sql`UPDATE app.user_saved_filters SET pinned = title::int < 30,
+      yield* sql`UPDATE ea_collaboration.saved_filters SET pinned = title::int < 30,
         updated_at = '2026-11-13T10:00:00Z'::timestamptz +
           (title::int % 3) * INTERVAL '1 microsecond'`;
       const expected = inputs
@@ -351,8 +371,8 @@ test("saved-filter IDs hydrate current versions beyond the first page and compos
         body: "Updated notes",
       });
       const removed = yield* savedFilters.save({ ...input, id: randomUUID() });
-      yield* savedFilters.remove(removed.id, removed.version);
-      yield* sql`UPDATE app.user_saved_filters SET updated_at = '2026-01-01T00:00:00Z'::timestamptz`;
+      yield* savedFilters.remove(removed);
+      yield* sql`UPDATE ea_collaboration.saved_filters SET updated_at = '2026-01-01T00:00:00Z'::timestamptz`;
       for (let index = 0; index < 30; index++) {
         yield* savedFilters.save({
           ...input,
@@ -427,8 +447,8 @@ test("private filters require a viewer and stay isolated across reads, writes an
       for (const op of [
         filters.save(input),
         filters.save({ ...saved, visibility: "shared" }),
-        filters.pin(saved.id, { version: 1, pinned: true }),
-        filters.remove(saved.id, 1),
+        filters.pin({ id: saved.id, version: 1, pinned: true }),
+        filters.remove({ id: saved.id, version: 1 }),
       ])
         assert.equal(
           (yield* Effect.flip(asBob(op)))._tag,
@@ -458,13 +478,14 @@ test("sharing allows search and reading while changes and matching retries remai
         filters.save(edit),
         filters.save({ ...shared, body: "changed" }),
         filters.save({ ...shared, visibility: "private" }),
-        filters.pin(shared.id, pin),
-        filters.remove(shared.id, shared.version),
+        filters.pin({ id: shared.id, ...pin }),
+        filters.remove(shared),
       ])
         assert.equal((yield* Effect.flip(asBob(op)))._tag, "PermissionDenied");
-      const pinned = yield* filters.pin(shared.id, pin);
+      const pinned = yield* filters.pin({ id: shared.id, ...pin });
       assert.equal(
-        (yield* Effect.flip(asBob(filters.pin(shared.id, pin))))._tag,
+        (yield* Effect.flip(asBob(filters.pin({ id: shared.id, ...pin }))))
+          ._tag,
         "PermissionDenied",
       );
       const hidden = yield* filters.save({ ...pinned, visibility: "private" });
@@ -476,10 +497,9 @@ test("sharing allows search and reading while changes and matching retries remai
         (yield* Effect.flip(asBob(filters.save(shared))))._tag,
         "SavedFilterNotFound",
       );
-      yield* filters.remove(hidden.id, hidden.version);
+      yield* filters.remove(hidden);
       assert.equal(
-        (yield* Effect.flip(asBob(filters.remove(hidden.id, hidden.version))))
-          ._tag,
+        (yield* Effect.flip(asBob(filters.remove(hidden))))._tag,
         "SavedFilterNotFound",
       );
     }),

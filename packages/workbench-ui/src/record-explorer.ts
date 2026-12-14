@@ -1,3 +1,4 @@
+import type { CommentDraft } from "@effective-analytics/workbench-core/contracts";
 import { Html } from "effect/ui/html";
 import { Component, UiSchema } from "effect/ui";
 import { Effect, Layer, Option, Schema } from "effect";
@@ -59,10 +60,8 @@ type CommentRequests<Row, Error, ReadR, PostR> = {
     row: Row,
     cursor: string | null,
   ) => Effect.Effect<typeof Notes.Type, Error, ReadR>;
-  readonly post: (
-    row: Row,
-    id: string,
-    body: string,
+  readonly add: (
+    draft: CommentDraft<Row>,
   ) => Effect.Effect<typeof Note.Type, Error, PostR>;
 };
 type CommentSource<Row, Error, ReadR, PostR> =
@@ -395,8 +394,8 @@ export function makeWithComments<
         : {}),
       list: (row: Row, cursor: string | null) =>
         source.list(row, cursor).pipe(Effect.mapError(classifyError)),
-      post: (row: Row, id: string, body: string) =>
-        source.post(row, id, body).pipe(Effect.mapError(classifyError)),
+      add: (draft: CommentDraft<Row>) =>
+        source.add(draft).pipe(Effect.mapError(classifyError)),
     };
   }
   const source = comments.classifyError

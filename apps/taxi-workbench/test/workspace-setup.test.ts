@@ -114,7 +114,7 @@ childProcess.execFileSync = (file, args, options) => {
   if (command.startsWith("current-user me")) return JSON.stringify({ userName: "deployer@example.com" });
   if (args[0] === "--import") {
     console.log("LAKEBASE " + JSON.stringify({
-      host: options.env.PGHOST, principal: options.env.APP_SERVICE_PRINCIPAL_ID,
+      host: options.env.PGHOST,
       endpoint: options.env.LAKEBASE_ENDPOINT, user: options.env.PGUSER,
       port: options.env.PGPORT, database: options.env.PGDATABASE, password: options.env.PGPASSWORD,
       profile: options.env.DATABRICKS_CONFIG_PROFILE, configFile: options.env.DATABRICKS_CONFIG_FILE,
@@ -227,7 +227,6 @@ const lakebaseCalls = [
 ];
 const lakebaseSettings = {
   host: "",
-  principal,
   endpoint: endpointName,
   user: "deployer@example.com",
   port: "5432",
@@ -263,17 +262,22 @@ for (const failedCommand of [setupCalls[2]!, setupCalls[7]!, lakebaseCommand]) {
   });
 }
 
-test("bundle Lakebase setup initializes the deployed database with the former app principal identified for revocation", async (t) => {
-  const result = await setup(t, setupBundleLakebase);
+test("standalone Lakebase setup needs only the operator and deployed database", async (t) => {
+  const result = await setup(t, setupBundleLakebase, { appPrincipal: "" });
+  assert.deepEqual(result.calls, [
+    summaryCommand,
+    "current-user me -o json",
+    lakebaseCommand,
+  ]);
   assert.equal(result.lakebase, "LAKEBASE " + JSON.stringify(lakebaseSettings));
 });
 
-test("bundle Lakebase setup stops when the hosted app principal is missing", async (t) => {
-  const result = await setup(t, setupBundleLakebase, {
+test("demo deployment stops before granting access without an app principal", async (t) => {
+  const result = await setup(t, deployTaxiDemo, {
     appPrincipal: "",
     expectedError: /Missing the deployed app service principal/,
   });
-  assert.deepEqual(result.calls, [summaryCommand, ...lakebaseCalls]);
+  assert.deepEqual(result.calls, setupCalls.slice(0, 7));
 });
 
 test("bundle dev starts the API with the deployed target and its authentication settings", async (t) => {

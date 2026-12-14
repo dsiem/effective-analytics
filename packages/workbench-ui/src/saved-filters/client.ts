@@ -1,6 +1,8 @@
 import { Effect, Schema, type Duration, type Scope } from "effect";
 import type {
+  SavedFilterTarget,
   SavedFilterPin,
+  SavedFilterPinPayload,
   SavedFilterSearch,
   savedFilterSchemas,
 } from "@effective-analytics/workbench-core/contracts";
@@ -15,15 +17,8 @@ export interface Operations<F, E = string, R = never> {
   readonly save: (
     draft: Saved<F>["SavedFilterInput"]["Type"],
   ) => Effect.Effect<Saved<F>["SavedFilter"]["Type"], E, R>;
-  readonly pin: (
-    id: string,
-    pinned: boolean,
-    version: number,
-  ) => Effect.Effect<unknown, E, R>;
-  readonly remove: (
-    id: string,
-    version: number,
-  ) => Effect.Effect<unknown, E, R>;
+  readonly pin: (intent: SavedFilterPin) => Effect.Effect<unknown, E, R>;
+  readonly remove: (target: SavedFilterTarget) => Effect.Effect<unknown, E, R>;
 }
 
 interface SavedFiltersHttpClient<F> {
@@ -35,7 +30,7 @@ interface SavedFiltersHttpClient<F> {
   }) => Result<Saved<F>["SavedFilter"]["Type"]>;
   readonly pin: (request: {
     params: { id: string };
-    payload: SavedFilterPin;
+    payload: SavedFilterPinPayload;
   }) => Result<unknown>;
   readonly remove: (request: {
     params: { id: string };
@@ -83,11 +78,11 @@ export function fromHttpClient<F, E, R>(
     list: (query: SavedFilterSearch) => request((api) => api.list({ query })),
     save: (payload: Saved<F>["SavedFilterInput"]["Type"]) =>
       request((api) => api.save({ payload })),
-    pin: (id: string, pinned: boolean, version: number) =>
+    pin: ({ id, version, pinned }: SavedFilterPin) =>
       request((api) =>
         api.pin({ params: { id }, payload: { pinned, version } }),
       ),
-    remove: (id: string, version: number) =>
+    remove: ({ id, version }: SavedFilterTarget) =>
       request((api) => api.remove({ params: { id }, query: { version } })),
   };
 }

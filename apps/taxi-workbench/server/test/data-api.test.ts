@@ -88,43 +88,21 @@ test("a hosted app never falls back to the app principal", async (t) => {
   assert.equal(response.status, 503);
 });
 
-test("hosted Taxi uses the forwarded token for all seven operations and preserves legacy ownership", async () => {
+test("hosted Taxi uses the forwarded token for all seven operations and enforces private ownership", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
       const sql = yield* embeddedPostgres;
-      // Reproduce the pre-Data API tables without running the current installer.
-      yield* sql`CREATE SCHEMA app`;
-      yield* sql`CREATE TABLE app.user_saved_filters (
-        id uuid PRIMARY KEY, owner_id text NOT NULL, author jsonb, visibility text NOT NULL,
-        title text NOT NULL, body text NOT NULL DEFAULT '', filters jsonb NOT NULL DEFAULT '{}',
-        pinned boolean NOT NULL DEFAULT false, last_write text NOT NULL DEFAULT 'create',
-        version integer NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now(),
-        updated_at timestamptz NOT NULL DEFAULT now())`;
-      yield* sql`CREATE TABLE app.trip_comments (
-        id uuid PRIMARY KEY, trip_key text NOT NULL, trip jsonb NOT NULL, body text NOT NULL,
-        author jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`;
+      yield* initializeAppSchema(sql);
       yield* sql`CREATE ROLE alice`;
       yield* sql`CREATE ROLE bob`;
-      yield* sql`CREATE ROLE old_app`;
-      yield* sql`GRANT SELECT,INSERT,UPDATE,DELETE ON app.user_saved_filters TO old_app`;
-      yield* sql`INSERT INTO app.user_saved_filters(id,title,visibility,owner_id)
-      VALUES (${savedFilter.id},'Legacy','private','proxy:42')`;
-      const oldComment = crypto.randomUUID();
-      yield* sql`INSERT INTO app.trip_comments(id,trip_key,trip,body,author)
-      VALUES (${oldComment},${tripSummary.trip_id},${JSON.stringify(tripSummary)}::jsonb,'Legacy','null')`;
-      yield* initializeAppSchema(sql, "old_app");
-      yield* initializeAppSchema(sql, "old_app");
       yield* sql`GRANT ea_collaborator TO alice,bob`;
       yield* sql`INSERT INTO ea_collaboration.viewers VALUES ('alice','proxy:42','Avery'), ('bob','proxy:55','Bob')`;
-      assert.equal(
-        (yield* sql`SELECT has_table_privilege('old_app','app.user_saved_filters','select') AS allowed`)[0]
-          ?.allowed,
-        false,
-      );
-      yield* sql`INSERT INTO app.trip_comments(id,trip_key,trip,body,author,created_at)
+      yield* sql`INSERT INTO ea_collaboration.saved_filters(id,title,visibility,owner_id)
+        VALUES (${savedFilter.id},'My commute','private','proxy:42')`;
+      yield* sql`INSERT INTO ea_collaboration.record_comments(id,record_id,snapshot,body,author_id,author,created_at)
       SELECT gen_random_uuid(),'thread',${JSON.stringify({ ...tripSummary, trip_id: "thread" })}::jsonb,
-        'Note '||i,'null','2025-01-01 01:02:03.456789+00' FROM generate_series(1,27) i`;
-      yield* sql`INSERT INTO app.user_saved_filters(id,title,visibility,owner_id,updated_at)
+        'Note '||i,'proxy:42',jsonb_build_object('name','Avery','email','alice'),'2025-01-01 01:02:03.456789+00' FROM generate_series(1,27) i`;
+      yield* sql`INSERT INTO ea_collaboration.saved_filters(id,title,visibility,owner_id,updated_at)
       SELECT gen_random_uuid(),'Bulk '||i,'private','proxy:55','2025-01-01 01:02:03.456789+00'
       FROM generate_series(1,26) i`;
       const calls = new Set<string>();
@@ -165,7 +143,7 @@ test("hosted Taxi uses the forwarded token for all seven operations and preserve
               Schema.decodeUnknownSync(SavedFiltersPage),
             );
           const [mine, others] = await Promise.all([page(a), page(b)]);
-          assert.equal(mine.rows[0]?.title, "Legacy");
+          assert.equal(mine.rows[0]?.title, "My commute");
           assert.equal(mine.rows[0]?.is_owner, true);
           assert.ok(others.nextCursor);
           assert.equal(others.rows.length, 24);
@@ -260,7 +238,7 @@ test("hosted Taxi uses the forwarded token for all seven operations and preserve
           );
           assert.deepEqual(
             thread.rows.map((r: { body: string }) => r.body),
-            ["Check fare", "Legacy"],
+            ["Check fare"],
           );
           assert.deepEqual(
             await request(
@@ -268,7 +246,7 @@ test("hosted Taxi uses the forwarded token for all seven operations and preserve
               "trip-comment-counts?tripIds=" +
                 encodeURIComponent(JSON.stringify(["trip-1", "empty"])),
             ),
-            { "trip-1": 2, empty: 0 },
+            { "trip-1": 1, empty: 0 },
           );
           const path = post + "?tripId=thread";
           const first = Schema.decodeUnknownSync(CommentPage)(
@@ -345,56 +323,86 @@ test("direct database calls cannot forge authors, corrupt shared pages, or bypas
         }),
         write(trip, "\uFEFF"),
         write(trip, "😀".repeat(2001)),
+        sql`UPDATE ea_collaboration.saved_filters SET title=' ',last_write='edit'`,
+        sql`UPDATE ea_collaboration.saved_filters SET body=repeat('😀',5001),last_write='edit'`,
         save({ zip: 10001 }),
         save({ from: "2016-02-31" }),
         save({ from: "2016-02-02", to: "2016-02-01" }),
-        sql`UPDATE app.user_saved_filters SET owner_id='person-2'`,
-        sql`UPDATE app.user_saved_filters SET filters='{"zip":"?"}',last_write='edit'`,
-        sql`UPDATE app.trip_comments SET author='null'`,
-        sql`DELETE FROM app.user_saved_filters`,
+        sql`UPDATE ea_collaboration.saved_filters SET owner_id='person-2'`,
+        sql`UPDATE ea_collaboration.saved_filters SET filters='{"zip":"?"}',last_write='edit'`,
+        sql`UPDATE ea_collaboration.record_comments SET author='null'`,
+        sql`DELETE FROM ea_collaboration.saved_filters`,
         sql`UPDATE ea_collaboration.viewers SET display_name='someone else'`,
       ])
         yield* Effect.flip(asReader(invalid));
       assert.deepEqual(
-        yield* sql`SELECT author_id,author->>'name' AS name FROM app.trip_comments`,
+        yield* sql`SELECT author_id,author->>'name' AS name FROM ea_collaboration.record_comments`,
         [{ author_id: "person-1", name: "Reader" }],
       );
       yield* sql`DELETE FROM ea_collaboration.viewers`;
       yield* Effect.flip(asReader(sql`SELECT public.ea_list_filters('{}')`));
       yield* Effect.flip(asReader(write(trip)));
-      yield* Effect.flip(save({}));
+      yield* Effect.flip(asReader(save({})));
       assert.deepEqual(
-        yield* asReader(sql`SELECT * FROM app.trip_comments`),
+        yield* asReader(sql`SELECT * FROM ea_collaboration.record_comments`),
         [],
       );
     }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
   );
 });
 
-test("an order app can use both capabilities with the default tables and its own codecs", async () => {
+test("policy failures roll back setup and a second app cannot replace the installed policies", async () => {
   await Effect.runPromise(
     Effect.gen(function* () {
       const sql = yield* embeddedPostgres;
-      yield* installCollaboration(sql);
+      const failed = yield* Effect.flip(
+        installCollaboration(sql, {
+          application: "orders",
+          policies: () => Effect.fail("policy rejected"),
+        }),
+      );
+      assert.equal(failed, "policy rejected");
+      yield* initializeAppSchema(sql);
+      yield* initializeAppSchema(sql);
+      const conflict = yield* Effect.flip(
+        installCollaboration(sql, {
+          application: "orders",
+          policies: () => Effect.die("unexpected policy installation"),
+        }),
+      );
+      assert.equal(conflict._tag, "CollaborationDatabaseConflict");
+      assert.deepEqual(
+        yield* sql`SELECT policyname FROM pg_policies
+          WHERE schemaname = 'ea_collaboration' AND policyname LIKE 'taxi_%'
+          ORDER BY policyname`,
+        [{ policyname: "taxi_filters" }, { policyname: "taxi_snapshot" }],
+      );
+    }).pipe(Effect.provide(Reactivity.layer), Effect.scoped),
+  );
+});
+
+test("an order app can use both capabilities with its own codecs", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const sql = yield* embeddedPostgres;
+      yield* installCollaboration(sql, { application: "orders" });
       yield* sql`CREATE ROLE alice`;
       yield* sql`GRANT ea_collaborator TO alice`;
       yield* sql`INSERT INTO ea_collaboration.viewers VALUES ('alice','account-1','Alice')`;
-      const database = yield* DataApi.connect(endpoint);
-      const notes = Collaboration.RecordComments.make({
-        database,
-        record: Schema.Struct({
+      const database = DataApi.layer(endpoint);
+      const notes = yield* Collaboration.recordComments(
+        Schema.Struct({
           reference: Schema.String,
           remaining: Schema.Int,
         }),
-        recordId: (r) => r.reference,
-      });
-      const filters = Collaboration.SavedFilters.make({
-        database,
-        filters: Schema.Struct({
+        (r) => r.reference,
+      ).pipe(Effect.provide(database));
+      const filters = yield* Collaboration.savedFilters(
+        Schema.Struct({
           region: Schema.String,
           minimum: Schema.NumberFromString.check(Schema.isInt()),
         }).pipe(Schema.encodeKeys({ minimum: "min_units" })),
-      });
+      ).pipe(Effect.provide(database));
       yield* Effect.gen(function* () {
         const record = { reference: "A-17", remaining: 6 };
         const draft = { record, id: crypto.randomUUID(), body: "Expedite" };
@@ -415,18 +423,20 @@ test("an order app can use both capabilities with the default tables and its own
           visibility: "private",
         });
         assert.deepEqual((yield* filters.list({ q: "emea 42" })).rows, [saved]);
-        assert.deepEqual(yield* sql`SELECT filters FROM app.saved_filters`, [
-          { filters: { region: "EMEA", min_units: "42" } },
-        ]);
+        assert.deepEqual(
+          yield* sql`SELECT filters FROM ea_collaboration.saved_filters`,
+          [{ filters: { region: "EMEA", min_units: "42" } }],
+        );
         assert.deepEqual(yield* notes.counts(["A-17", "B-18"]), {
           "A-17": 1,
           "B-18": 0,
         });
-        yield* filters.remove(saved.id, saved.version);
-        yield* filters.remove(saved.id, saved.version);
-        assert.deepEqual(yield* sql`SELECT filters FROM app.saved_filters`, [
-          { filters: {} },
-        ]);
+        yield* filters.remove(saved);
+        yield* filters.remove(saved);
+        assert.deepEqual(
+          yield* sql`SELECT filters FROM ea_collaboration.saved_filters`,
+          [{ filters: {} }],
+        );
       }).pipe(
         Effect.provideService(FetchHttpClient.Fetch, wire(sql)),
         Effect.provideService(

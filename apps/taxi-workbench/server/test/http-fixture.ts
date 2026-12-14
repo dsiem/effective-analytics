@@ -237,21 +237,17 @@ export const fixture = (
                     savedFilters = [saved];
                     return saved;
                   }),
-                pin: (id, input) =>
-                  record(
-                    "pin",
-                    { id, ...input },
-                    {
-                      ...savedFilter,
-                      version: input.version + 1,
-                      pinned: input.pinned,
-                      author: null,
-                      is_owner: false,
-                      created_at: "2026-11-13",
-                      updated_at: "2026-11-13",
-                    },
-                  ),
-                remove: (id) =>
+                pin: (intent) =>
+                  record("pin", intent, {
+                    ...savedFilter,
+                    version: intent.version + 1,
+                    pinned: intent.pinned,
+                    author: null,
+                    is_owner: false,
+                    created_at: "2026-11-13",
+                    updated_at: "2026-11-13",
+                  }),
+                remove: ({ id }) =>
                   Effect.sync(() => {
                     calls.push(["remove", id]);
                     savedFilters = savedFilters.filter(

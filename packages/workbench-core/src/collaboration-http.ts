@@ -9,7 +9,7 @@ import {
 import { CommentCounts, commentSchemas } from "./contracts/record-comments.js";
 import { UUIDv4, Version } from "./contracts/fields.js";
 import {
-  SavedFilterPin,
+  SavedFilterPinPayload,
   SavedFilterSearch,
   savedFilterSchemas,
 } from "./contracts/saved-filter-store.js";
@@ -47,6 +47,7 @@ export const collaborationErrors = {
   ServiceUnavailable: errorBody("ServiceUnavailable", 503),
 };
 const storageErrors = [
+  collaborationErrors.InvalidRequest,
   collaborationErrors.PermissionDenied,
   collaborationErrors.ServiceUnavailable,
 ] as const;
@@ -55,24 +56,24 @@ const saveErrors = [
   collaborationErrors.SavedFilterNotFound,
   collaborationErrors.SavedFilterConflict,
 ] as const;
-type StorageFailure =
+export type CollaborationFailure =
   | InvalidRequest
   | PermissionDenied
   | SavedFilterConflict
   | SavedFilterNotFound
   | ServiceUnavailable<"lakebase">;
-type Body<E extends StorageFailure> = E extends StorageFailure
+type Body<E extends CollaborationFailure> = E extends CollaborationFailure
   ? { error: { code: (typeof collaborationCodes)[E["_tag"]]; message: string } }
   : never;
 
-function response<E extends StorageFailure>(failure: E): Body<E>;
-function response(failure: StorageFailure) {
+function response<E extends CollaborationFailure>(failure: E): Body<E>;
+function response(failure: CollaborationFailure) {
   return {
     error: { code: collaborationCodes[failure._tag], message: failure.message },
   };
 }
 
-export const collaborationResponse = <A, E extends StorageFailure, R>(
+export const collaborationResponse = <A, E extends CollaborationFailure, R>(
   operation: Effect.Effect<A, E, R>,
 ) =>
   operation.pipe(
@@ -107,7 +108,7 @@ export function savedFiltersGroup<
     }),
     HttpApiEndpoint.patch("pin", `${path}/:id/pin`, {
       params: { id: UUIDv4 },
-      payload: SavedFilterPin,
+      payload: SavedFilterPinPayload,
       success: SavedFilter,
       error: saveErrors,
     }),
@@ -152,7 +153,7 @@ export function recordCommentsGroup<
     HttpApiEndpoint.post("add", config.path, {
       payload: Input,
       success: Comment,
-      error: [...storageErrors, collaborationErrors.InvalidRequest],
+      error: storageErrors,
     }),
   );
 }

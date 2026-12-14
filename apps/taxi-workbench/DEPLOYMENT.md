@@ -117,8 +117,7 @@ Only the setup script uses direct PostgreSQL connection settings.
 
 ## Release an app update
 
-For the first upgrade from direct PostgreSQL, follow [the migration steps](#upgrade-existing-comments-and-filters).
-For subsequent updates, deploy the bundle to sync resources and source files,
+Deploy the bundle to sync resources and source files,
 then start the release. The CLI starts app compute if needed.
 
 ```sh
@@ -180,7 +179,10 @@ file. Rejected counts include pickups outside the selected date range.
 
 ## Provision viewers
 
-Use a dedicated Lakebase project. The [Data API](https://docs.databricks.com/aws/en/oltp/projects/data-api/)
+Use a dedicated Lakebase project. Setup registers the database for
+`taxi-workbench` and installs its trip and filter policies in one transaction.
+If setup reports `CollaborationDatabaseConflict`, point it at a fresh database.
+The [Data API](https://docs.databricks.com/aws/en/oltp/projects/data-api/)
 assumes each viewer's PostgreSQL role. Keep the project owner and setup
 identity separate from viewers. Expose only `public`. Check that the API is
 enabled, the `authenticator` role exists and the app has the database URL
@@ -201,11 +203,9 @@ GRANT "alex@example.com" TO authenticator;
 GRANT ea_collaborator TO "alex@example.com";
 ```
 
-For a **new viewer** assign a permanent opaque identifier. For an **existing
-viewer**, replace `gen_random_uuid()::text` with the exact quoted owner ID
-from the migration inventory below, for example `'proxy:42'`. Verify the
-association against trusted account records. Never infer ownership from a
-display name or email address.
+Assign a permanent opaque identifier to each viewer. Verify the association
+against trusted account records. Never infer ownership from a display name
+or email address.
 
 ```sql
 INSERT INTO ea_collaboration.viewers (role_name, owner_id, display_name)
@@ -219,68 +219,27 @@ revoke that role from `authenticator` before the username can be reassigned.
 Remove its directory entry and retain the verified owner ID for the same
 person only. Removing app access alone does not revoke direct database access.
 
-## Upgrade existing comments and filters
-
-1. Inventory owners in the existing database before changing permissions.
-
-   ```sql
-   SELECT owner_id, count(*) FROM app.user_saved_filters GROUP BY owner_id;
-   ```
-
-   Older direct development builds used `local:` IDs. The new server
-   uses one directory entry per database role across all modes. If a viewer
-   has only a verified `local:` ID, that ID can be used as the owner ID. If
-   the same person has both `local:` and `proxy:` rows, review the accounts
-   and consolidate only confirmed ownership under one ID before provisioning.
-   Leave unverified owners unmapped. Setup never merges identities.
-   Existing comments remain readable with their original attribution. They
-   have no verified historical author ID, so a replay cannot claim them.
-
-2. Review the bundle plan. If the Data API is already managed outside the
-   bundle, resolve ownership of that resource before applying changes.
-   Confirm that the target still references the original project and tables.
-   Plan a maintenance window. The previous app loses its direct table grants
-   during setup.
-
-3. Deploy the bundle, run `databricks bundle run setup-lakebase -t dev` as
-   the table owner, then [provision viewers](#provision-viewers) with the
-   verified IDs. Setup updates both tables in place and preserves existing
-   rows, versions and deletion markers. It also installs row policies,
-   grants and the five RPCs. App startup never changes the database.
-
-4. Start the new app. Verify that the creator can still open a private
-   filter and that a second viewer sees only shared items. Check comments
-   on an existing trip and test a new write. If the functions do not appear,
-   refresh the schema cache on the Data API page. Missing configuration or
-   credentials disable collaboration without switching to the app principal.
-
 ## Set up Lakebase separately
 
-Initial setup creates or upgrades `app.user_saved_filters` and `app.trip_comments`
-and revokes the former app principal's direct grants. To repeat setup, use a
-workspace identity with the [required PostgreSQL permissions](#set-up-a-target).
+The [installer](scripts/lakebase-schema.ts) creates the viewer directory,
+`record_comments` and `saved_filters` in the private `ea_collaboration` schema.
+Only the five functions in `public` are exposed through the Data API. Taxi
+adds policies that check trip snapshots and filter values, including writes
+made directly through the Data API. Use a fresh project for this layout.
+Setup leaves any tables from previous installations untouched.
+
+Run setup as the database operator with the [required PostgreSQL permissions](#set-up-a-target).
+It can be repeated without deleting rows. The app never runs setup at startup.
 
 ```sh
 databricks bundle run setup-lakebase -t dev
 ```
 
-See the [table definitions and grants](scripts/lakebase-schema.ts).
-
-Before upgrading an existing deployment, run this read-only check in Lakebase
-to find trip comments with missing or nonnumeric measures.
-
-```sql
-SELECT id, trip_key
-FROM app.trip_comments
-WHERE jsonb_typeof(trip -> 'distance') IS DISTINCT FROM 'number'
-   OR jsonb_typeof(trip -> 'fare') IS DISTINCT FROM 'number'
-   OR jsonb_typeof(trip -> 'duration') IS DISTINCT FROM 'number';
-```
-
-Restore the missing measures from the original trip data before deploying.
-Reads and writes both require finite numbers for all three measures. One
-invalid snapshot prevents its page of comments from loading. The `details`
-field remains optional.
+[Provision two viewers](#provision-viewers) and check that only the creator
+can open a private filter. Share a filter and check that the other viewer
+can read it but cannot change it. Post a comment and verify the author's
+display name from both accounts. If the functions do not appear, refresh
+the schema cache on the Data API page.
 
 For a standalone database, supply its connection settings in your shell or in
 `.env` and run `pnpm run db:setup`.

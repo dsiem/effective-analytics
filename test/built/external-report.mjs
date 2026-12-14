@@ -10,8 +10,8 @@ import { Locator, TestHost } from "effect/ui/testing";
 import { dataset } from "@effective-analytics/workbench-core";
 import { bindJob } from "@effective-analytics/workbench-core/jobs";
 import {
-  SavedFilters as SavedFilterStore,
-  RecordComments,
+  savedFilters,
+  recordComments,
 } from "@effective-analytics/lakehouse/lakebase/collaboration";
 import { installCollaboration } from "@effective-analytics/lakehouse/lakebase/collaboration-setup";
 import * as RecordPreview from "@effective-analytics/workbench-core/record-preview";
@@ -163,8 +163,8 @@ try {
   assert.equal(typeof QueryPage.make, "function");
   assert.equal(typeof bindJob, "function");
   assert.equal(typeof installCollaboration, "function");
-  assert.equal(typeof SavedFilterStore.make, "function");
-  assert.equal(typeof RecordComments.make, "function");
+  assert.equal(typeof savedFilters, "function");
+  assert.equal(typeof recordComments, "function");
   assert.equal(typeof RecordPreview.make, "function");
   assert.equal(typeof h3Cells, "function");
   process.stdout.write(JSON.stringify(row));

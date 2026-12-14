@@ -1,3 +1,4 @@
+import type { CommentDraft } from "@effective-analytics/workbench-core/contracts";
 import { selectedRecord } from "./selected-record.js";
 import { workflowCommand } from "./workflow-command.js";
 import { Effect, Layer, Option, Schema } from "effect";
@@ -32,11 +33,7 @@ export function commentThread<
     E,
     ReadR
   >;
-  readonly post: (
-    row: Row,
-    id: string,
-    body: string,
-  ) => Effect.Effect<Note, E, PostR>;
+  readonly add: (draft: CommentDraft<Row>) => Effect.Effect<Note, E, PostR>;
 }) {
   const { key, note, cursor, isReadDenied } = options;
   // Cached pages can outlive the instances using this query.
@@ -91,7 +88,7 @@ export function commentThread<
     ({ row }) => Comments.invalidate({ row }).pipe(Effect.as(Component.noop)),
   );
   const Input = Schema.Struct({
-    row: options.row,
+    record: options.row,
     id: Schema.String,
     body: Schema.String,
   });
@@ -139,8 +136,8 @@ export function commentThread<
     ({ row, body, retryId }) =>
       Effect.gen(function* () {
         const id = retryId ?? crypto.randomUUID();
-        const input = { row, body, id };
-        const result = yield* Effect.result(options.post(row, id, body));
+        const input = { record: row, body, id };
+        const result = yield* Effect.result(options.add(input));
         return M.PostedComment({ input, result, sequence: ++commentSequence });
       }),
   );
@@ -196,7 +193,7 @@ export function commentThread<
         const draft = draftFor(rowId);
         if (Option.isSome(model.postingId) || !draft?.body.trim())
           return { model };
-        const row = draft.state === "retry" ? draft.row : msg.row;
+        const row = draft.state === "retry" ? draft.record : msg.row;
         return {
           model: {
             ...model,
@@ -230,7 +227,7 @@ export function commentThread<
       }
       case "PostedComment": {
         const id = Option.getOrUndefined(model.postingId);
-        if (id === undefined || key(msg.input.row) !== id) return { model };
+        if (id === undefined || key(msg.input.record) !== id) return { model };
         const drafts = { ...model.commentDrafts };
         if (drafts[id]?.state === "posting") {
           if (msg.result._tag === "Failure")

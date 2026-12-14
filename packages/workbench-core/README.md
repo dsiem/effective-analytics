@@ -112,16 +112,6 @@ execute it directly for inline JSON.
 Use the [Lakebase Data API capabilities](../lakehouse/README.md#add-comments-and-saved-filters)
 for storage. This package supplies the HTTP contracts, pagination and errors.
 
-To migrate from the removed `workbench-core/record-comments` and
-`workbench-core/saved-filters` exports, import `RecordComments` and
-`SavedFilters` from `@effective-analytics/lakehouse/lakebase/collaboration`.
-Pass `{ database, record, recordId }` or `{ database, filters }` to `make`.
-Remove the viewer and author arguments from each call. The database supplies
-both. Filter search includes every stored filter value. Use
-`installCollaboration` from `@effective-analytics/lakehouse/lakebase/collaboration-setup`
-to install the policies and functions against existing tables. See
-[Taxi's migration guide](../../apps/taxi-workbench/DEPLOYMENT.md#upgrade-existing-comments-and-filters).
-
 ## Submit a local SQL analysis
 
 Import `* as LocalRuns` from `@effective-analytics/workbench-core/local-runs` for calculations

@@ -4,6 +4,8 @@ import type { SqlClient } from "effect/sql/SqlClient";
 // A viewer can also call the RPCs directly. Keep stored JSON readable by the
 // Taxi codecs even when a write did not go through the HTTP handlers.
 export const installTaxiPolicies = Effect.fn(function* (sql: SqlClient) {
+  yield* sql`CREATE SCHEMA IF NOT EXISTS app`;
+  yield* sql`GRANT USAGE ON SCHEMA app TO ea_collaborator`;
   yield* sql`CREATE OR REPLACE FUNCTION app.valid_filters(f jsonb) RETURNS boolean
     LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
       SELECT jsonb_typeof(f)='object' AND f - ARRAY['from','to','zip']='{}'
@@ -54,10 +56,10 @@ export const installTaxiPolicies = Effect.fn(function* (sql: SqlClient) {
     $$`;
   yield* sql`GRANT EXECUTE ON FUNCTION app.valid_filters(jsonb), app.valid_snapshot(text,jsonb), app.valid_details(jsonb)
     TO ea_collaborator`;
-  yield* sql`DROP POLICY IF EXISTS taxi_snapshot ON app.trip_comments`;
-  yield* sql`CREATE POLICY taxi_snapshot ON app.trip_comments AS RESTRICTIVE FOR INSERT TO ea_collaborator
-    WITH CHECK (app.valid_snapshot(trip_key,trip) IS TRUE)`;
-  yield* sql`DROP POLICY IF EXISTS taxi_filters ON app.user_saved_filters`;
-  yield* sql`CREATE POLICY taxi_filters ON app.user_saved_filters AS RESTRICTIVE TO ea_collaborator
+  yield* sql`DROP POLICY IF EXISTS taxi_snapshot ON ea_collaboration.record_comments`;
+  yield* sql`CREATE POLICY taxi_snapshot ON ea_collaboration.record_comments AS RESTRICTIVE FOR INSERT TO ea_collaborator
+    WITH CHECK (app.valid_snapshot(record_id,snapshot) IS TRUE)`;
+  yield* sql`DROP POLICY IF EXISTS taxi_filters ON ea_collaboration.saved_filters`;
+  yield* sql`CREATE POLICY taxi_filters ON ea_collaboration.saved_filters AS RESTRICTIVE TO ea_collaborator
     USING (true) WITH CHECK (app.valid_filters(filters) IS TRUE)`;
 });

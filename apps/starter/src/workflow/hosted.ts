@@ -16,19 +16,24 @@ const failure = (error: DataApi.RpcError) =>
     ? forbidden()
     : new HttpApiError.ServiceUnavailable({});
 
-export const connectReviews = Effect.fn(function* (endpoint: string) {
-  const db = yield* DataApi.connect(endpoint);
-  const listReviews = db.rpc("ea_review_queue", { output: queue });
-  const saveReview = db.rpc("ea_review_save", {
-    input: Schema.Struct({ change: Change }),
+const reviews = Effect.gen(function* () {
+  const readQueue = yield* DataApi.rpc("ea_review_queue", {
+    output: queue,
+  });
+  const saveReview = yield* DataApi.rpc("ea_review_save", {
+    parameter: "change",
+    input: Change,
     output: Schema.NullOr(hostedTicket),
   });
-  const list = listReviews().pipe(Effect.mapError(failure));
+  const list = readQueue().pipe(Effect.mapError(failure));
   const save = Effect.fn(function* (change: Change) {
-    const ticket = yield* saveReview({ change }).pipe(Effect.mapError(failure));
+    const ticket = yield* saveReview(change).pipe(Effect.mapError(failure));
     if (!ticket || !ownsChange(ticket, change)) return yield* forbidden();
     if (!matches(ticket, change)) return yield* new HttpApiError.Conflict({});
     return ticket;
   });
   return { list, save };
 });
+
+export const connectReviews = (endpoint: string) =>
+  reviews.pipe(Effect.provide(DataApi.layer(endpoint)));

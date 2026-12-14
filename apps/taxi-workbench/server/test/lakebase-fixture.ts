@@ -5,8 +5,8 @@ import { FetchHttpClient, HttpServerRequest } from "effect/http";
 import type { SqlClient } from "effect/sql/SqlClient";
 import * as DataApi from "@effective-analytics/lakehouse/lakebase/data-api";
 import {
-  RecordComments,
-  SavedFilters,
+  recordComments,
+  savedFilters,
 } from "@effective-analytics/lakehouse/lakebase/collaboration";
 import { Filters } from "@effective-analytics/taxi-contracts/filters";
 import { TripSnapshot } from "@effective-analytics/taxi-contracts/trips";
@@ -70,15 +70,13 @@ export const lakebaseFixture = Effect.gen(function* () {
   yield* sql`CREATE ROLE bob`;
   yield* sql`GRANT ea_collaborator TO "aj@example.org",bob`;
   yield* sql`INSERT INTO ea_collaboration.viewers VALUES ('aj@example.org','123','Alice Jones'),('bob','456','Alice Jones')`;
-  const database = yield* DataApi.connect(endpoint);
+  const stores = yield* Effect.all({
+    savedFilters: savedFilters(Filters),
+    comments: recordComments(TripSnapshot, (trip) => trip.trip_id),
+  }).pipe(Effect.provide(DataApi.layer(endpoint)));
   return {
     sql,
-    savedFilters: SavedFilters.make({ database, filters: Filters }),
-    comments: RecordComments.make({
-      database,
-      record: TripSnapshot,
-      recordId: (trip) => trip.trip_id,
-    }),
+    ...stores,
     services: Layer.merge(
       Layer.succeed(
         FetchHttpClient.Fetch,

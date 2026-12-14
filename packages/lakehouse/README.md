@@ -82,25 +82,27 @@ context once and provides it for both preparation and execution.
 import * as DataApi from "@effective-analytics/lakehouse/lakebase/data-api";
 import { Effect, Schema } from "effect";
 
-const connectNotes = Effect.fn(function* (url: string) {
-  const db = yield* DataApi.connect(url);
-  return {
-    listNotes: db.rpc("list_notes", { output: Schema.Array(Schema.String) }),
-    addNote: db.rpc("add_note", {
-      input: Schema.Struct({ id: Schema.String, body: Schema.NonEmptyString }),
-      output: Schema.String,
-    }),
-  };
+const notes = Effect.all({
+  list: DataApi.rpc("list_notes", {
+    output: Schema.Array(Schema.String),
+  }),
+  add: DataApi.rpc("add_note", {
+    parameter: "draft",
+    input: Schema.Struct({ id: Schema.String, body: Schema.NonEmptyString }),
+    output: Schema.String,
+  }),
 });
 ```
 
-Build the functions once from your configured Data API URL. In Effect HTTP
-handlers use `yield* listNotes()` or `yield* addNote({ id, body })`. By default each call
+Build the methods once with
+`const { list, add } = yield* notes.pipe(Effect.provide(DataApi.layer(url)))`.
+In an Effect HTTP handler use `yield* list()` or `yield* add({ id, body })`.
+By default each call
 uses the current request's forwarded OAuth token. Serve only behind the
 trusted Apps proxy. Viewers need the `postgres` user scope and database grants.
 
 For a single-user development server bound to loopback, use
-`DataApi.connect(url, { localProfile: "taxi-viewer" })`. An empty profile
+`DataApi.layer(url, { localProfile: "taxi-viewer" })`. An empty profile
 string selects the default CLI login. This mode obtains the user's OAuth
 token from `databricks auth token` and ignores incoming proxy headers.
 Choose the mode at startup. Never fall back to a local profile if the proxy
@@ -109,7 +111,7 @@ and database policies.
 
 The Data API entry point shares the workspace transport and has no PostgreSQL
 driver dependency. The default schema is `public`. To select a different
-schema use `DataApi.connect(url, { schema: "notes" })`. See
+schema use `DataApi.layer(url, { schema: "notes" })`. See
 [writebacks](../../docs/writebacks.md) for field mapping and retry semantics
 and the [review setup guide](../../apps/starter/README.md#host-reviews-in-lakebase)
 for grants and policies.
@@ -124,30 +126,21 @@ your HTTP handlers.
 import { Effect, Schema } from "effect";
 import * as DataApi from "@effective-analytics/lakehouse/lakebase/data-api";
 import {
-  RecordComments,
-  SavedFilters,
+  recordComments,
+  savedFilters,
 } from "@effective-analytics/lakehouse/lakebase/collaboration";
 
-const orders = Effect.fn(function* (url: string) {
-  const database = yield* DataApi.connect(url);
-  return {
-    comments: RecordComments.make({
-      database,
-      record: Schema.Struct({
-        reference: Schema.String,
-        remaining: Schema.Int,
-      }),
-      recordId: (order) => order.reference,
-    }),
-    filters: SavedFilters.make({
-      database,
-      filters: Schema.Struct({ region: Schema.String }),
-    }),
-  };
+const Order = Schema.Struct({
+  reference: Schema.String,
+  remaining: Schema.Int,
 });
+const orders = Effect.all({
+  comments: recordComments(Order, (order) => order.reference),
+  filters: savedFilters(Schema.Struct({ region: Schema.String })),
+}).pipe(Effect.provide(DataApi.layer(url)));
 ```
 
-At startup, bind `const { comments, filters } = yield* orders(url)`.
+At startup, bind `const { comments, filters } = yield* orders`.
 Inside a request, call the operations with application values. The client
 uses the configured credential source when the Effect runs. Generate a UUID once
 per new comment or filter and keep it through retries.
@@ -177,29 +170,38 @@ const followUp = Effect.fn(function* (commentId: string, filterId: string) {
 - `filters.list({ q, ids, cursor })` accepts any subset of the search fields.
   Both lists return `{ rows, nextCursor }`. Omit the cursor for the first page.
 - Edit with `filters.save` using the current version. Pin with
-  `filters.pin(id, { version, pinned: true })`. Delete with
-  `filters.remove(id, version)`. Only the creator can change a shared filter.
+  `filters.pin({ id, version, pinned: true })`. Delete with
+  `filters.remove({ id, version })`. Only the creator can change a shared filter.
   Replaying the latest identical write succeeds. A stale edit returns
   `SavedFilterConflict`. Deletion erases the content and retains an owner,
   ID and version for retries.
 
 ### Install the database functions
 
-Run the following once as the table owner with an Effect PostgreSQL client.
-Setup is transactional and repeatable. Keep one installation per dedicated
-database and expose only `public` through the Data API.
+Use **one collaboration store per dedicated database**. The public functions,
+viewer directory and application policies belong to that store. Pick a stable
+application key and keep it across deployments. Run setup as the table owner
+with an Effect PostgreSQL client. Expose only `public` through the Data API.
 
 ```ts
 import { installCollaboration } from "@effective-analytics/lakehouse/lakebase/collaboration-setup";
 
-const setup = installCollaboration(sql);
+const setup = installCollaboration(sql, {
+  application: "orders",
+  policies: installOrderPolicies,
+});
 ```
 
-This installs `app.record_comments`, `app.saved_filters`, a protected
-`ea_collaboration.viewers` directory and five invoker functions. The optional
-second argument names existing compatible tables and record columns.
-[Taxi's installer](../../apps/taxi-workbench/scripts/lakebase-schema.ts)
-shows how to upgrade in place. Configure the `postgres` user scope and
+Setup creates `record_comments`, `saved_filters` and the viewer directory in
+the private `ea_collaboration` schema, plus five invoker functions in `public`.
+The optional `policies` function receives the same SQL client and runs inside
+the setup transaction. A failure rolls back the entire installation. Repeating
+setup with the same key is safe. A different key fails with
+`CollaborationDatabaseConflict` before the policies run. The key guards against
+accidental provisioning. PostgreSQL roles control access at runtime.
+See [Taxi's installer](../../apps/taxi-workbench/scripts/lakebase-schema.ts).
+Configure the
+`postgres` user scope and
 [provision each viewer](../../apps/taxi-workbench/DEPLOYMENT.md#provision-viewers)
 before accepting requests.
 

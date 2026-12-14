@@ -506,7 +506,7 @@ these operations with its own recent filters, shortcuts, focus and navigation.
 [Picker integration](https://github.com/dsiem/effective-analytics/blob/main/apps/taxi-workbench/client/src/features/saved-filters/workflow.ts)
 
 `SavedFilters.fromHttpClient` adapts a generated saved-filters HTTP group to
-`SavedFilters.Operations`. It closes each request scope and preserves server
+`SavedFilters.Operations`. Call `pin({ id, version, pinned })` and `remove({ id, version })` with the version displayed to the viewer. It closes each request scope and preserves server
 conflict messages. Pass `{ onError, timeout }` to map failures to application
 notices and set a request deadline.
 
@@ -536,7 +536,7 @@ const stock = RecordExplorer.make({
 
 For a discussion thread, call `RecordExplorer.makeWithComments` with the same
 options and supply `comments.list(row, cursor)` and
-`comments.post(row, id, body)`. Return a cursor with each page that has older
+`comments.add({ record: row, id, body })`. Return a cursor with each page that has older
 comments. Persist the supplied posting ID to support retries after an uncertain
 response. The explorer retains drafts by row while the page is mounted.
 For typed failures, supply `comments.classifyError(error)` and return

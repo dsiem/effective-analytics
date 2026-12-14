@@ -147,7 +147,7 @@ test("a stored comment with a missing measure fails its page without changing ot
         id: randomUUID(),
         record: { ...trip, trip_id: randomUUID() },
       });
-      yield* sql`UPDATE app.trip_comments SET trip = ${JSON.stringify({ ...trip, fare: null })}::jsonb WHERE id = ${input.id}::uuid`;
+      yield* sql`UPDATE ea_collaboration.record_comments SET snapshot = ${JSON.stringify({ ...trip, fare: null })}::jsonb WHERE id = ${input.id}::uuid`;
       const failure = yield* Effect.flip(
         comments.list({ recordId: trip.trip_id }),
       );
@@ -167,13 +167,13 @@ test("older comments remain reachable with microsecond timestamp ties", async ()
           record: trip,
           body: String(index),
         });
-      yield* sql`UPDATE app.trip_comments SET created_at='2026-11-14T10:00:00Z'::timestamptz + (body::int % 3) * INTERVAL '1 microsecond'`;
+      yield* sql`UPDATE ea_collaboration.record_comments SET created_at='2026-11-14T10:00:00Z'::timestamptz + (body::int % 3) * INTERVAL '1 microsecond'`;
       assert.deepEqual(yield* comments.counts([trip.trip_id]), {
         [trip.trip_id]: 53,
       });
       const expected = yield* sql<{
         id: string;
-      }>`SELECT id::text AS id FROM app.trip_comments ORDER BY created_at DESC, id DESC`;
+      }>`SELECT id::text AS id FROM ea_collaboration.record_comments ORDER BY created_at DESC, id DESC`;
       const ids: string[] = [];
       let search: Parameters<typeof comments.list>[0] = {
         recordId: trip.trip_id,

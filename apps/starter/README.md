@@ -152,14 +152,15 @@ app, generate the example in a separate folder and copy the parts you need.
 
 - **Contract.** In `src/workflow/api.ts` describe each intent with
   `Schema.TaggedStruct`. The POST endpoint validates the payload and returns
-  a typed ticket. Add both endpoints to the API in `src/report.ts`.
+  a typed ticket. Add the reviews group to the API in `src/report.ts`.
 - **Server.** Register handlers in `src/routes.ts`. In `src/workflow/store.ts`
   scope the database with `Effect.acquireRelease`. Bind parameters and guard
   transitions in SQL. A repeated operation with the same ID and values succeeds.
   A competing decision gets HTTP 409. See `test/workflow.test.ts`.
-- **Draft.** In `src/workflow/page.ts`, pair Effect UI’s `Validation.make`
-  with `Form` and `Field`. Reuse server schemas for validation. A mounted
-  child owns the draft. If a parent owns it, keep router `Props` limited to
+- **Draft.** In `src/workflow/model.ts`, use `Validation.make` with the
+  same schemas as the server. In `src/workflow/views.ts`, render the fields
+  with `Form` and `Field`. The mounted child in `src/workflow/page.ts`
+  owns the draft. If a parent owns it, keep router `Props` limited to
   the route, extend `Model`, initialize extra fields in `init` and use
   `$.evolve({ route })` on navigation. Key record drafts by stable ID.
 - **Command.** Reuse the generated `ApiClient` and endpoint names. Register
@@ -168,11 +169,11 @@ app, generate the example in a separate folder and copy the parts you need.
   the root. The root derives layers for registered queries only.
 
 ```ts
-const endpoint = { api, client: ApiClient, group: "reports" } as const;
+const endpoint = { api, client: ApiClient, group: "reviews" } as const;
 // Keep the cancellable Queue service from src/workflow/page.ts.
 class Save extends UiHttpApi.CommandService<Save>()("Save", {
   ...endpoint,
-  endpoint: "write",
+  endpoint: "save",
   invalidates: () => [Queue],
 }) {}
 ```
@@ -184,6 +185,11 @@ refresh even on failure. Compare the returned row with the original ID and
 values on both command completion and query change. Retry with the same
 payload when still unconfirmed. After a reload, check Reviews before
 starting a new request.
+
+On **Reviews**, assignments awaiting your decision come first. The local demo
+lets you play both roles. In Lakebase, only the assigned reviewer sees
+**Approve** and **Return**. If the reviewer directory is empty, the requester
+can keep typing and use **Refresh reviewers** after an operator adds someone.
 
 ### Host reviews in Lakebase
 
@@ -237,11 +243,11 @@ Following a link queries the warehouse with the reader's own permissions.
 A decision only updates the request. Before changing an underlying business
 record, verify its ID, permissions and business limits against trusted data.
 
-To add another operation, follow `src/workflow/hosted.ts`. Declare a function
-once with `db.rpc("function_name", { input, output })`. Use Effect schemas for
-the named arguments and result. Omit `input` for zero arguments. Call it in an
-Effect HTTP handler with `yield* saveReview({ change })` or `yield* listReviews()`.
-The current request supplies the credential.
+Declare a hosted method with `DataApi.rpc("ea_review_save", { parameter:
+"change", input: Change, output: Schema.NullOr(hostedTicket) })`. Supply the
+endpoint once with `DataApi.layer(endpoint)`. A handler calls the bound
+method with its review intent. The current request supplies the credential.
+See `src/workflow/hosted.ts` for the queue and commit methods.
 
 Treat every Data API caller as able to call the RPCs directly. Keep authorization
 and data invariants in PostgreSQL. The server validates responses and maps

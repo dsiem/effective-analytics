@@ -3,13 +3,11 @@ import {
   CommentCounts,
   CommentCursor,
   commentSchemas,
-  pageWindow,
   savedFilterSchemas,
   SavedFilterCursor,
   SavedFilterPin,
+  SavedFilterTarget,
   SavedFilterSearch,
-  UUIDv4,
-  Version,
 } from "@effective-analytics/workbench-core/contracts";
 import {
   InvalidRequest,
@@ -18,61 +16,52 @@ import {
   permissionDenied,
   unavailable,
 } from "@effective-analytics/workbench-core/errors";
-import type * as DataApi from "./data-api.js";
+import { commentPage, filterPage } from "./collaboration-pages.js";
+import * as DataApi from "./data-api.js";
 
-type Database = Effect.Success<ReturnType<typeof DataApi.connect>>;
 const failure = (error: DataApi.RpcError) =>
-  error._tag === "PermissionDenied"
+  error._tag === "PermissionDenied" || error._tag === "InvalidRequest"
     ? error
     : unavailable("lakebase", "Collaboration is unavailable.", error);
 
-export const RecordComments = {
-  make<Snapshot, Encoded extends Schema.Json>({
-    database,
-    record,
-    recordId,
-  }: {
-    readonly database: Database;
-    readonly record: Schema.Codec<Snapshot, Encoded>;
-    readonly recordId: (snapshot: Snapshot) => string;
-  }) {
+export function recordComments<Snapshot, Encoded extends Schema.Json>(
+  record: Schema.Codec<Snapshot, Encoded>,
+  recordId: (snapshot: Snapshot) => string,
+) {
+  return Effect.gen(function* () {
     const { Input, Comment } = commentSchemas({ record });
-    const counts = database.rpc("ea_comment_counts", {
-      input: Schema.Struct({ ids: Schema.Array(Schema.NonEmptyString) }),
+    const counts = yield* DataApi.rpc("ea_comment_counts", {
+      parameter: "ids",
+      input: Schema.Array(Schema.NonEmptyString),
       output: CommentCounts,
     });
-    const list = database.rpc("ea_list_comments", {
-      input: Schema.Struct({
-        query: Schema.Struct({
-          recordId: Schema.NonEmptyString,
-          cursor: Schema.optionalKey(CommentCursor),
-        }),
-      }),
+    const Search = Schema.Struct({
+      recordId: Schema.NonEmptyString,
+      cursor: Schema.optionalKey(CommentCursor),
+    });
+    const list = yield* DataApi.rpc("ea_list_comments", {
+      parameter: "query",
+      input: Search,
       output: Schema.Array(
         Schema.Struct({ ...Comment.fields, cursor: CommentCursor }),
       ),
     });
-    const add = database.rpc("ea_add_comment", {
+    const add = yield* DataApi.rpc("ea_add_comment", {
+      parameter: "draft",
       input: Schema.Struct({
-        draft: Schema.Struct({
-          ...Input.fields,
-          recordId: Schema.NonEmptyString,
-        }),
+        ...Input.fields,
+        recordId: Schema.NonEmptyString,
       }),
       output: Schema.NullOr(Comment),
     });
-    const page = pageWindow(25);
     return {
       counts: (ids: readonly string[]) =>
-        counts({ ids }).pipe(Effect.mapError(failure)),
-      list: (query: {
-        readonly recordId: string;
-        readonly cursor?: CommentCursor;
-      }) =>
-        list({ query }).pipe(
+        counts(ids).pipe(Effect.mapError(failure)),
+      list: (query: typeof Search.Type) =>
+        list(query).pipe(
           Effect.mapError(failure),
           Effect.map((rows) =>
-            page.fromRows(rows, {
+            commentPage.fromRows(rows, {
               row: ({ cursor: _, ...row }) => row,
               cursor: (row) => row.cursor,
             }),
@@ -82,12 +71,9 @@ export const RecordComments = {
         draft: typeof Input.Type,
       ) {
         const row = yield* add({
-          draft: { ...draft, recordId: recordId(draft.record) },
-        }).pipe(
-          Effect.mapError((error) =>
-            error._tag === "InvalidRequest" ? error : failure(error),
-          ),
-        );
+          ...draft,
+          recordId: recordId(draft.record),
+        }).pipe(Effect.mapError(failure));
         if (!row)
           return yield* new InvalidRequest({
             message:
@@ -96,31 +82,29 @@ export const RecordComments = {
         return row;
       }),
     };
-  },
-};
+  });
+}
 
-export const SavedFilters = {
-  make<F, Encoded extends Schema.JsonObject>({
-    database,
-    filters,
-  }: {
-    readonly database: Database;
-    readonly filters: Schema.Codec<F, Encoded>;
-  }) {
+export function savedFilters<F, Encoded extends Schema.JsonObject>(
+  filters: Schema.Codec<F, Encoded>,
+) {
+  return Effect.gen(function* () {
     const { SavedFilter, SavedFilterInput } = savedFilterSchemas(filters);
-    const list = database.rpc("ea_list_filters", {
-      input: Schema.Struct({ query: Schema.toType(SavedFilterSearch) }),
+    const list = yield* DataApi.rpc("ea_list_filters", {
+      parameter: "query",
+      input: Schema.toType(SavedFilterSearch),
       output: Schema.Array(
         Schema.Struct({ ...SavedFilter.fields, cursor: SavedFilterCursor }),
       ),
     });
     const Command = Schema.Union([
       Schema.TaggedStruct("save", SavedFilterInput.fields),
-      Schema.TaggedStruct("pin", { id: UUIDv4, ...SavedFilterPin.fields }),
-      Schema.TaggedStruct("delete", { id: UUIDv4, version: Version }),
+      Schema.TaggedStruct("pin", SavedFilterPin.fields),
+      Schema.TaggedStruct("delete", SavedFilterTarget.fields),
     ]);
-    const update = database.rpc("ea_write_filter", {
-      input: Schema.Struct({ command: Command }),
+    const update = yield* DataApi.rpc("ea_write_filter", {
+      parameter: "command",
+      input: Command,
       output: Schema.Union([
         SavedFilter,
         Schema.Literals(["missing", "denied", "conflict", "deleted"]),
@@ -130,7 +114,7 @@ export const SavedFilters = {
       command: typeof Command.Type,
     ) {
       const { id } = command;
-      const result = yield* update({ command }).pipe(Effect.mapError(failure));
+      const result = yield* update(command).pipe(Effect.mapError(failure));
       switch (result) {
         case "missing":
           return yield* new SavedFilterNotFound({
@@ -161,13 +145,12 @@ export const SavedFilters = {
       if (row === "deleted") return yield* unexpected();
       return row;
     });
-    const page = pageWindow(24);
     return {
       list: (query: SavedFilterSearch) =>
-        list({ query }).pipe(
+        list(query).pipe(
           Effect.mapError(failure),
           Effect.map((rows) =>
-            page.fromRows(rows, {
+            filterPage.fromRows(rows, {
               row: ({ cursor: _, ...row }) => row,
               cursor: (row) => row.cursor,
             }),
@@ -175,12 +158,11 @@ export const SavedFilters = {
         ),
       save: (draft: typeof SavedFilterInput.Type) =>
         changed({ ...draft, _tag: "save" }),
-      pin: (id: string, input: SavedFilterPin) =>
-        changed({ ...input, id, _tag: "pin" }),
-      remove: Effect.fn(function* (id: string, version: number) {
-        const result = yield* write({ _tag: "delete", id, version });
+      pin: (input: SavedFilterPin) => changed({ ...input, _tag: "pin" }),
+      remove: Effect.fn(function* (target: SavedFilterTarget) {
+        const result = yield* write({ ...target, _tag: "delete" });
         if (result !== "deleted") return yield* unexpected();
       }),
     };
-  },
-};
+  });
+}

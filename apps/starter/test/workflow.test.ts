@@ -5,7 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Effect, Schema } from "effect";
-import { Change } from "../src/workflow/api.js";
+import { AsyncResult } from "effect/reactivity";
+import { Draft, empty, reconcile, SaveState } from "../src/workflow/model.js";
+import { Change, type Ticket } from "../src/workflow/api.js";
 import { openReviews } from "../src/workflow/store.js";
 
 const request = {
@@ -67,5 +69,44 @@ test("retries are safe across restarts and competing decisions cannot overwrite 
         assert.deepEqual(yield* store.list, [approved]);
       }),
     ),
+  );
+});
+
+test("an uncertain review clears a draft only after the queue confirms the same submission", () => {
+  const draft = Draft.init({
+    subject: request.subject,
+    reviewer: request.reviewer,
+  });
+  const ticket: Ticket = { ...request, status: "Open" };
+  const submit = SaveState.Unconfirmed({ change: request });
+  const queue = (...tickets: Ticket[]) =>
+    AsyncResult.success({ tickets, reviewers: null });
+  assert.equal(reconcile(draft, submit, queue()).state, submit);
+  const mismatch = reconcile(
+    draft,
+    submit,
+    queue({ ...ticket, groupKey: "North" }),
+  );
+  assert.equal(mismatch.state._tag, "Conflict");
+  assert.equal(mismatch.draft, draft);
+  const saved = reconcile(draft, submit, queue(ticket));
+  assert.equal(saved.state._tag, "Saved");
+  assert.equal(saved.draft, empty);
+
+  const decide = SaveState.Unconfirmed({
+    change: { _tag: "Decide", id: ticket.id, status: "Approved" },
+  });
+  assert.equal(reconcile(draft, decide, queue(ticket)).state, decide);
+  const decided = reconcile(
+    draft,
+    decide,
+    queue({ ...ticket, status: "Approved" }),
+  );
+  assert.equal(decided.state._tag, "Saved");
+  assert.equal(decided.draft, draft);
+  assert.equal(
+    reconcile(draft, decide, queue({ ...ticket, status: "Returned" })).state
+      ._tag,
+    "Conflict",
   );
 });

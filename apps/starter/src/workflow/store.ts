@@ -1,3 +1,4 @@
+import { reportSource } from "../read.js";
 import { mkdirSync } from "node:fs";
 import { Config, Effect, Schema } from "effect";
 import {
@@ -62,10 +63,11 @@ export const openReviews = Effect.fn("openReviews")(function* (path: string) {
 
 type Request = HttpServerRequest.HttpServerRequest;
 
-export const reviewHandlers = Effect.fn("reviewHandlers")(function* (
-  mode: string,
-  host: string,
-) {
+export const reviewHandlers = Effect.gen(function* () {
+  const mode = yield* reportSource;
+  const host = yield* Config.String("APP_BIND_HOST").pipe(
+    Config.withDefault("127.0.0.1"),
+  );
   const app = yield* Config.String("DATABRICKS_APP_NAME").pipe(
     Config.withDefault(""),
   );
@@ -93,9 +95,9 @@ export const reviewHandlers = Effect.fn("reviewHandlers")(function* (
     ),
   );
   return {
-    reviews: () =>
+    list: () =>
       privateResponse.pipe(Effect.andThen(store ? store.list : disabled)),
-    write: ({ payload, request }: { payload: Change; request: Request }) => {
+    save: ({ payload, request }: { payload: Change; request: Request }) => {
       const json =
         request.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() ===
         "application/json";

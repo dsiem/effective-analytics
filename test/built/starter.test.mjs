@@ -529,9 +529,11 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   } finally {
     firstWrite.resolve();
   }
-  await expect(page.getByRole("alert")).toContainText("Save unconfirmed");
+  await expect(page.getByRole("alert")).toContainText(
+    "Could not confirm the change",
+  );
   await expect(subject).toHaveValue("Correct order 1002");
-  await page.getByRole("button", { name: "Retry save" }).click();
+  await page.getByRole("button", { name: "Retry submission" }).click();
   await expect(page.getByRole("status")).toContainText(
     "Saved · Correct order 1002",
   );
@@ -579,10 +581,20 @@ test("a standalone table app works offline and requires a viewer when hosted", a
     "Saved · Review the shipping address",
   );
   await page.getByRole("link", { name: "View reviews" }).click();
+  const decisions = [];
+  await page.route("**/api/reviews", (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    decisions.push(route.request().postDataJSON());
+    return decisions.length === 1 ? route.abort() : route.continue();
+  });
   await page.getByRole("button", { name: "Return", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Approve" })).toBeDisabled();
+  await page.getByRole("button", { name: "Retry decision" }).click();
   await expect(
     page.getByRole("article").filter({ hasText: "Kai" }),
   ).toContainText("Kai · Returned");
+  assert.equal(decisions.length, 2);
+  assert.deepEqual(decisions[0], decisions[1]);
   await page.goto(viewer + "/reviews");
   await expect(
     page.getByText("Reviews are unavailable for this account or deployment."),
@@ -600,8 +612,22 @@ test("a standalone table app works offline and requires a viewer when hosted", a
       "x-forwarded-access-token": token,
     });
   await signIn("requester");
+  await hosted.route(
+    "**/api/reviews",
+    (route) => route.fulfill({ json: { tickets: [], reviewers: [] } }),
+    { times: 1 },
+  );
   await hosted.goto(reviewApp + "/request");
-  await hosted.getByRole("textbox", { name: "Request" }).fill("Check amount");
+  const requestField = hosted.getByRole("textbox", { name: "Request" });
+  await requestField.fill("Check amount");
+  await expect(
+    hosted.getByRole("combobox", { name: "Reviewer" }),
+  ).toBeDisabled();
+  await expect(
+    hosted.getByRole("button", { name: "Send for review" }),
+  ).toBeDisabled();
+  await hosted.getByRole("button", { name: "Refresh reviewers" }).click();
+  await expect(requestField).toHaveValue("Check amount");
   await hosted.getByRole("combobox", { name: "Reviewer" }).selectOption("Ava");
   await hosted.getByRole("button", { name: "Send for review" }).click();
   await expect(hosted.getByText("Saved · Check amount")).toBeVisible();
@@ -610,5 +636,11 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   await expect(hosted.getByRole("button", { name: "Approve" })).toHaveCount(0);
   await signIn("reviewer");
   await hosted.reload();
-  await expect(hosted.getByRole("button", { name: "Approve" })).toBeVisible();
+  await expect(
+    hosted.getByRole("heading", { name: "Awaiting your review (1)" }),
+  ).toBeVisible();
+  const assignment = hosted.getByRole("article", { name: "Check amount" });
+  await expect(
+    assignment.getByRole("button", { name: "Approve" }),
+  ).toHaveAccessibleDescription("Check amount");
 });
