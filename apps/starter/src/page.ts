@@ -18,6 +18,9 @@ import { limit, preview, title } from "./report.js";
 import "@effective-analytics/workbench-ui/styles.css";
 import "./style.css";
 
+// @workflow
+import { Workflow } from "./workflow/page.js";
+// @end
 const columns: LocalTableOptions["columns"] = Object.entries(
   preview.fields,
 ).map(([name, field]) => ({
@@ -159,6 +162,21 @@ const Dashboard = Html.component({
           "Invalid filters. ",
           h.a.attr("href", AppRoute.Overview.href()).children("Reset filters"),
         );
+    // @workflow
+    // Keep the child mounted so its draft survives navigation.
+    const workflow = Workflow(h, {
+      props: {
+        screen:
+          route._tag === "Request" || route._tag === "Reviews"
+            ? route._tag
+            : null,
+        groupKey: typeof search.group === "string" ? search.group : null,
+        queueHref: AppRoute.Reviews.href({ search }),
+      },
+    });
+    if (route._tag === "Request" || route._tag === "Reviews")
+      return h.div.children(nav, workflow);
+    // @end
     const detail = AsyncResult.matchWithError(h.queries.report, {
       onInitial: () => h.p.attr("role", "status").children("Loading records…"),
       onError: failure,
@@ -216,7 +234,13 @@ const Dashboard = Html.component({
         );
       },
     });
-    return h.div.children(nav, detail);
+    return h.div.children(
+      nav,
+      // @workflow
+      workflow,
+      // @end
+      detail,
+    );
   },
 });
 

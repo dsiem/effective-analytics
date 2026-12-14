@@ -1,6 +1,6 @@
 ---
 name: effective-analytics
-description: Create or extend an Effective Analytics app with Effect, inspect a Unity Catalog table, bind a typed query to DuckDB or Databricks SQL, and verify interactive reports.
+description: Create or extend an Effective Analytics app with Effect, inspect a Unity Catalog table, bind a typed query to DuckDB or Databricks SQL, and verify interactive reports, forms and writebacks.
 ---
 
 # Build an Effective Analytics app
@@ -16,6 +16,8 @@ checkout for scaffolding and inspection. Its CLI runs from source.
    Inspect `pnpm ea create --help` for current options. Choose a new directory.
 2. Run `pnpm ea create ../studio-orders` for a credential-free example. For a named
    table use `pnpm ea create ../orders --table main.sales.orders --columns region,units`.
+   For forms or writes start with `pnpm ea create ../approvals --workflow`.
+   Combine `--workflow` with the table options when needed.
    For an offline rehearsal add `--schema apps/starter/test/orders.json` to
    the table command. The first install needs registry access or a warm cache.
    In automation pass explicit flags. Reserve `--wizard` for an interactive terminal.
@@ -52,6 +54,34 @@ fields silently. Spark DECIMAL(p,s) reads use exact decimal strings. Keep
 them exact when totaling money. A decimal SUM may have more fractional digits than the input.
 See test/drilldown.test.ts for converting an exact string like 456.800000000
 to cents with Effect BigDecimal and rejecting nonzero sub-cent digits. Do not copy production rows into fixtures.
+
+## Add a workflow
+
+Read “Forms and writebacks” in the generated README. With `--workflow` try
+New request → Reviews locally. For an existing read-only app generate a
+sibling example from the checkout when available. Preserve existing edits.
+
+- Define a typed intent, result and errors in src/workflow/api.ts. Register
+  endpoints in src/report.ts and handlers in src/routes.ts. Keep report
+  queries read-only. Verify the target ID, permissions and business rules
+  on the server. Use the synthetic Dispatch_ID or a verified stable key.
+- In src/workflow/page.ts reuse schemas with Validation.make, Form and Field.
+  Keep drafts in a mounted component, keyed by record when editing multiple
+  rows. Separate router Props from Model. On ChangedRoute use $.evolve
+  to retain local state. Keep drafts and private values out of the URL.
+- Use UiHttpApi.CommandService with ApiClient and `invalidates: () => [Queue]`.
+  Provide the command layer explicitly via Component.provide or alongside
+  queryLayers. In update use $.evolve(...).run with Save.make({ payload })
+  and Command.match. Guard duplicate submits in update and disable controls.
+- A failed transport can still refresh the query after commit. Reconcile
+  the original ID and values against the queue before retrying. Reuse the
+  same operation ID. Enforce uniqueness and guard status or version in SQL.
+  Test invalid input, lost responses both before and after commit, a two-tab
+  conflict, draft navigation and persistence across restart.
+- SQLite is local demo state. Never enable the demo store on a hosted route.
+  A reviewer label grants no rights. For hosted writes require authenticated
+  server-side authorization and a durable store such as Lakebase. Verify
+  denied reads and writes independently.
 
 ## Make the smallest edit that solves the task
 

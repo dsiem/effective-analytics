@@ -27,7 +27,17 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   const create = (...args) =>
     promisify(execFile)(process.execPath, [...cli, "create", ...args]);
   const studio = join(temp, "studio");
-  await Promise.all([create(cwd, "--table", table, ...schema), create(studio)]);
+  await Promise.all([
+    create(cwd, "--table", table, ...schema, "--workflow"),
+    create(studio),
+  ]);
+  await assert.rejects(readFile(join(studio, "src/workflow/api.ts")), {
+    code: "ENOENT",
+  });
+  assert.doesNotMatch(
+    await readFile(join(studio, "src/report.ts"), "utf8"),
+    /workflow|reviews/,
+  );
   for (const args of [["install"], ["typecheck"], ["test"]]) {
     execFileSync("pnpm", args, {
       cwd: studio,
@@ -111,7 +121,23 @@ test("a standalone table app works offline and requires a viewer when hosted", a
     body: "{}",
   });
   assert.equal(denied.status, 403);
+  const write = (base, payload) =>
+    fetch(base + "/api/reviews", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  const sample = {
+    _tag: "Submit",
+    id: crypto.randomUUID(),
+    subject: "Check",
+    groupKey: null,
+    reviewer: "Ava",
+  };
+  assert.equal((await fetch(viewer + "/api/reviews")).status, 403);
+  assert.equal((await write(viewer, sample)).status, 403);
   const demo = await serve("demo");
+  assert.equal((await write(demo, { ...sample, subject: " " })).status, 400);
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -260,4 +286,99 @@ test("a standalone table app works offline and requires a viewer when hosted", a
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   );
+
+  await page.getByRole("link", { name: "New request" }).click();
+  await expect(page).toHaveURL(demo + "/request?group=South");
+  const count = reads;
+  const submit = page.getByRole("button", { name: "Send for review" });
+  await submit.click();
+  const subject = page.getByRole("textbox", { name: "Request" });
+  await expect(subject).toBeFocused();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(subject).toHaveCSS("background-color", "rgb(35, 35, 35)");
+  await expect(submit).toHaveCSS("background-color", "rgb(227, 227, 227)");
+  await expect(subject).toHaveCSS("border-top-color", "rgb(255, 156, 166)");
+  await subject.fill("Correct order 1002");
+  await page.getByRole("link", { name: "Reviews", exact: true }).click();
+  await expect(page.getByText("No requests yet.")).toBeVisible();
+  await page.goBack();
+  await expect(subject).toHaveValue("Correct order 1002");
+  const reviewer = page.getByRole("textbox", { name: "Reviewer" });
+  await reviewer.fill("Ava");
+  const payloads = [];
+  const firstWrite = Promise.withResolvers();
+  await page.route("**/api/reviews", async (route) => {
+    const req = route.request();
+    if (req.method() !== "POST") return route.continue();
+    payloads.push(req.postDataJSON());
+    if (payloads.length === 1) await firstWrite.promise;
+    if (payloads.length === 2) await route.fetch();
+    return route.abort();
+  });
+  await reviewer.press("Enter");
+  try {
+    await expect(page.getByRole("status")).toHaveText("Saving…");
+    await expect(submit).toBeDisabled();
+    await expect(subject).toBeDisabled();
+  } finally {
+    firstWrite.resolve();
+  }
+  await expect(page.getByRole("alert")).toContainText("Save unconfirmed");
+  await expect(subject).toHaveValue("Correct order 1002");
+  await page.getByRole("button", { name: "Retry save" }).click();
+  await expect(page.getByRole("status")).toContainText(
+    "Saved · Correct order 1002",
+  );
+  await expect(subject).toHaveValue("");
+  await expect(page.getByRole("status")).toHaveCSS(
+    "color",
+    "rgb(157, 187, 204)",
+  );
+  await page.emulateMedia({ colorScheme: "light" });
+  assert.equal(payloads.length, 2);
+  assert.deepEqual(payloads[0], payloads[1]);
+  await page.unroute("**/api/reviews");
+  await page.getByRole("link", { name: "View reviews" }).click();
+  await expect(page.getByRole("article")).toHaveCount(1);
+  assert.equal(reads, count);
+  const decision = { _tag: "Decide", id: payloads[0].id, status: "Approved" };
+  assert.equal((await write(demo, decision)).status, 200);
+  const duplicate = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().endsWith("/api/reviews"),
+  );
+  await page.getByRole("button", { name: "Return", exact: true }).click();
+  assert.equal((await duplicate).status(), 409);
+  await expect(page.getByRole("alert")).toContainText("saved first");
+  await expect(page.getByRole("article")).toContainText("Approved");
+  await page.reload();
+  await expect(page.getByRole("article")).toContainText("Ava · Approved");
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.getByRole("link", { name: "View rows · South" }).click();
+  await expect(page).toHaveURL(demo + "/rows?group=South");
+  await expect(part).toBeVisible();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.getByRole("link", { name: "New request" }).click();
+  await subject.fill("Review the shipping address");
+  await reviewer.fill("Kai");
+  await submit.click();
+  await expect(page.getByRole("status")).toContainText(
+    "Saved · Review the shipping address",
+  );
+  await page.getByRole("link", { name: "View reviews" }).click();
+  await page.getByRole("button", { name: "Return", exact: true }).click();
+  await expect(
+    page.getByRole("article").filter({ hasText: "Kai" }),
+  ).toContainText("Kai · Returned");
+  await page.goto(viewer + "/reviews");
+  await expect(
+    page.getByText("Reviews are available only in the local demo."),
+  ).toBeVisible();
 });

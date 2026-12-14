@@ -17,6 +17,19 @@ const dev = Effect.gen(function* () {
     Effect.promise(() =>
       createServer({
         server: {
+          // @workflow
+          fs: {
+            deny: [
+              ".env",
+              ".env.*",
+              "*.{crt,pem,key,p12,pfx,cer,der}",
+              ".npmrc",
+              ".yarnrc.yml",
+              "**/.git/**",
+              "**/.local/**",
+            ],
+          },
+          // @end
           host: "127.0.0.1",
           port,
           strictPort: process.env.DATABRICKS_APP_PORT !== undefined,

@@ -11,6 +11,10 @@ export const AppRoute = Route.union({
   Overview: Route.make("/", { search }),
   Groups: Route.make("/groups", { search }),
   Rows: Route.make("/rows", { search }),
+  // @workflow
+  Request: Route.make("/request", { search }),
+  Reviews: Route.make("/reviews", { search }),
+  // @end
 });
 export type AppRoute = typeof AppRoute.Type;
 
@@ -22,6 +26,10 @@ export const pages = {
   Overview: "Overview",
   Groups: "Groups",
   Rows: "Table",
+  // @workflow
+  Request: "New request",
+  Reviews: "Reviews",
+  // @end
 } satisfies Partial<Record<AppRoute["_tag"], string>>;
 
 export function pageName({ _tag }: AppRoute) {

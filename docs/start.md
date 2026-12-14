@@ -34,6 +34,15 @@ newer checkout leaves existing apps alone.
 Use `pnpm ea create --help` for options, `pnpm ea create --wizard` for the
 Effect CLI prompt, or `pnpm ea --completions zsh` for shell completion.
 
+## Build a review workflow
+
+Use `pnpm ea create ../approvals --workflow` and the same install and dev
+commands above. Select a group, open **New request**, submit a request and
+choose **Reviews**. Approve it, reload and follow the link back to its rows.
+The [writeback walkthrough](../apps/starter/README.md#forms-and-writebacks)
+covers form validation, retries, conflicts and the path to a shared store.
+The example writes only to local SQLite. The default scaffold is read-only.
+
 ## Use your own columns
 
 From the checkout, inspect a table with your workspace URL and warehouse ID

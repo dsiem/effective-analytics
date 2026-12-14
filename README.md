@@ -27,6 +27,10 @@ The app runs on synthetic data in DuckDB. To start from a
 Unity Catalog table, use `pnpm ea create ../orders --table main.sales.orders`
 from this checkout.
 
+For [forms and writebacks](apps/starter/README.md#forms-and-writebacks),
+run `pnpm ea create ../approvals --workflow`. Submit requests, review them
+and follow links back to the rows. Writes stay in local SQLite.
+
 [Inspect a table and deploy your app](docs/start.md) · [Agent skill](.agents/skills/effective-analytics/SKILL.md) · [Starter source](apps/starter/)
 
 ## Explore Coffee Shop

@@ -12,6 +12,7 @@ const root = resolve(starter, "../..");
 export async function create(
   destination: string,
   model?: ReturnType<typeof render>,
+  workflow = false,
 ) {
   const name = basename(destination);
   if (!/^[a-z][a-z0-9-]{0,62}$/.test(name))
@@ -92,10 +93,12 @@ export async function create(
   }
   await cp(join(starter, "src"), join(output, "src"), {
     recursive: true,
+    filter: (path) => workflow || path !== join(starter, "src/workflow"),
   });
   await mkdir(join(output, "test"));
   for (const file of [
     "test/report.test.ts",
+    ...(workflow ? ["test/workflow.test.ts"] : []),
     "test/drilldown.test.ts",
     "tsconfig.json",
     "index.html",
@@ -128,6 +131,24 @@ export async function create(
     await write("src/fields.ts", model.fields);
     await write("src/data.ts", model.data);
   }
+  // Compile the complete template in this workspace and ship plain source in either variant.
+  for (const file of [
+    "dev.ts",
+    "src/report.ts",
+    "src/routes.ts",
+    "src/navigation.ts",
+    "src/client.ts",
+    "src/page.ts",
+  ]) {
+    const source = await readFile(join(output, file), "utf8");
+    await write(
+      file,
+      source.replace(
+        /^[ \t]*\/\/ @workflow\n([\s\S]*?)^[ \t]*\/\/ @end\n/gm,
+        workflow ? "$1" : "",
+      ),
+    );
+  }
   await write(
     "app.yaml",
     `command: ["node", "dist/src/server.js"]
@@ -146,5 +167,8 @@ ${model ? '  - name: DATABRICKS_WAREHOUSE_ID\n    valueFrom: "warehouse"\n' : ""
         .map(([key, path]) => `  "${key}": ${path}\n`)
         .join(""),
   );
-  await write(".gitignore", "node_modules/\ndist/\n.env*\n.databricks/\n");
+  await write(
+    ".gitignore",
+    "node_modules/\ndist/\n.env*\n.databricks/\n.local/\n",
+  );
 }
