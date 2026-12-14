@@ -14,6 +14,7 @@ import { reviews, write } from "./workflow/api.js";
 // @end
 export const title = "Studio dispatches";
 export const limit = 250;
+export const refreshHeader = "x-report-refresh";
 const source = Q.from(Records);
 export type SourceRow = Q.Row<typeof source>;
 export const preview = source.pipe(Q.take(Q.literal(Scalar.int4, limit)));

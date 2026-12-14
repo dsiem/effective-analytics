@@ -44,6 +44,58 @@ Viewers need warehouse access and the relevant Unity Catalog grants.
   or download links across viewers. Check ownership and current permissions
   before returning stored results or accepting a conversation ID.
 
+## Share identical reads
+
+Create one cache per report and data source when building the server. Provide
+the caller's layer on every read. In this example two tabs loading the same
+region at once share a query. Either tab can cancel independently.
+
+```ts
+import { makeQueryCache } from "@effective-analytics/lakehouse";
+
+const makeOrders = makeQueryCache(
+  (input: { readonly region: string }) =>
+    SqlClient.use(
+      (sql) => sql`
+        SELECT COUNT(*) AS orders FROM main.sales.orders
+        WHERE region = ${input.region}
+      `,
+    ),
+  { capacity: 64, timeToLive: "15 seconds" },
+);
+
+const orders = await Effect.runPromise(makeOrders);
+const read = (headers: ProxyHeaders, region: string, refresh = false) =>
+  orders
+    .get({ region }, { refresh })
+    .pipe(Effect.provide(lake.asUser(headers)));
+```
+
+**Omit `timeToLive` to share only in-flight work.** A positive duration allows
+successful results to outlive changes to data or grants. A hit skips the
+warehouse permission check. Leave the TTL at zero when every subsequent
+read must see current permissions. Enforce any application-specific access
+rules before calling `get`, including on a cache hit.
+
+- The key includes the workspace factory, viewer ID and a process-keyed digest
+  of the forwarded token. Token rotation starts a new partition. An app
+  workspace has its own partition for the lifetime of that acquired layer.
+  Raw credentials and HTTP headers stay out of keys.
+- Include all result-affecting inputs, such as a tenant, filter or cursor.
+  Effect compares immutable inputs structurally. Share only immutable,
+  materialized data. Keep writes, streams, signed URLs and SQL plans outside
+  the cache.
+- Capacity limits the entries retained per report across all viewers in
+  this process. Active work stays joinable under eviction pressure. Put
+  deadlines and concurrency limits inside the lookup. The last waiter
+  leaving interrupts the lookup. Failures and cancellations expire immediately.
+- `get(input, { refresh: true })` replaces a completed value or joins an
+  active read. A failed refresh leaves no old value to serve. For a known
+  change, `yield* orders.invalidate({ region })` under the caller's layer
+  detaches that entry, including pending work. Existing callers can finish.
+  `yield* orders.invalidateAll` clears every partition of this report in
+  this process. Other processes have independent caches.
+
 ## Compose services
 
 Both layers provide `Workspace`, `DatabricksClient` and `SqlClient`. For a server

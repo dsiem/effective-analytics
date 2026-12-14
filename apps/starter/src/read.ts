@@ -3,6 +3,7 @@ import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import {
   lakehouse,
   makeAdmission,
+  makeQueryCache,
   type ProxyHeaders,
   Workspace,
 } from "@effective-analytics/lakehouse";
@@ -13,6 +14,7 @@ import {
   Q,
 } from "@effective-analytics/query";
 import * as Databricks from "@effective-analytics/query/databricks";
+import { refreshHeader } from "./report.js";
 import { Records } from "./fields.js";
 import { sample, table } from "./data.js";
 
@@ -42,11 +44,16 @@ type Query<A, E, R> = (
   session: Effect.Success<typeof local>,
 ) => Effect.Effect<A, E, R>;
 
+type ReportQuery<I, A, E, R> = (
+  session: Effect.Success<typeof local>,
+  input: I,
+) => Effect.Effect<A, E, R>;
+
 const decodeWarehouse = Schema.decodeUnknownEffect(
   Schema.Struct({ state: Schema.Literals(["STARTING", "RUNNING", "STOPPED"]) }),
 );
 
-// Only the admission gate is shared. Every execution gets its own identity and plan.
+// Each warehouse execution plans in the calling viewer’s workspace.
 export const makeWarehouse = Effect.fn(function* (
   source: NonNullable<typeof table>,
 ) {
@@ -95,8 +102,10 @@ export const makeReader = Effect.gen(function* () {
     return {
       mode,
       startup: (_headers: ProxyHeaders) => Effect.succeed("done" as const),
-      read: <A, E, R>(_headers: ProxyHeaders, query: Query<A, E, R>) =>
-        query(session),
+      prepare: <I, A, E, R>(query: ReportQuery<I, A, E, R>) =>
+        Effect.succeed((_headers: ProxyHeaders, input: I) =>
+          query(session, input),
+        ),
     };
   }
   if (mode !== "viewer" || !table)
@@ -106,6 +115,10 @@ export const makeReader = Effect.gen(function* () {
       ),
     );
   const { lake, run, state } = yield* makeWarehouse(table);
+  const ttlSeconds = yield* Config.schema(
+    Schema.Natural,
+    "REPORT_CACHE_TTL_SECONDS",
+  ).pipe(Config.withDefault(0));
   return {
     mode,
     startup: (headers: ProxyHeaders) =>
@@ -123,7 +136,16 @@ export const makeReader = Effect.gen(function* () {
         }),
         Effect.provide(lake.asUser(headers)),
       ),
-    read: <A, E, R>(headers: ProxyHeaders, query: Query<A, E, R>) =>
-      run(query).pipe(Effect.provide(lake.asUser(headers))),
+    prepare: <I, A, E, R>(query: ReportQuery<I, A, E, R>) =>
+      Effect.map(
+        makeQueryCache((input: I) => run((session) => query(session, input)), {
+          capacity: 64,
+          timeToLive: `${ttlSeconds} seconds`,
+        }),
+        (cache) => (headers: ProxyHeaders, input: I) =>
+          cache
+            .get(input, { refresh: headers[refreshHeader] === "1" })
+            .pipe(Effect.provide(lake.asUser(headers))),
+      ),
   };
 });

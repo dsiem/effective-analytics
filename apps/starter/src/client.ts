@@ -7,7 +7,8 @@ import {
   Cancelled,
   withProgress,
 } from "@effective-analytics/workbench-ui/query-progress";
-import { api, records, type Input } from "./report.js";
+import type { AsyncResult } from "effect/reactivity";
+import { api, records, refreshHeader, type Input } from "./report.js";
 
 export class ApiClient extends Context.Service<
   ApiClient,
@@ -20,9 +21,25 @@ export class ApiClient extends Context.Service<
 
 export const reportError = Schema.Union([Schema.String, Cancelled]);
 export const reportStream =
-  (label: string) =>
+  (
+    label: string,
+    previous: Effect.Effect<
+      AsyncResult.AsyncResult<unknown, unknown>,
+      never,
+      Query.Cache
+    >,
+  ) =>
   <A, E extends { readonly _tag: string }, R>(read: Effect.Effect<A, E, R>) =>
-    read.pipe(
+    previous.pipe(
+      Effect.flatMap((state) =>
+        state._tag === "Initial"
+          ? read
+          : read.pipe(
+              Effect.provideService(FetchHttpClient.RequestInit, {
+                headers: { [refreshHeader]: "1" },
+              }),
+            ),
+      ),
       Effect.mapError((error) =>
         error._tag === "Forbidden"
           ? "Access denied. Check your sign-in, warehouse access and table grants."
@@ -54,7 +71,7 @@ export class ReportData extends Query.StreamService<ReportData>()(
           ? "DuckDB · Synthetic data"
           : "Databricks · Viewer";
       return { rows, source };
-    }).pipe(reportStream("records")),
+    }).pipe(reportStream("records", ReportData.peek({ payload }))),
   );
 }
 

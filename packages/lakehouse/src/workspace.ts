@@ -1,3 +1,4 @@
+import { createHmac, randomBytes } from "node:crypto";
 import { Context, Effect, Layer, Option, Redacted } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import {
@@ -17,8 +18,10 @@ interface Session {
   readonly instance: symbol;
   readonly principal: Principal;
   readonly token: AccessToken;
+  readonly credential?: string;
 }
 const sessionKey = Symbol("Workspace.session");
+const digestKey = randomBytes(32);
 
 export class Workspace extends Context.Service<
   Workspace,
@@ -29,6 +32,19 @@ export class Workspace extends Context.Service<
     readonly accessToken: AccessToken;
   }
 >()("@effective-analytics/lakehouse/Workspace") {}
+
+// Keep credentials out of cache keys. A factory shares its namespace across
+// viewer requests, while each app layer owns a separate credential source.
+export const queryOwner = Workspace.use((current) => {
+  const session = current[sessionKey];
+  return session
+    ? Effect.succeed({
+        instance: session.instance,
+        principal: session.principal,
+        credential: session.credential,
+      })
+    : Effect.fail(permissionDenied("Workspace identity required."));
+});
 
 // A client or SQL page can outlive a request. Capture only the owner and
 // resolve the current request's credential on every authenticated operation.
@@ -56,6 +72,8 @@ const fromProxy = (instance: symbol, headers: ProxyHeaders) => {
   return Effect.succeed<Session>({
     instance,
     principal: `user:${id}`,
+    // A replacement token can carry narrower scopes for the same viewer.
+    credential: createHmac("sha256", digestKey).update(token).digest("hex"),
     token: Effect.succeed(Redacted.make(token)),
   });
 };

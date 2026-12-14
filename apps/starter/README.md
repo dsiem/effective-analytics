@@ -286,7 +286,7 @@ In `src/routes.ts`, import `summary` and `totals`. Add one entry to
 viewer-scoped compute and applies the same error and response policy.
 
 ```ts
-totals: serve(totals, ({ run, provider }, input) =>
+totals: yield* serve(totals, ({ run, provider }, input) =>
   run(Q.provide(summary, provider), input),
 ),
 ```
@@ -316,7 +316,7 @@ export class Totals extends Query.StreamService<Totals>()("Totals", {
 }) {
   static readonly layer = this.toLayer(({ payload }) =>
     ApiClient.use(({ reports }) => reports.totals({ payload })).pipe(
-      reportStream("order totals"),
+      reportStream("order totals", Totals.peek({ payload })),
     ),
   );
 }
@@ -382,7 +382,7 @@ export const regions = report("regions", byRegion);
 ```
 
 In `src/client.ts`, copy the `Totals` service with class and service name
-`Regions` and replace `totals` with `regions` throughout. Use `reportStream("regions")`. Add this to `queries`.
+`Regions` and replace `totals` with `regions` throughout. Use `reportStream("regions", Regions.peek({ payload }))`. Add this to `queries`.
 
 ```ts
 regions: fromRoute(Regions, () => ({ payload: {} })),
@@ -529,9 +529,30 @@ identity. A confirmed `STARTING` shows a snackbar with a spinner and
 **Cancel**. If the check fails, the report keeps loading and the slow
 query timer still works.
 
+### Share warehouse reads
+
+Two tabs sending the same report payload with the same viewer ID and token
+share one warehouse read in this server process. Cancelling one request
+leaves the other running. Each request keeps its own `x-report-id` and
+`Cache-Control: no-store`. A caller joining a read or using a cached result
+submits no statements of its own.
+
+By default the next request after completion reads the warehouse again.
+Set `REPORT_CACHE_TTL_SECONDS` to a positive whole number, such as `15`,
+to reuse successful results for that many seconds. Each report holds up to
+64 cache entries across viewers. **A cached result can outlive a permission
+change.** Keep the default of `0` when you need current grants on subsequent
+reads. A change of viewer or token always starts a separate lookup.
+
+**Refresh** skips completed results and joins an existing read if one is
+running. When adding a report, pass its own `peek` to `reportStream` so
+the client can distinguish a refresh from the first request. The server
+caches rows before HTTP encoding. Demo data and workflow writes bypass
+the warehouse cache.
+
 ### Name each query and set its slow threshold
 
-The preview uses `reportStream("records")`, which calls `withProgress` in [src/client.ts](src/client.ts).
+The preview uses `reportStream("records", ReportData.peek({ payload }))`, which calls `withProgress` in [src/client.ts](src/client.ts).
 The chart and table show placeholders while the first result loads. After
 400 ms a snackbar shows **Loading records…** and **Cancel**. Elapsed time
 appears after five seconds. Set `message` to change the text or `slowAfter`

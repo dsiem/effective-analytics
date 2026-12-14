@@ -96,6 +96,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
         DATABRICKS_HOST: "https://workspace.invalid",
         DATABRICKS_WAREHOUSE_ID: "test",
         WAREHOUSE_MAX_CONCURRENCY: "1",
+        REPORT_CACHE_TTL_SECONDS: "120",
       },
       stdio: ["ignore", "pipe", "inherit"],
     });
@@ -293,6 +294,36 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   await page.getByRole("button", { name: /Refresh/ }).click();
   await expect(page.getByRole("status")).toContainText("0 rows");
   await expect(notice).toHaveCount(0);
+  // Each response is private to the request, even on a server-side hit.
+  const readRecords = (user, token) =>
+    fetch(viewer + "/api/records", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-forwarded-user": user,
+        "x-forwarded-access-token": token,
+      },
+      body: "{}",
+    });
+  const hit = await readRecords("viewer", "ready");
+  assert.equal(hit.status, 200);
+  assert.equal(hit.headers.get("cache-control"), "no-store");
+  assert.notEqual(
+    hit.headers.get("x-report-id"),
+    report.headers()["x-report-id"],
+  );
+  await expect.poll(() => logs).toContain(hit.headers.get("x-report-id"));
+  assert.doesNotMatch(logs, /statement-13\b/);
+  assert.equal((await readRecords("viewer", "")).status, 403);
+  const updated = page.waitForRequest((request) =>
+    request.url().endsWith("/api/records"),
+  );
+  await page.getByRole("button", { name: /Refresh/ }).click();
+  assert.equal((await updated).headers()["x-report-refresh"], "1");
+  await expect.poll(() => logs).toContain("statement-14");
+  assert.equal((await readRecords("another", "ready")).status, 200);
+  await expect.poll(() => logs).toContain("statement-16");
+
   await page.setExtraHTTPHeaders({});
   const filtered = demo + "/?region=West#sales";
   let reads = 0;
