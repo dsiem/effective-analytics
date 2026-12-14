@@ -9,7 +9,8 @@ import { Html } from "effect/ui/html";
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing";
 import { Locator, TestHost } from "effect/ui/testing";
 import { dataset } from "@effective-analytics/workbench-core";
-import { Lakebase } from "@effective-analytics/workbench-collaboration";
+import { Lakebase } from "@effective-analytics/databricks-lakebase";
+import { Collaboration } from "@effective-analytics/workbench-collaboration";
 import { installCollaboration } from "@effective-analytics/workbench-collaboration/setup";
 import * as RecordPreview from "@effective-analytics/workbench-core/record-preview";
 import { h3Cells } from "@effective-analytics/workbench-core/spark";
@@ -162,8 +163,8 @@ try {
   const { comments, filters, count } = await Effect.runPromise(
     Effect.all({
       count: Lakebase.method("stock_count", { output: Schema.Int }),
-      comments: Lakebase.comments(Stock, key),
-      filters: Lakebase.savedFilters(
+      comments: Collaboration.comments(Stock, key),
+      filters: Collaboration.savedFilters(
         Schema.Struct({ category: Schema.String }),
       ),
     }).pipe(

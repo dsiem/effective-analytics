@@ -1,6 +1,7 @@
 import { Context, Effect, Layer } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
-import { Lakebase } from "@effective-analytics/workbench-collaboration";
+import { Lakebase } from "@effective-analytics/databricks-lakebase";
+import { Collaboration } from "@effective-analytics/workbench-collaboration";
 import {
   collaborationResponse,
   type CollaborationFailure,
@@ -17,8 +18,8 @@ const asTrip = <A extends { readonly record: TripSnapshot }>({
 }: A) => ({ ...rest, trip });
 
 const capabilities = Effect.all({
-  comments: Lakebase.comments(TripSnapshot, (trip) => trip.trip_id),
-  filters: Lakebase.savedFilters(Filters),
+  comments: Collaboration.comments(TripSnapshot, (trip) => trip.trip_id),
+  filters: Collaboration.savedFilters(Filters),
 });
 const connect = (url: string, localProfile?: string) =>
   capabilities.pipe(
@@ -32,10 +33,10 @@ const connect = (url: string, localProfile?: string) =>
 
 export type Stores = Effect.Success<typeof capabilities>;
 
-export class Collaboration extends Context.Service<
-  Collaboration,
+export class TaxiCollaboration extends Context.Service<
+  TaxiCollaboration,
   ReturnType<typeof connect>
->()("app/Collaboration") {
+>()("app/TaxiCollaboration") {
   static layer = (development = false) =>
     Layer.effect(
       this,
@@ -57,7 +58,7 @@ export class Collaboration extends Context.Service<
 }
 
 export const CollaborationRoutes = Layer.unwrap(
-  Effect.map(Collaboration, (stores) => {
+  Effect.map(TaxiCollaboration, (stores) => {
     const handle = <A, E extends CollaborationFailure, R>(
       run: (stores: Stores) => Effect.Effect<A, E, R>,
     ) => collaborationResponse(Effect.flatMap(stores, run));

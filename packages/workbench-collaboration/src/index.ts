@@ -1,1 +1,1 @@
-export * as Lakebase from "./lakebase.js";
+export * as Collaboration from "./collaboration.js";

@@ -21,11 +21,6 @@ import {
 } from "@effective-analytics/workbench-core/errors";
 import { commentPage, filterPage } from "./pages.js";
 
-export const method: typeof Lakebase.method = Lakebase.method;
-export const layer: typeof Lakebase.layer = Lakebase.layer;
-export type MethodError = Lakebase.MethodError;
-export type Database = Lakebase.Database;
-
 const failure = (error: Lakebase.MethodError) =>
   error._tag === "PermissionDenied" || error._tag === "InvalidRequest"
     ? error

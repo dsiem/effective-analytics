@@ -11,8 +11,9 @@ import {
   HttpServerRequest,
 } from "effect/http";
 import { endpoint, wire } from "./lakebase-fixture.js";
-import { Collaboration as TaxiCollaboration } from "../src/collaboration.js";
-import { Lakebase } from "@effective-analytics/workbench-collaboration";
+import { TaxiCollaboration } from "../src/collaboration.js";
+import { Lakebase } from "@effective-analytics/databricks-lakebase";
+import { Collaboration } from "@effective-analytics/workbench-collaboration";
 import { installCollaboration } from "@effective-analytics/workbench-collaboration/setup";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import {
@@ -389,14 +390,14 @@ test("an order app can use both capabilities with its own codecs", async () => {
       yield* sql`GRANT ea_collaborator TO alice`;
       yield* sql`INSERT INTO ea_collaboration.viewers VALUES ('alice','account-1','Alice')`;
       const database = Lakebase.layer(endpoint);
-      const notes = yield* Lakebase.comments(
+      const notes = yield* Collaboration.comments(
         Schema.Struct({
           reference: Schema.String,
           remaining: Schema.Int,
         }),
         (r) => r.reference,
       ).pipe(Effect.provide(database));
-      const filters = yield* Lakebase.savedFilters(
+      const filters = yield* Collaboration.savedFilters(
         Schema.Struct({
           region: Schema.String,
           minimum: Schema.NumberFromString.check(Schema.isInt()),

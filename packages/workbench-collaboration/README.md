@@ -1,8 +1,9 @@
 # Workbench collaboration
 
-Install `@effective-analytics/workbench-collaboration` alongside `effect`.
-Its `Lakebase` export combines the viewer client with comments and saved
-filters. Custom methods and built-in capabilities share one layer. The
+Install `@effective-analytics/workbench-collaboration` and
+`@effective-analytics/databricks-lakebase` alongside `effect`.
+`Collaboration` provides comments and saved filters. `Lakebase` binds them
+and any custom methods to one viewer layer. The
 [Lakebase Data API](../databricks-lakebase/#call-lakebase-as-the-viewer)
 authenticates each request as the current viewer.
 
@@ -14,7 +15,8 @@ your HTTP handlers.
 
 ```ts
 import { Effect, Schema } from "effect";
-import { Lakebase } from "@effective-analytics/workbench-collaboration";
+import { Lakebase } from "@effective-analytics/databricks-lakebase";
+import { Collaboration } from "@effective-analytics/workbench-collaboration";
 
 const Order = Schema.Struct({
   reference: Schema.String,
@@ -25,8 +27,8 @@ const orders = Effect.all({
     input: Schema.Struct({ reference: Schema.String }),
     output: Schema.NullOr(Order),
   }),
-  comments: Lakebase.comments(Order, (order) => order.reference),
-  filters: Lakebase.savedFilters(Schema.Struct({ region: Schema.String })),
+  comments: Collaboration.comments(Order, (order) => order.reference),
+  filters: Collaboration.savedFilters(Schema.Struct({ region: Schema.String })),
 }).pipe(Effect.provide(Lakebase.layer(url)));
 ```
 
