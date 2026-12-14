@@ -46,9 +46,18 @@ export const warehouse = (options: WarehouseOptions) =>
 
 export const lakehouse = ({
   host,
+  cacheScope,
   ...options
-}: WarehouseOptions & { readonly host: string }) => {
-  const identity = workspace(host);
+}: WarehouseOptions & {
+  readonly host: string;
+  readonly cacheScope?: string;
+}) => {
+  const identity = workspace(
+    host,
+    cacheScope?.trim()
+      ? JSON.stringify([cacheScope, options.warehouseId])
+      : undefined,
+  );
 
   return {
     asApp: (credentials: AppCredentials) =>

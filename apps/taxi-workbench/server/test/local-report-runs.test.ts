@@ -5,7 +5,7 @@ import { Effect, Schema } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import { JobRunId } from "@effective-analytics/workbench-core/contracts";
 import * as LocalRuns from "@effective-analytics/workbench-core/local-runs";
-import { embeddedPostgres } from "./embedded-postgres.js";
+import { embeddedPostgres } from "../../../../packages/lakehouse/test/embedded-postgres.js";
 
 test("a local calculation that fails mid-transaction rolls back before a retry", async () => {
   await Effect.runPromise(

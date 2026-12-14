@@ -18,6 +18,10 @@ import {
   type ServiceUnavailable,
 } from "@effective-analytics/workbench-core/errors";
 import { pgPassword, restoreCredentialFailure } from "./pg-credentials.js";
+import {
+  persistentCache,
+  type LakebaseQueryCacheOptions,
+} from "./lakebase-query-cache.js";
 import { Workspace } from "./workspace.js";
 
 const Credential = Schema.Struct({ token: Schema.NonEmptyString });
@@ -158,3 +162,11 @@ export class Lakebase extends Context.Service<
       }).pipe(Effect.provide(Reactivity.layer)),
     );
 }
+
+export type { LakebaseQueryCacheOptions } from "./lakebase-query-cache.js";
+
+/** Build once under the app-owned Lakebase layer. Provide the viewer at get time. */
+export const makeLakebaseQueryCache = <I, A, E, R>(
+  lookup: (input: I) => Effect.Effect<A, E, R>,
+  options: LakebaseQueryCacheOptions<I, A>,
+) => Lakebase.use((db) => persistentCache(db, lookup, options));

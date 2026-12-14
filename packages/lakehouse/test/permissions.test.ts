@@ -3,8 +3,9 @@ import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { Effect } from "effect";
 import { FetchHttpClient } from "effect/http";
+import { isSqlError } from "effect/sql/SqlError";
 import { SqlClient } from "effect/sql/SqlClient";
-import { lakehouse } from "../src/index.js";
+import { lakehouse, makeQueryCache } from "../src/index.js";
 
 test("identical concurrent queries respect row policies and SELECT grants", async (t) => {
   const db = await PGlite.create();
@@ -72,18 +73,27 @@ test("identical concurrent queries respect row policies and SELECT grants", asyn
     }
   };
 
-  const report = Effect.gen(function* () {
-    const sql = yield* SqlClient;
-    const orders = yield* sql`SELECT item FROM orders`;
-    const payroll = yield* Effect.result(sql`SELECT amount FROM payroll`);
-    return { orders, payroll };
-  });
+  const payrollRead = await Effect.runPromise(
+    makeQueryCache(
+      (_: string) => SqlClient.use((sql) => sql`SELECT amount FROM payroll`),
+      { capacity: 4, timeToLive: "1 minute" },
+    ),
+  );
+  const report = (refresh = false) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient;
+      const orders = yield* sql`SELECT item FROM orders`;
+      const payroll = yield* Effect.result(
+        payrollRead.get("total", { refresh }),
+      );
+      return { orders, payroll };
+    });
   const lake = lakehouse({
     host: "https://workspace.example",
     warehouseId: "test",
   });
-  const asUser = (id: string, token: string) =>
-    report.pipe(
+  const asUser = (id: string, token: string, refresh = false) =>
+    report(refresh).pipe(
       Effect.provide(
         lake.asUser({
           "x-forwarded-user": id,
@@ -101,5 +111,18 @@ test("identical concurrent queries respect row policies and SELECT grants", asyn
   assert.equal(alice.payroll._tag, "Success");
   assert.deepEqual(alice.payroll.success, [{ amount: "42" }]);
   assert.equal(bob.payroll._tag, "Failure");
+  assert.ok(isSqlError(bob.payroll.failure));
   assert.equal(bob.payroll.failure.reason._tag, "AuthorizationError");
+
+  await db.exec("REVOKE SELECT ON payroll FROM alice");
+  for (const refresh of [true, false]) {
+    const after = await Effect.runPromise(
+      asUser("1", "token-a", refresh).pipe(
+        Effect.provideService(FetchHttpClient.Fetch, fetch),
+      ),
+    );
+    assert.equal(after.payroll._tag, "Failure");
+    assert.ok(isSqlError(after.payroll.failure));
+    assert.equal(after.payroll.failure.reason._tag, "AuthorizationError");
+  }
 });

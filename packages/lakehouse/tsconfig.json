@@ -9,7 +9,8 @@
           "effect/http",
           "effect/sql",
           "effect/reactivity",
-          "@effect/sql-pg/PgClient#make"
+          "@effect/sql-pg/PgClient#make",
+          "@effect/sql-pg/PgClient#makeCompiler"
         ]
       }
     ]

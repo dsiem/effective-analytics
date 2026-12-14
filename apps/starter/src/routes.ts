@@ -1,5 +1,5 @@
 import { observeRead } from "@effective-analytics/lakehouse";
-import { Effect, Layer, Predicate } from "effect";
+import { Effect, Layer, Predicate, type Schema } from "effect";
 import {
   HttpEffect,
   type HttpServerRequest,
@@ -20,7 +20,7 @@ import { reviewHandlers } from "./workflow/store.js";
 // @end
 const reports = HttpApiBuilder.group(api, "reports", (group) =>
   Effect.gen(function* () {
-    const { read, mode, startup } = yield* makeReader;
+    const { prepare, mode, startup } = yield* makeReader;
     const policy = {
       classifyError: (error: unknown) =>
         Predicate.isTagged(error, "PermissionDenied") ||
@@ -32,13 +32,26 @@ const reports = HttpApiBuilder.group(api, "reports", (group) =>
       "cache-control": "no-store",
       "x-report-source": mode,
     });
-    function serve<C extends Report, E, R>(
-      report: C,
+    function* serve<C extends Report, E, R>(
+      report: C & {
+        readonly contract: {
+          readonly input: Schema.Codec<C["contract"]["input"]["Type"], unknown>;
+        };
+        readonly success: Schema.Codec<
+          readonly C["contract"]["row"]["Type"][],
+          unknown
+        >;
+      },
       execute: (
         session: Effect.Success<typeof local>,
         input: C["contract"]["input"]["Type"],
       ) => Effect.Effect<readonly C["contract"]["row"]["Type"][], E, R>,
     ) {
+      const read = yield* prepare(execute, {
+        name: report.endpoint.identifier,
+        input: report.contract.input,
+        success: report.success,
+      });
       return ({
         request,
         payload,
@@ -46,9 +59,7 @@ const reports = HttpApiBuilder.group(api, "reports", (group) =>
         request: HttpServerRequest.HttpServerRequest;
         payload: C["contract"]["input"]["Type"];
       }) => {
-        const rows = read(request.headers, (session) =>
-          execute(session, payload),
-        );
+        const rows = read(request.headers, payload);
         if (mode === "demo")
           return respond(report, rows, policy).pipe(Effect.map(headers));
         const requestId = crypto.randomUUID();
@@ -86,7 +97,7 @@ const reports = HttpApiBuilder.group(api, "reports", (group) =>
       // @workflow
       ...workflow,
       // @end
-      records: serve(records, ({ run, provider }, input) =>
+      records: yield* serve(records, ({ run, provider }, input) =>
         run(Q.provide(preview, provider), input),
       ),
     });

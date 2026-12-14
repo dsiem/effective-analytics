@@ -1,10 +1,12 @@
-import { Config, Effect, Schema } from "effect";
+import { Config, Context, Effect, Layer, Schema } from "effect";
 import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import {
   lakehouse,
   makeAdmission,
+  makeQueryCache,
   type ProxyHeaders,
   Workspace,
+  workspace,
 } from "@effective-analytics/lakehouse";
 import {
   Compute,
@@ -13,6 +15,7 @@ import {
   Q,
 } from "@effective-analytics/query";
 import * as Databricks from "@effective-analytics/query/databricks";
+import { refreshHeader } from "./report.js";
 import { Records } from "./fields.js";
 import { sample, table } from "./data.js";
 
@@ -42,20 +45,28 @@ type Query<A, E, R> = (
   session: Effect.Success<typeof local>,
 ) => Effect.Effect<A, E, R>;
 
+type ReportQuery<I, A, E, R> = (
+  session: Effect.Success<typeof local>,
+  input: I,
+) => Effect.Effect<A, E, R>;
+
 const decodeWarehouse = Schema.decodeUnknownEffect(
   Schema.Struct({ state: Schema.Literals(["STARTING", "RUNNING", "STOPPED"]) }),
 );
 
-// Only the admission gate is shared. Every execution gets its own identity and plan.
+// Each warehouse execution plans in the calling viewer’s workspace.
 export const makeWarehouse = Effect.fn(function* (
   source: NonNullable<typeof table>,
+  cacheScope?: string,
 ) {
   const warehouseId = yield* Config.schema(
     Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]+$/)),
     "DATABRICKS_WAREHOUSE_ID",
   );
+  const host = yield* Config.NonEmptyString("DATABRICKS_HOST");
   const lake = lakehouse({
-    host: yield* Config.NonEmptyString("DATABRICKS_HOST"),
+    host,
+    ...(cacheScope && { cacheScope }),
     warehouseId,
   });
   const admission = makeAdmission({
@@ -83,7 +94,40 @@ export const makeWarehouse = Effect.fn(function* (
       });
       return query({ run: compute.run, provider });
     }).pipe(admission.effect);
-  return { lake, state, run };
+  return { lake, state, run, host };
+});
+
+type ReportCodecs<I, A> = {
+  readonly name: string;
+  readonly input: Schema.Codec<I, unknown>;
+  readonly success: Schema.Codec<A, unknown>;
+};
+
+const sharedCache = Effect.fn(function* (host: string) {
+  const { Lakebase, makeLakebaseQueryCache } = yield* Effect.promise(
+    () => import("@effective-analytics/lakehouse/lakebase"),
+  );
+  const clientId = yield* Config.NonEmptyString("DATABRICKS_CLIENT_ID");
+  const clientSecret = yield* Config.Redacted("DATABRICKS_CLIENT_SECRET");
+  const pool = Lakebase.layer({
+    endpoint: yield* Config.NonEmptyString("LAKEBASE_ENDPOINT"),
+    username: yield* Config.NonEmptyString("PGUSER").pipe(
+      Config.withDefault(clientId),
+    ),
+    database: yield* Config.NonEmptyString("PGDATABASE").pipe(
+      Config.withDefault("databricks_postgres"),
+    ),
+  }).pipe(
+    Layer.provide(
+      workspace(host).asApp({ clientId, clientSecret, scope: "all-apis" }),
+    ),
+  );
+  const context = yield* Layer.build(pool);
+  return {
+    makeLakebaseQueryCache,
+    provide: Effect.provideService(Lakebase, Context.get(context, Lakebase)),
+    secret: yield* Config.Redacted("REPORT_CACHE_SECRET"),
+  };
 });
 
 export const makeReader = Effect.gen(function* () {
@@ -95,8 +139,13 @@ export const makeReader = Effect.gen(function* () {
     return {
       mode,
       startup: (_headers: ProxyHeaders) => Effect.succeed("done" as const),
-      read: <A, E, R>(_headers: ProxyHeaders, query: Query<A, E, R>) =>
-        query(session),
+      prepare: <I, A, E, R>(
+        query: ReportQuery<I, A, E, R>,
+        _report: ReportCodecs<I, A>,
+      ) =>
+        Effect.succeed((_headers: ProxyHeaders, input: I) =>
+          query(session, input),
+        ),
     };
   }
   if (mode !== "viewer" || !table)
@@ -105,7 +154,20 @@ export const makeReader = Effect.gen(function* () {
         "Viewer mode requires a table. Use REPORT_SOURCE=demo for fixtures.",
       ),
     );
-  const { lake, run, state } = yield* makeWarehouse(table);
+  const ttlSeconds = yield* Config.schema(
+    Schema.Natural,
+    "REPORT_CACHE_TTL_SECONDS",
+  ).pipe(Config.withDefault(0));
+  const backend = yield* Config.schema(
+    Schema.Literals(["memory", "lakebase"]),
+    "REPORT_CACHE_BACKEND",
+  ).pipe(Config.withDefault("memory"));
+  const scope =
+    backend === "lakebase" && ttlSeconds > 0
+      ? yield* Config.NonEmptyString("REPORT_CACHE_NAMESPACE")
+      : undefined;
+  const { lake, run, state, host } = yield* makeWarehouse(table, scope);
+  const shared = scope ? yield* sharedCache(host) : undefined;
   return {
     mode,
     startup: (headers: ProxyHeaders) =>
@@ -123,7 +185,31 @@ export const makeReader = Effect.gen(function* () {
         }),
         Effect.provide(lake.asUser(headers)),
       ),
-    read: <A, E, R>(headers: ProxyHeaders, query: Query<A, E, R>) =>
-      run(query).pipe(Effect.provide(lake.asUser(headers))),
+    prepare: <I, A, E, R>(
+      query: ReportQuery<I, A, E, R>,
+      report: ReportCodecs<I, A>,
+    ) =>
+      Effect.gen(function* () {
+        const lookup = (input: I) => run((session) => query(session, input));
+        const options = {
+          capacity: 64,
+          timeToLive: `${ttlSeconds} seconds` as const,
+        };
+        const cache = shared
+          ? yield* shared
+              .makeLakebaseQueryCache(lookup, {
+                ...options,
+                namespace: JSON.stringify([scope, table, report.name]),
+                secret: shared.secret,
+                input: report.input,
+                success: report.success,
+              })
+              .pipe(shared.provide)
+          : yield* makeQueryCache(lookup, options);
+        return (headers: ProxyHeaders, input: I) =>
+          cache
+            .get(input, { refresh: headers[refreshHeader] === "1" })
+            .pipe(Effect.provide(lake.asUser(headers)));
+      }),
   };
 });

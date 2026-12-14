@@ -93,8 +93,10 @@ Taxi uses shared app permissions. For a working example of per-viewer SQL, see
 [Coffee Shop](../apps/coffee-shop/#run-as-the-viewer). Provide
 [`lake.asUser(request.headers)`](../packages/lakehouse/) around both query
 planning and execution on each affected route.
-Disable shared caching there or include the authorization context in the
-cache key. Check record details, saved snapshots, reports, and exports too.
+For repeated reads, create one [query cache](../packages/lakehouse/README.md#share-identical-reads)
+per report and source. Supply the viewer layer for each lookup. Leave the
+TTL at zero to share only pending reads. Keep Taxi's shared app caches
+off viewer routes. Check record details, saved snapshots, reports, and exports too.
 Test the same filters with two viewers who have different grants.
 See [viewer lookup](../apps/taxi-workbench/server/src/current-user.ts) and the [overview cache](../apps/taxi-workbench/server/src/taxi/overview.ts).
 

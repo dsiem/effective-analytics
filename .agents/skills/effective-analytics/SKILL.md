@@ -101,7 +101,7 @@ sibling example from the checkout when available. Preserve existing edits.
 - For totals over all matching rows, aggregate before limiting. Follow
   “Whole-table totals and server filters” in the generated README.md or
   apps/starter/README.md. Declare both reports before binding providers, add
-  both endpoints and add a `serve` entry for each in group.handleAll in
+  both endpoints and add a `yield* serve(...)` entry for each in group.handleAll in
   src/routes.ts. Keep separate payloads if only one query uses a cursor.
   Test with more rows than the preview limit, including an empty match. Set localTable's
   `truncated` flag when a known total exceeds the displayed count.
@@ -116,6 +116,8 @@ sibling example from the checkout when available. Preserve existing edits.
   subsequent reads inside the viewer's lake.asUser(headers) scope behind the
   trusted Apps proxy. Never fall back to app credentials or reuse results
   between viewers. For a shared service identity make that policy explicit.
+  Viewer reads deduplicate in flight. Leave REPORT_CACHE_TTL_SECONDS at zero
+  unless the app can tolerate stale results after permission changes.
 - For interactive reports read “Connect charts, filters and links” in the
   generated README. In src/page.ts use workbench-ui seriesChart or chart
   with `action: row => ({ key: row.key, pressed: search.group === row.key,
@@ -125,7 +127,7 @@ sibling example from the checkout when available. Preserve existing edits.
   series set time and maxGapMs. For clickable server filters follow “Keep
   a chart active while details load”. Follow ReportData for secondary reads.
   Use Query.StreamService with idleTimeToLive: 0, reportError and
-  ApiClient.use(...).pipe(reportStream("short label")). In src/client.ts register
+  ApiClient.use(...).pipe(reportStream("short label", Service.peek({ payload }))). In src/client.ts register
   once in queries via fromRoute(Service, (input, route) => ...). Return
   undefined on pages that don't need this read. Layers and refresh are
   derived automatically. Render each read independently with
