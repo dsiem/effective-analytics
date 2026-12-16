@@ -32,3 +32,26 @@ To verify the Pages site locally, run `pnpm run build:pages` followed by `pnpm r
 Run `pnpm run typecheck` to check the workspace without running tests. Each library uses `effect-tsgo` to report Effect diagnostics alongside TypeScript errors. The query library has its own compiler settings for its public type tests.
 
 To refresh the README screenshots, build the Pages site and run `node scripts/readme-images.mjs`. Review the images in `.github/assets/` before committing them.
+
+## Test native Lakebase isolation
+
+Run this opt-in integration test as a non-root user with PostgreSQL 16 or
+later (`initdb`, `pg_ctl` and an SSL-enabled server) and OpenSSL 3 on `PATH`.
+No running database or Databricks credentials are needed.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run test:lakebase-native
+```
+
+The command builds and packs the workspace and Lakebase libraries, then
+installs the archives with Effect and `@effect/sql-pg` 4.2.1 in a temporary
+consumer using strict peer checks. It starts a disposable TLS cluster on
+loopback and creates a non-owner login with row-level security. Only the
+workspace credential endpoint is simulated.
+
+The first printed backend PID must serve both actors and unbound reads
+through rollback, in-flight cancellation, retry and concurrent requests.
+The fixture terminates that backend during a transaction, rejects a credential
+refresh and checks that a different PID starts with no visible protected rows.
+The test stops the cluster and deletes the temporary consumer on exit.
