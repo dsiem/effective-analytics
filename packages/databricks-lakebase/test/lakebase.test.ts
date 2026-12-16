@@ -184,3 +184,91 @@ test("the shared Lakebase pool rejects viewer credentials", async () => {
   assert.equal(error._tag, "PermissionDenied");
   assert.deepEqual(calls, []);
 });
+
+const appWorkspace = Layer.mock(Workspace, {
+  principal: "app",
+  host: "https://workspace.invalid",
+  request: () => Effect.die("Unexpected workspace request"),
+});
+
+test("the native driver receives pool defaults and per-layer overrides", async () => {
+  const configFor = (pool: NonNullable<LakebaseSqlOptions["pool"]>) =>
+    Effect.runPromise(
+      LakebaseSql.use((db) =>
+        db.use((sql) => {
+          assert.ok("config" in sql);
+          return Effect.succeed(sql.config);
+        }),
+      ).pipe(
+        Effect.provide(
+          LakebaseSql.layer({
+            username: "test",
+            host: "db.invalid",
+            password: Redacted.make("unused"),
+            pool,
+          }).pipe(Layer.provide(appWorkspace)),
+        ),
+      ),
+    );
+  const defaults = {
+    ssl: true,
+    minConnections: 0,
+    maxConnections: 4,
+    connectTimeout: 15_000,
+    acquireTimeout: 20_000,
+    idleTimeout: 30_000,
+    connectionTTL: 2_700_000,
+    startupParameters: { statement_timeout: "15000" },
+  };
+  assert.partialDeepStrictEqual(await configFor({}), defaults);
+  assert.partialDeepStrictEqual(await configFor({ maxConnections: 1 }), {
+    ...defaults,
+    maxConnections: 1,
+  });
+  assert.partialDeepStrictEqual(
+    await configFor({
+      maxConnections: 2,
+      connectTimeoutMs: 1000,
+      acquireTimeoutMs: 2000,
+      idleTimeoutMs: 3000,
+      connectionTtlMs: 4000,
+      statementTimeoutMs: 5000,
+    }),
+    {
+      ssl: true,
+      minConnections: 0,
+      maxConnections: 2,
+      connectTimeout: 1000,
+      acquireTimeout: 2000,
+      idleTimeout: 3000,
+      connectionTTL: 4000,
+      startupParameters: { statement_timeout: "5000" },
+    },
+  );
+});
+
+test("invalid pool limits identify the option before discovery", async () => {
+  for (const pool of [
+    { maxConnections: 0 },
+    { maxConnections: 1.5 },
+    { connectTimeoutMs: -1 },
+    { acquireTimeoutMs: NaN },
+    { idleTimeoutMs: Infinity },
+    { connectionTtlMs: 2_147_483_648 },
+    { statementTimeoutMs: 0 },
+  ]) {
+    const error = await Effect.runPromise(
+      LakebaseSql.use((db) => db.use(() => Effect.void)).pipe(
+        Effect.flip,
+        Effect.provide(
+          LakebaseSql.layer({ username: "test", endpoint: "test", pool }).pipe(
+            Layer.provide(appWorkspace),
+          ),
+        ),
+      ),
+    );
+    assert.equal(error._tag, "ServiceUnavailable");
+    assert.equal(error.service, "lakebase");
+    assert.ok(error.message.includes(`pool.${Object.keys(pool)[0]}`));
+  }
+});

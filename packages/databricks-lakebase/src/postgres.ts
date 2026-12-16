@@ -44,7 +44,18 @@ const Endpoint = Schema.Struct({
     hosts: Schema.Struct({ host: Schema.NonEmptyString }),
   }),
 });
+const poolDefaults = {
+  maxConnections: 4,
+  connectTimeoutMs: 15_000,
+  acquireTimeoutMs: 20_000,
+  idleTimeoutMs: 30_000,
+  connectionTtlMs: 45 * 60_000,
+  statementTimeoutMs: 15_000,
+};
+
 export type LakebaseSqlOptions = {
+  /** Positive integer limits. All durations are in milliseconds. */
+  readonly pool?: Readonly<Partial<typeof poolDefaults>>;
   readonly username: string;
   readonly port?: number;
   readonly database?: string;
@@ -81,7 +92,7 @@ const normalizeConnection = (
   };
 };
 
-const makeClient = (options: LakebaseSqlOptions) =>
+const makeClient = (options: LakebaseSqlOptions, pool: typeof poolDefaults) =>
   Effect.gen(function* () {
     const workspace = yield* Workspace;
     if (workspace.principal !== "app")
@@ -119,12 +130,12 @@ const makeClient = (options: LakebaseSqlOptions) =>
       password,
       ssl: true,
       minConnections: 0,
-      maxConnections: 4,
-      connectTimeout: "15 seconds",
-      acquireTimeout: "20 seconds",
-      idleTimeout: "30 seconds",
-      connectionTTL: "45 minutes",
-      startupParameters: { statement_timeout: "15000" },
+      maxConnections: pool.maxConnections,
+      connectTimeout: pool.connectTimeoutMs,
+      acquireTimeout: pool.acquireTimeoutMs,
+      idleTimeout: pool.idleTimeoutMs,
+      connectionTTL: pool.connectionTtlMs,
+      startupParameters: { statement_timeout: String(pool.statementTimeoutMs) },
       applicationName: options.applicationName ?? "effective-analytics",
     });
   });
@@ -154,12 +165,25 @@ export class LakebaseSql extends Context.Service<
           );
           return { use: () => Effect.fail(failure) };
         }
+        const pool = { ...poolDefaults };
+        for (const key of Object.keys(pool) as (keyof typeof pool)[]) {
+          const value = options.pool?.[key];
+          if (value === undefined) continue;
+          if (!Number.isInteger(value) || value < 1 || value > 2_147_483_647) {
+            const failure = unavailable(
+              "lakebase",
+              `Lakebase pool.${key} must be an integer between 1 and 2147483647.`,
+            );
+            return { use: () => Effect.fail(failure) };
+          }
+          pool[key] = value;
+        }
         const context = yield* Effect.context<
           Workspace | Reactivity.Reactivity | Scope.Scope
         >();
         // One pool per service lifetime. Failed or interrupted discovery can retry;
         // initialization stays lazy so an outage cannot block application startup.
-        const client = yield* makeClient(config).pipe(
+        const client = yield* makeClient(config, pool).pipe(
           Effect.mapError(
             postgresFailure(
               options.deniedMessage ??

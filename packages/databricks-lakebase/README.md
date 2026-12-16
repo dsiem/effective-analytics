@@ -57,3 +57,21 @@ credential refresh. For a static connection, supply `username`, `host` and
 a redacted `password`. The pool opens lazily and rejects viewer workspaces.
 [Taxi](../../apps/taxi-workbench/scripts/lakebase.ts) uses this pool for
 database setup only.
+
+Pass only the pool settings you want to change. For example, to serialize
+checkouts on one connection and limit each statement to five seconds, use
+`LakebaseSql.layer({ username, endpoint, pool: { maxConnections: 1, statementTimeoutMs: 5_000 } })`.
+
+| Pool option          |   Default | Meaning                                            |
+| -------------------- | --------: | -------------------------------------------------- |
+| `maxConnections`     |         4 | Maximum connections per layer instance             |
+| `connectTimeoutMs`   |    15,000 | Time to open a connection                          |
+| `acquireTimeoutMs`   |    20,000 | Time to acquire a pooled connection                |
+| `idleTimeoutMs`      |    30,000 | Time an unused connection can stay idle            |
+| `connectionTtlMs`    | 2,700,000 | Connection lifetime (45 minutes)                   |
+| `statementTimeoutMs` |    15,000 | PostgreSQL `statement_timeout` for each connection |
+
+All durations use milliseconds. Supply integers from 1 through 2,147,483,647
+to stay within the timer and PostgreSQL limits. Invalid settings produce a
+Lakebase `ServiceUnavailable` naming the option on first use, before discovery.
+The pool minimum stays at zero and TLS remains enabled.
