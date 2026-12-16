@@ -97,7 +97,7 @@ export const makeExecution = (options: DatabricksClientConfig) =>
                 ...(requestId === undefined
                   ? {}
                   : {
-                      query_tags: [{ key: "ea_request_id", value: requestId }],
+                      query_tags: [{ key: "request_id", value: requestId }],
                     }),
                 parameters,
                 format,

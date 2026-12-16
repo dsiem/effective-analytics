@@ -14,7 +14,7 @@ const submission = Schema.decodeUnknownSync(
     query_tags: Schema.optional(
       Schema.Tuple([
         Schema.Struct({
-          key: Schema.Literal("ea_request_id"),
+          key: Schema.Literal("request_id"),
           value: Schema.String,
         }),
       ]),
@@ -141,7 +141,7 @@ test("invalid references stay out of tags and logs, and lost submissions are nev
     queries,
     logs.map((log) => ({
       statement: "SELECT :p1",
-      query_tags: [{ key: "ea_request_id", value: log.requestId }],
+      query_tags: [{ key: "request_id", value: log.requestId }],
     })),
   );
   assert.doesNotMatch(

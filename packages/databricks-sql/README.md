@@ -202,7 +202,7 @@ const observed = observeRead(read, { report: "orders", requestId });
 ```
 
 Each submission in that scope carries the same [Databricks query tag](https://docs.databricks.com/aws/en/sql/user/queries/query-tags),
-`ea_request_id`. SQL text and parameter bindings stay unchanged. Unobserved
+`request_id`. SQL text and parameter bindings stay unchanged. Unobserved
 queries omit the tag. The report log records the request UUID, outcome,
 duration, number of received handles and their UUIDs. Non-UUID handles still
 count but are omitted from the list.
@@ -213,7 +213,7 @@ statements in Query History, even when statement text is masked.
 ```sql
 SELECT statement_id, execution_status
 FROM system.query.history
-WHERE query_tags['ea_request_id'] = :requestId
+WHERE query_tags['request_id'] = :requestId
 ```
 
 One report can submit multiple statements. History can take time to update.
