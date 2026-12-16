@@ -15,6 +15,11 @@
       "analytics-source": "./src/index.ts",
       "import": "./dist/index.js"
     },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "analytics-source": "./src/testing.ts",
+      "import": "./dist/testing.js"
+    },
     "./postgres": {
       "types": "./dist/postgres.d.ts",
       "analytics-source": "./src/postgres.ts",

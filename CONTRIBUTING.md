@@ -46,8 +46,9 @@ pnpm run test:lakebase-native
 
 The command builds and packs the workspace and Lakebase libraries, then
 installs the archives with Effect and `@effect/sql-pg` 4.2.1 in a temporary
-consumer using strict peer checks. It starts a disposable TLS cluster on
-loopback and creates a non-owner login with row-level security. Only the
+consumer using strict peer checks. It exercises the [testing helpers](packages/databricks-lakebase/README.md#test-postgresql-policies-locally)
+on a private Unix socket, then starts a disposable TLS cluster on loopback.
+Separate migration and runtime logins exercise the grants and row policies. Only the
 workspace credential endpoint is simulated.
 
 The first printed backend PID must serve both actors and unbound reads
