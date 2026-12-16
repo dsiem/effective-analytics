@@ -1,5 +1,6 @@
 import { PgClient } from "@effect/sql-pg";
 import {
+  Cause,
   Context,
   Data,
   Effect,
@@ -11,7 +12,7 @@ import {
 } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import type { Row } from "effect/sql/SqlConnection";
-import type { SqlError } from "effect/sql/SqlError";
+import { isSqlError, type SqlError } from "effect/sql/SqlError";
 import type { SqlClient } from "effect/sql/SqlClient";
 import { pgPassword, restoreCredentialFailure } from "./pg-credentials.js";
 import {
@@ -213,6 +214,7 @@ export class ActorTransactionError extends Data.TaggedError(
   "ActorTransactionError",
 )<{
   readonly reason:
+    | "InvalidRetryOptions"
     | "InvalidIdentity"
     | "NestedTransaction"
     | "OutsideTransaction"
@@ -228,6 +230,65 @@ class ActorTransaction extends Context.Service<
 >()("@effective-analytics/databricks-lakebase/ActorTransaction") {}
 
 export type { ActorTransaction };
+
+export interface ActorRetryOptions {
+  /** Additional attempts after the first. Defaults to two. */
+  readonly maxRetries?: number;
+  /** Initial backoff in milliseconds. Defaults to 10. */
+  readonly initialDelayMs?: number;
+  /** Upper bound on each backoff in milliseconds. Defaults to 1000. */
+  readonly maxDelayMs?: number;
+}
+
+// A connection error can mean the commit succeeded. Even a known rollback
+// must not hide an interruption, defect or other concurrent failure.
+const rolledBack = (cause: Cause.Cause<unknown>) => {
+  const [reason] = cause.reasons;
+  if (cause.reasons.length !== 1 || !reason || !Cause.isFailReason(reason))
+    return false;
+  const { error } = reason;
+  return (
+    isSqlError(error) &&
+    (error.reason._tag === "SerializationError" ||
+      error.reason._tag === "DeadlockError")
+  );
+};
+
+/** Retry a replay-safe operation in a fresh actor transaction after a known conflict. */
+export const withActorRetry = <A, E, R>(
+  actor: LakebaseActor,
+  operation: Effect.Effect<A, E, R>,
+  options: ActorRetryOptions = {},
+) =>
+  Effect.gen(function* () {
+    const { maxRetries = 2, initialDelayMs = 10, maxDelayMs = 1000 } = options;
+    if (
+      !Number.isSafeInteger(maxRetries) ||
+      maxRetries < 0 ||
+      !Number.isInteger(initialDelayMs) ||
+      initialDelayMs < 1 ||
+      !Number.isInteger(maxDelayMs) ||
+      maxDelayMs < initialDelayMs ||
+      maxDelayMs > 2_147_483_647
+    )
+      return yield* new ActorTransactionError({
+        reason: "InvalidRetryOptions",
+      });
+
+    // Capture both identifiers together for this run, even if a caller reuses
+    // the input object while the transaction waits for its next attempt.
+    const { workspaceId, actorId } = actor ?? {};
+    const attempt = withActor({ workspaceId, actorId }, operation);
+    let delay = initialDelayMs;
+    for (let retries = 0; ; retries++) {
+      const exit = yield* Effect.exit(attempt);
+      if (Exit.isSuccess(exit)) return exit.value;
+      if (retries >= maxRetries || !rolledBack(exit.cause))
+        return yield* Effect.failCause(exit.cause);
+      yield* Effect.sleep(delay);
+      delay = Math.min(maxDelayMs, delay * 2);
+    }
+  });
 
 const validId = (id: unknown) =>
   typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(id);
