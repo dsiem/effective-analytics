@@ -69,13 +69,15 @@ const exercise = (admin) =>
     const db = yield* LakebaseSql;
     const unbound = db.use(
       (sql) => sql`SELECT pg_backend_pid() AS pid, current_user AS role,
+    nullif(current_setting('ea.workspace_id', true), '') AS workspace,
+    nullif(current_setting('ea.actor_id', true), '') AS actor,
     (SELECT count(*)::int FROM notes) AS n`,
     );
     const [{ pid }] = yield* unbound;
     const clean = (expected) =>
       Effect.gen(function* () {
         assert.deepEqual(yield* unbound, [
-          { pid: expected, role: "reader", n: 0 },
+          { pid: expected, role: "reader", workspace: null, actor: null, n: 0 },
         ]);
       });
     const check = (actor, expected = pid) =>
