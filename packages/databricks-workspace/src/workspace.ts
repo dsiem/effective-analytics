@@ -6,7 +6,11 @@ import {
   appToken,
   cliToken,
 } from "./credentials.js";
-import { permissionDenied, unavailable } from "./errors.js";
+import {
+  type PermissionDenied,
+  permissionDenied,
+  unavailable,
+} from "./errors.js";
 import { transport } from "./transport.js";
 
 export type ProxyHeaders = Readonly<
@@ -41,23 +45,25 @@ const tokenFor = (instance: symbol, principal: Principal): AccessToken =>
       : Effect.fail(permissionDenied("Workspace identity changed."));
   });
 
-const forwardedUser = (headers: ProxyHeaders) => {
+/** Read only the user ID overwritten by trusted Apps ingress. No delegation required. */
+export const forwardedUserId = (
+  headers: ProxyHeaders,
+): Effect.Effect<string, PermissionDenied> => {
   const id = headers["x-forwarded-user"];
-  const token = headers["x-forwarded-access-token"];
-  if (
-    typeof id !== "string" ||
-    !id ||
-    /[\s,\p{Cc}]/u.test(id) ||
-    typeof token !== "string" ||
-    !/^[A-Za-z0-9._~+/-]+=*$/.test(token)
-  )
+  return typeof id === "string" && id && !/[\s,\p{Cc}]/u.test(id)
+    ? Effect.succeed(id)
+    : Effect.fail(permissionDenied("A single proxy user ID is required."));
+};
+
+const forwardedUser = (headers: ProxyHeaders) => {
+  const userId = forwardedUserId(headers);
+  const value = headers["x-forwarded-access-token"];
+  if (typeof value !== "string" || !/^[A-Za-z0-9._~+/-]+=*$/.test(value))
     return Effect.fail(
       permissionDenied("A proxy user ID and access token are required."),
     );
-  return Effect.succeed<Omit<Session, "instance">>({
-    principal: `user:${id}`,
-    token: Effect.succeed(Redacted.make(token)),
-  });
+  const token = Effect.succeed(Redacted.make(value));
+  return Effect.map(userId, (id) => ({ id, token }));
 };
 
 export const workspaceOrigin = (value: string) => {
@@ -124,6 +130,18 @@ export const workspace = (host: string) => {
     "workspace",
     "Expected an HTTPS workspace origin.",
   );
+  const viewer = (headers: ProxyHeaders) => {
+    // Capture both values now. Never re-read the caller's headers at execution.
+    const session = forwardedUser(headers);
+    return Effect.gen(function* () {
+      if (!origin) return yield* invalid;
+      const { id, token } = yield* session;
+      return {
+        id,
+        client: connect({ instance, principal: `user:${id}`, token }),
+      };
+    });
+  };
   return {
     asApp: (credentials: AppCredentials) =>
       layer(
@@ -138,14 +156,15 @@ export const workspace = (host: string) => {
         }),
       ),
     /** Only use headers overwritten by a trusted Databricks Apps proxy. */
-    asUser: (headers: ProxyHeaders) => {
-      const session = forwardedUser(headers);
-      return layer(
-        Effect.gen(function* () {
-          if (!origin) return yield* invalid;
-          return yield* connect({ instance, ...(yield* session) });
-        }),
-      );
+    asUser: (headers: ProxyHeaders) =>
+      layer(Effect.flatMap(viewer(headers), ({ client }) => client)),
+    /** Run with the proxy user ID and the matching delegated workspace. */
+    withViewer: (headers: ProxyHeaders) => {
+      const current = viewer(headers);
+      return <A, E, R>(run: (userId: string) => Effect.Effect<A, E, R>) =>
+        Effect.flatMap(current, ({ id, client }) =>
+          Effect.suspend(() => run(id)).pipe(Effect.provide(layer(client))),
+        );
     },
   };
 };

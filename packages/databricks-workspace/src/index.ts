@@ -2,6 +2,7 @@ export {
   Workspace,
   workspace,
   workspaceOrigin,
+  forwardedUserId,
   viewerRequest,
   type Principal,
   type ProxyHeaders,

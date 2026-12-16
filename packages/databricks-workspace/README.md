@@ -39,6 +39,45 @@ Viewers need warehouse access and the relevant Unity Catalog grants.
   or download links across viewers. Check ownership and current permissions
   before returning stored results or accepting a conversation ID.
 
+## Use the caller ID with or without delegation
+
+For an identity-only operation, `forwardedUserId(headers)` reads a single
+`x-forwarded-user` value from trusted Apps ingress. It does not read the token
+or contact the workspace. A missing, empty or ambiguous ID fails with
+`PermissionDenied`. The app still decides whether that user can access a record.
+
+For delegated work, capture the ID and token together at ingress. Use the
+callback's ID for application checks and the supplied `Workspace` for the
+operation. Both come from the same snapshot, even if the proxy headers object
+is reused before the effect runs.
+
+```ts
+import { Effect } from "effect";
+import {
+  forwardedUserId,
+  workspace,
+  Workspace,
+  type ProxyHeaders,
+} from "@effective-analytics/databricks-workspace";
+
+const identity = workspace(host);
+const identify = (headers: ProxyHeaders) => forwardedUserId(headers);
+const profile = (headers: ProxyHeaders) => {
+  const asViewer = identity.withViewer(headers);
+  return asViewer((userId) =>
+    Effect.gen(function* () {
+      const client = yield* Workspace;
+      const me = yield* client.request("/api/2.0/preview/scim/v2/Me");
+      return { userId, me };
+    }),
+  );
+};
+```
+
+Keep `asViewer` within one request. Missing or malformed delegation fails
+before the callback runs, even with an app workspace in scope. Use the existing
+`asUser(headers)` layer when the operation only needs a delegated workspace.
+
 ## Compose services
 
 - `yield* Workspace` exposes the principal and authenticated JSON and event
