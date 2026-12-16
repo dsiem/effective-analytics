@@ -46,8 +46,9 @@ try {
       request.url,
       "https://workspace.example/api/2.0/sql/statements",
     );
-    const { format, disposition, statement } = await request.json();
-    assert.equal(statement, `SELECT :p1 AS id\n/* ea-request: ${requestId} */`);
+    const { format, disposition, statement, query_tags } = await request.json();
+    assert.equal(statement, "SELECT :p1 AS id");
+    assert.deepEqual(query_tags, [{ key: "ea_request_id", value: requestId }]);
     submissions.push([format, disposition]);
     const inline = format === "JSON_ARRAY";
     return Response.json({

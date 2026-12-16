@@ -179,19 +179,30 @@ Wrap downstream processing in `sql.withQueryTimeout` to include it in the deadli
 Wrap the whole read, including planning, in `observeRead` from
 `@effective-analytics/databricks-sql/warehouse`. Use a fixed report name and a
 server-generated UUID. You can return that UUID to the caller in a response
-header. If omitted or invalid, the helper generates a fresh UUID per execution.
+header. The `requestId` field is required. If its value is malformed, the
+helper substitutes a fresh UUID per execution.
 
 ```ts
 const requestId = crypto.randomUUID();
 const observed = observeRead(read, { report: "orders", requestId });
 ```
 
-Each submission in that scope carries a trailing `/* ea-request: <UUID> */`
-SQL comment. Unobserved queries keep their original SQL. The report log
-records the request UUID, outcome, duration, number of received handles and
-their UUIDs. Non-UUID handles still count but are omitted from the list.
-If a submission reply is lost, look for the request UUID in Query History
-where statement text is available. One report can submit multiple statements.
+Each submission in that scope carries the same [Databricks query tag](https://docs.databricks.com/aws/en/sql/user/queries/query-tags),
+`ea_request_id`. SQL text and parameter bindings stay unchanged. Unobserved
+queries omit the tag. The report log records the request UUID, outcome,
+duration, number of received handles and their UUIDs. Non-UUID handles still
+count but are omitted from the list.
+
+If a submission reply is lost, use the logged UUID to find the report's
+statements in Query History, even when statement text is masked.
+
+```sql
+SELECT statement_id, execution_status
+FROM system.query.history
+WHERE query_tags['ea_request_id'] = :requestId
+```
+
+One report can submit multiple statements. History can take time to update.
 A missing handle does not prove that the warehouse skipped execution.
 Observation never resubmits a statement.
 

@@ -8,6 +8,19 @@ import { observeRead } from "../src/warehouse.js";
 const statements = "/api/2.0/sql/statements";
 const sql = DatabricksClient.DatabricksClient;
 const select = sql.use((client) => client`SELECT ${"private-value"}`);
+const submission = Schema.decodeUnknownSync(
+  Schema.Struct({
+    statement: Schema.String,
+    query_tags: Schema.optional(
+      Schema.Tuple([
+        Schema.Struct({
+          key: Schema.Literal("ea_request_id"),
+          value: Schema.String,
+        }),
+      ]),
+    ),
+  }),
+);
 const logEntry = Schema.decodeUnknownSync(
   Schema.Tuple([
     Schema.Literal("Warehouse report"),
@@ -22,7 +35,7 @@ const logEntry = Schema.decodeUnknownSync(
 
 function fixture(respond: (path: string) => Response) {
   const calls: string[] = [];
-  const queries: string[] = [];
+  const queries: ReturnType<typeof submission>[] = [];
   const messages: unknown[] = [];
   const layer = Layer.merge(
     Logger.layer([Logger.make(({ message }) => messages.push(message))]),
@@ -35,10 +48,7 @@ function fixture(respond: (path: string) => Response) {
         const request = new Request(input, init);
         const path = new URL(request.url).pathname;
         calls.push(path);
-        if (path === statements)
-          queries.push(
-            ((await request.json()) as { statement: string }).statement,
-          );
+        if (path === statements) queries.push(submission(await request.json()));
         return respond(path);
       },
     }),
@@ -68,16 +78,16 @@ test("shared clients correlate planning and execution per read and leave ordinar
       { concurrency: "unbounded" },
     ).pipe(Effect.andThen(select), Effect.provide(layer)),
   );
-  assert.equal(queries.pop(), "SELECT :p1");
-  assert.deepEqual(
-    queries.sort(),
-    ids
-      .flatMap((id) => [
-        `DESCRIBE orders\n/* ea-request: ${id} */`,
-        `SELECT :p1\n/* ea-request: ${id} */`,
-      ])
-      .sort(),
-  );
+  assert.deepEqual(queries.pop(), { statement: "SELECT :p1" });
+  assert.equal(queries.length, 4);
+  for (const id of ids) {
+    assert.deepEqual(
+      queries
+        .filter((q) => q.query_tags?.[0].value === id)
+        .map((q) => q.statement),
+      ["DESCRIBE orders", "SELECT :p1"],
+    );
+  }
   assert.deepEqual(
     messages.map((m) => logEntry(m)[1].requestId).sort(),
     ids.sort(),
@@ -94,14 +104,14 @@ test("shared clients correlate planning and execution per read and leave ordinar
   );
 });
 
-test("invalid references stay out of SQL and logs, and lost submissions are never replayed", async () => {
+test("invalid references stay out of tags and logs, and lost submissions are never replayed", async () => {
   const { queries, messages, layer } = fixture(() => {
     if (queries.length === 1) return success("sensitive-handle");
     throw new Error("lost submission");
   });
   const read = observeRead(select, {
     report: "orders",
-    requestId: "*/ unsafe-input /*",
+    requestId: "unsafe-input",
   });
   await Effect.runPromise(
     read.pipe(Effect.andThen(Effect.flip(read)), Effect.provide(layer)),
@@ -123,7 +133,10 @@ test("invalid references stay out of SQL and logs, and lost submissions are neve
   assert.notEqual(logs[0]?.requestId, logs[1]?.requestId);
   assert.deepEqual(
     queries,
-    logs.map((log) => `SELECT :p1\n/* ea-request: ${log.requestId} */`),
+    logs.map((log) => ({
+      statement: "SELECT :p1",
+      query_tags: [{ key: "ea_request_id", value: log.requestId }],
+    })),
   );
   assert.doesNotMatch(
     JSON.stringify(messages),
@@ -152,9 +165,10 @@ for (const interrupt of [true, false]) {
       });
       await Effect.runPromise(
         Effect.gen(function* () {
-          const fiber = yield* observeRead(select, { report: "orders" }).pipe(
-            Effect.forkChild,
-          );
+          const fiber = yield* observeRead(select, {
+            report: "orders",
+            requestId: crypto.randomUUID(),
+          }).pipe(Effect.forkChild);
           yield* TestClock.adjust("1 millis");
           yield* polling.await;
           if (interrupt) yield* Fiber.interrupt(fiber);

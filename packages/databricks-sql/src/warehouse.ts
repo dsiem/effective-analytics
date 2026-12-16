@@ -100,7 +100,7 @@ export const makeQueries = (concurrency: number) => {
 /** Correlate a report with all of its submissions, including a lost reply. */
 export function observeRead<A, E, R>(
   read: Effect.Effect<A, E, R>,
-  { report, requestId }: { report: string; requestId?: string },
+  { report, requestId }: { report: string; requestId: string },
 ) {
   return Effect.gen(function* () {
     const context = {

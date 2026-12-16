@@ -93,9 +93,12 @@ export const makeExecution = (options: DatabricksClientConfig) =>
             const query = yield* Effect.acquireRelease(
               requestJson("/api/2.0/sql/statements", "submit", {
                 warehouse_id: config.warehouseId,
-                statement: isUuid(requestId)
-                  ? `${sql}\n/* ea-request: ${requestId} */`
-                  : sql,
+                statement: sql,
+                ...(requestId === undefined
+                  ? {}
+                  : {
+                      query_tags: [{ key: "ea_request_id", value: requestId }],
+                    }),
                 parameters,
                 format,
                 disposition:
