@@ -29,3 +29,11 @@ export const contracts = Effect.gen(function* () {
 
 type Required = Effect.Services<ReturnType<typeof one>>;
 export const scoped: Types.Equals<Required, ActorTransaction> = true;
+
+// Wrappers using TypeScript utility types must keep the original raw signature.
+export const rawArgs: Parameters<typeof actorMethod> = ["app", "get"];
+const raw = actorMethod("app", "get");
+export const rawReturn: Types.Equals<
+  ReturnType<typeof actorMethod>,
+  typeof raw
+> = true;

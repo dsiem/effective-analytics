@@ -329,17 +329,18 @@ type Result<A, C extends Cardinality> = C extends "many"
     ? Option.Option<A>
     : A;
 
-/** Declare a trusted application function. Request data supplies only scalar values. */
-export function actorMethod(
-  schema: string,
-  name: string,
-): ActorMethod<readonly Row[]>;
 /** Decode each row before the transaction can commit. */
 export function actorMethod<A, C extends Cardinality>(
   schema: string,
   name: string,
   options: { readonly output: Schema.Decoder<A>; readonly cardinality: C },
 ): ActorMethod<Result<A, C>, ActorMethodResultError>;
+// Keep the raw overload last for Parameters and ReturnType.
+/** Declare a trusted application function. Request data supplies only scalar values. */
+export function actorMethod(
+  schema: string,
+  name: string,
+): ActorMethod<readonly Row[]>;
 export function actorMethod(
   schema: string,
   name: string,
