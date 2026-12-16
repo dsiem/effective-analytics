@@ -150,8 +150,9 @@ interface PolicyFixture {
 }
 
 /** Run on the runtime connection after migration, before exercising product policies. */
-export const assertRuntimeRole = (sql: SqlClient, fixture: PolicyFixture) =>
+export const assertRuntimeRole = (client: SqlClient, fixture: PolicyFixture) =>
   Effect.gen(function* () {
+    const sql = client.withoutTransforms();
     const { owner, runtime, schema } = fixture;
     const [role] = yield* sql`
       SELECT current_user AS role, session_user AS login,

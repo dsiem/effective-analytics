@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { Cause, Exit, Redacted, Effect } from "effect";
+import { snakeToCamel } from "effect/String";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import { PgClient } from "@effect/sql-pg";
 import {
@@ -27,7 +28,10 @@ await assert.rejects(
         const names = { owner: "owner", runtime: "runtime" };
         const roles = yield* createTestRoles(admin, names);
         const owner = yield* connect(roles.owner);
-        const sql = yield* connect(roles.runtime);
+        const sql = yield* connect({
+          ...roles.runtime,
+          transformResultNames: snakeToCamel,
+        });
         yield* owner`CREATE SCHEMA records`;
         yield* owner`CREATE TABLE records.notes (id int)`;
         yield* owner`CREATE VIEW records.summary AS SELECT id FROM records.notes`;
@@ -40,6 +44,9 @@ await assert.rejects(
             ...options,
           });
         yield* check();
+        assert.deepEqual(yield* sql`SELECT current_user AS runtime_role`, [
+          { runtimeRole: names.runtime },
+        ]);
         const fails = (effect) =>
           Effect.gen(function* () {
             const result = yield* Effect.exit(effect);
