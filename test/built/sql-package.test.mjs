@@ -48,7 +48,7 @@ try {
     );
     const { format, disposition, statement, query_tags } = await request.json();
     assert.equal(statement, "SELECT :p1 AS id");
-    assert.deepEqual(query_tags, [{ key: "ea_request_id", value: requestId }]);
+    assert.deepEqual(query_tags, [{ key: "request_id", value: requestId }]);
     submissions.push([format, disposition]);
     const inline = format === "JSON_ARRAY";
     return Response.json({
