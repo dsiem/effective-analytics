@@ -105,6 +105,32 @@ is a bound string, number, boolean or null. Use simple ASCII SQL identifiers
 to trusted functions that respect the actor settings. Keep the low-level
 `LakebaseSql.use` client out of request handlers.
 
+To validate the result, declare a row decoder and the expected number of rows.
+The two-argument form above still returns the raw rows.
+
+```ts
+import { Schema } from "effect";
+
+const findNote = actorMethod("notes", "find_by_id", {
+  output: Schema.Struct({ id: Schema.FiniteFromString, body: Schema.String }),
+  cardinality: "optional",
+});
+
+export const noteFor = (actor: LakebaseActor, id: string) =>
+  withActor(actor, findNote(id));
+```
+
+| Cardinality | Result for row type `A` | Allowed row count          |
+| ----------- | ----------------------- | -------------------------- |
+| `one`       | `A`                     | Exactly one                |
+| `optional`  | `Option.Option<A>`      | Zero or one                |
+| `many`      | `readonly A[]`          | Any number, in query order |
+
+The decoder runs inside the transaction. An unexpected count fails with
+`ActorMethodResultError` reason `UnexpectedRowCount`. A row that fails decoding
+gives `InvalidRow`. Neither includes row data. Let the failure propagate to
+roll back writes. The application decides what an empty result means.
+
 The app pool begins a transaction and binds `ea.workspace_id` and `ea.actor_id`
 with parameterized, transaction-local `set_config` calls before running the
 operation. Both IDs are case-sensitive strings of 1–128 ASCII letters, digits,

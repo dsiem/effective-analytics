@@ -5,6 +5,7 @@ import {
   Effect,
   Exit,
   Layer,
+  Option,
   Redacted,
   Schema,
   type Scope,
@@ -276,16 +277,13 @@ export const withActor = <A, E, R>(
 type Argument = string | number | boolean | null;
 const identifier = /^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/;
 
-/** Declare a trusted application function. Request data supplies only scalar values. */
-export const actorMethod =
-  (schema: string, name: string) =>
-  (
-    ...args: readonly Argument[]
-  ): Effect.Effect<
-    readonly Row[],
-    ActorTransactionError | SqlError,
-    ActorTransaction
-  > =>
+type ActorMethod<A, E = never> = (
+  ...args: readonly Argument[]
+) => Effect.Effect<A, ActorTransactionError | SqlError | E, ActorTransaction>;
+
+const rawMethod =
+  (schema: string, name: string): ActorMethod<readonly Row[]> =>
+  (...args) =>
     Effect.gen(function* () {
       const bound = yield* Effect.serviceOption(ActorTransaction);
       if (bound._tag === "None")
@@ -316,3 +314,67 @@ export const actorMethod =
       const params = sql.csv(args.map((value) => sql`${value}`));
       return yield* sql`SELECT * FROM ${sql(schema)}.${sql(name)}(${params})`;
     });
+
+/** Result failures omit the rows and schema diagnostics, which may contain private data. */
+export class ActorMethodResultError extends Data.TaggedError(
+  "ActorMethodResultError",
+)<{
+  readonly reason: "UnexpectedRowCount" | "InvalidRow";
+}> {}
+
+type Cardinality = "one" | "optional" | "many";
+type Result<A, C extends Cardinality> = C extends "many"
+  ? readonly A[]
+  : C extends "optional"
+    ? Option.Option<A>
+    : A;
+
+/** Declare a trusted application function. Request data supplies only scalar values. */
+export function actorMethod(
+  schema: string,
+  name: string,
+): ActorMethod<readonly Row[]>;
+/** Decode each row before the transaction can commit. */
+export function actorMethod<A, C extends Cardinality>(
+  schema: string,
+  name: string,
+  options: { readonly output: Schema.Decoder<A>; readonly cardinality: C },
+): ActorMethod<Result<A, C>, ActorMethodResultError>;
+export function actorMethod(
+  schema: string,
+  name: string,
+  options?: {
+    readonly output: Schema.Decoder<unknown>;
+    readonly cardinality: Cardinality;
+  },
+): ActorMethod<unknown, ActorMethodResultError> {
+  const run = rawMethod(schema, name);
+  if (options === undefined) return run;
+  const { output, cardinality } = options ?? {};
+  if (
+    !Schema.isSchema(output) ||
+    !["one", "optional", "many"].includes(cardinality)
+  ) {
+    return () =>
+      Effect.fail(new ActorTransactionError({ reason: "InvalidMethod" }));
+  }
+  const decode = Schema.decodeUnknownEffect(output);
+  const row = (value: unknown) =>
+    decode(value).pipe(
+      Effect.mapError(
+        () => new ActorMethodResultError({ reason: "InvalidRow" }),
+      ),
+    );
+  return (...args) =>
+    Effect.gen(function* () {
+      const rows = yield* run(...args);
+      if (cardinality === "many") return yield* Effect.forEach(rows, row);
+      if (cardinality === "optional" && rows.length === 0) return Option.none();
+      if (rows.length !== 1)
+        return yield* new ActorMethodResultError({
+          reason: "UnexpectedRowCount",
+        });
+      const value = yield* row(rows[0]);
+      return cardinality === "optional" ? Option.some(value) : value;
+    });
+}

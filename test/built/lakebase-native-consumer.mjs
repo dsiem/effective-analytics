@@ -16,7 +16,16 @@ import {
   permissionDenied,
   Workspace,
 } from "@effective-analytics/databricks-workspace";
-import { Cause, Effect, Exit, Fiber, Layer, Redacted, Schedule } from "effect";
+import {
+  Cause,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Redacted,
+  Schedule,
+  Schema,
+} from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 
 const connection = {
@@ -53,6 +62,10 @@ const pool = (token) =>
 const alice = { workspaceId: "one", actorId: "alice" };
 const bob = { workspaceId: "one", actorId: "bob" };
 const visible = actorMethod("records", "visible");
+const note = actorMethod("records", "visible", {
+  output: Schema.Struct({ body: Schema.String }),
+  cardinality: "one",
+});
 const pause = actorMethod("records", "pause");
 const setup = (owner) =>
   Effect.gen(function* () {
@@ -122,6 +135,8 @@ const exercise = (admin) =>
       }),
     );
     yield* clean(pid);
+    assert.deepEqual(yield* withActor(alice, note()), { body: "A" });
+    assert.deepEqual(yield* withActor(bob, note()), { body: "B" });
     yield* read(alice);
     yield* clean(pid);
     yield* read(bob);
