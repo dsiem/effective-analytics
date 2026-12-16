@@ -11,6 +11,7 @@ import {
   actorMethod,
   LakebaseSql,
   withActor,
+  withActorRetry,
 } from "@effective-analytics/databricks-lakebase/postgres";
 import {
   permissionDenied,
@@ -70,6 +71,14 @@ const pause = actorMethod("records", "pause");
 const setup = (owner) =>
   Effect.gen(function* () {
     yield* owner`CREATE SCHEMA records`;
+    yield* owner`CREATE TABLE records.writes (actor text, code text)`;
+    yield* owner`GRANT INSERT ON records.writes TO reader`;
+    yield* owner`CREATE FUNCTION records.write_attempt(code text, abort boolean)
+      RETURNS void LANGUAGE plpgsql AS $$
+      BEGIN
+        INSERT INTO records.writes VALUES (current_setting('ea.actor_id'), $1);
+        IF abort THEN RAISE EXCEPTION USING ERRCODE = code; END IF;
+      END $$`;
     yield* owner`CREATE TABLE records.notes (workspace text, actor text, body text)`;
     yield* owner`INSERT INTO records.notes VALUES ('one','alice','A'), ('one','bob','B'), ('two','alice','other')`;
     yield* owner`ALTER TABLE records.notes ENABLE ROW LEVEL SECURITY`;
@@ -180,17 +189,27 @@ const exercise = (admin) =>
     yield* clean(pid);
     yield* read(bob);
 
-    let attempts = 0;
-    yield* withActor(
-      alice,
-      Effect.gen(function* () {
-        yield* check(alice);
-        if (++attempts === 1) return yield* Effect.fail("retry");
-      }),
-    ).pipe(Effect.retry({ times: 1 }));
-    assert.equal(attempts, 2);
-    yield* clean(pid);
-    yield* read(bob);
+    const write = actorMethod("records", "write_attempt");
+    for (const code of ["40001", "40P01"]) {
+      let attempts = 0;
+      yield* withActorRetry(
+        alice,
+        Effect.gen(function* () {
+          yield* check(alice);
+          yield* write(code, ++attempts === 1);
+        }),
+      );
+      assert.equal(attempts, 2);
+      yield* clean(pid);
+      yield* read(bob);
+    }
+    assert.deepEqual(
+      yield* admin`SELECT actor, code FROM records.writes ORDER BY code`,
+      [
+        { actor: "alice", code: "40001" },
+        { actor: "alice", code: "40P01" },
+      ],
+    );
     const defect = new Error("domain defect");
     const died = yield* Effect.exit(
       withActor(alice, Effect.andThen(check(alice), Effect.die(defect))),
@@ -210,7 +229,7 @@ const exercise = (admin) =>
     // Invalidation can start the next connection before the failed checkout returns.
     rejectRefresh = true;
     const broken = yield* Effect.flip(
-      withActor(
+      withActorRetry(
         alice,
         Effect.gen(function* () {
           yield* check(alice);
@@ -222,7 +241,7 @@ const exercise = (admin) =>
       ),
     );
     assert.equal(broken._tag, "SqlError");
-    assert.equal(yield* Effect.flip(withActor(bob, visible())), denied);
+    assert.equal(yield* Effect.flip(withActorRetry(bob, visible())), denied);
     rejectRefresh = false;
     const [{ pid: replacement }] = yield* unbound;
     assert.notEqual(replacement, pid);

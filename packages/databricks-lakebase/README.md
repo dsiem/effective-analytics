@@ -160,6 +160,32 @@ setting resets both become SQL NULL. Never set either ID at session scope.
   `withActor` effect only when replay is safe. Each attempt binds both IDs
   again. A lost commit response can leave the outcome unknown.
 
+### Retry a replay-safe actor transaction
+
+`withActor` makes one attempt. Use `withActorRetry` only when repeating the
+whole operation is safe. Keep all writes in the transaction and recheck
+authorization on each attempt. Keep external effects such as sending a
+notification outside the operation.
+
+```ts
+import { withActorRetry } from "@effective-analytics/databricks-lakebase/postgres";
+
+export const retryNotesFor = (actor: LakebaseActor, recordId: string) =>
+  withActorRetry(actor, listNotes(recordId));
+```
+
+The first attempt runs immediately. The helper waits 10 ms before the first
+retry and 20 ms before the second, for at most three attempts. Each attempt
+starts a fresh transaction with the original workspace and actor. The
+connection is released before each wait, and the wait can be interrupted.
+
+Only a single typed SQL serialization failure (`40001`) or deadlock
+(`40P01`) triggers replay. The last failure propagates when the budget is
+exhausted. Connection failures, timeouts, credential failures, domain errors,
+defects, interruptions and compound causes never trigger a retry. If the
+commit outcome is unknown, reconcile it using an application receipt before
+issuing another write.
+
 ## Test PostgreSQL policies locally
 
 Import `@effective-analytics/databricks-lakebase/testing` only in Node tests.

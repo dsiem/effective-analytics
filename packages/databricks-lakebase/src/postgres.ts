@@ -1,5 +1,6 @@
 import { PgClient } from "@effect/sql-pg";
 import {
+  Cause,
   Context,
   Data,
   Effect,
@@ -7,12 +8,13 @@ import {
   Layer,
   Option,
   Redacted,
+  Schedule,
   Schema,
   type Scope,
 } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import type { Row } from "effect/sql/SqlConnection";
-import type { SqlError } from "effect/sql/SqlError";
+import { isSqlError, type SqlError } from "effect/sql/SqlError";
 import type { SqlClient } from "effect/sql/SqlClient";
 import { pgPassword, restoreCredentialFailure } from "./pg-credentials.js";
 import {
@@ -229,6 +231,40 @@ class ActorTransaction extends Context.Service<
 >()("@effective-analytics/databricks-lakebase/ActorTransaction") {}
 
 export type { ActorTransaction };
+
+// A connection error can mean the commit succeeded. Even a known rollback
+// must not hide an interruption, defect or other concurrent failure.
+const isSingleConflict = (cause: Cause.Cause<unknown>) => {
+  const [reason] = cause.reasons;
+  if (cause.reasons.length !== 1 || !reason || !Cause.isFailReason(reason))
+    return false;
+  const { error } = reason;
+  return (
+    isSqlError(error) &&
+    (error.reason._tag === "SerializationError" ||
+      error.reason._tag === "DeadlockError")
+  );
+};
+
+/** Retry a replay-safe actor transaction at most twice after a confirmed conflict. */
+export const withActorRetry = <A, E, R>(
+  actor: LakebaseActor,
+  operation: Effect.Effect<A, E, R>,
+) =>
+  Effect.suspend(() => {
+    // Capture the identity once per run so every attempt binds the same actor.
+    const { workspaceId, actorId } = actor ?? {};
+    return withActor({ workspaceId, actorId }, operation).pipe(
+      // Inspect the entire cause so a conflict cannot mask another failure.
+      Effect.sandbox,
+      Effect.retry({
+        while: isSingleConflict,
+        times: 2,
+        schedule: Schedule.exponential("10 millis"),
+      }),
+      Effect.catch(Effect.failCause),
+    );
+  });
 
 const validId = (id: unknown) =>
   typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(id);
