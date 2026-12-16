@@ -5,7 +5,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { DatabricksClient } from "../src/index.js";
 
 const statementsPath = "/api/2.0/sql/statements";
-const statementId = "warehouse-statement";
+const statementId = crypto.randomUUID();
 const statusPath = `${statementsPath}/${statementId}`;
 const cancelPath = `${statusPath}/cancel`;
 

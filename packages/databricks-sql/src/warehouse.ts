@@ -3,6 +3,7 @@ import * as SqlSchema from "effect/sql/SqlSchema";
 import { DatabricksClient } from "./index.js";
 import { isSqlError } from "effect/sql/SqlError";
 import { FetchHttpClient } from "effect/http";
+import { isUuid, ReportRequestId } from "./internal/execution.js";
 import {
   permissionDenied,
   type ServiceUnavailable,
@@ -96,17 +97,25 @@ export const makeQueries = (concurrency: number) => {
   return queries;
 };
 
+/** Correlate a report with all of its submissions, including a lost reply. */
 export function observeRead<A, E, R>(
   read: Effect.Effect<A, E, R>,
-  context: { report: string; requestId: string },
+  { report, requestId }: { report: string; requestId: string },
 ) {
   return Effect.gen(function* () {
+    const context = {
+      report,
+      requestId: isUuid(requestId) ? requestId : crypto.randomUUID(),
+    };
     const start = yield* Clock.currentTimeNanos;
+    let statementCount = 0;
     const statementIds: string[] = [];
     return yield* read.pipe(
-      Effect.provideService(DatabricksClient.StatementObserver, (id) =>
-        statementIds.push(id),
-      ),
+      Effect.provideService(ReportRequestId, context.requestId),
+      Effect.provideService(DatabricksClient.StatementObserver, (id) => {
+        statementCount++;
+        if (isUuid(id)) statementIds.push(id);
+      }),
       Effect.onExit((exit) =>
         Effect.gen(function* () {
           const elapsed = (yield* Clock.currentTimeNanos) - start;
@@ -114,11 +123,12 @@ export function observeRead<A, E, R>(
             ...context,
             outcome: Exit.hasInterrupts(exit) ? "Interrupted" : exit._tag,
             durationMs: Number(elapsed / 1_000_000n),
-            statementCount: statementIds.length,
+            statementCount,
             statementIds,
           });
         }),
       ),
+      Effect.withSpan("warehouse.report", { attributes: context }),
     );
-  }).pipe(Effect.withSpan("warehouse.report", { attributes: context }));
+  });
 }

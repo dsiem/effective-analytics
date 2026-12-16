@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
+import { statementId } from "./starter-id.mjs";
 
 test("a standalone table app works offline and requires a viewer when hosted", async (t) => {
   const temp = await mkdtemp(join(tmpdir(), "starter-"));
@@ -248,19 +249,19 @@ test("a standalone table app works offline and requires a viewer when hosted", a
     await expect(notice).toHaveCount(1);
     await expect(cancel).toBeVisible();
   }
-  assert.doesNotMatch(logs, /statement-2/);
+  assert.ok(!logs.includes(statementId(2)));
   const leaveReport = page.getByRole("link", { name: "Reviews", exact: true });
   await leaveReport.click();
   await expect
     .poll(() => logs)
-    .toContain("Cancelled /api/2.0/sql/statements/statement-1/cancel");
+    .toContain(`Cancelled /api/2.0/sql/statements/${statementId(1)}/cancel`);
   const second = await queued;
   assert.equal(second.status, 200);
   assert.deepEqual(await second.json(), []);
   await expect.poll(() => logs).toContain(second.headers.get("x-report-id"));
   assert.match(logs, /Interrupted/);
   assert.match(logs, /statementCount: 2/);
-  assert.match(logs, /statement-2[\s\S]*statement-3/);
+  assert.match(logs, new RegExp(`${statementId(2)}.*${statementId(3)}`, "s"));
   await expect(page.getByText("SQL warehouse is starting…")).toHaveCount(0);
 
   await asViewer("ready");
@@ -273,7 +274,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   assert.equal(report.headers()["cache-control"], "no-store");
   assert.match(report.headers()["x-report-id"], /^[0-9a-f-]{36}$/);
   await expect.poll(() => logs).toContain(report.headers()["x-report-id"]);
-  assert.match(logs, /statement-4[\s\S]*statement-5/);
+  assert.match(logs, new RegExp(`${statementId(4)}.*${statementId(5)}`, "s"));
   assert.doesNotMatch(logs, /Bearer |SELECT |DESCRIBE TABLE/);
   await asViewer("denied-probe");
   const statusCheck = () =>
@@ -289,7 +290,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   await leaveReport.click();
   await expect
     .poll(() => logs)
-    .toContain("Cancelled /api/2.0/sql/statements/statement-6/cancel");
+    .toContain(`Cancelled /api/2.0/sql/statements/${statementId(6)}/cancel`);
   const waitForSlowQuery = async (button) => {
     const probe = statusCheck();
     await button.click();
@@ -310,7 +311,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   await expect(page.getByRole("status")).toHaveText("Query cancelled.");
   await expect
     .poll(() => logs)
-    .toContain("Cancelled /api/2.0/sql/statements/statement-7/cancel");
+    .toContain(`Cancelled /api/2.0/sql/statements/${statementId(7)}/cancel`);
   await asViewer("ready");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("No rows matched this report.")).toBeVisible();
@@ -324,7 +325,7 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   await expect(page.getByText("No rows matched this report.")).toBeVisible();
   await expect
     .poll(() => logs)
-    .toContain("Cancelled /api/2.0/sql/statements/statement-10/cancel");
+    .toContain(`Cancelled /api/2.0/sql/statements/${statementId(10)}/cancel`);
   await asViewer("ready");
   await page.getByRole("button", { name: /Refresh/ }).click();
   await expect(page.getByRole("status")).toContainText("0 rows");
