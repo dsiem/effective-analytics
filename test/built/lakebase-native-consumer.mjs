@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import {
+  assertRuntimeRole,
+  assertSqlDenied,
+  createTestRoles,
+  withTestActor,
+} from "@effective-analytics/databricks-lakebase/testing";
 import { readFileSync } from "node:fs";
 import { PgClient } from "@effect/sql-pg";
 import {
@@ -19,49 +24,51 @@ const connection = {
   port: Number(process.env.FIXTURE_PORT),
   database: "postgres",
 };
-const token = randomBytes(24).toString("hex");
+const names = { owner: "migrator", runtime: "reader" };
 const denied = permissionDenied("Synthetic credential failure");
 let refreshes = 0;
 let rejectRefresh = false;
-const pool = LakebaseSql.layer({
-  ...connection,
-  username: "reader",
-  endpoint: "fixture",
-  pool: { maxConnections: 1 },
-}).pipe(
-  Layer.provide(
-    Layer.mock(Workspace, {
-      principal: "app",
-      request: (path) =>
-        Effect.suspend(() => {
-          assert.equal(path, "/api/2.0/postgres/credentials");
-          refreshes++;
-          return rejectRefresh
-            ? Effect.fail(denied)
-            : Effect.succeed({ token });
-        }),
-    }),
-  ),
-);
+const pool = (token) =>
+  LakebaseSql.layer({
+    ...connection,
+    username: names.runtime,
+    endpoint: "fixture",
+    pool: { maxConnections: 1 },
+  }).pipe(
+    Layer.provide(
+      Layer.mock(Workspace, {
+        principal: "app",
+        request: (path) =>
+          Effect.suspend(() => {
+            assert.equal(path, "/api/2.0/postgres/credentials");
+            refreshes++;
+            return rejectRefresh
+              ? Effect.fail(denied)
+              : Effect.succeed({ token });
+          }),
+      }),
+    ),
+  );
 
 const alice = { workspaceId: "one", actorId: "alice" };
 const bob = { workspaceId: "one", actorId: "bob" };
-const visible = actorMethod("public", "visible");
-const pause = actorMethod("public", "pause");
-const setup = (admin) =>
+const visible = actorMethod("records", "visible");
+const pause = actorMethod("records", "pause");
+const setup = (owner) =>
   Effect.gen(function* () {
-    // The generated hex password is the only interpolation in this DDL.
-    yield* admin.unsafe(`CREATE ROLE reader LOGIN PASSWORD '${token}'`);
-    yield* admin`CREATE TABLE notes (workspace text, actor text, body text)`;
-    yield* admin`INSERT INTO notes VALUES ('one','alice','A'), ('one','bob','B'), ('two','alice','other')`;
-    yield* admin`ALTER TABLE notes ENABLE ROW LEVEL SECURITY`;
-    yield* admin`CREATE POLICY own_notes ON notes TO reader USING (
+    yield* owner`CREATE SCHEMA records`;
+    yield* owner`CREATE TABLE records.notes (workspace text, actor text, body text)`;
+    yield* owner`INSERT INTO records.notes VALUES ('one','alice','A'), ('one','bob','B'), ('two','alice','other')`;
+    yield* owner`ALTER TABLE records.notes ENABLE ROW LEVEL SECURITY`;
+    yield* owner`CREATE POLICY own_notes ON records.notes TO reader USING (
     workspace = nullif(current_setting('ea.workspace_id', true), '')
     AND actor = nullif(current_setting('ea.actor_id', true), ''))`;
-    yield* admin`GRANT SELECT ON notes TO reader`;
-    yield* admin`CREATE FUNCTION visible() RETURNS TABLE(pid int, body text)
-    LANGUAGE sql AS $$ SELECT pg_backend_pid(), body FROM notes $$`;
-    yield* admin`CREATE FUNCTION pause() RETURNS void LANGUAGE sql AS $$ SELECT pg_sleep(30) $$`;
+    yield* owner`CREATE VIEW records.filtered WITH (security_invoker=true) AS SELECT * FROM records.notes`;
+    yield* owner`GRANT USAGE ON SCHEMA records TO reader`;
+    yield* owner`GRANT SELECT ON records.notes, records.filtered TO reader`;
+    yield* owner`CREATE FUNCTION records.visible() RETURNS TABLE(pid int, body text)
+    LANGUAGE sql AS $$ SELECT pg_backend_pid(), body FROM records.filtered $$`;
+    yield* owner`CREATE FUNCTION records.pause() RETURNS void LANGUAGE sql AS $$ SELECT pg_sleep(30) $$`;
   });
 
 const exercise = (admin) =>
@@ -71,7 +78,7 @@ const exercise = (admin) =>
       (sql) => sql`SELECT pg_backend_pid() AS pid, current_user AS role,
     nullif(current_setting('ea.workspace_id', true), '') AS workspace,
     nullif(current_setting('ea.actor_id', true), '') AS actor,
-    (SELECT count(*)::int FROM notes) AS n`,
+    (SELECT count(*)::int FROM records.notes) AS n`,
     );
     const [{ pid }] = yield* unbound;
     const clean = (expected) =>
@@ -87,6 +94,33 @@ const exercise = (admin) =>
         ]);
       });
     const read = (actor, expected) => withActor(actor, check(actor, expected));
+    yield* clean(pid);
+    yield* db.use((sql) =>
+      Effect.gen(function* () {
+        yield* assertRuntimeRole(sql, {
+          ...names,
+          schema: "records",
+          tables: ["notes"],
+          views: ["filtered"],
+        });
+        yield* assertSqlDenied(
+          sql`ALTER TABLE records.notes DISABLE ROW LEVEL SECURITY`,
+        );
+        for (const actor of [
+          alice,
+          { ...alice, actorId: "" },
+          { ...alice, workspaceId: "" },
+          { ...alice, actorId: "unknown" },
+        ]) {
+          const rows = yield* withTestActor(
+            sql,
+            actor,
+            sql`SELECT body FROM records.filtered`,
+          );
+          assert.deepEqual(rows, actor === alice ? [{ body: "A" }] : []);
+        }
+      }),
+    );
     yield* clean(pid);
     yield* read(alice);
     yield* clean(pid);
@@ -194,10 +228,19 @@ await Effect.runPromise(
       ...connection,
       ssl: true,
       username: "fixture",
-      password: Redacted.make(readFileSync("password", "utf8").trim()),
+      password: Redacted.make(readFileSync(0, "utf8")),
       maxConnections: 1,
     });
-    yield* setup(admin);
-    yield* exercise(admin).pipe(Effect.provide(pool));
+    const roles = yield* createTestRoles(admin, names);
+    const owner = yield* PgClient.make({
+      ...connection,
+      ssl: true,
+      ...roles.owner,
+      maxConnections: 1,
+    });
+    yield* setup(owner);
+    yield* exercise(admin).pipe(
+      Effect.provide(pool(Redacted.value(roles.runtime.password))),
+    );
   }).pipe(Effect.scoped, Effect.provide(Reactivity.layer)),
 );

@@ -133,3 +133,65 @@ setting resets both become SQL NULL. Never set either ID at session scope.
   transaction on release. A failed rollback is a defect. Retry the whole
   `withActor` effect only when replay is safe. Each attempt binds both IDs
   again. A lost commit response can leave the outcome unknown.
+
+## Test PostgreSQL policies locally
+
+Import `@effective-analytics/databricks-lakebase/testing` only in Node tests.
+Run as a non-root user on macOS or Linux with PostgreSQL 16 or newer
+(`initdb`, `pg_ctl` and the server) on `PATH`. Install the native driver
+peer for the example below. No workspace credentials are needed.
+
+```ts
+import assert from "node:assert/strict";
+import * as PgClient from "@effect/sql-pg/PgClient";
+import { Effect } from "effect";
+import * as Reactivity from "effect/reactivity/Reactivity";
+import {
+  assertRuntimeRole,
+  assertSqlDenied,
+  createTestRoles,
+  withPostgres,
+  withTestActor,
+} from "@effective-analytics/databricks-lakebase/testing";
+
+await withPostgres((config) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const admin = yield* PgClient.makeClient(config);
+      const names = { owner: "migrator", runtime: "reader" };
+      const roles = yield* createTestRoles(admin, names);
+      const owner = yield* PgClient.makeClient({ ...config, ...roles.owner });
+      yield* migrate(owner); // Your schema, fixtures, grants and policies
+      const sql = yield* PgClient.makeClient({ ...config, ...roles.runtime });
+      yield* assertRuntimeRole(sql, {
+        ...names,
+        schema: "records",
+        tables: ["notes"],
+        views: ["filtered"],
+      });
+      const read = sql`SELECT body FROM records.filtered`;
+      assert.deepEqual(yield* read, []);
+      const alice = { workspaceId: "one", actorId: "alice" };
+      assert.deepEqual(yield* withTestActor(sql, alice, read), [{ body: "A" }]);
+      yield* assertSqlDenied(
+        sql`ALTER TABLE records.notes DISABLE ROW LEVEL SECURITY`,
+      );
+    }).pipe(Effect.scoped, Effect.provide(Reactivity.layer)),
+  ),
+);
+```
+
+The callback owns a disposable cluster with SCRAM authentication on a
+private Unix socket. Close clients inside the callback. Pass `{ tls: true }`
+as the second argument for loopback TCP with a temporary certificate.
+This requires an SSL-enabled server and OpenSSL 3. The configuration
+includes the CA for the driver and a `caFile` for Node child processes.
+
+Use simple lowercase role names. Only the migration login receives database
+CREATE. The runtime check verifies the login, role flags, owner membership,
+CREATE privileges, table ownership, active row security and invoker views.
+Applications still need positive and negative checks for their own policies.
+Use `withTestActor` on the same SQL client as the operation to probe empty
+or unknown IDs. It rejects nested transactions. Keep `withActor` in the
+application. Wrap the entire failing transaction in `assertSqlDenied` to
+require SQLSTATE 42501. A filtered read can succeed with zero rows.
