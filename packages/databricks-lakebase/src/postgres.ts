@@ -313,13 +313,33 @@ export const withActor = <A, E, R>(
 type Argument = string | number | boolean | null;
 const identifier = /^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/;
 
-type ActorMethod<A, E = never> = (
-  ...args: readonly Argument[]
+type ActorMethod<
+  A,
+  E = never,
+  Args extends readonly unknown[] = readonly Argument[],
+> = (
+  ...args: Args
 ) => Effect.Effect<A, ActorTransactionError | SqlError | E, ActorTransaction>;
 
-const rawMethod =
-  (schema: string, name: string): ActorMethod<readonly Row[]> =>
-  (...args) =>
+/** Input failures omit arguments and schema diagnostics, which may contain private data. */
+export class ActorMethodInputError extends Data.TaggedError(
+  "ActorMethodInputError",
+) {}
+
+const isArgument = (value: unknown): value is Argument =>
+  value === null ||
+  typeof value === "string" ||
+  typeof value === "number" ||
+  typeof value === "boolean";
+
+const rawMethod = (
+  schema: string,
+  name: string,
+  input?: Schema.Encoder<readonly Argument[]>,
+) => {
+  const encode =
+    input && Schema.encodeUnknownEffect(input, { onExcessProperty: "error" });
+  return (...args: readonly unknown[]) =>
     Effect.gen(function* () {
       const bound = yield* Effect.serviceOption(ActorTransaction);
       if (bound._tag === "None")
@@ -337,19 +357,21 @@ const rawMethod =
         typeof name !== "string" ||
         !identifier.test(schema) ||
         /^pg_/i.test(schema) ||
-        !identifier.test(name) ||
-        args.some(
-          (a) =>
-            a !== null &&
-            typeof a !== "string" &&
-            typeof a !== "number" &&
-            typeof a !== "boolean",
-        )
+        !identifier.test(name)
       )
         return yield* new ActorTransactionError({ reason: "InvalidMethod" });
-      const params = sql.csv(args.map((value) => sql`${value}`));
+
+      const values = encode
+        ? yield* encode(args).pipe(
+            Effect.mapError(() => new ActorMethodInputError()),
+          )
+        : args;
+      if (!Array.isArray(values) || !values.every(isArgument))
+        return yield* new ActorTransactionError({ reason: "InvalidMethod" });
+      const params = sql.csv(values.map((value) => sql`${value}`));
       return yield* sql`SELECT * FROM ${sql(schema)}.${sql(name)}(${params})`;
     });
+};
 
 /** Result failures omit the rows and schema diagnostics, which may contain private data. */
 export class ActorMethodResultError extends Data.TaggedError(
@@ -365,11 +387,33 @@ type Result<A, C extends Cardinality> = C extends "many"
     ? Option.Option<A>
     : A;
 
+/** Encode typed arguments inside the actor transaction before executing the method. */
+export function actorMethod<
+  A,
+  C extends Cardinality,
+  Args extends readonly unknown[],
+>(
+  schema: string,
+  name: string,
+  options: {
+    readonly input: Schema.Codec<Args, readonly Argument[], unknown>;
+    readonly output: Schema.Decoder<A>;
+    readonly cardinality: C;
+  },
+): ActorMethod<
+  Result<A, C>,
+  ActorMethodInputError | ActorMethodResultError,
+  Args
+>;
 /** Decode each row before the transaction can commit. */
 export function actorMethod<A, C extends Cardinality>(
   schema: string,
   name: string,
-  options: { readonly output: Schema.Decoder<A>; readonly cardinality: C },
+  options: {
+    readonly input?: never;
+    readonly output: Schema.Decoder<A>;
+    readonly cardinality: C;
+  },
 ): ActorMethod<Result<A, C>, ActorMethodResultError>;
 // Keep the raw overload last for Parameters and ReturnType.
 /** Declare a trusted application function. Request data supplies only scalar values. */
@@ -381,20 +425,22 @@ export function actorMethod(
   schema: string,
   name: string,
   options?: {
+    readonly input?: Schema.Encoder<readonly Argument[]>;
     readonly output: Schema.Decoder<unknown>;
     readonly cardinality: Cardinality;
   },
-): ActorMethod<unknown, ActorMethodResultError> {
-  const run = rawMethod(schema, name);
-  if (options === undefined) return run;
-  const { output, cardinality } = options ?? {};
+): ActorMethod<unknown, ActorMethodInputError | ActorMethodResultError> {
+  if (options === undefined) return rawMethod(schema, name);
+  const { input, output, cardinality } = options ?? {};
   if (
+    (input !== undefined && !Schema.isSchema(input)) ||
     !Schema.isSchema(output) ||
     !["one", "optional", "many"].includes(cardinality)
   ) {
     return () =>
       Effect.fail(new ActorTransactionError({ reason: "InvalidMethod" }));
   }
+  const run = rawMethod(schema, name, input);
   const decode = Schema.decodeUnknownEffect(output);
   const row = (value: unknown) =>
     decode(value).pipe(
@@ -402,7 +448,7 @@ export function actorMethod(
         () => new ActorMethodResultError({ reason: "InvalidRow" }),
       ),
     );
-  return (...args) =>
+  return (...args: readonly unknown[]) =>
     Effect.gen(function* () {
       const rows = yield* run(...args);
       if (cardinality === "many") return yield* Effect.forEach(rows, row);

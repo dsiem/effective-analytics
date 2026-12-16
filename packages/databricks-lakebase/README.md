@@ -131,6 +131,30 @@ The decoder runs inside the transaction. An unexpected count fails with
 gives `InvalidRow`. Neither includes row data. Let the failure propagate to
 roll back writes. The application decides what an empty result means.
 
+To validate arguments too, add an `input` tuple. The caller passes the
+application values in tuple order. Each element must encode to a bound SQL
+scalar without requiring additional services.
+
+```ts
+const saveNote = actorMethod("notes", "save", {
+  input: Schema.Tuple([
+    Schema.String.check(Schema.isUUID()),
+    Schema.fromJsonString(Schema.Struct({ body: Schema.NonEmptyString })),
+  ]),
+  output: Schema.Struct({ id: Schema.String }),
+  cardinality: "one",
+});
+
+export const writeNote = (actor: LakebaseActor, id: string, body: string) =>
+  withActor(actor, saveNote(id, { body }));
+```
+
+Encoding runs inside the active actor transaction before the function call.
+Missing or extra arguments, unknown object fields and schema violations fail
+with `ActorMethodInputError`. The error omits argument values and schema
+diagnostics. Let it propagate to roll back earlier writes. Use the input
+schema to enforce application constraints such as PostgreSQL integer ranges.
+
 The app pool begins a transaction and binds `ea.workspace_id` and `ea.actor_id`
 with parameterized, transaction-local `set_config` calls before running the
 operation. Both IDs are case-sensitive strings of 1–128 ASCII letters, digits,

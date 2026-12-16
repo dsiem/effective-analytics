@@ -37,3 +37,58 @@ export const rawReturn: Types.Equals<
   ReturnType<typeof actorMethod>,
   typeof raw
 > = true;
+
+const account = Schema.String.pipe(Schema.brand("Account"));
+const record = Schema.String.pipe(Schema.brand("Record"));
+const payload = Schema.Struct({ title: Schema.String });
+const save = actorMethod("app", "save", {
+  input: Schema.Tuple([
+    account,
+    record,
+    Schema.fromJsonString(payload),
+    Schema.NullOr(Schema.FiniteFromString),
+  ]),
+  output,
+  cardinality: "optional",
+});
+
+export const typed = Effect.gen(function* () {
+  const who = account.make("alice");
+  const what = record.make("abc");
+  const data = { title: "title" };
+  const saved: Option.Option<{ readonly id: number }> = yield* save(
+    who,
+    what,
+    data,
+    42,
+  );
+  yield* save(who, what, data, null);
+  // @ts-expect-error Both identifiers encode as text but have distinct brands.
+  yield* save(what, who, data, null);
+  // @ts-expect-error The argument must be a typed object before encoding.
+  yield* save(who, what, "{}", null);
+  // @ts-expect-error A nullable argument is still required.
+  yield* save(who, what, data);
+  // @ts-expect-error Extra arguments are rejected.
+  yield* save(who, what, data, null, false);
+  // @ts-expect-error Only the fourth argument admits null.
+  yield* save(null, what, data, null);
+  const invalid = {
+    input: Schema.Tuple([payload]),
+    output,
+    cardinality: "one",
+  } as const;
+  // @ts-expect-error The object needs a scalar encoder even when options are stored separately.
+  actorMethod("app", "save", invalid);
+  return saved;
+});
+
+export const inputScoped: Types.Equals<
+  Effect.Services<ReturnType<typeof save>>,
+  ActorTransaction
+> = true;
+export const inputErrors: Types.Equals<
+  Effect.Error<ReturnType<typeof save>>,
+  | Effect.Error<ReturnType<typeof one>>
+  | import("../src/postgres.js").ActorMethodInputError
+> = true;
