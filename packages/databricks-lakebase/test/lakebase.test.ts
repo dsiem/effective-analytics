@@ -3,7 +3,12 @@ import { test } from "node:test";
 import { Cause, Effect, Exit, Layer, Redacted } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { pgPassword, restoreCredentialFailure } from "../src/pg-credentials.js";
-import { LakebaseSql, type LakebaseSqlOptions } from "../src/postgres.js";
+import {
+  LakebaseSql,
+  type LakebaseSqlOptions,
+  type LakebaseActor,
+  withActor,
+} from "../src/postgres.js";
 import {
   unavailable,
   Workspace,
@@ -270,5 +275,74 @@ test("invalid pool limits identify the option before discovery", async () => {
     assert.equal(error._tag, "ServiceUnavailable");
     assert.equal(error.service, "lakebase");
     assert.ok(error.message.includes(`pool.${Object.keys(pool)[0]}`));
+  }
+});
+
+test("every native password refresh uses the pool's app workspace under a viewer", async () => {
+  const tokens: string[] = [];
+  const owner = workspace("https://workspace.example");
+  await Effect.runPromise(
+    LakebaseSql.use((db) =>
+      db.use((sql) =>
+        Effect.gen(function* () {
+          assert.ok("config" in sql);
+          const password = (
+            sql.config as { password: Effect.Effect<Redacted.Redacted<string>> }
+          ).password;
+          assert.ok(Effect.isEffect(password));
+          yield* password;
+          yield* password;
+        }),
+      ),
+    ).pipe(
+      Effect.provide(
+        Layer.merge(
+          owner.asUser({
+            "x-forwarded-user": "viewer",
+            "x-forwarded-access-token": "viewer-token",
+          }),
+          LakebaseSql.layer({
+            username: "test",
+            endpoint: "test",
+            host: "db.invalid",
+          }).pipe(
+            Layer.provide(owner.asApp({ token: Redacted.make("app-token") })),
+          ),
+        ),
+      ),
+      Effect.provideService(FetchHttpClient.Fetch, async (input, init) => {
+        const request = new Request(input, init);
+        assert.equal(
+          new URL(request.url).pathname,
+          "/api/2.0/postgres/credentials",
+        );
+        tokens.push(request.headers.get("authorization") ?? "");
+        return Response.json({ token: "synthetic" });
+      }),
+    ),
+  );
+  assert.deepEqual(tokens, ["Bearer app-token", "Bearer app-token"]);
+});
+
+test("invalid actor or workspace IDs fail before checking out the client", async () => {
+  for (const id of ["", " alice", "bob\n", "a'b", "a".repeat(129), undefined]) {
+    for (const actor of [
+      { workspaceId: "test", actorId: id },
+      { workspaceId: id, actorId: "alice" },
+    ]) {
+      const error = await Effect.runPromise(
+        withActor(
+          actor as LakebaseActor,
+          Effect.die("unexpected domain operation"),
+        ).pipe(
+          Effect.provideService(LakebaseSql, {
+            use: () => Effect.die("unexpected checkout"),
+          }),
+          Effect.flip,
+        ),
+      );
+      assert.equal(error._tag, "ActorTransactionError");
+      assert.equal(error.reason, "InvalidIdentity");
+    }
   }
 });

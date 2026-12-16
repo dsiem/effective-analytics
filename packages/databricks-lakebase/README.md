@@ -75,3 +75,61 @@ All durations use milliseconds. Supply integers from 1 through 2,147,483,647
 to stay within the timer and PostgreSQL limits. Invalid settings produce a
 Lakebase `ServiceUnavailable` naming the option on first use, before discovery.
 The pool minimum stays at zero and TLS remains enabled.
+
+### Run an application operation as one actor
+
+Declare the PostgreSQL functions in trusted repository code. Expose only the
+bound methods to handlers. Resolve identity through the application's actor
+directory before calling `withActor`. The app checks whether the actor is
+active and belongs to the workspace. Never take that identity, a schema or
+a function name from request data.
+
+```ts
+import {
+  actorMethod,
+  withActor,
+  type LakebaseActor,
+} from "@effective-analytics/databricks-lakebase/postgres";
+
+const listNotes = actorMethod("notes", "list_for_record");
+
+export const notesFor = (actor: LakebaseActor, recordId: string) =>
+  withActor(actor, listNotes(recordId));
+```
+
+Methods call a schema-qualified function and return its rows. Compose several
+calls with `Effect.gen` inside one `withActor`. The scoped `ActorTransaction`
+requirement gives methods access to that transaction only. Each argument
+is a bound string, number, boolean or null. Use simple ASCII SQL identifiers
+(up to 63 characters, no `pg_` schemas). Grant the runtime role access only
+to trusted functions that respect the actor settings. Keep the low-level
+`LakebaseSql.use` client out of request handlers.
+
+The app pool begins a transaction and binds `ea.workspace_id` and `ea.actor_id`
+with parameterized, transaction-local `set_config` calls before running the
+operation. Both IDs are case-sensitive strings of 1–128 ASCII letters, digits,
+dots, underscores, colons or hyphens, beginning with a letter or digit.
+Policies should compare **both** IDs and deny access when either is missing.
+For example, use the following predicate for reads and writes where both
+columns are text.
+
+```sql
+workspace_id = nullif(current_setting('ea.workspace_id', true), '')
+AND actor_id = nullif(current_setting('ea.actor_id', true), '')
+```
+
+The missing setting and the empty value PostgreSQL can leave after a local
+setting resets both become SQL NULL. Never set either ID at session scope.
+
+- `ActorTransactionError.reason` is `InvalidIdentity` for missing or malformed
+  IDs, `NestedTransaction` for any nested binding (including an existing
+  transaction on the same client), `OutsideTransaction` for a missing or
+  mismatched scope, or `InvalidMethod` for an invalid function or argument.
+- Driver errors, including reuse of an already ended transaction, remain
+  `SqlError`. App workspace and credential errors retain `PermissionDenied`
+  or `ServiceUnavailable`. Domain failures, defects and interrupts propagate.
+- Success commits. A failed or interrupted body rolls back before release.
+  The native driver retires a connection with outstanding work or an open
+  transaction on release. A failed rollback is a defect. Retry the whole
+  `withActor` effect only when replay is safe. Each attempt binds both IDs
+  again. A lost commit response can leave the outcome unknown.

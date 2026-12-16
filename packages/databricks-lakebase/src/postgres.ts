@@ -1,6 +1,7 @@
 import { PgClient } from "@effect/sql-pg";
 import {
   Context,
+  Data,
   Effect,
   Exit,
   Layer,
@@ -9,6 +10,7 @@ import {
   type Scope,
 } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
+import type { Row } from "effect/sql/SqlConnection";
 import type { SqlError } from "effect/sql/SqlError";
 import type { SqlClient } from "effect/sql/SqlClient";
 import { pgPassword, restoreCredentialFailure } from "./pg-credentials.js";
@@ -111,6 +113,7 @@ const makeClient = (options: LakebaseSqlOptions, pool: typeof poolDefaults) =>
               endpoint: options.endpoint,
             })
             .pipe(
+              Effect.provideService(Workspace, workspace),
               Effect.flatMap(Schema.decodeUnknownEffect(Credential)),
               Effect.map((credential) => Redacted.make(credential.token)),
               Effect.mapError(
@@ -200,3 +203,116 @@ export class LakebaseSql extends Context.Service<
       }).pipe(Effect.provide(Reactivity.layer)),
     );
 }
+
+export interface LakebaseActor {
+  readonly workspaceId: string;
+  readonly actorId: string;
+}
+
+export class ActorTransactionError extends Data.TaggedError(
+  "ActorTransactionError",
+)<{
+  readonly reason:
+    | "InvalidIdentity"
+    | "NestedTransaction"
+    | "OutsideTransaction"
+    | "InvalidMethod";
+}> {}
+
+class ActorTransaction extends Context.Service<
+  ActorTransaction,
+  {
+    readonly sql: SqlClient;
+    readonly transaction: SqlClient["transactionService"]["Service"];
+  }
+>()("@effective-analytics/databricks-lakebase/ActorTransaction") {}
+
+export type { ActorTransaction };
+
+const validId = (id: unknown) =>
+  typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(id);
+
+/** Bind trusted identity once, inside a fresh top-level native transaction. */
+export const withActor = <A, E, R>(
+  actor: LakebaseActor,
+  operation: Effect.Effect<A, E, R>,
+) =>
+  Effect.gen(function* () {
+    const { workspaceId, actorId } = actor ?? {};
+    if (!validId(workspaceId) || !validId(actorId))
+      return yield* new ActorTransactionError({ reason: "InvalidIdentity" });
+    const nested = new ActorTransactionError({ reason: "NestedTransaction" });
+    if ((yield* Effect.serviceOption(ActorTransaction))._tag === "Some")
+      return yield* nested;
+    const database = yield* LakebaseSql;
+    return yield* database.use((sql) =>
+      Effect.gen(function* () {
+        if (
+          (yield* Effect.serviceOption(sql.transactionService))._tag === "Some"
+        )
+          return yield* nested;
+        // sql-pg reserves a pin until commit or rollback and retires it if
+        // work is outstanding or the session has not returned to idle.
+        return yield* sql.withTransaction(
+          Effect.gen(function* () {
+            const current = yield* Effect.serviceOption(sql.transactionService);
+            if (current._tag === "None")
+              return yield* new ActorTransactionError({
+                reason: "OutsideTransaction",
+              });
+            const transaction = current.value;
+            yield* sql`SELECT pg_catalog.set_config('ea.workspace_id', ${workspaceId}, true),
+                         pg_catalog.set_config('ea.actor_id', ${actorId}, true)`;
+            return yield* Effect.provideService(operation, ActorTransaction, {
+              sql,
+              transaction,
+            });
+          }),
+        );
+      }),
+    );
+  });
+
+type Argument = string | number | boolean | null;
+const identifier = /^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/;
+
+/** Declare a trusted application function. Request data supplies only scalar values. */
+export const actorMethod =
+  (schema: string, name: string) =>
+  (
+    ...args: readonly Argument[]
+  ): Effect.Effect<
+    readonly Row[],
+    ActorTransactionError | SqlError,
+    ActorTransaction
+  > =>
+    Effect.gen(function* () {
+      const bound = yield* Effect.serviceOption(ActorTransaction);
+      if (bound._tag === "None")
+        return yield* new ActorTransactionError({
+          reason: "OutsideTransaction",
+        });
+      const { sql, transaction } = bound.value;
+      const active = yield* Effect.serviceOption(sql.transactionService);
+      if (active._tag === "None" || active.value !== transaction)
+        return yield* new ActorTransactionError({
+          reason: "OutsideTransaction",
+        });
+      if (
+        typeof schema !== "string" ||
+        typeof name !== "string" ||
+        !identifier.test(schema) ||
+        /^pg_/i.test(schema) ||
+        !identifier.test(name) ||
+        args.some(
+          (a) =>
+            a !== null &&
+            typeof a !== "string" &&
+            typeof a !== "number" &&
+            typeof a !== "boolean",
+        )
+      )
+        return yield* new ActorTransactionError({ reason: "InvalidMethod" });
+      const params = sql.csv(args.map((value) => sql`${value}`));
+      return yield* sql`SELECT * FROM ${sql(schema)}.${sql(name)}(${params})`;
+    });
