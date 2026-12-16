@@ -156,6 +156,23 @@ test("a standalone table app works offline and requires a viewer when hosted", a
   await expect.poll(() => logs).toContain(denied.headers.get("x-report-id"));
   assert.match(logs, /statementCount: 0/);
   assert.equal((await fetch(viewer + "/api/warehouse-status")).status, 403);
+  // Both requests have delegation. Only a rejected viewer token is forbidden.
+  for (const [token, status, tag] of [
+    ["expired", 403, "Forbidden"],
+    ["outage", 502, "QueryFailed"],
+  ]) {
+    const response = await fetch(viewer + "/api/records", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-forwarded-user": "viewer",
+        "x-forwarded-access-token": token,
+      },
+      body: "{}",
+    });
+    assert.equal(response.status, status);
+    assert.deepEqual(await response.json(), { _tag: tag });
+  }
   const write = (base, payload) =>
     fetch(base + "/api/reviews", {
       method: "POST",

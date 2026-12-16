@@ -43,6 +43,10 @@ globalThis.fetch = async (input, init) => {
   }
   if (origin !== "https://workspace.invalid" || !auth)
     return new Response(null, { status: 403 });
+  if (pathname === paths) {
+    if (auth === "Bearer expired") return new Response(null, { status: 401 });
+    if (auth === "Bearer outage") return new Response(null, { status: 503 });
+  }
   if (pathname === "/api/2.0/sql/warehouses/test") {
     if (auth === "Bearer denied-probe")
       return new Response(null, { status: 403 });

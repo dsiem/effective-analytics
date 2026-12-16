@@ -1,4 +1,4 @@
-import { Clock, Effect, Exit, Layer, Schema } from "effect";
+import { Clock, Effect, Exit, Layer, Predicate, Schema } from "effect";
 import * as SqlSchema from "effect/sql/SqlSchema";
 import { DatabricksClient } from "./index.js";
 import { isSqlError } from "effect/sql/SqlError";
@@ -48,6 +48,21 @@ export const warehouseSession = ({
       warehouse(options).pipe(Layer.provide(identity.asUser(headers))),
   };
 };
+
+/** Classify a delegated warehouse read. Only the caller knows whether it chose viewer mode. */
+export function isViewerDenial(error: unknown): boolean {
+  if (Predicate.isTagged(error, "PermissionDenied")) return true;
+  if (!isSqlError(error)) return false;
+  const { _tag, operation } = error.reason;
+  // Credential acquisition and signed storage downloads have separate authority.
+  return (
+    (_tag === "AuthenticationError" || _tag === "AuthorizationError") &&
+    (operation === "submit" ||
+      operation === "poll" ||
+      operation === "execute" ||
+      operation === "metadata")
+  );
+}
 
 export const makeQueries = (concurrency: number) => {
   const admit = makeAdmission({

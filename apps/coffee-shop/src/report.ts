@@ -10,8 +10,10 @@ import {
   Schema,
   Struct,
 } from "effect";
-import { isSqlError } from "effect/sql/SqlError";
-import { warehouseSession } from "@effective-analytics/databricks-sql/warehouse";
+import {
+  isViewerDenial as isWarehouseViewerDenial,
+  warehouseSession,
+} from "@effective-analytics/databricks-sql/warehouse";
 import type { ProxyHeaders } from "@effective-analytics/databricks-workspace";
 import {
   Compute,
@@ -135,17 +137,8 @@ const loadDay = Effect.fn("CoffeeShop.loadDay")(function* (day: Day) {
 
 type LiveMode = "databricks" | "databricks-user";
 
-export const isViewerDenial = (
-  mode: LiveMode | "demo",
-  error: { readonly _tag: string },
-) =>
-  mode === "databricks-user" &&
-  (error._tag === "PermissionDenied" ||
-    (isSqlError(error) &&
-      (DatabricksClient.isStatementDenied(error) ||
-        (error.reason._tag === "AuthenticationError" &&
-          error.reason.operation !== "authenticate" &&
-          error.reason.operation !== "download"))));
+export const isViewerDenial = (mode: LiveMode | "demo", error: unknown) =>
+  mode === "databricks-user" && isWarehouseViewerDenial(error);
 
 export const liveReport = (mode: LiveMode) =>
   Effect.gen(function* () {

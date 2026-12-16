@@ -1,13 +1,14 @@
-import { observeRead } from "@effective-analytics/databricks-sql/warehouse";
-import { Effect, Layer, Predicate } from "effect";
+import {
+  isViewerDenial,
+  observeRead,
+} from "@effective-analytics/databricks-sql/warehouse";
+import { Effect, Layer } from "effect";
 import {
   HttpEffect,
   type HttpServerRequest,
   HttpServerResponse,
 } from "effect/http";
 import { HttpApiBuilder, HttpApiError } from "effect/http-api";
-import { isSqlError } from "effect/sql/SqlError";
-import { DatabricksClient } from "@effective-analytics/databricks-sql";
 import { Q } from "@effective-analytics/query";
 import { respond } from "@effective-analytics/query/http/server";
 import type { Report } from "@effective-analytics/query/http";
@@ -22,8 +23,7 @@ const reports = HttpApiBuilder.group(api, "reports", (group) =>
     const { read, mode, startup } = yield* makeReader;
     const policy = {
       classifyError: (error: unknown) =>
-        Predicate.isTagged(error, "PermissionDenied") ||
-        (isSqlError(error) && DatabricksClient.isStatementDenied(error))
+        mode === "viewer" && isViewerDenial(error)
           ? (403 as const)
           : (502 as const),
     };
