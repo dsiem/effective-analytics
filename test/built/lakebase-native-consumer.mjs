@@ -90,6 +90,8 @@ const setup = (owner) =>
     yield* owner`GRANT SELECT ON records.notes, records.filtered TO reader`;
     yield* owner`CREATE FUNCTION records.visible() RETURNS TABLE(pid int, body text)
     LANGUAGE sql AS $$ SELECT pg_backend_pid(), body FROM records.filtered $$`;
+    yield* owner`CREATE FUNCTION records.echo(text, boolean) RETURNS TABLE(payload text, flag boolean)
+      LANGUAGE sql AS $$ SELECT $1, $2 $$`;
     yield* owner`CREATE FUNCTION records.pause() RETURNS void LANGUAGE sql AS $$ SELECT pg_sleep(30) $$`;
   });
 
@@ -146,6 +148,28 @@ const exercise = (admin) =>
     yield* clean(pid);
     assert.deepEqual(yield* withActor(alice, note()), { body: "A" });
     assert.deepEqual(yield* withActor(bob, note()), { body: "B" });
+    const echo = actorMethod("records", "echo", {
+      input: Schema.Tuple([
+        Schema.fromJsonString(Schema.Struct({ id: Schema.Int })),
+        Schema.Boolean,
+      ]),
+      output: Schema.Struct({ payload: Schema.String, flag: Schema.Boolean }),
+      cardinality: "one",
+    });
+    assert.deepEqual(yield* withActor(alice, echo({ id: 1 }, true)), {
+      payload: '{"id":1}',
+      flag: true,
+    });
+    for (const invalid of [
+      echo({ id: 1, extra: "secret" }, true),
+      echo({ id: "secret" }, false),
+      echo({ id: 1 }),
+      echo({ id: 1 }, true, "secret"),
+    ]) {
+      const error = yield* Effect.flip(withActor(alice, invalid));
+      assert.equal(error._tag, "ActorMethodInputError");
+      assert.doesNotMatch(JSON.stringify(error), /secret/);
+    }
     yield* read(alice);
     yield* clean(pid);
     yield* read(bob);

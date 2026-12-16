@@ -60,6 +60,20 @@ test("actor methods enforce row counts and decode every row before commit", asyn
         assert.equal(invalid._tag, "ActorMethodResultError");
         assert.equal(invalid.reason, "InvalidRow");
         assert.doesNotMatch(JSON.stringify(invalid), /private-value/);
+        const item = actorMethod("public", "items", {
+          input: Schema.Tuple([Schema.FiniteFromString, Schema.Null]),
+          output,
+          cardinality: "one",
+        });
+        // The first insert must roll back when a later argument fails validation.
+        const badInput = yield* Effect.flip(
+          withActor(
+            alice,
+            Effect.andThen(item(10, null), item(Number.NaN, null)),
+          ),
+        );
+        assert.equal(badInput._tag, "ActorMethodInputError");
+
         const forbidden = actorMethod("pg_catalog", "set_config", {
           output,
           cardinality: "one",
