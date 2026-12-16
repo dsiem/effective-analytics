@@ -33,7 +33,7 @@ const logEntry = Schema.decodeUnknownSync(
   ]),
 );
 
-function fixture(respond: (path: string) => Response) {
+function fixture(respond: (path: string, requestId?: string) => Response) {
   const calls: string[] = [];
   const queries: ReturnType<typeof submission>[] = [];
   const messages: unknown[] = [];
@@ -48,8 +48,10 @@ function fixture(respond: (path: string) => Response) {
         const request = new Request(input, init);
         const path = new URL(request.url).pathname;
         calls.push(path);
-        if (path === statements) queries.push(submission(await request.json()));
-        return respond(path);
+        if (path !== statements) return respond(path);
+        const query = submission(await request.json());
+        queries.push(query);
+        return respond(path, query.query_tags?.[0].value);
       },
     }),
   );
@@ -65,9 +67,13 @@ const success = (id: string) =>
 
 test("shared clients correlate planning and execution per read and leave ordinary SQL alone", async () => {
   const ids = [crypto.randomUUID(), crypto.randomUUID()];
-  const { queries, messages, layer } = fixture(() =>
-    success(crypto.randomUUID()),
-  );
+  const handles = new Map<string, string[]>();
+  const { queries, messages, layer } = fixture((_, requestId) => {
+    const id = crypto.randomUUID();
+    if (requestId !== undefined)
+      handles.set(requestId, [...(handles.get(requestId) ?? []), id]);
+    return success(id);
+  });
   const read = sql.use((client) =>
     Effect.andThen(client`DESCRIBE orders`, select),
   );
@@ -95,7 +101,7 @@ test("shared clients correlate planning and execution per read and leave ordinar
   for (const entry of messages) {
     const [, log] = logEntry(entry);
     assert.equal(log.statementCount, 2);
-    assert.equal(log.statementIds.length, 2);
+    assert.deepEqual(log.statementIds, handles.get(log.requestId));
     assert.equal(log.outcome, "Success");
   }
   assert.doesNotMatch(
