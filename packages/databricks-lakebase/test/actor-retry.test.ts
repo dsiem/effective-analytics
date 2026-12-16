@@ -15,7 +15,12 @@ import {
 } from "effect/sql/SqlError";
 import * as TestClock from "effect/testing/TestClock";
 import { permissionDenied } from "@effective-analytics/databricks-workspace";
-import { LakebaseSql, withActor, withActorRetry } from "../src/postgres.js";
+import {
+  ActorRetryObserver,
+  LakebaseSql,
+  withActor,
+  withActorRetry,
+} from "../src/postgres.js";
 
 const alice = { workspaceId: "one", actorId: "alice" };
 const cause = new Error("synthetic");
@@ -71,7 +76,12 @@ test("retries release the transaction, back off and bind the original identity",
         return "done";
       });
       const fiber = yield* Effect.forkChild(
-        withActorRetry(actor, operation).pipe(provide),
+        withActorRetry(actor, operation).pipe(
+          provide,
+          Effect.provideService(ActorRetryObserver, (retry) =>
+            events.push({ retry }),
+          ),
+        ),
       );
       yield* TestClock.adjust(9);
       const rollback = ["BEGIN", ["one", "alice"], "ROLLBACK"];
@@ -81,7 +91,9 @@ test("retries release the transaction, back off and bind the original identity",
       assert.deepEqual(times, [0, 10, 30]);
       assert.deepEqual(events, [
         ...rollback,
+        { retry: 1 },
         ...rollback,
+        { retry: 2 },
         "BEGIN",
         ["one", "alice"],
         "COMMIT",
@@ -94,7 +106,13 @@ test("retry budget, single-attempt mode and interruption during backoff", async 
   await Effect.runPromise(
     Effect.gen(function* () {
       const { events, provide } = yield* fixture();
-      const run = withActorRetry(alice, Effect.fail(conflict)).pipe(provide);
+      const retries: number[] = [];
+      const run = withActorRetry(alice, Effect.fail(conflict)).pipe(
+        provide,
+        Effect.provideService(ActorRetryObserver, (retry) =>
+          retries.push(retry),
+        ),
+      );
       const fiber = yield* Effect.forkChild(Effect.flip(run));
       yield* TestClock.adjust(30);
       assert.equal(yield* Fiber.join(fiber), conflict);
@@ -110,6 +128,13 @@ test("retry budget, single-attempt mode and interruption during backoff", async 
       assert.ok(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
       yield* TestClock.adjust(1000);
       assert.equal(events.filter((e) => e === "BEGIN").length, 5);
+      assert.deepEqual(retries, [1, 2]);
+
+      // Each execution gets its own counter, even when reusing the same effect.
+      const again = yield* Effect.forkChild(Effect.flip(run));
+      yield* TestClock.adjust(30);
+      assert.equal(yield* Fiber.join(again), conflict);
+      assert.deepEqual(retries, [1, 2, 1, 2]);
     }).pipe(Effect.provide([Reactivity.layer, TestClock.layer()])),
   );
 });

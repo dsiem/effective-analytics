@@ -246,15 +246,29 @@ const isSingleConflict = (cause: Cause.Cause<unknown>) => {
   );
 };
 
+/** Request-local observer called with the one-based retry number after backoff. */
+export const ActorRetryObserver = Context.Reference<(retry: number) => void>(
+  "@effective-analytics/databricks-lakebase/ActorRetryObserver",
+  { defaultValue: () => () => {} },
+);
+
 /** Retry a replay-safe actor transaction at most twice after a confirmed conflict. */
 export const withActorRetry = <A, E, R>(
   actor: LakebaseActor,
   operation: Effect.Effect<A, E, R>,
 ) =>
-  Effect.suspend(() => {
+  Effect.gen(function* () {
     // Capture the identity once per run so every attempt binds the same actor.
     const { workspaceId, actorId } = actor ?? {};
-    return withActor({ workspaceId, actorId }, operation).pipe(
+    const transaction = withActor({ workspaceId, actorId }, operation);
+    const observe = yield* ActorRetryObserver;
+    let attempts = 0;
+    return yield* Effect.suspend(() => {
+      // Count only attempts that actually start, including failures at binding.
+      if (attempts > 0) observe(attempts);
+      attempts++;
+      return transaction;
+    }).pipe(
       // Inspect the entire cause so a conflict cannot mask another failure.
       Effect.sandbox,
       Effect.retry({

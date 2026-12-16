@@ -186,6 +186,28 @@ defects, interruptions and compound causes never trigger a retry. If the
 commit outcome is unknown, reconcile it using an application receipt before
 issuing another write.
 
+Provide `ActorRetryObserver` around a request to count retries. The callback
+runs immediately before each new attempt, after backoff and before actor
+binding. It receives only the retry number (1 or 2), starting over on each
+execution. The initial attempt and an interrupted wait produce no event.
+Keep the callback synchronous and nonthrowing.
+
+```ts
+import { Effect } from "effect";
+import { ActorRetryObserver } from "@effective-analytics/databricks-lakebase/postgres";
+
+export const observedNotes = (actor: LakebaseActor, recordId: string) =>
+  Effect.gen(function* () {
+    let retries = 0;
+    const notes = yield* retryNotesFor(actor, recordId).pipe(
+      Effect.provideService(ActorRetryObserver, (number) => {
+        retries = number;
+      }),
+    );
+    return { notes, retries };
+  });
+```
+
 ## Test PostgreSQL policies locally
 
 Import `@effective-analytics/databricks-lakebase/testing` only in Node tests.

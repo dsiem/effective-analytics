@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { PgClient } from "@effect/sql-pg";
 import {
   actorMethod,
+  ActorRetryObserver,
   LakebaseSql,
   withActor,
   withActorRetry,
@@ -192,13 +193,19 @@ const exercise = (admin) =>
     const write = actorMethod("records", "write_attempt");
     for (const code of ["40001", "40P01"]) {
       let attempts = 0;
+      const retries = [];
       yield* withActorRetry(
         alice,
         Effect.gen(function* () {
           yield* check(alice);
           yield* write(code, ++attempts === 1);
         }),
+      ).pipe(
+        Effect.provideService(ActorRetryObserver, (retry) =>
+          retries.push(retry),
+        ),
       );
+      assert.deepEqual(retries, [1]);
       assert.equal(attempts, 2);
       yield* clean(pid);
       yield* read(bob);
