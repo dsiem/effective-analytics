@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { LakebaseSql } from "@effective-analytics/databricks-lakebase/postgres";
-import { warehouse } from "@effective-analytics/databricks-sql/warehouse";
+import {
+  isViewerDenial,
+  warehouse,
+} from "@effective-analytics/databricks-sql/warehouse";
 import {
   forwardedUserId,
   workspace,
@@ -43,6 +46,7 @@ globalThis.fetch = async (input, init) => {
     return Response.json({ status: { hosts: { host: "db.invalid" } } });
   }
   assert.equal(pathname, "/api/2.0/sql/statements");
+  if (auth === "Bearer expired") return new Response(null, { status: 401 });
   const user = ["alice", "bob"].find((id) => auth === "Bearer token-" + id);
   assert.ok(user);
   return Response.json({
@@ -76,6 +80,7 @@ await Effect.runPromise(
     assert.equal(yield* forwardedUserId(caller), "alice");
     const denied = yield* Effect.flip(identity.withViewer(caller)(read));
     assert.equal(denied._tag, "PermissionDenied");
+    assert.equal(isViewerDenial(denied), true);
     assert.deepEqual(calls, []);
 
     const headers = { ...caller, "x-forwarded-access-token": "token-alice" };
@@ -87,6 +92,11 @@ await Effect.runPromise(
       concurrency: "unbounded",
     });
     assert.deepEqual(viewers, ["alice", "bob"]);
+    const expired = identity.withViewer({
+      ...headers,
+      "x-forwarded-access-token": "expired",
+    });
+    assert.equal(isViewerDenial(yield* Effect.flip(expired(read))), true);
   }).pipe(Effect.provide(pool)),
 );
 
@@ -101,6 +111,7 @@ assert.deepEqual(calls.slice(0, 2), [
 assert.deepEqual(
   calls.slice(2).sort((a, b) => a[2].localeCompare(b[2])),
   [
+    ["POST", "/api/2.0/sql/statements", "Bearer expired"],
     ["POST", "/api/2.0/sql/statements", "Bearer token-alice"],
     ["POST", "/api/2.0/sql/statements", "Bearer token-bob"],
   ],

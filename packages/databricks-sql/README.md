@@ -61,6 +61,20 @@ returns a client for later use, keep its workspace in scope with
 execution. [Coffee Shop](../../apps/coffee-shop/src/report.ts) builds that
 context once and provides it for both preparation and execution.
 
+### Handle a viewer denial
+
+Use `isViewerDenial(error)` from `@effective-analytics/databricks-sql/warehouse`
+only for a read you ran as the viewer. It recognizes missing proxy delegation,
+HTTP 401 and 403 from the statement API (including polls and chunk metadata),
+and warehouse authentication and permission errors. The application chooses
+the response. For example, Starter returns 403 for a viewer denial and 502
+for other report failures.
+
+Credential acquisition failures, signed storage download failures, timeouts
+and outages return false. A statement error alone cannot identify who ran it,
+so check the mode before classifying a read in an app that supports both
+identities. Never retry a denied viewer read with app credentials.
+
 ## Count rows in a table
 
 Set `DATABRICKS_HOST` to your HTTPS workspace URL, `DATABRICKS_WAREHOUSE_ID`
