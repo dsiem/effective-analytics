@@ -63,27 +63,23 @@ test("retries release the transaction, back off and bind the original identity",
       const times: number[] = [];
       const operation = Effect.gen(function* () {
         times.push(yield* Clock.currentTimeMillis);
+        actor.workspaceId = "two";
         actor.actorId = "bob";
         if (times.length === 1) return yield* conflict;
-        if (times.length < 4)
+        if (times.length === 2)
           return yield* new SqlError({ reason: new DeadlockError({ cause }) });
         return "done";
       });
       const fiber = yield* Effect.forkChild(
-        withActorRetry(actor, operation, {
-          maxRetries: 3,
-          initialDelayMs: 10,
-          maxDelayMs: 25,
-        }).pipe(provide),
+        withActorRetry(actor, operation).pipe(provide),
       );
       yield* TestClock.adjust(9);
       const rollback = ["BEGIN", ["one", "alice"], "ROLLBACK"];
       assert.deepEqual(events, rollback);
-      yield* TestClock.adjust(46);
+      yield* TestClock.adjust(21);
       assert.equal(yield* Fiber.join(fiber), "done");
-      assert.deepEqual(times, [0, 10, 30, 55]);
+      assert.deepEqual(times, [0, 10, 30]);
       assert.deepEqual(events, [
-        ...rollback,
         ...rollback,
         ...rollback,
         "BEGIN",
@@ -105,18 +101,15 @@ test("retry budget, single-attempt mode and interruption during backoff", async 
       assert.equal(events.filter((e) => e === "BEGIN").length, 3);
 
       yield* Effect.flip(withActor(alice, Effect.fail(conflict)).pipe(provide));
-      yield* Effect.flip(
-        withActorRetry(alice, Effect.fail(conflict), { maxRetries: 0 }).pipe(
-          provide,
-        ),
-      );
+      assert.equal(events.filter((e) => e === "BEGIN").length, 4);
+
       const interrupted = yield* Effect.forkChild(run);
       yield* TestClock.adjust(1);
       yield* Fiber.interrupt(interrupted);
       const exit = yield* Fiber.await(interrupted);
       assert.ok(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause));
       yield* TestClock.adjust(1000);
-      assert.equal(events.filter((e) => e === "BEGIN").length, 6);
+      assert.equal(events.filter((e) => e === "BEGIN").length, 5);
     }).pipe(Effect.provide([Reactivity.layer, TestClock.layer()])),
   );
 });
@@ -166,25 +159,17 @@ test("ambiguous commit, domain errors and mixed causes never replay", async () =
   );
 });
 
-test("invalid retry limits fail before checkout", async () => {
-  for (const options of [
-    { maxRetries: -1 },
-    { maxRetries: 1.5 },
-    { maxRetries: Infinity },
-    { initialDelayMs: 0 },
-    { initialDelayMs: NaN },
-    { maxDelayMs: 2_147_483_648 },
-    { initialDelayMs: 20, maxDelayMs: 10 },
-  ]) {
-    const error = await Effect.runPromise(
-      withActorRetry(alice, Effect.void, options).pipe(
-        Effect.provideService(LakebaseSql, {
-          use: () => Effect.die("unexpected checkout"),
-        }),
-        Effect.flip,
-      ),
-    );
-    assert.equal(error._tag, "ActorTransactionError");
-    assert.equal(error.reason, "InvalidRetryOptions");
-  }
+test("a serialization failure at COMMIT exhausts the same retry budget", async () => {
+  await Effect.runPromise(
+    Effect.gen(function* () {
+      const { provide, events } = yield* fixture(conflict);
+      const fiber = yield* Effect.forkChild(
+        Effect.flip(withActorRetry(alice, Effect.void).pipe(provide)),
+      );
+      yield* TestClock.adjust(30);
+      assert.equal(yield* Fiber.join(fiber), conflict);
+      const attempt = ["BEGIN", ["one", "alice"], "COMMIT"];
+      assert.deepEqual(events, [...attempt, ...attempt, ...attempt]);
+    }).pipe(Effect.provide([Reactivity.layer, TestClock.layer()])),
+  );
 });

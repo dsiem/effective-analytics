@@ -145,20 +145,13 @@ notification outside the operation.
 import { withActorRetry } from "@effective-analytics/databricks-lakebase/postgres";
 
 export const retryNotesFor = (actor: LakebaseActor, recordId: string) =>
-  withActorRetry(actor, listNotes(recordId), {
-    maxRetries: 2,
-    initialDelayMs: 10,
-    maxDelayMs: 1000,
-  });
+  withActorRetry(actor, listNotes(recordId));
 ```
 
-The example shows the defaults. Each retry starts a fresh transaction with
-the same workspace and actor. The delay doubles after each retry up to
-`maxDelayMs`. The wait happens after connection release and can be interrupted.
-`maxRetries` must be a nonnegative safe integer (zero disables retries).
-Delays are integer milliseconds with
-`1 <= initialDelayMs <= maxDelayMs <= 2147483647`. Invalid settings fail
-before checkout with `ActorTransactionError` reason `InvalidRetryOptions`.
+The first attempt runs immediately. The helper waits 10 ms before the first
+retry and 20 ms before the second, for at most three attempts. Each attempt
+starts a fresh transaction with the original workspace and actor. The
+connection is released before each wait, and the wait can be interrupted.
 
 Only a single typed SQL serialization failure (`40001`) or deadlock
 (`40P01`) triggers replay. The last failure propagates when the budget is
