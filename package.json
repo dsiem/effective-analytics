@@ -22,6 +22,7 @@
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
     "test": "pnpm -r run test",
+    "test:lakebase-native": "pnpm --filter @effective-analytics/databricks-lakebase... run build && node --test test/built/lakebase-native.mjs",
     "test:dist": "pnpm --filter @effective-analytics/taxi-workbench run test:dist && node --test test/built/*.test.mjs",
     "test:browser": "pnpm -r run test:browser",
     "check": "pnpm run build && pnpm run lint && pnpm run format:check && pnpm -r run typecheck && pnpm test && pnpm run test:dist"

@@ -39,10 +39,10 @@ export function productionGraph(cwd) {
   );
 }
 
-export async function standaloneConsumer(t, direct, transitive) {
+export async function standaloneConsumer(t, direct, transitive, peers = {}) {
   const cwd = await mkdtemp(join(tmpdir(), direct[0] + "-consumer-"));
   t.after(() => rm(cwd, { recursive: true, force: true }));
-  const dependencies = { effect: "4.2.1" };
+  const dependencies = { effect: "4.2.1", ...peers };
   for (const name of direct)
     dependencies["@effective-analytics/" + name] = "file:./" + name + ".tgz";
   await writeFile(
