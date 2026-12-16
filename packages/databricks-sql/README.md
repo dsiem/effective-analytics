@@ -176,7 +176,26 @@ Wrap downstream processing in `sql.withQueryTimeout` to include it in the deadli
 
 ## Trace a report to its statements
 
-Provide `DatabricksClient.StatementObserver` around a read to collect
+Wrap the whole read, including planning, in `observeRead` from
+`@effective-analytics/databricks-sql/warehouse`. Use a fixed report name and a
+server-generated UUID. You can return that UUID to the caller in a response
+header. If omitted or invalid, the helper generates a fresh UUID per execution.
+
+```ts
+const requestId = crypto.randomUUID();
+const observed = observeRead(read, { report: "orders", requestId });
+```
+
+Each submission in that scope carries a trailing `/* ea-request: <UUID> */`
+SQL comment. Unobserved queries keep their original SQL. The report log
+records the request UUID, outcome, duration, number of received handles and
+their UUIDs. Non-UUID handles still count but are omitted from the list.
+If a submission reply is lost, look for the request UUID in Query History
+where statement text is available. One report can submit multiple statements.
+A missing handle does not prove that the warehouse skipped execution.
+Observation never resubmits a statement.
+
+For a custom collector, provide `DatabricksClient.StatementObserver` around a read to collect
 statement IDs for Query History. The callback runs synchronously once per
 received statement handle, including catalog queries. Polls and result
 chunks do not count as new statements. Keep the callback short and avoid

@@ -1,5 +1,6 @@
 // Loaded only in the generated viewer server. Exercise the real HTTP and SQL
 // clients, replacing the remote workspace at its fetch boundary.
+import { statementId } from "./starter-id.mjs";
 import { readFile } from "node:fs/promises";
 
 const metadata = await readFile(
@@ -53,7 +54,7 @@ globalThis.fetch = async (input, init) => {
     return new Response(null, { status: 204 });
   }
   const id =
-    pathname === paths ? "statement-" + ++sequence : pathname.split("/").at(-1);
+    pathname === paths ? statementId(++sequence) : pathname.split("/").at(-1);
   if (auth !== "Bearer ready")
     return Response.json({ statement_id: id, status: { state: "PENDING" } });
   const { statement } = await request.json();

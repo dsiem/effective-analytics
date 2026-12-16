@@ -28,7 +28,7 @@ try {
   const consumer = join(directory, "consumer.mjs");
   writeFileSync(
     consumer,
-    'export * from "@effective-analytics/databricks-sql";\nexport { Config, ConfigProvider, Effect, Stream } from "effect";\n',
+    'export * from "@effective-analytics/databricks-sql";\nexport { observeRead } from "@effective-analytics/databricks-sql/warehouse";\nexport { Config, ConfigProvider, Effect, Stream } from "effect";\n',
   );
   const exports = await import(pathToFileURL(consumer));
   const { Config, ConfigProvider, Effect, Stream } = exports;
@@ -38,6 +38,7 @@ try {
     "stream",
   );
   const submissions = [];
+  const requestId = crypto.randomUUID();
   const fetch = async (input, init) => {
     const request = new Request(input, init);
     if (request.url === "https://storage.example/0") return new Response(ipc);
@@ -45,7 +46,8 @@ try {
       request.url,
       "https://workspace.example/api/2.0/sql/statements",
     );
-    const { format, disposition } = await request.json();
+    const { format, disposition, statement } = await request.json();
+    assert.equal(statement, `SELECT :p1 AS id\n/* ea-request: ${requestId} */`);
     submissions.push([format, disposition]);
     const inline = format === "JSON_ARRAY";
     return Response.json({
@@ -79,6 +81,7 @@ try {
         table: yield* sql.arrow(statement),
       };
     }).pipe(
+      (read) => exports.observeRead(read, { report: "packed", requestId }),
       Effect.provide(
         exports.DatabricksClient.layerConfig(
           Config.all({

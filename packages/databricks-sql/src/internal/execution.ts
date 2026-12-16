@@ -44,6 +44,12 @@ export const StatementObserver = Context.Reference<(id: string) => void>(
   { defaultValue: () => () => {} },
 );
 
+export const isUuid = Schema.is(Schema.String.check(Schema.isUUID()));
+export const ReportRequestId = Context.Reference<string | undefined>(
+  "@effective-analytics/databricks-sql/ReportRequestId",
+  { defaultValue: () => undefined },
+);
+
 export const makeExecution = (options: DatabricksClientConfig) =>
   Effect.gen(function* () {
     const { config, requestJson, download, withQueryTimeout } =
@@ -82,10 +88,14 @@ export const makeExecution = (options: DatabricksClientConfig) =>
               );
             }
             const parameters = yield* Effect.forEach(params, parameter);
+            // Look up the current read at submission, even on a shared client.
+            const requestId = yield* ReportRequestId;
             const query = yield* Effect.acquireRelease(
               requestJson("/api/2.0/sql/statements", "submit", {
                 warehouse_id: config.warehouseId,
-                statement: sql,
+                statement: isUuid(requestId)
+                  ? `${sql}\n/* ea-request: ${requestId} */`
+                  : sql,
                 parameters,
                 format,
                 disposition:
@@ -128,7 +138,8 @@ export const makeExecution = (options: DatabricksClientConfig) =>
             );
             const id = query.current.statement_id;
             statementId = id;
-            yield* Effect.annotateCurrentSpan("databricks.statement.id", id);
+            if (isUuid(id))
+              yield* Effect.annotateCurrentSpan("databricks.statement.id", id);
             const observe = yield* StatementObserver;
             observe(id);
             const path = `/api/2.0/sql/statements/${encodeURIComponent(id)}`;
