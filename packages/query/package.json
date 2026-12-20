@@ -17,6 +17,11 @@
       "analytics-source": "./src/index.ts",
       "import": "./dist/index.js"
     },
+    "./substrait": {
+      "types": "./dist/substrait.d.ts",
+      "analytics-source": "./src/substrait.ts",
+      "import": "./dist/substrait.js"
+    },
     "./duckdb": {
       "types": "./dist/duckdb.d.ts",
       "analytics-source": "./src/duckdb.ts",

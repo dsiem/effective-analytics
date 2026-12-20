@@ -100,3 +100,28 @@ test("outer join cardinality accounts for preserved rows", () => {
   assert.equal(explain(full).cardinality, "unbounded");
   assert.equal(explain(empty).cardinality, "exactly-one");
 });
+
+test("one keyed grouping set preserves an input bound for provider keys", () => {
+  const limited = Q.take(unkeyed, Q.literal(Scalar.int4, 1));
+  const single = Q.groupingSets(
+    limited,
+    (r) => ({ id: r.id }),
+    { byId: ["id"] },
+    (rows) => ({ n: rows.count() }),
+  );
+  const counts = Q.relation("Counts", { n: Scalar.int8 }, [["n"]]);
+  assert.equal(
+    explain(Q.provide(Q.from(counts), Q.Provider.bind(counts, single)))
+      .cardinality,
+    "at-most-one",
+  );
+  const withTotal = (input: typeof limited) =>
+    Q.groupingSets(
+      input,
+      (r) => ({ id: r.id }),
+      { total: [], byId: ["id"] },
+      (rows) => ({ n: rows.count() }),
+    );
+  assert.equal(explain(withTotal(limited)).cardinality, "unbounded");
+  assert.equal(explain(withTotal(zero)).cardinality, "exactly-one");
+});

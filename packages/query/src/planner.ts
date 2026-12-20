@@ -1,4 +1,13 @@
-import { ScalarPlanner, type Scope, type ValueSql } from "./scalar-planner.js";
+import {
+  ReadPlanner,
+  aggregateFacts,
+  sortOrder,
+  outputOrder,
+  type OtherRead,
+  type ProviderScope,
+  type RelationFacts,
+} from "./read-planner.js";
+import { ScalarPlanner, type ValueSql } from "./scalar-planner.js";
 import { Result } from "effect";
 import * as Scalar from "./scalar.js";
 import {
@@ -31,27 +40,21 @@ import {
   type Columns,
 } from "./sql-select.js";
 import type {
-  Binding,
   Expression,
   Fields,
   Operation,
   Projection,
   RelNode,
-  Relation,
   Source,
 } from "./ir.js";
 import {
   fail,
   PlanningError,
   singleDomainPolicy,
-  type BindingOrigin,
   type Capability,
-  type Cardinality,
   type CompiledQuery,
-  type Explanation,
   type FeatureOrigin,
   type FixtureKey,
-  type ParameterOrigin,
   type Path,
   type PlanOptions,
   type SqlTarget,
@@ -62,21 +65,18 @@ import {
 } from "./planner-contracts.js";
 import {
   checkKeys,
+  type Scope,
   dropExistence,
   fieldAt,
-  hasKey,
   joinKeys,
   joinCardinality,
   distinctFacts,
   setFacts,
-  storageExpression,
-  groupedKeys,
   declaredKeys,
   explainKeys,
   limitedCardinality,
-  unionKeys,
+  groupingSetsCardinality,
   projectKeys,
-  type KeyEvidence,
   upperOne,
 } from "./planner-facts.js";
 import {
@@ -111,40 +111,13 @@ export type {
 type Param = Extract<Expression, { _tag: "Param" }>;
 type Literal = Extract<Expression, { _tag: "Literal" }>;
 
-interface RelationFacts {
-  readonly fields: Fields;
-  readonly order: Explanation["ordering"];
-  readonly keys: KeyEvidence;
-  readonly cardinality: Cardinality;
-}
-
 interface RelationSql extends RelationFacts {
   // Bind slots and facts are fixed during planning. Build the SELECT once
   // every consumer is known, so a shared input can refer to its CTE.
   readonly build: BuildSelect;
 }
 
-interface ScopedBinding {
-  readonly binding: Binding;
-  readonly parent: ProviderScope;
-  readonly localIds: ReadonlySet<symbol>;
-}
-
 type PlanningSteps = Steps<RelationSql>;
-
-type Provide = Extract<RelNode, { _tag: "Provide" }>;
-
-class ProviderScope {
-  readonly children = new Map<Provide, ProviderScope>();
-  constructor(
-    readonly bindings: ReadonlyMap<symbol, ScopedBinding> = new Map(),
-  ) {}
-}
-
-interface ParameterUse extends ParameterOrigin {
-  readonly id: symbol;
-  readonly index: number;
-}
 
 export function compile(
   operation: Operation,
@@ -163,15 +136,11 @@ export function compile(
   }
 }
 
-class Compiler {
+class Compiler extends ReadPlanner<{ readonly build: BuildSelect }> {
   private readonly arguments: SqlArgument[] = [];
   private readonly fixtureKeys: FixtureKey[] = [];
   private readonly sources: SourceAssumption[] = [];
   private readonly features: FeatureOrigin[] = [];
-  private readonly bindings: BindingOrigin[] = [];
-  private readonly parameters = new Map<string, ParameterUse>();
-  private readonly declarations = new Map<Relation["identity"], Relation>();
-  private readonly activeBindings = new Set<ScopedBinding>();
   private nextAlias = 0;
   private perUseOperations = 0;
 
@@ -179,7 +148,6 @@ class Compiler {
     ProviderScope,
     RelationSql
   >();
-  private readonly rootScope = new ProviderScope();
 
   private readonly dialect: Dialect;
   private readonly scalars: ScalarPlanner;
@@ -188,6 +156,7 @@ class Compiler {
     private readonly target: SqlTarget,
     private readonly operation: Operation,
   ) {
+    super();
     if (!Object.hasOwn(dialectName, target.dialect))
       fail(
         "InvalidTarget",
@@ -238,33 +207,15 @@ class Compiler {
         ),
         features: this.features,
         bindings: this.bindings,
-        parameters: Array.from(
-          this.parameters.values(),
-          ({ name, sqlType, path }) => ({ name, sqlType, path }),
-        ),
+        parameters: this.parameterOrigins(),
         keys: explainKeys(relation.keys, relation.fields),
         cardinality: relation.cardinality,
-        ordering:
-          relation.order === "partial" && upperOne(relation.cardinality)
-            ? "total"
-            : relation.order,
+        ordering: outputOrder(relation),
       },
     };
   }
 
   private readonly alias = (): string => `q${this.nextAlias++}`;
-
-  private registerRelation(relation: Relation, path: Path): void {
-    const previous = this.declarations.get(relation.identity);
-    if (previous && previous !== relation) {
-      fail(
-        "AmbiguousRelation",
-        path,
-        `Relations ${previous.name} and ${relation.name} share an inference identity. Reuse one declaration or assign distinct unique-symbol identities.`,
-      );
-    }
-    this.declarations.set(relation.identity, relation);
-  }
 
   private require(capability: Capability, path: Path): void {
     const configured: readonly Capability[] = this.target.capabilities;
@@ -311,7 +262,7 @@ class Compiler {
       );
     }
 
-    checkKeys(source.keys, source.fields, path);
+    if (access === "write") checkKeys(source.keys, source.fields, path);
     // A row policy can be volatile even when the visible query uses only built-ins.
     this.perUseOperations++;
     this.sources.push({
@@ -338,28 +289,8 @@ class Compiler {
     let index = this.arguments.length;
     if (expression._tag === "Literal" && !expression.column.pureEncoder)
       this.perUseOperations++;
-    if (expression._tag === "Param") {
-      const provided = this.parameters.get(expression.name);
-      if (provided && provided.id !== expression.id) {
-        fail(
-          "ParameterConflict",
-          path,
-          `Parameter ${expression.name} is separately declared at ${provided.path.join(" / ")} and ${path.join(" / ")}`,
-        );
-      }
-      if (provided) {
-        index = provided.index;
-      } else {
-        this.parameters.set(expression.name, {
-          id: expression.id,
-          name: expression.name,
-          sqlType: expression.column.sqlType,
-          index,
-          path,
-        });
-      }
-    }
-
+    if (expression._tag === "Param")
+      index = this.parameterIndex(expression, path, index);
     if (index === this.arguments.length || nonnegative) {
       this.arguments[index] = { ...expression, nonnegative };
     }
@@ -421,7 +352,7 @@ class Compiler {
     };
   }
 
-  private *plan(
+  protected *plan(
     node: RelNode,
     providers: ProviderScope,
     origin: Path,
@@ -435,17 +366,13 @@ class Compiler {
     return this.definitions.remember(node, providers, path, result);
   }
 
-  private *lower(
-    node: RelNode,
+  protected *lowerOperation(
+    node: OtherRead,
     providers: ProviderScope,
     path: Path,
   ): PlanningSteps {
     const fields = node.fields;
     switch (node._tag) {
-      case "From":
-        return yield* this.logical(node, providers, path);
-      case "Table":
-        return this.table(node.source, path);
       case "Values":
         return this.values(node, path);
       case "Join":
@@ -504,54 +431,25 @@ class Compiler {
           [[node.aggregateScope, input.fields, "aggregate"]],
           path,
         );
-        const labels = Object.keys(node.group).map((value) =>
-          this.argument({ _tag: "Literal", column: Scalar.text, value }, path),
-        );
+        const sets = node.sets.map(({ label, keys }) => ({
+          keys,
+          label: this.argument(
+            { _tag: "Literal", column: Scalar.text, value: label },
+            path,
+          ),
+        }));
         return {
           fields,
           order: "none",
           keys: declaredKeys([]),
-          cardinality: input.cardinality === "zero" ? "zero" : "unbounded",
+          cardinality: groupingSetsCardinality(input.cardinality, node.sets),
           build: mapSelect(input.build, (query) =>
-            breakdownRows(query, group, measures, labels, this.alias),
+            breakdownRows(query, group, measures, sets, this.alias),
           ),
         };
       }
       case "Aggregate":
         return yield* this.aggregate(node, providers, path);
-      case "Where": {
-        const input = yield this.plan(node.input, providers, path);
-        const scope: Scope = [[node.binder, input.fields]];
-        const condition = this.predicate(node.predicate, scope, [
-          ...path,
-          "predicate",
-        ]);
-        return {
-          ...input,
-          build: mapSelect(input.build, (query) =>
-            filterRows(query, condition, this.alias),
-          ),
-          cardinality: dropExistence(input.cardinality),
-        };
-      }
-      case "Select": {
-        const input = yield this.plan(node.input, providers, path);
-        const scope: Scope = [[node.binder, input.fields]];
-        const projection = this.projections(
-          fields,
-          node.projection,
-          scope,
-          path,
-        );
-        return {
-          ...input,
-          fields,
-          build: mapSelect(input.build, (query) =>
-            projectRows(query, projection, this.alias),
-          ),
-          keys: projectKeys(input.keys, node.binder, node.projection),
-        };
-      }
       case "Order": {
         this.require("order", path);
         const input = yield this.plan(node.input, providers, path);
@@ -564,16 +462,9 @@ class Compiler {
           ]).value,
           direction,
         }));
-        const total = hasKey(
-          input.keys,
-          node.order.flatMap(({ expression }) => {
-            const value = storageExpression(expression);
-            return value._tag === "Column" ? [value.name] : [];
-          }),
-        );
         return {
           ...input,
-          order: total ? "total" : "partial",
+          order: sortOrder(input, node),
           build: mapSelect(input.build, (query) =>
             orderRows(query, sorts, this.alias),
           ),
@@ -594,40 +485,7 @@ class Compiler {
           cardinality: limitedCardinality(input.cardinality, node.limit),
         };
       }
-      case "Provide":
-        return yield this.plan(
-          node.input,
-          this.providerScope(node, providers, path),
-          path,
-        );
     }
-  }
-
-  private providerScope(
-    node: Provide,
-    parent: ProviderScope,
-    path: Path,
-  ): ProviderScope {
-    const existing = parent.children.get(node);
-    if (existing) return existing;
-    const bindings = new Map(parent.bindings);
-    const localIds = new Set<symbol>();
-    for (const binding of node.bindings) {
-      const { id, name } = binding.relation;
-      this.registerRelation(binding.relation, [...path, name]);
-      if (localIds.has(id)) {
-        fail(
-          "DuplicateBinding",
-          [...path, name],
-          `Relation ${name} has multiple implementations in one provider`,
-        );
-      }
-      localIds.add(id);
-      bindings.set(id, { binding, parent, localIds });
-    }
-    const scope = new ProviderScope(bindings);
-    parent.children.set(node, scope);
-    return scope;
   }
 
   private limit(expression: Expression, path: Path): string {
@@ -649,89 +507,16 @@ class Compiler {
       : value;
   }
 
-  private *logical(
-    node: Extract<RelNode, { _tag: "From" }>,
-    providers: ProviderScope,
-    path: Path,
-  ): PlanningSteps {
-    const { relation } = node;
-    const origin = [...path, relation.name];
-    this.registerRelation(relation, origin);
-    checkKeys(relation.keys, relation.fields, origin);
-    const scoped = providers.bindings.get(relation.id);
-    if (!scoped) {
-      const active = [...this.activeBindings];
-      if (active.some(({ binding }) => binding.relation.id === relation.id)) {
-        return fail(
-          "CyclicBinding",
-          origin,
-          `Implementation of relation ${relation.name} depends on itself`,
-        );
-      }
-      const owner = active.at(-1);
-      if (owner?.localIds.has(relation.id)) {
-        const name = owner.binding.relation.name;
-        return fail(
-          "UnresolvedRelation",
-          origin,
-          `${name} needs ${relation.name} from an enclosing provider. Both are bound in the same provider. Apply the binding for ${name} first, then supply ${relation.name} to the result with Q.provide.`,
-        );
-      }
-      return fail(
-        "UnresolvedRelation",
-        origin,
-        `No implementation for logical relation ${relation.name}`,
-      );
-    }
-    if (this.activeBindings.has(scoped)) {
-      return fail(
-        "CyclicBinding",
-        origin,
-        `Cyclic implementation of relation ${relation.name}`,
-      );
-    }
-
-    this.bindings.push({ relation: relation.name, path: origin });
-    this.activeBindings.add(scoped);
-    const input = yield this.plan(
-      scoped.binding.implementation,
-      scoped.parent,
-      origin,
-    );
-    this.activeBindings.delete(scoped);
-
-    for (const [name, required] of Object.entries(relation.fields)) {
-      const actual = fieldAt(input.fields, name);
-      if (!actual || !descriptorAccepts(required, actual)) {
-        fail(
-          "IncompatibleBinding",
-          [...origin, name],
-          `Implementation of ${relation.name} does not provide a compatible storage representation for ${name}`,
-        );
-      }
-    }
-    for (const key of relation.keys) {
-      if (!hasKey(input.keys, key) && !upperOne(input.cardinality)) {
-        fail(
-          "MissingKeyEvidence",
-          origin,
-          `Implementation of ${relation.name} does not preserve key (${key.join(", ")})`,
-        );
-      }
-    }
-
-    const extra = declaredKeys(relation.keys);
+  protected bind(input: RelationSql, fields: Fields, origin: Path) {
     return {
-      ...input,
-      fields: node.fields,
       build: mapSelect(input.build, (query) => {
-        const fields = Object.keys(node.fields);
-        if (fields.length === query.columns.size) return query;
+        const names = Object.keys(fields);
+        if (names.length === query.columns.size) return query;
         return projectRows(
           query,
           (columns) =>
             new Map(
-              fields.map((field) => [
+              names.map((field) => [
                 field,
                 columnValue(columns, field, origin),
               ]),
@@ -739,11 +524,40 @@ class Compiler {
           this.alias,
         );
       }),
-      keys:
-        upperOne(input.cardinality) && relation.keys.length
-          ? unionKeys(input.keys, extra)
-          : input.keys,
-      cardinality: input.cardinality,
+    };
+  }
+
+  protected filter(
+    input: RelationSql,
+    node: Extract<RelNode, { _tag: "Where" }>,
+    path: Path,
+  ) {
+    const condition = this.predicate(
+      node.predicate,
+      [[node.binder, input.fields]],
+      [...path, "predicate"],
+    );
+    return {
+      build: mapSelect(input.build, (query) =>
+        filterRows(query, condition, this.alias),
+      ),
+    };
+  }
+  protected select(
+    input: RelationSql,
+    node: Extract<RelNode, { _tag: "Select" }>,
+    path: Path,
+  ) {
+    const projection = this.projections(
+      node.fields,
+      node.projection,
+      [[node.binder, input.fields]],
+      path,
+    );
+    return {
+      build: mapSelect(input.build, (query) =>
+        projectRows(query, projection, this.alias),
+      ),
     };
   }
 
@@ -762,7 +576,7 @@ class Compiler {
     );
   }
 
-  private table(source: Source, path: Path): RelationSql {
+  protected table(source: Source, path: Path) {
     const table = this.source(source, "read", path);
     const fields = source.fields;
     return {
@@ -776,10 +590,6 @@ class Compiler {
           ),
         );
       },
-      fields,
-      order: "none",
-      keys: declaredKeys(source.keys),
-      cardinality: "unbounded",
     };
   }
 
@@ -932,16 +742,7 @@ class Compiler {
       build: mapSelect(input.build, (query) =>
         groupRows(query, group, projection, this.alias),
       ),
-      fields: node.fields,
-      order: "none",
-      keys: projectKeys(
-        groupedKeys(input.keys, node.binder, node.group),
-        node.keyBinder,
-        node.projection,
-      ),
-      cardinality: Object.keys(node.group).length
-        ? input.cardinality
-        : "exactly-one",
+      ...aggregateFacts(input, node),
     };
   }
 

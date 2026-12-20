@@ -238,6 +238,44 @@ Run returning inserts outside an existing DuckDB transaction. Compute owns the t
 
 `compute.stream` reads incrementally on a dedicated DuckDB connection. On a reserved connection or inside a transaction, DuckDB materializes the query result before delivering it in chunks. This lets the consumer run another query on the same connection between rows.
 
+## Export a Substrait read
+
+The experimental `@effective-analytics/query/substrait` entry point compiles
+a closed report to binary Substrait 0.85.0 for DataFusion 56. Register a
+matching Arrow batch in the receiving process. Use the same physical
+source object in the query and the export mapping.
+
+```ts
+import { Effect } from "effect";
+import { Q, Scalar } from "@effective-analytics/query";
+import { exportRead } from "@effective-analytics/query/substrait";
+
+const scores = Q.source("games", ["main", "scores"], {
+  id: Scalar.int4,
+  score: Scalar.nullable(Scalar.int4),
+});
+const highScores = Q.table(scores).pipe(
+  Q.where((r) => Q.gt(r.score, Q.param("minimum", Scalar.int4))),
+  Q.select((r) => ({ player: r.id, points: r.score })),
+);
+const artifact = await Effect.runPromise(
+  exportRead(highScores, {
+    profile: "datafusion-56",
+    sources: [{ source: scores, name: "scores" }],
+    input: { minimum: 5 },
+  }),
+);
+```
+
+`artifact.bytes` contains bound values. Keep it private and authorize the
+input data separately. Match each registered batch against `artifact.sources`
+and check the result against `artifact.output`. In DataFusion Python, pass
+the source's quoted `registrationName` to `register_record_batches` to
+preserve the literal `name`, including case and dots. Export supports built-in
+int4 fields, providers, comparisons, column projections, counts, column
+sorts and limits. Unsupported operations fail during planning.
+See the [consumer example and compatibility tests](../../docs/substrait/README.md).
+
 ## Run a report on a Databricks SQL warehouse
 
 Install the optional peer `@effective-analytics/databricks-sql`. Given a
@@ -454,6 +492,23 @@ no groups and one total. Add `Q.orderBy` when order matters.
 The planner emits `GROUP BY GROUPING SETS`. Every group computes every
 measure. Separate reports can be cheaper when their inputs or measures
 differ substantially. Preparing several queries keeps them separate.
+
+Use `Q.groupingSets` to name combinations of dimensions. An empty set
+requests a grand total, including when the input is empty.
+
+```ts
+const report = eligible.pipe(
+  Q.groupingSets(
+    (sale) => ({ region: sale.region, price: sale.price }),
+    { total: [], regional: ["region"], details: ["region", "price"] },
+    measures,
+  ),
+);
+```
+
+The inferred `dimension` is `"total" | "regional" | "details"`. Each
+key must appear in at least one set. Reordering keys does not make a
+set distinct. Named grouping sets are supported on the SQL backends.
 
 ## Outer joins and set operations
 

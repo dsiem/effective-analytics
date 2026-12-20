@@ -14,7 +14,9 @@ export interface Value {
   readonly label?: string;
 }
 
-export type Columns = ReadonlyMap<string, Value>;
+export type Columns = ReadonlyMap<string, Value> & {
+  readonly aggregateFilter?: string;
+};
 
 interface Sort<T> {
   readonly value: T;
@@ -355,7 +357,10 @@ export function breakdownRows(
   input: Select,
   dimensions: (columns: Columns) => Columns,
   measures: (columns: Columns) => Columns,
-  labels: readonly string[],
+  groups: readonly {
+    readonly label: string;
+    readonly keys: readonly string[];
+  }[],
   alias: () => string,
 ): Select {
   const query = inputFor(input, "Aggregate", alias);
@@ -367,19 +372,46 @@ export function breakdownRows(
   const items = Array.from(keys.values(), (value, i) =>
     selectItem(value, `d${i}`),
   );
-  const from = `(${statement(query, [...source.items, ...items], [])}) ${name}`;
+  // Spark drops the grand total on empty input. Add one marker row,
+  // excluded from all measures and from any group it forms on its own.
+  const sparkTotal =
+    query.dialect === "spark" && groups.some((g) => !g.keys.length);
+  const projected = [...source.items, ...items];
+  if (sparkTotal) projected.push("1 AS present");
+  const marker = sparkTotal
+    ? " UNION ALL SELECT " + projected.map(() => "NULL").join(", ")
+    : "";
+  const from = `(${statement(query, projected, [])}${marker}) ${name}`;
+  const inputs = references(name, source.labels);
+  if (sparkTotal)
+    Object.assign(inputs, { aggregateFilter: `${name}.present IS NOT NULL` });
   const refs = Array.from(
     keys.keys(),
     (key, i) => [key, { sql: `${name}.d${i}` }] as const,
   );
-  const sets = refs.map(([, value]) => `(${value.sql})`);
-  const cases = refs.map(
-    ([, value], i) => `WHEN GROUPING(${value.sql}) = 0 THEN ${labels[i]}`,
+  const byName = new Map(refs);
+  const sets = groups.map(
+    ({ keys }) => "(" + keys.map((k) => byName.get(k)!.sql).join(", ") + ")",
   );
+  // For singleton breakdowns one positive match identifies the set. With
+  // overlapping sets test omitted keys as well, including real NULLs.
+  const singleton = groups.every((g) => g.keys.length === 1);
+  const cases = groups.map(({ keys, label }) => {
+    const present = new Set(keys);
+    const predicate = singleton
+      ? `GROUPING(${byName.get(keys[0]!)!.sql}) = 0`
+      : refs
+          .map(
+            ([key, value]) =>
+              `GROUPING(${value.sql}) = ${present.has(key) ? 0 : 1}`,
+          )
+          .join(" AND ");
+    return `WHEN ${predicate} THEN ${label}`;
+  });
   const columns = new Map<string, Value>([
     ["dimension", { sql: `CASE ${cases.join(" ")} END` }],
     ...refs,
-    ...measures(references(name, source.labels)),
+    ...measures(inputs),
   ]);
   // Spark resolves post-aggregation clauses against the expanded keys.
   // Expose projected labels before callers filter or sort them.
@@ -388,7 +420,11 @@ export function breakdownRows(
       ...scan(query.dialect, from, columns),
       aggregate: {
         groupBy: [`GROUPING SETS (${sets.join(", ")})`],
-        having: [],
+        having: sparkTotal
+          ? [
+              `count(${name}.present) > 0 OR grouping_id() = ${BigInt.asIntN(64, (1n << BigInt(refs.length)) - 1n)}`,
+            ]
+          : [],
       },
     },
     alias,

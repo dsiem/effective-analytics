@@ -4,6 +4,7 @@
     "paths": {
       "@effective-analytics/query": ["./src/index.ts"],
       "@effective-analytics/query/databricks": ["./src/databricks.ts"],
+      "@effective-analytics/query/substrait": ["./src/substrait.ts"],
       "@effective-analytics/query/duckdb": ["./src/duckdb.ts"],
       "@effective-analytics/query/http": ["./src/http.ts"],
       "@effective-analytics/query/http/server": ["./src/http-server.ts"]

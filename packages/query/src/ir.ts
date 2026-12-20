@@ -193,6 +193,10 @@ export type RelNode = Output &
       }
     | {
         readonly _tag: "Breakdowns";
+        readonly sets: readonly {
+          readonly label: string;
+          readonly keys: readonly string[];
+        }[];
         readonly input: RelNode;
         readonly binder: symbol;
         readonly group: Projection;

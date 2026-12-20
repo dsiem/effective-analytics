@@ -11,6 +11,31 @@ import { fail, type Cardinality, type Path } from "./planner-contracts.js";
 import { completed, evaluate, type Steps } from "./planner-traversal.js";
 import * as Scalar from "./scalar.js";
 
+export type Scope = readonly (readonly [
+  binder: symbol,
+  fields: Fields,
+  mode?: "aggregate",
+])[];
+export function resolveColumn(
+  expression: Extract<Expression, { _tag: "Column" }>,
+  scope: Scope,
+  path: Path,
+) {
+  const index = scope.findIndex(
+    ([binder, , mode]) => mode !== "aggregate" && binder === expression.binder,
+  );
+  const row = scope[index];
+  const column = row && fieldAt(row[1], expression.name);
+  if (!column) {
+    return fail(
+      "ScopeEscape",
+      path,
+      `Column ${expression.name} is outside its legal binder scope`,
+    );
+  }
+  return { index, column };
+}
+
 export function fieldAt(fields: Fields, name: string): Column | undefined {
   return Object.hasOwn(fields, name) ? fields[name] : undefined;
 }
@@ -300,6 +325,16 @@ export function upperOne(cardinality: Cardinality): boolean {
 
 export function dropExistence(cardinality: Cardinality): Cardinality {
   return cardinality === "exactly-one" ? "at-most-one" : cardinality;
+}
+
+export function groupingSetsCardinality(
+  input: Cardinality,
+  sets: Extract<RelNode, { _tag: "Breakdowns" }>["sets"],
+): Cardinality {
+  const total = sets.some((set) => set.keys.length === 0);
+  if (input === "zero") return total ? "exactly-one" : "zero";
+  if (sets.length === 1) return total ? "exactly-one" : input;
+  return "unbounded";
 }
 
 export function limitedCardinality(

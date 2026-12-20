@@ -333,3 +333,22 @@ test("general aggregates require their capability and validate operator domains 
     assert.equal(result.failure.reason, "InvalidExpression");
   }
 });
+
+test("named grouping sets reject repeated keys, duplicate sets and unused dimensions", () => {
+  for (const sets of [
+    { a: ["team", "x"], b: ["x", "team"] },
+    { a: ["team", "team"], b: ["x"] },
+    { a: [], b: ["team"] },
+  ] as const) {
+    assert.throws(
+      () =>
+        Q.groupingSets(
+          input,
+          (r) => ({ team: r.team, x: r.x }),
+          sets,
+          (rows) => ({ n: rows.count() }),
+        ),
+      TypeError,
+    );
+  }
+});
