@@ -20,6 +20,7 @@ import {
   dropExistence,
   fieldAt,
   hasKey,
+  limitedCardinality,
   storageExpression,
   groupedKeys,
   projectKeys,
@@ -60,10 +61,19 @@ interface ParameterUse extends ParameterOrigin {
 type NodeOf<Tag extends RelNode["_tag"]> = Extract<RelNode, { _tag: Tag }>;
 export type OtherRead = Exclude<
   RelNode,
-  NodeOf<"Table" | "Where" | "Select" | "Provide" | "From">
+  NodeOf<
+    | "Table"
+    | "Where"
+    | "Select"
+    | "Provide"
+    | "From"
+    | "Order"
+    | "Take"
+    | "Aggregate"
+  >
 >;
 
-export function aggregateFacts(
+function aggregateFacts(
   input: RelationFacts,
   node: NodeOf<"Aggregate">,
 ): RelationFacts {
@@ -80,7 +90,7 @@ export function aggregateFacts(
     ),
   };
 }
-export function sortOrder(input: RelationFacts, node: NodeOf<"Order">) {
+function sortOrder(input: RelationFacts, node: NodeOf<"Order">) {
   const total = hasKey(
     input.keys,
     node.order.flatMap(({ expression }) => {
@@ -132,6 +142,26 @@ export abstract class ReadPlanner<P extends object> {
     node: NodeOf<"Select">,
     path: Path,
   ): P;
+  // Check target capabilities before descending. Shape checks need the planned input.
+  protected require?(
+    capability: "order" | "take" | "aggregate",
+    path: Path,
+  ): void;
+  protected abstract order(
+    input: RelationFacts & P,
+    node: NodeOf<"Order">,
+    path: Path,
+  ): P;
+  protected abstract take(
+    input: RelationFacts & P,
+    node: NodeOf<"Take">,
+    path: Path,
+  ): P;
+  protected abstract aggregate(
+    input: RelationFacts & P,
+    node: NodeOf<"Aggregate">,
+    path: Path,
+  ): P;
 
   protected *lower(
     node: RelNode,
@@ -171,6 +201,33 @@ export abstract class ReadPlanner<P extends object> {
           ...this.select(input, node, path),
           fields: node.fields,
           keys: projectKeys(input.keys, node.binder, node.projection),
+        };
+      }
+      case "Order": {
+        this.require?.("order", path);
+        const input = yield this.plan(node.input, providers, path);
+        if (!node.order.length) return input;
+        return {
+          ...input,
+          ...this.order(input, node, path),
+          order: sortOrder(input, node),
+        };
+      }
+      case "Take": {
+        this.require?.("take", path);
+        const input = yield this.plan(node.input, providers, path);
+        return {
+          ...input,
+          ...this.take(input, node, path),
+          cardinality: limitedCardinality(input.cardinality, node.limit),
+        };
+      }
+      case "Aggregate": {
+        this.require?.("aggregate", path);
+        const input = yield this.plan(node.input, providers, path);
+        return {
+          ...this.aggregate(input, node, path),
+          ...aggregateFacts(input, node),
         };
       }
       default:

@@ -232,6 +232,26 @@ test("reports the exact binding and operator requiring a missing capability", ()
   assert.deepEqual(error.path, ["Provide", "From", "Users", "Values"]);
 });
 
+test("checks capabilities before planning inputs, including an empty sort", () => {
+  const grouped = Q.groupCount(ids, (r) => ({ id: r.id }), "n");
+  const query = Q.take(
+    Q.orderBy(grouped, () => []),
+    Q.literal(Scalar.int4, 1),
+  );
+  for (const [capabilities, path] of [
+    [[], ["Take"]],
+    [["take"], ["Take", "Order"]],
+    [
+      ["take", "order"],
+      ["Take", "Order", "Aggregate"],
+    ],
+  ] as const) {
+    const error = failure(query, { ...target, capabilities });
+    assert.equal(error.reason, "UnsupportedFeature");
+    assert.deepEqual(error.path, path);
+  }
+});
+
 test("rejects read-only writes and reads restricted to one domain", () => {
   const commerce = Q.source("commerce", ["public", "commerce"], fields);
   const customers = Q.source("customers", ["public", "customers"], fields);

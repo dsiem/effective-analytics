@@ -1,7 +1,5 @@
 import {
   ReadPlanner,
-  aggregateFacts,
-  sortOrder,
   outputOrder,
   type OtherRead,
   type ProviderScope,
@@ -74,7 +72,6 @@ import {
   setFacts,
   declaredKeys,
   explainKeys,
-  limitedCardinality,
   groupingSetsCardinality,
   projectKeys,
   upperOne,
@@ -217,7 +214,7 @@ class Compiler extends ReadPlanner<{ readonly build: BuildSelect }> {
 
   private readonly alias = (): string => `q${this.nextAlias++}`;
 
-  private require(capability: Capability, path: Path): void {
+  protected override require(capability: Capability, path: Path): void {
     const configured: readonly Capability[] = this.target.capabilities;
     if (
       !configured.includes(capability) ||
@@ -448,44 +445,41 @@ class Compiler extends ReadPlanner<{ readonly build: BuildSelect }> {
           ),
         };
       }
-      case "Aggregate":
-        return yield* this.aggregate(node, providers, path);
-      case "Order": {
-        this.require("order", path);
-        const input = yield this.plan(node.input, providers, path);
-        if (!node.order.length) return input;
-        const scope: Scope = [[node.binder, input.fields]];
-        const sorts = node.order.map(({ expression, direction }, index) => ({
-          value: this.scalars.scalar(expression, scope, [
-            ...path,
-            String(index),
-          ]).value,
-          direction,
-        }));
-        return {
-          ...input,
-          order: sortOrder(input, node),
-          build: mapSelect(input.build, (query) =>
-            orderRows(query, sorts, this.alias),
-          ),
-        };
-      }
-      case "Take": {
-        this.require("take", path);
-        const input = yield this.plan(node.input, providers, path);
-        const limit = this.limit(node.limit, [...path, "limit"]);
-        // Separate unordered or tied limits may choose different subsets.
-        if (!upperOne(input.cardinality) && input.order !== "total")
-          this.perUseOperations++;
-        return {
-          ...input,
-          build: mapSelect(input.build, (query) =>
-            takeRows(query, limit, this.alias),
-          ),
-          cardinality: limitedCardinality(input.cardinality, node.limit),
-        };
-      }
     }
+  }
+
+  protected order(
+    input: RelationSql,
+    node: Extract<RelNode, { _tag: "Order" }>,
+    path: Path,
+  ) {
+    const scope: Scope = [[node.binder, input.fields]];
+    const sorts = node.order.map(({ expression, direction }, index) => ({
+      value: this.scalars.scalar(expression, scope, [...path, String(index)])
+        .value,
+      direction,
+    }));
+    return {
+      build: mapSelect(input.build, (query) =>
+        orderRows(query, sorts, this.alias),
+      ),
+    };
+  }
+
+  protected take(
+    input: RelationSql,
+    node: Extract<RelNode, { _tag: "Take" }>,
+    path: Path,
+  ) {
+    const limit = this.limit(node.limit, [...path, "limit"]);
+    // Separate unordered or tied limits may choose different subsets.
+    if (!upperOne(input.cardinality) && input.order !== "total")
+      this.perUseOperations++;
+    return {
+      build: mapSelect(input.build, (query) =>
+        takeRows(query, limit, this.alias),
+      ),
+    };
   }
 
   private limit(expression: Expression, path: Path): string {
@@ -716,13 +710,11 @@ class Compiler extends ReadPlanner<{ readonly build: BuildSelect }> {
     };
   }
 
-  private *aggregate(
+  protected aggregate(
+    input: RelationSql,
     node: Extract<RelNode, { _tag: "Aggregate" }>,
-    providers: ProviderScope,
     path: Path,
-  ): PlanningSteps {
-    this.require("aggregate", path);
-    const input = yield this.plan(node.input, providers, path);
+  ) {
     const group = this.projections(
       node.keyFields,
       node.group,
@@ -742,7 +734,6 @@ class Compiler extends ReadPlanner<{ readonly build: BuildSelect }> {
       build: mapSelect(input.build, (query) =>
         groupRows(query, group, projection, this.alias),
       ),
-      ...aggregateFacts(input, node),
     };
   }
 
