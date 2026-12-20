@@ -558,10 +558,14 @@ type ReservedMeasureNames<K> = Partial<
   >
 >;
 
-type BreakdownFields<K extends Selection, S extends Selection> = {
+type BreakdownFields<
+  K extends Selection,
+  S extends Selection,
+  Label extends string,
+> = {
   readonly dimension: Scalar.Scalar<
     "text",
-    Schema.Literals<readonly FieldKey<K>[]>,
+    Schema.Literals<readonly Label[]>,
     false,
     "text"
   >;
@@ -572,7 +576,46 @@ type Breakdown<
   Q extends Query,
   K extends Selection,
   S extends Selection,
-> = Aggregated<Q, K, S, BreakdownFields<K, S>>;
+  Label extends string = FieldKey<K>,
+> = Aggregated<Q, K, S, BreakdownFields<K, S, Label>>;
+
+type Sets<K extends Selection> = Readonly<
+  Record<string, readonly FieldKey<K>[]>
+>;
+
+function groupingSetQuery<
+  Q extends Query,
+  K extends Selection,
+  const G extends Sets<NoInfer<K>>,
+  S extends Selection,
+>(
+  input: Q,
+  dimensions: (row: Columns<Q["fields"]>) => K & { readonly dimension?: never },
+  sets: G,
+  measures: (rows: AggregateRows<Q>) => S & ReservedMeasureNames<NoInfer<K>>,
+): Breakdown<Q, K, S, FieldKey<G>> {
+  return groupedReport<Q, K, S, FieldKey<G>>(input, dimensions, measures, sets);
+}
+
+/** Named grouping sets. An empty set requests the grand total. */
+export const groupingSets = dual<
+  <
+    Q extends Query<F>,
+    K extends Selection,
+    const G extends Sets<NoInfer<K>>,
+    S extends Selection,
+    F extends IR.Fields = Q["fields"],
+  >(
+    dimensions: (row: Columns<F>) => K & { readonly dimension?: never },
+    sets: G,
+    measures: (
+      rows: AggregateRows<Query<F>>,
+    ) => S & ReservedMeasureNames<NoInfer<K>>,
+  ) => Query<F> extends Q
+    ? <Self extends Q>(input: Self) => Breakdown<Self, K, S, FieldKey<G>>
+    : (input: Q) => Breakdown<Q, K, S, FieldKey<G>>,
+  typeof groupingSetQuery
+>(4, groupingSetQuery);
 
 function breakdownQuery<
   Q extends Query,
@@ -583,6 +626,20 @@ function breakdownQuery<
   dimensions: (row: Columns<Q["fields"]>) => K & { readonly dimension?: never },
   measures: (rows: AggregateRows<Q>) => S & ReservedMeasureNames<NoInfer<K>>,
 ): Breakdown<Q, K, S> {
+  return groupedReport<Q, K, S, FieldKey<K>>(input, dimensions, measures);
+}
+
+function groupedReport<
+  Q extends Query,
+  K extends Selection,
+  S extends Selection,
+  Label extends string,
+>(
+  input: Q,
+  dimensions: (row: Columns<Q["fields"]>) => K,
+  measures: (rows: AggregateRows<Q>) => S,
+  groups?: Sets<K>,
+): Breakdown<Q, K, S, Label> {
   const binder = Symbol("breakdowns.input");
   const aggregateScope = Symbol("breakdowns.rows");
   const keys = project<K>(dimensions(columns(input.fields, binder)));
@@ -601,10 +658,38 @@ function breakdownQuery<
     throw new TypeError(
       "Dimensions, measures and the dimension label must have distinct names",
     );
+  const entries =
+    groups === undefined
+      ? names.map((name) => [name, [name]] as const)
+      : Object.entries(groups);
+  const seen = new Set<string>();
+  const used = new Set<string>();
+  const sets = entries.map(([label, group]) => {
+    if (
+      !Array.isArray(group) ||
+      (groups !== undefined && !label) ||
+      [...group].some(
+        (k) => typeof k !== "string" || !Object.hasOwn(keys.fields, k),
+      ) ||
+      new Set(group).size !== group.length
+    )
+      throw new TypeError(
+        "Each grouping set needs a label and distinct declared dimension names",
+      );
+    const id = JSON.stringify(
+      [...group].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    );
+    if (seen.has(id)) throw new TypeError("Grouping sets must be distinct");
+    seen.add(id);
+    for (const key of group) used.add(key);
+    return Object.freeze({ label, keys: Object.freeze([...group]) });
+  });
+  if (names.some((k) => !used.has(k)))
+    throw new TypeError("Every dimension must occur in a grouping set");
   const fields = {
     dimension: Scalar.make(
       "text",
-      Schema.Literals<readonly FieldKey<K>[]>(names),
+      Schema.Literals<readonly Label[]>(sets.map((s) => s.label as Label)),
       "text",
     ),
     ...paddedFields(keys.fields),
@@ -613,6 +698,7 @@ function breakdownQuery<
   Object.freeze(fields);
   return query({
     _tag: "Breakdowns",
+    sets: Object.freeze(sets),
     input: readNode(input),
     binder,
     aggregateScope,

@@ -115,6 +115,43 @@ export function checkPortableReport<
       { dimension: "region", region: "west", day: null, n: 2n, total: 10 },
       { dimension: "region", region: null, day: null, n: 1n, total: 2 },
     ]);
+    const sets = (input: typeof sales) =>
+      Q.groupingSets(
+        input,
+        (row) => ({ region: row.region, day: row.day }),
+        { total: [], region: ["region"], pair: ["region", "day"] },
+        (rows) => ({ n: rows.count() }),
+      );
+    const cube = sets(sales).pipe(
+      Q.orderBy((r) => [Q.asc(r.dimension), Q.asc(r.region), Q.asc(r.day)]),
+    );
+    assert.deepEqual(yield* compute.run(cube), [
+      { dimension: "pair", region: "west", day: 1, n: 1n },
+      { dimension: "pair", region: "west", day: 2, n: 1n },
+      { dimension: "pair", region: null, day: 1, n: 1n },
+      { dimension: "region", region: "west", day: null, n: 2n },
+      { dimension: "region", region: null, day: null, n: 1n },
+      { dimension: "total", region: null, day: null, n: 3n },
+    ]);
+    assert.deepEqual(yield* compute.run(sets(Q.values(sales.fields, []))), [
+      { dimension: "total", region: null, day: null, n: 0n },
+    ]);
+    const emptyMeasures = Q.groupingSets(
+      Q.where(sales, (r) => Q.gt(r.day, 100)),
+      (r) => ({ region: r.region }),
+      { all: [], areas: ["region"] },
+      (rows) => ({
+        nonnull: rows.count(() => Q.literal(Scalar.int4, 1)),
+        flags: rows.countIf((r) => Q.isNull(r.region)),
+        value: Q.coalesce(
+          rows.sum(() => Q.literal(Scalar.int4, 1)),
+          -1n,
+        ),
+      }),
+    );
+    assert.deepEqual(yield* compute.run(emptyMeasures), [
+      { dimension: "all", region: null, nonnull: 0n, flags: 0n, value: -1n },
+    ]);
     const empty = Q.values(sales.fields, []).pipe(
       Q.breakdowns(
         (row) => ({ day: row.day }),

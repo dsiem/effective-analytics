@@ -10,6 +10,29 @@ permissions:
   contents: read
 
 jobs:
+  substrait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @effective-analytics/query... run build
+      - run: python -m pip install datafusion==56.0.0 pyarrow==26.0.1
+      - name: Execute TypeScript plans against Arrow batches
+        run: |
+          fixtures=$(mktemp -d)
+          node --import tsx test/export-substrait.ts "$fixtures"
+          python ../../docs/substrait/probe.py "$fixtures"
+        working-directory: packages/query
+
   check:
     runs-on: ubuntu-latest
     # Keep this version aligned with @playwright/test in package.json.

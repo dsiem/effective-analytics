@@ -8,15 +8,10 @@ import {
 import { aggregateSql } from "./sql-dialect.js";
 import { completed, evaluate, type Steps } from "./planner-traversal.js";
 import { columnValue, type Columns, type Value } from "./sql-select.js";
-import type { ColumnStorage, Expression, Fields } from "./ir.js";
+import type { ColumnStorage, Expression } from "./ir.js";
 import { fail, type Path, type Dialect } from "./planner-contracts.js";
-import { fieldAt } from "./planner-facts.js";
+import { resolveColumn, type Scope } from "./planner-facts.js";
 
-export type Scope = readonly (readonly [
-  binder: symbol,
-  fields: Fields,
-  mode?: "aggregate",
-])[];
 export type ValueSql<A = Value> = (...rows: (Columns | undefined)[]) => A;
 
 interface ScalarSql<A = Value> extends ColumnStorage {
@@ -66,19 +61,7 @@ export class ScalarPlanner {
   ): Steps<ScalarPlan> {
     switch (expression._tag) {
       case "Column": {
-        const index = scope.findIndex(
-          ([binder, , mode]) =>
-            mode !== "aggregate" && binder === expression.binder,
-        );
-        const row = scope[index];
-        const column = row && fieldAt(row[1], expression.name);
-        if (!column) {
-          return fail(
-            "ScopeEscape",
-            path,
-            `Column ${expression.name} is outside its legal binder scope`,
-          );
-        }
+        const { index, column } = resolveColumn(expression, scope, path);
         return {
           value: (...rows) =>
             completed(columnValue(rows[index], expression.name, path)),
@@ -170,7 +153,16 @@ export class ScalarPlanner {
     const { dialect } = this;
     const value: ScalarPlan["value"] = function* (...rows) {
       const sql = argument ? (yield argument.value(rows[index])).sql : "*";
-      return { sql: aggregateSql(dialect, call.name, sql, argument?.sqlType) };
+      const aggregate = aggregateSql(
+        dialect,
+        call.name,
+        sql,
+        argument?.sqlType,
+      );
+      const filter = rows[index]?.aggregateFilter;
+      return {
+        sql: filter ? `${aggregate} FILTER (WHERE ${filter})` : aggregate,
+      };
     };
     switch (call.name) {
       case "count":
