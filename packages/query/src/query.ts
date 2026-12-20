@@ -583,6 +583,9 @@ type Sets<K extends Selection> = Readonly<
   Record<string, readonly FieldKey<K>[]>
 >;
 
+// A conditional configuration may have labels that occur in only one branch.
+type SetLabels<G> = G extends unknown ? FieldKey<G> : never;
+
 function groupingSetQuery<
   Q extends Query,
   K extends Selection,
@@ -593,8 +596,13 @@ function groupingSetQuery<
   dimensions: (row: Columns<Q["fields"]>) => K & { readonly dimension?: never },
   sets: G,
   measures: (rows: AggregateRows<Q>) => S & ReservedMeasureNames<NoInfer<K>>,
-): Breakdown<Q, K, S, FieldKey<G>> {
-  return groupedReport<Q, K, S, FieldKey<G>>(input, dimensions, measures, sets);
+): Breakdown<Q, K, S, SetLabels<G>> {
+  return groupedReport<Q, K, S, SetLabels<G>>(
+    input,
+    dimensions,
+    measures,
+    sets,
+  );
 }
 
 /** Named grouping sets. An empty set requests the grand total. */
@@ -612,8 +620,8 @@ export const groupingSets = dual<
       rows: AggregateRows<Query<F>>,
     ) => S & ReservedMeasureNames<NoInfer<K>>,
   ) => Query<F> extends Q
-    ? <Self extends Q>(input: Self) => Breakdown<Self, K, S, FieldKey<G>>
-    : (input: Q) => Breakdown<Q, K, S, FieldKey<G>>,
+    ? <Self extends Q>(input: Self) => Breakdown<Self, K, S, SetLabels<G>>
+    : (input: Q) => Breakdown<Q, K, S, SetLabels<G>>,
   typeof groupingSetQuery
 >(4, groupingSetQuery);
 

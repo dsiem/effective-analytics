@@ -41,6 +41,13 @@ console.log(manifest.output);
 
 Keep the bytes private. They contain bound literals, including values supplied by providers. The manifest contains the ordered source and output schemas, profile, protocol version, and an explanation with origins and no argument values. Export once for each input. A plan grants no access rights. Only execute trusted plans over independently authorized data. Before execution, check the batch name, column order, types and nullability against the manifest and register that same snapshot. The [probe](probe.py) shows this check for one known fixture.
 
+Each source has a literal `name` for the plan and a quoted `registrationName` for DataFusion Python. Pass the latter unchanged. DataFusion parses registration strings as SQL identifiers, so quoting the full name preserves case, dots and embedded double quotes.
+
+```python
+source = manifest["sources"][0]
+ctx.register_record_batches(source["registrationName"], [[batch]])
+```
+
 ## Run the consumers
 
 From the repository root with the workspace built, run the following commands. Use [uv](https://docs.astral.sh/uv/) or the equivalent pinned Python packages in a virtual environment.

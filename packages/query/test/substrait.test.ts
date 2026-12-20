@@ -83,6 +83,9 @@ test("reject unsupported reads with paths before touching inputs", async () => {
   const keyed = Q.source("games", ["main", "scores"], source.fields, [["id"]]);
   let deep = table;
   for (let i = 0; i < 35; i++) deep = Q.where(deep, (r) => Q.eq(r.id, i));
+  const filtered = Q.where(table, (r) => Q.gt(r.id, minimum));
+  let nested = Q.groupCount(filtered, () => ({}), "n");
+  for (let i = 1; i < 20; i++) nested = Q.groupCount(nested, () => ({}), "n");
   const input = {
     get minimum(): number {
       throw new Error("unexpected input read");
@@ -92,6 +95,7 @@ test("reject unsupported reads with paths before touching inputs", async () => {
     Q.table(custom),
     Q.table(keyed),
     deep,
+    nested,
     Q.distinct(report),
     Q.select(restricted, (r) => ({
       x: Q.divide(r.id, Q.literal(Scalar.int4, 0)),
@@ -126,6 +130,21 @@ test("reject unsupported reads with paths before touching inputs", async () => {
     Effect.flip(exportRead(negative, options)),
   );
   assert.equal(error.reason, "Input");
+  assert.equal(error._tag, "ExecutionError");
+  assert.equal(error.parameter, undefined);
+});
+
+test("negative limits retain the parameter name even when shared with a filter", async () => {
+  const limit = Q.param("limit", Scalar.int4);
+  const filtered = Q.where(table, (r) => Q.gt(r.score, limit));
+  for (const q of [Q.take(table, limit), Q.take(filtered, limit)]) {
+    const error = await Effect.runPromise(
+      Effect.flip(exportRead(q, { ...options, input: { limit: -1 } })),
+    );
+    assert.equal(error._tag, "ExecutionError");
+    assert.equal(error.reason, "Input");
+    assert.equal(error.parameter, "limit");
+  }
 });
 
 test("untyped writes, open reads and escaped columns cannot produce plans", async () => {

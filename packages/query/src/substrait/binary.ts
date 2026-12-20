@@ -40,15 +40,25 @@ function varint(out: number[], n: number | boolean | bigint) {
   out.push(Number(bits));
 }
 
-function encode(name: Kind, message: object, depth = 0): number[] {
+// Visit the actual protobuf structure before reading any bound value.
+export function checkDepth(message: object, depth = 0): void {
   // One relational node can lower to several nested protobuf messages.
   // Leave headroom under the consumer's protobuf recursion limit.
   if (depth > 90)
     fail(
       "UnsupportedFeature",
-      ["Plan", name],
+      ["Plan"],
       "Substrait message nesting exceeds 90 levels",
     );
+  for (const value of Object.values(message)) {
+    if (Array.isArray(value)) {
+      for (const entry of value)
+        if (typeof entry === "object") checkDepth(entry, depth + 1);
+    } else if (typeof value === "object") checkDepth(value, depth + 1);
+  }
+}
+
+function encode(name: Kind, message: object): number[] {
   const out: number[] = [];
   for (const [key, [field, kind, repeated]] of Object.entries(schema[name])) {
     if (!Object.hasOwn(message, key)) continue;
@@ -58,9 +68,7 @@ function encode(name: Kind, message: object, depth = 0): number[] {
       // for oneof literals and field indices.
       if (kind === "string" || Object.hasOwn(schema, kind)) {
         const bytes =
-          kind === "string"
-            ? utf8.encode(entry)
-            : encode(kind as Kind, entry, depth + 1);
+          kind === "string" ? utf8.encode(entry) : encode(kind as Kind, entry);
         varint(out, field * 8 + 2);
         varint(out, bytes.length);
         for (const byte of bytes) out.push(byte);

@@ -23,7 +23,7 @@ import { limitedCardinality, resolveColumn } from "./planner-facts.js";
 import { resolveOperator } from "./scalar-operators.js";
 import * as Scalar from "./scalar.js";
 import { ExecutionError, invalid, parameterError } from "./sql-codec.js";
-import { toBinary, type Message } from "./substrait/binary.js";
+import { checkDepth, toBinary, type Message } from "./substrait/binary.js";
 import * as Proto from "./substrait/schema.js";
 
 type Profile = "datafusion-56";
@@ -51,6 +51,8 @@ export interface Artifact {
   readonly version: "0.85.0";
   readonly sources: readonly {
     readonly name: string;
+    /** Pass this quoted identifier to DataFusion Python register_record_batches. */
+    readonly registrationName: string;
     readonly fields: readonly Field[];
   }[];
   readonly output: readonly Field[];
@@ -205,7 +207,9 @@ class Exporter extends ReadPlanner<Payload> {
     const { name } = entry;
     nameCheck(name, path);
     const fields = describe(source.fields, path, false);
-    this.sources.push({ name, fields });
+    // Registration parses SQL identifiers. Substrait reads a single literal component.
+    const registrationName = '"' + name.replaceAll('"', '""') + '"';
+    this.sources.push({ name, registrationName, fields });
     return {
       rel: {
         read: {
@@ -258,16 +262,23 @@ class Exporter extends ReadPlanner<Payload> {
         ? this.parameterIndex(arg, path, this.args.length)
         : this.args.length;
     if (index === this.args.length) this.args.push(arg);
-    const expr: Expr = {};
+    // Reserve the deepest valid literal shape for the pre-binding depth check.
+    const expr: Expr = {
+      literal: arg.column.nullable
+        ? { null: { i32: { nullability: nullable } } }
+        : {},
+    };
     this.setters.push((values) => {
       const value = values[index]!;
       if (limit) {
-        if (value === null || value < 0)
-          throw invalid("LIMIT must be a non-negative integer");
+        if (value === null || value < 0) {
+          const error = invalid("LIMIT must be a non-negative integer");
+          throw arg._tag === "Param" ? parameterError(error, arg.name) : error;
+        }
         expr.literal = { i64: BigInt(value) };
-      } else if (value === null)
-        expr.literal = { null: { i32: { nullability: nullable } } };
-      else expr.literal = { i32: value, nullable: arg.column.nullable };
+      } else if (value !== null) {
+        expr.literal = { i32: value, nullable: arg.column.nullable };
+      }
     });
     return expr;
   }
@@ -421,6 +432,21 @@ class Exporter extends ReadPlanner<Payload> {
 
   compile(node: RelNode): Artifact {
     const planned = evaluate(this.plan(node, this.rootScope, []));
+    const output = describe(planned.fields, ["result"]);
+    const plan: Message<"Plan"> = {
+      version: { minorNumber: 85, producer: "@effective-analytics/query" },
+      extensionUrns: Array.from(this.urns, ([urn, extensionUrnAnchor]) => ({
+        urn,
+        extensionUrnAnchor,
+      })),
+      extensions: Array.from(this.functions.values(), (extensionFunction) => ({
+        extensionFunction,
+      })),
+      relations: [
+        { root: { input: planned.rel, names: output.map((f) => f.name) } },
+      ],
+    };
+    checkDepth(plan);
     const input = this.options.input;
     if (typeof input !== "object" || input === null)
       throw invalid("Parameters must be an object");
@@ -441,20 +467,8 @@ class Exporter extends ReadPlanner<Payload> {
       throw invalid("Invalid int4 literal");
     });
     for (const set of this.setters) set(values);
-    const output = describe(planned.fields, ["result"]);
-    const bytes = toBinary({
-      version: { minorNumber: 85, producer: "@effective-analytics/query" },
-      extensionUrns: Array.from(this.urns, ([urn, extensionUrnAnchor]) => ({
-        urn,
-        extensionUrnAnchor,
-      })),
-      extensions: Array.from(this.functions.values(), (extensionFunction) => ({
-        extensionFunction,
-      })),
-      relations: [
-        { root: { input: planned.rel, names: output.map((f) => f.name) } },
-      ],
-    });
+    const bytes = toBinary(plan);
+
     return {
       bytes,
       profile: "datafusion-56",

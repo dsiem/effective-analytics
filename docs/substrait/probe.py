@@ -80,9 +80,9 @@ def scores():
         ]),
     )
 
-def execute(wire, batch):
+def execute(wire, batch, registration_name='"scores"'):
     ctx = SessionContext()
-    ctx.register_record_batches("scores", [[batch]])
+    ctx.register_record_batches(registration_name, [[batch]])
     plan = substrait.Serde.deserialize_bytes(wire)
     logical = substrait.Consumer.from_substrait_plan(ctx, plan)
     return ctx.create_dataframe_from_logical_plan(logical)
@@ -95,9 +95,9 @@ def arrow_schema(fields):
     ])
 
 
-def verify_source(manifest, batch):
+def verify_source(manifest, batch, name="scores"):
     source, = manifest["sources"]
-    if source["name"] != "scores" or batch.schema != arrow_schema(source["fields"]):
+    if source["name"] != name or batch.schema != arrow_schema(source["fields"]):
         raise ValueError("Registered batch does not match the export")
 
 
@@ -128,7 +128,9 @@ def tuples(frame):
 def suite(directory):
     batch = scores()
     pairs = [(9, 2), (9, 2), (8, 4)]
+    names = {"mixed": "Scores", "dotted": "scores.by.day", "quoted": 'Team "A"'}
     cases = {
+        **dict.fromkeys(names, pairs),
         "literal": pairs,
         "report": pairs,
         "second": pairs[:2],
@@ -144,18 +146,19 @@ def suite(directory):
     for name, expected in cases.items():
         wire = (directory / (name + ".bin")).read_bytes()
         manifest = json.loads((directory / (name + ".json")).read_text())
-        verify_source(manifest, batch)
+        verify_source(manifest, batch, names.get(name, "scores"))
+        registration = manifest["sources"][0]["registrationName"]
         if name == "literal":
             structure(wire)
             must_reject(structure, wire.replace(b"gt:any_any", b"gt:i32_i32"))
             must_reject(verify_source, manifest, batch.select(["score", "id", "extra"]))
-        frame = execute(wire, batch)
+        frame = execute(wire, batch, registration)
         assert frame.schema() == arrow_schema(manifest["output"]), frame.schema()
         if name in ("groups", "ranked"):
             assert tuples(frame) == expected
         else:
             assert Counter(tuples(frame)) == Counter(expected)
-        empty = execute(wire, batch.slice(0, 0))
+        empty = execute(wire, batch.slice(0, 0), registration)
         assert tuples(empty) == ([(0, 0)] if name == "summary" else [(0,)] if name == "combined" else [])
         print("DataFusion", name, "passed")
         if name in ("report", "summary"):

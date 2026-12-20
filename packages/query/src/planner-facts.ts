@@ -327,6 +327,16 @@ export function dropExistence(cardinality: Cardinality): Cardinality {
   return cardinality === "exactly-one" ? "at-most-one" : cardinality;
 }
 
+export function groupingSetsCardinality(
+  input: Cardinality,
+  sets: Extract<RelNode, { _tag: "Breakdowns" }>["sets"],
+): Cardinality {
+  const total = sets.some((set) => set.keys.length === 0);
+  if (input === "zero") return total ? "exactly-one" : "zero";
+  if (sets.length === 1) return total ? "exactly-one" : input;
+  return "unbounded";
+}
+
 export function limitedCardinality(
   input: Cardinality,
   limit: Expression,

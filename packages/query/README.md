@@ -269,7 +269,9 @@ const artifact = await Effect.runPromise(
 
 `artifact.bytes` contains bound values. Keep it private and authorize the
 input data separately. Match each registered batch against `artifact.sources`
-and check the result against `artifact.output`. Export supports built-in
+and check the result against `artifact.output`. In DataFusion Python, pass
+the source's quoted `registrationName` to `register_record_batches` to
+preserve the literal `name`, including case and dots. Export supports built-in
 int4 fields, providers, comparisons, column projections, counts, column
 sorts and limits. Unsupported operations fail during planning.
 See the [consumer example and compatibility tests](../../docs/substrait/README.md).

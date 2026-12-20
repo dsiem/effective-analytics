@@ -75,6 +75,7 @@ import {
   declaredKeys,
   explainKeys,
   limitedCardinality,
+  groupingSetsCardinality,
   projectKeys,
   upperOne,
 } from "./planner-facts.js";
@@ -441,12 +442,7 @@ class Compiler extends ReadPlanner<{ readonly build: BuildSelect }> {
           fields,
           order: "none",
           keys: declaredKeys([]),
-          cardinality:
-            input.cardinality === "zero"
-              ? sets.some((s) => !s.keys.length)
-                ? "exactly-one"
-                : "zero"
-              : "unbounded",
+          cardinality: groupingSetsCardinality(input.cardinality, node.sets),
           build: mapSelect(input.build, (query) =>
             breakdownRows(query, group, measures, sets, this.alias),
           ),

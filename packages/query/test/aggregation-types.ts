@@ -218,3 +218,32 @@ Q.breakdowns(
   // @ts-expect-error A measure cannot overwrite a dimension.
   (rows) => ({ amount: rows.count() }),
 );
+
+function conditionalSets(
+  groups:
+    | { total: readonly []; individual: readonly ["amount"] }
+    | { individual: readonly ["amount"] },
+  disjoint: { left: readonly ["amount"] } | { right: readonly ["amount"] },
+) {
+  const direct = Q.groupingSets(
+    measurements,
+    (r) => ({ amount: r.amount }),
+    groups,
+    (rows) => ({ n: rows.count() }),
+  );
+  const piped = measurements.pipe(
+    Q.groupingSets(
+      (r) => ({ amount: r.amount }),
+      disjoint,
+      (rows) => ({ n: rows.count() }),
+    ),
+  );
+  return { direct, piped };
+}
+type ConditionalSets = ReturnType<typeof conditionalSets>;
+export type ConditionalLabels = [
+  Assert<
+    Equal<Q.Row<ConditionalSets["direct"]>["dimension"], "individual" | "total">
+  >,
+  Assert<Equal<Q.Row<ConditionalSets["piped"]>["dimension"], "left" | "right">>,
+];
