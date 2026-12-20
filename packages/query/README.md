@@ -142,6 +142,37 @@ const query = pipe(leaderboard, Q.provide(tenantTables));
 
 `Provider.merge` puts independent bindings side by side. `Provider.provide(policy, records)` supplies dependencies inside the policy and exports the policy’s bindings. Here, any query that needs `Users` or `Orders` can use `tenantTables`. A query that also reads `OrderRecords` directly must supply that relation separately.
 
+## Keep the tenant out of the request payload
+
+The caller chooses `limit`. The server gets `tenantId` from the authenticated
+viewer. Declare the HTTP contract from the original `leaderboard` so it exposes
+only `limit`. The provider adds a private SQL parameter when it binds the tables.
+
+```ts
+import { Effect } from "effect";
+import { report } from "@effective-analytics/query/http";
+import { handler } from "@effective-analytics/query/http/server";
+import {
+  boundLeaderboard,
+  leaderboard,
+  prepareLeaderboard,
+} from "./leaderboard.js";
+
+export const leaders = report("leaders", leaderboard);
+
+export const prepareHandler = Effect.gen(function* () {
+  const read = yield* prepareLeaderboard(boundLeaderboard);
+  return handler(leaders, read);
+});
+```
+
+With a shared database identity, run `prepareHandler` once in the
+`ReportingCompute` scope. Supply `TenantId` in the authentication middleware
+for each request. [The reader](examples/leaderboard.ts) looks up that service
+when it executes the plan, so two requests can reuse the plan with different
+tenant values. If the database connection itself belongs to the viewer,
+[prepare and execute within that viewer’s scope](#choose-the-execution-identity).
+
 ## Run on your PostgreSQL database
 
 To run the fixture against your own PostgreSQL database, set `DATABASE_URL` to a database named `reports`. Save this file beside `examples/leaderboard.ts` as `run.ts`. The fixture supplies the rows in the SQL statement, so an empty database works.
@@ -150,7 +181,12 @@ To run the fixture against your own PostgreSQL database, set `DATABASE_URL` to a
 import { PgClient } from "@effect/sql-pg";
 import { Config, Effect, Layer } from "effect";
 import { Compute, postgresCapabilities } from "@effective-analytics/query";
-import { fixtureLeaderboard, ReportingCompute } from "./leaderboard.js";
+import {
+  fixtureLeaderboard,
+  prepareLeaderboard,
+  ReportingCompute,
+  TenantId,
+} from "./leaderboard.js";
 
 const report = fixtureLeaderboard(
   [
@@ -179,15 +215,17 @@ const ReportingLive = Compute.layer(ReportingCompute, {
 );
 
 const program = Effect.gen(function* () {
-  const compute = yield* ReportingCompute;
-  return yield* compute.run(report, { tenantId: "west", limit: 2 });
+  const read = yield* prepareLeaderboard(report);
+  return yield* read({ limit: 2 }).pipe(
+    Effect.provideService(TenantId, "west"),
+  );
 });
 console.log(
   await Effect.runPromise(program.pipe(Effect.provide(ReportingLive))),
 );
 ```
 
-Run `pnpm exec node --import tsx examples/run.ts` after the build above. To read `public.users` and `public.orders`, import `boundLeaderboard` from the example and pass it to `compute.plan`.
+Run `pnpm exec node --import tsx examples/run.ts` after the build above. To read `public.users` and `public.orders`, import `boundLeaderboard` from the example and pass it to `prepareLeaderboard`.
 
 ## Run on DuckDB
 

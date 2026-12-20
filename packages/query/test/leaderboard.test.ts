@@ -9,14 +9,18 @@ import {
   Scalar,
   postgresCapabilities,
 } from "@effective-analytics/query";
+import { report } from "@effective-analytics/query/http";
+import { handler } from "@effective-analytics/query/http/server";
 import {
   boundLeaderboard,
   fixtureLeaderboard,
   leaderboard,
   OrderRecords,
   Orders,
+  prepareLeaderboard,
   ReportingCompute,
   runLeaderboard,
+  TenantId,
   tenantLeaderboard,
   UserRecords,
   Users,
@@ -59,6 +63,48 @@ test("a portable report plans and executes on PostgreSQL", () =>
       Effect.flatMap(makeDatabase, ({ sql }) =>
         checkPortableReport(Compute.make(sql, config)),
       ),
+    ),
+  ));
+
+test("one leaderboard plan resolves the authenticated tenant on each execution", () =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const { sql } = yield* makeDatabase;
+        const query = fixtureLeaderboard(users, orders);
+        const read = yield* prepareLeaderboard(query).pipe(
+          Effect.provideService(ReportingCompute, Compute.make(sql, config)),
+        );
+        const leaders = report("leaders", leaderboard);
+        const serve = handler(leaders, read);
+        const decode = Schema.decodeUnknownEffect(leaders.contract.input, {
+          onExcessProperty: "error",
+        });
+        yield* Effect.flip(decode(westTopTwo));
+
+        const payload = yield* decode({ limit: 2 });
+        const topTwo = read(payload);
+        const [west, east] = yield* Effect.all(
+          [
+            Effect.provideService(topTwo, TenantId, "west"),
+            Effect.provideService(topTwo, TenantId, "east"),
+          ],
+          { concurrency: "unbounded" },
+        );
+        assert.deepEqual(west, westRanking);
+        assert.deepEqual(east, [{ userId: 3, name: "Ada", orderCount: 1n }]);
+        const response = yield* Effect.provideService(
+          serve({ payload }),
+          TenantId,
+          "east",
+        );
+        assert.equal(response.status, 200);
+        // Even a structurally wider input cannot override the request service.
+        assert.deepEqual(
+          yield* Effect.provideService(read(westTopTwo), TenantId, "east"),
+          east,
+        );
+      }),
     ),
   ));
 
