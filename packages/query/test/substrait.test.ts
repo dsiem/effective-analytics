@@ -134,6 +134,31 @@ test("reject unsupported reads with paths before touching inputs", async () => {
   assert.equal(error.parameter, undefined);
 });
 
+test("unsupported sort keys, limits and measures retain their paths", async () => {
+  const sorted = Q.orderBy(table, (r) => [
+    Q.asc(r.id),
+    Q.desc(Q.isNull(r.score)),
+  ]);
+  const limited = Q.take(table, Q.literal(Scalar.int8, 1n));
+  const grouped = Q.aggregate(
+    table,
+    () => ({}),
+    ({ rows }) => ({ best: rows.max((r) => r.score) }),
+  );
+  for (const [query, path] of [
+    [sorted, ["Order", "1"]],
+    [limited, ["Take", "limit"]],
+    [grouped, ["Aggregate", "best"]],
+  ] as const) {
+    const error = await Effect.runPromise(
+      Effect.flip(exportRead(query, options)),
+    );
+    assert.equal(error._tag, "PlanningError");
+    assert.equal(error.reason, "UnsupportedFeature");
+    assert.deepEqual(error.path, path);
+  }
+});
+
 test("negative limits retain the parameter name even when shared with a filter", async () => {
   const limit = Q.param("limit", Scalar.int4);
   const filtered = Q.where(table, (r) => Q.gt(r.score, limit));
@@ -204,6 +229,30 @@ for (const dialect of ["duckdb", "postgres"] as const) {
           yield* sql.unsafe(
             "insert into main.scores values (1,5,0),(2,9,0),(2,9,0),(3,null,0),(4,8,0)",
           );
+          const first = table.pipe(
+            Q.orderBy((r) => [Q.desc(r.score)]),
+            Q.take(Q.literal(Scalar.int4, 1)),
+          );
+          const filtered = Q.where(first, (r) => Q.gt(r.score, minimum));
+          for (const [query, ordering, cardinality] of [
+            [report, "none", "unbounded"],
+            [summary, "none", "exactly-one"],
+            [ranked, "total", "unbounded"],
+            [Q.orderBy(ranked, () => []), "total", "unbounded"],
+            [filtered, "total", "at-most-one"],
+          ] as const) {
+            const plan = yield* compute.plan(query);
+            const artifact = yield* exportRead(query, options);
+            const { bindings, parameters } = plan.explanation;
+            assert.equal(plan.explanation.ordering, ordering);
+            assert.equal(plan.explanation.cardinality, cardinality);
+            assert.deepEqual(artifact.explanation, {
+              bindings,
+              parameters,
+              ordering,
+              cardinality,
+            });
+          }
           for (const threshold of [5, 8]) {
             const rows = yield* compute.run(report, { minimum: threshold });
             const pair = { points: 9, player: 2 };

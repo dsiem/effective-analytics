@@ -11,15 +11,13 @@ import {
 } from "./planner-contracts.js";
 import {
   ReadPlanner,
-  aggregateFacts,
-  sortOrder,
   outputOrder,
   type ProviderScope,
   type RelationFacts,
   type OtherRead,
 } from "./read-planner.js";
 import { evaluate, type Steps } from "./planner-traversal.js";
-import { limitedCardinality, resolveColumn } from "./planner-facts.js";
+import { resolveColumn } from "./planner-facts.js";
 import { resolveOperator } from "./scalar-operators.js";
 import * as Scalar from "./scalar.js";
 import { ExecutionError, invalid, parameterError } from "./sql-codec.js";
@@ -323,58 +321,40 @@ class Exporter extends ReadPlanner<Payload> {
     return { rel: { filter: { input: input.rel, condition } } };
   }
 
-  protected *lowerOperation(
+  protected lowerOperation(
     node: OtherRead,
-    providers: ProviderScope,
+    _providers: ProviderScope,
     path: Path,
   ): Steps<Planned> {
-    switch (node._tag) {
-      case "Order": {
-        const input = yield this.plan(node.input, providers, path);
-        if (!node.order.length) return input;
-        if (node.order.length > 512)
-          unsupported(path, "more than 512 sort keys");
-        const sorts = node.order.map(({ expression, direction }, i) => ({
-          expr: field(
-            slot(expression, node.binder, input.fields, [...path, String(i)])
-              .index,
-          ),
-          direction:
-            direction === "ASC"
-              ? Proto.SORT_DIRECTION_ASC_NULLS_LAST
-              : Proto.SORT_DIRECTION_DESC_NULLS_LAST,
-        }));
-        return {
-          ...input,
-          order: sortOrder(input, node),
-          rel: { sort: { input: input.rel, sorts } },
-        };
-      }
-      case "Take": {
-        const input = yield this.plan(node.input, providers, path);
-        if (node.limit._tag !== "Param" && node.limit._tag !== "Literal")
-          return unsupported(path, "computed limits");
-        const countExpr = this.argument(node.limit, [...path, "limit"], true);
-        return {
-          ...input,
-          cardinality: limitedCardinality(input.cardinality, node.limit),
-          rel: { fetch: { input: input.rel, countExpr } },
-        };
-      }
-      case "Aggregate": {
-        const input = yield this.plan(node.input, providers, path);
-        return this.aggregate(input, node, path);
-      }
-      default:
-        return unsupported(path, node._tag);
-    }
+    return unsupported(path, node._tag);
   }
 
-  private aggregate(
+  protected order(input: Planned, node: NodeOf<"Order">, path: Path): Payload {
+    if (node.order.length > 512) unsupported(path, "more than 512 sort keys");
+    const sorts = node.order.map(({ expression, direction }, i) => ({
+      expr: field(
+        slot(expression, node.binder, input.fields, [...path, String(i)]).index,
+      ),
+      direction:
+        direction === "ASC"
+          ? Proto.SORT_DIRECTION_ASC_NULLS_LAST
+          : Proto.SORT_DIRECTION_DESC_NULLS_LAST,
+    }));
+    return { rel: { sort: { input: input.rel, sorts } } };
+  }
+
+  protected take(input: Planned, node: NodeOf<"Take">, path: Path): Payload {
+    if (node.limit._tag !== "Param" && node.limit._tag !== "Literal")
+      return unsupported(path, "computed limits");
+    const countExpr = this.argument(node.limit, [...path, "limit"], true);
+    return { rel: { fetch: { input: input.rel, countExpr } } };
+  }
+
+  protected aggregate(
     input: Planned,
     node: NodeOf<"Aggregate">,
     path: Path,
-  ): Planned {
+  ): Payload {
     const groups = Object.entries(node.group);
     if (groups.length > 512) unsupported(path, "more than 512 grouping keys");
     const groupingExpressions = groups.map(([name, e]) =>
@@ -426,7 +406,6 @@ class Exporter extends ReadPlanner<Payload> {
     };
     return {
       rel: project(rel, groups.length + measures.length, indices),
-      ...aggregateFacts(input, node),
     };
   }
 
