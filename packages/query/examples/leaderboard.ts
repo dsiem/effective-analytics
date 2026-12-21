@@ -81,6 +81,21 @@ export class ReportingCompute extends Context.Service<
 export const runLeaderboard = (input: LeaderboardInput) =>
   Effect.gen(function* () {
     const compute = yield* ReportingCompute;
-    const plan = yield* compute.plan(boundLeaderboard);
-    return yield* compute.execute(plan, input);
+    return yield* compute.run(boundLeaderboard, input);
+  });
+
+export class TenantId extends Context.Service<TenantId, string>()(
+  "leaderboard/TenantId",
+) {}
+
+// Prepare once per shared compute. Resolve the authenticated tenant on every read.
+export const prepareLeaderboard = (query: typeof boundLeaderboard) =>
+  Effect.gen(function* () {
+    const compute = yield* ReportingCompute;
+    const plan = yield* compute.plan(query);
+    return ({ limit }: Q.Input<typeof leaderboard>) =>
+      Effect.gen(function* () {
+        const tenantId = yield* TenantId;
+        return yield* compute.execute(plan, { limit, tenantId });
+      });
   });
